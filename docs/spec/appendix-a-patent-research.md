@@ -1,0 +1,412 @@
+# Appendix A: patent research and the method catalog
+
+Status: Draft for owner review (family list only)
+Part: Appendix A of the Meanders specification
+Related: [ADR-0014](../adr/0014-patent-research-process.md),
+[handoff brief](../handoff-brief.md),
+[ADR-0005](../adr/0005-no-dataforseo-in-meanders.md)
+
+## Context
+
+The brief fixes the size of the catalog: 200 content methods and 200
+internal-linking methods, each in 20 families of 10, plus 50 meta-algorithms
+that tune and adjust the methods. Every method is "patent-inspired and
+clean-room". The brief also says not to start the patent research until the
+owner says so. The owner has said so, with one condition (ADR-0014): first
+propose the names and scope of the 40 families and the 50 meta-algorithms,
+get approval, and only then research each method from primary sources.
+
+This document is that proposal. It doesn't name any patent, and it doesn't
+describe any individual method. It proposes the groupings and the process
+that the research will follow.
+
+Three facts shape the proposal:
+
+* Meanders uses only first-party data (Search Console, GA4, the XenForo API)
+  and its own indexes. It doesn't use DataForSEO (ADR-0005), so no family
+  depends on search volume, keyword difficulty or live results pages.
+* The plugin's existing logic (information gain audit, rule checker, natural
+  keyword rules, ranking craft and the autopilot rules) must be ported. The
+  brief asks Meanders to reproduce the same logic exactly. ADR-0005 limits
+  it to the plugin's Search Console fallback mode, so this document says
+  "ported", and part 9 lists where the port departs from the plugin. Those
+  methods come from the owner's own design, not from patents.
+* The plugin builds the information gain "already seen" set from live search
+  results, which Meanders doesn't have. In Meanders the seen set comes from
+  the site's own pages (the linked page, the ledger, and pages in the same
+  topic group over the last 90 days), Search Console queries and pages, and
+  external pages that Claude fetches and submits with a draft through the MCP
+  tools. Steps that need a live results page, such as People Also Ask, are
+  adapted or dropped, and part 9 records each change.
+
+## Goals and non-goals
+
+### Goals
+
+* Give the owner a complete, reviewable map of the catalog before any
+  research effort is spent.
+* Make each family small and coherent enough to research and test as a unit
+  (10 methods each).
+* Make sure every NLP technique, ledger rule and linking rule in the brief
+  has one primary home in a family or meta-algorithm layer.
+* Fix the research process so that every method has a source record (a
+  verified source, or a design record for an owner-designed method) and a
+  clean-room note.
+
+### Non-goals
+
+* Naming patents, numbers or claims. That happens only after approval, from
+  primary sources.
+* Defining method interfaces and settings. Part 7 does that.
+* Legal advice. The catalog records what a method is inspired by and what we
+  wrote ourselves. It is not a freedom-to-operate opinion.
+
+## Design
+
+### Origin of a method
+
+The brief says every method is patent-inspired. Some methods are not. The
+plugin's rules were designed by the owner and ported. Other
+methods come from published papers rather than patents, which ground rule 6
+also covers ("patents or papers"). So each method has one of three origins:
+
+| Origin | Meaning | Research needed |
+|---|---|---|
+| Patent-inspired | Written from the published idea of a verified patent. | Full patent record. |
+| Paper-inspired | Written from a published paper or standard. | Full source record. |
+| Owner-designed | Designed by the owner, such as the ported plugin rules. | Design record only. |
+
+Open question 1 asks the owner to confirm this. Without it, the plugin ports
+would have to pretend to be patent-inspired.
+
+### Content method families (20)
+
+Content methods score, check or choose what to write about and how a draft
+measures up. Meanders never writes articles, so content methods work on the
+forum's existing pages, on Search Console data, and on drafts that Claude
+submits for checking through MCP tools.
+
+| # | Family | Scope |
+|---|---|---|
+| C1 | Information gain and novelty | How much a page or draft adds beyond what readers have already seen. Includes the ported information gain audit. |
+| C2 | Claim and fact extraction | Pulling single statements out of text, and merging equal claims. |
+| C3 | Entity extraction and coverage | Finding entities, linking them to a knowledge base, and measuring how well a page covers the entities of its topic. |
+| C4 | Topic modeling and clustering | Grouping pages and queries into topics, labeling them, tracking drift, and extracting keyphrases. |
+| C5 | Query intent classification | Classifying Search Console queries by intent and matching intent to page type. |
+| C6 | Cannibalization detection | Finding pages that compete for the same query or entity set. Includes the ported duplication and cannibalization checks. |
+| C7 | Near-duplicate and similarity | Exact, near and semantic duplicate detection across 60,000+ threads. |
+| C8 | Content quality scoring | Scoring page quality from structure, completeness, depth and engagement, with calibrated scores. Also the variety score against recent articles (length, section count, opening style, title pattern), ported from ranking craft. |
+| C9 | Rule checking and readability | Measuring drafts against the v3 rules (structure, length, links, punctuation, banned patterns, rhythm, reading level). Ported from the plugin. |
+| C10 | Natural keyword handling | Cleaning raw queries, fitting them into natural sentences, and placement rules. Ported from the plugin. |
+| C11 | Answer format and snippet fit | Matching a page's opening and structure to the answer format a query needs, using first-party data only. Also title (H1) fit and publishing notes (forum section and tags), ported from ranking craft. |
+| C12 | Freshness and decay | Detecting outdated pages, time-sensitive claims and short-lived topics, and checking that date-sensitive facts carry their date or version. |
+| C13 | Opportunity discovery | Finding what to write or support from Search Console and GA4: tier ladder candidates, gaps and expansions. Includes the thin-data skip (under 20 impressions), the spike skip (impressions mostly from the last 7 days) and the mixed-country rule. Ported autopilot logic. |
+| C14 | Query and page matching | Matching queries to the pages that answer them, and finding queries with no good page. Includes canonical URL normalization (one identity per page), ported from the autopilot rules. |
+| C15 | Question and answer detection | Finding questions, answer posts and unanswered threads in forum content. |
+| C16 | Language and locale handling | English and the audience's main regional language identification, spelling by audience country, and cross-lingual matching. |
+| C17 | Content safety and policy | Toxicity, adult content, personal data, and the plugin's exclusion rules, enforced through the policy engine. Includes the content safeguards: no copyrighted passages, confirmed meanings only for low-resource languages, and primary-source rules for money, health, law and safety topics. |
+| C18 | Outcome measurement and attribution | Measuring what changed after an article or link (the measurement inputs for the meta-algorithms in layer M2). |
+| C19 | Topic planning and rotation | Topic groups, rotation, support rounds, spacing and page states. Also the decision methods on the ledger: record states (planned, written, published, expired plan, not found), publication and index checks, group health, and handling of concurrent runs and lost plans. Part 9 specifies the ledger data and workflow, and C19 holds its methods. Also the indexing throttle (fewer articles when new ones stop getting indexed) and the postponement of graduate, retire and advance decisions during a core update (M1.4 supplies the update dates). Ported autopilot rules. |
+| C20 | Structure and segmentation | Splitting long posts at topic shifts, chunking for embeddings, and extracting snippets. |
+
+### Internal-linking method families (20)
+
+Linking methods find, rank, place and judge internal links on the forum.
+
+| # | Family | Scope |
+|---|---|---|
+| L1 | Candidate retrieval | Dense, keyword and hybrid retrieval, binary first pass and rescoring, and query and term expansion. |
+| L2 | Entity-based linking | Candidates from shared entities and knowledge-graph paths. |
+| L3 | Link-graph neighbors | Candidates from the existing link graph, including co-citation and bibliographic coupling. |
+| L4 | Co-visitation relatedness | Item-to-item relatedness from GA4 sessions. |
+| L5 | Destination need | Which pages need links: orphans, thinly linked pages, pages ranking just below the top. |
+| L6 | Source suitability | Which pages make good link sources: reach, topical authority, and graph position. |
+| L7 | Sentence selection | Finding the best sentence in a source post for a link. |
+| L8 | Anchor selection | Choosing anchor text from words already in that sentence. |
+| L9 | Anchor diversity | Site-wide and per-destination anchor variety, including the ported close, partial and descriptive styles. |
+| L10 | Placement safety | Where a link may go: never in quotes, code or signatures, never twice to one destination. Also link scope (only forum URLs are link targets) and the limit of one or two internal links per article, ported from the autopilot rules. |
+| L11 | Pacing and limits | Link velocity, cooldowns and per-page limits. Ported from the autopilot rules. |
+| L12 | Relevance reranking | Cross-encoder style reranking of candidates, including late-interaction rescoring of top candidates. |
+| L13 | Learning to rank | Features and models for the final ranking. |
+| L14 | Diversity and coverage | Maximal marginal relevance, topic spread and avoiding redundant links. |
+| L15 | Cannibalization-safe linking | Never linking competing pages in ways that harm either. |
+| L16 | Hub and cluster structure | Topic hubs, spokes and cluster-level link structure. |
+| L17 | Link health and decay | Broken, moved, deleted or outdated link targets, and the reversible edit records. |
+| L18 | Feedback learning | Learning from accept and reject decisions, with position-bias correction. |
+| L19 | Exploration and cold start | Bandits, active learning and handling pages with no history. |
+| L20 | Explanation | The "why this?" signals shown with each suggestion. |
+
+### Meta-algorithm layers (50)
+
+Meta-algorithms tune and adjust the methods. To keep them from undoing each
+other, they sit in five layers with a strict order of authority. Layers are
+numbered, and a lower-numbered layer has more authority. M5 is the exception:
+it has authority over timing only, not over decisions. Within a layer, each
+meta-algorithm has a priority number, and every meta-algorithm outside M1 has
+a cooldown (both settings with defaults and limits), so two cannot change
+the same setting in the same cycle.
+
+| Layer | Purpose | Authority |
+|---|---|---|
+| M1 Guardrails | Hard limits, safety and rollback. | Can veto or reverse any action from M2 to M5. |
+| M2 Evidence | Decides whether data is good enough to act on. | Can block actions from M3 and M4 when evidence is too weak. |
+| M3 Search | Proposes new settings and weights. | None over M4. M3 and M4 are peers, and they act on different things (settings versus traffic and placements). |
+| M4 Allocation | Decides how much traffic and how many placements each option gets. | None over M3. |
+| M5 Governance | Orders and times the others: priorities, cooldowns, conflicts and reporting. | Gates the timing and order of actions from M2 to M4. It can pause an action or propose one (escalation, retirement), but it never changes the content or direction of a decision. M1 actions are exempt from M5 cooldowns and scheduling, so a rollback, kill switch or freeze never waits. |
+
+The five layers here are about authority between meta-algorithms. They are
+not the four tuning layers in the brief's autotuner section (offline, online,
+bandit allocation and guardrails), which describe how tuning works. M3 holds
+the offline tuning, M2 and M4 hold the online measurement and allocation, and
+M1 holds the guardrails.
+
+| # | Meta-algorithm | Scope |
+|---|---|---|
+| M1.1 | Hard bounds | Minimum and maximum on every setting. |
+| M1.2 | Step limit | Maximum change per cycle for each setting. |
+| M1.3 | Rollback | Rolls back automatically when key measures drop, and on the owner's one-click rollback. |
+| M1.4 | Core update freeze | Freezes decisions during Google core updates. The source of update dates is open question 7. |
+| M1.5 | Spike filter | Ignores pages with spiking traffic. |
+| M1.6 | Owner approval gate | Sends large changes to the owner for approval. |
+| M1.7 | Policy veto | Blocks any change that breaks a policy rule. |
+| M1.8 | Resource guard | Blocks or delays jobs that would break the 12 GB cap. |
+| M1.9 | Data freshness guard | Blocks or delays decisions that use data inside the lag window (3 days for Search Console, 1 to 2 for GA4). |
+| M1.10 | Kill switch | Disables a method, family or meta-algorithm at once. |
+| M2.1 | Minimum sample size | Requires enough data before any change. |
+| M2.2 | Significance testing | Requires statistical significance before promotion. |
+| M2.3 | Effect size floor | Ignores differences too small to matter. |
+| M2.4 | Difference in differences | Estimates lift against matched control pages, after the measurement window (4 to 8 weeks by default). |
+| M2.5 | Bayesian time-series lift | Estimates lift against a modeled counterfactual, after the same window. |
+| M2.6 | Seasonality adjustment | Removes seasonal and weekday effects. |
+| M2.7 | Confound detection | Flags news spikes and external events. |
+| M2.8 | Multiple-testing control | Controls false positives across many experiments. |
+| M2.9 | Drift detection | Detects shifts in data and model behavior. |
+| M2.10 | Label quality audit | Applies the ADR-0003 safeguards to agent-made labels: the labeler is a different model from the one graded, labels never train the model they grade, owner decisions outrank agent labels, and a sample goes to the owner. |
+| M3.1 | Tree-structured Parzen search | Clean-room TPE over weights and settings, run weekly, with random search as the baseline to compare against. |
+| M3.2 | Held-out evaluation | Splits held-out data and scores nDCG@10 and Precision@6 for every candidate. It reports the scores against the ADR-0003 floor and the champion. The 0.95 nDCG@10 target applies once the labeled set reaches its minimum size. M4.7 and the release gates decide pass or fail. |
+| M3.3 | Successive halving | Stops weak trials early. |
+| M3.4 | Warm start | Starts from the Ultra profile and past results. |
+| M3.5 | Coordinate search | Changes one setting family at a time. |
+| M3.6 | Multi-objective search | Balances clicks, impressions, engagement and accept rate. |
+| M3.7 | Constraint-aware search | Searches only inside the bounds from M1. |
+| M3.8 | Weight regularization | Pulls weights toward safe defaults. |
+| M3.9 | Threshold calibration | Tunes score thresholds and calibration. |
+| M3.10 | Feature selection | Adds and drops ranking features. |
+| M4.1 | Thompson sampling | Gives winning configurations more placements. |
+| M4.2 | Upper confidence allocation | A deterministic alternative to M4.1. |
+| M4.3 | Page-level split assignment | Splits pages, not visitors, into test and control. |
+| M4.4 | Stratified assignment | Balances groups by topic, traffic and age. |
+| M4.5 | Interleaving | Compares rankers by mixing their results. |
+| M4.6 | Shadow mode | Runs challengers without affecting results. |
+| M4.7 | Champion and challenger | Proposes promoting a challenger after it passes the release gates. M1.6 and the owner approve the promotion. |
+| M4.8 | Budget pacing | Spreads placements over time. |
+| M4.9 | Exploration decay | Reduces exploration as evidence grows. |
+| M4.10 | Holdout reserve | Keeps a fixed share of pages untouched as a control for the lift estimates in M2. |
+| M5.1 | Priority arbitration | Orders meta-algorithms by layer and priority. |
+| M5.2 | Cooldown manager | Enforces cooldowns per setting and per meta-algorithm. |
+| M5.3 | Conflict detector | Finds two changes that target the same setting. |
+| M5.4 | Change scheduler | Schedules cycles (offline tuning weekly by default) and avoids busy hours. |
+| M5.5 | Explanation writer | Produces "why this changed" for every tuned version. |
+| M5.6 | Registry recorder | Writes every tuned version to the model registry. |
+| M5.7 | Reproducibility recorder | Stores seeds, snapshots and settings versions. |
+| M5.8 | Impact reporter | Reports effects on the owner's key measures. |
+| M5.9 | Escalation | Pauses an action and asks the owner when evidence conflicts. |
+| M5.10 | Retirement proposal | Proposes retiring methods and meta-algorithms that never help. The owner or M1 carries it out. |
+
+### Measures and prerequisites for tuning
+
+The tuning measures are one weighted set, with weights as settings (see the
+brief's autotuner section and part 8):
+
+* Search Console impressions, clicks and average position of linked and
+  supported pages, before and after.
+* GA4 engagement rate, engaged time, pages per session, and clicks on
+  Meanders-placed links.
+* Add-on accept rate, and rejections by reason code.
+
+C18 measures them, M5.8 reports them, and M3.6 optimizes them. L18 learns from
+the accept and reject decisions and their reasons.
+
+The tuner can only learn from recorded history, so the add-on must tag every
+link it places and GA4 must record clicks on it as a custom event from the
+first placed link. Part 10 specifies the tagging, and ADR-0001 fixes its
+convention in Phase 1.
+
+### Where the NLP techniques land
+
+Each of the 28 NLP techniques in the brief has one primary home. A technique
+may list a supporting family after its primary one. The research and
+implementation of a technique follow its primary family.
+
+| NLP techniques | Primary home (supporting) |
+|---|---|
+| 1, 3, 4 (entities, linking, coreference) | C3 |
+| 2 (relation extraction) | C3 (C2) |
+| 5, 6 (keyphrases, topics) | C4 |
+| 7, 8 (segmentation, late chunking) | C20 |
+| 9 (claims and facts) | C2 |
+| 10 (questions and answers) | C15 |
+| 11, 15 (language, cross-lingual) | C16 |
+| 12, 13 (quantized first pass, query and term expansion) | L1 |
+| 14 (late-interaction rescoring) | L12 |
+| 16 (near-duplicates) | C7 |
+| 17 (query intent) | C5 |
+| 18 (sentence selection) | L7 |
+| 19 (anchor selection) | L8 |
+| 20 (anchor diversity) | L9 |
+| 21 (snippets) | C20 (C11) |
+| 22, 23 (toxicity, personal data) | C17 |
+| 24 (text quality) | C8 |
+| 25 (calibration) | C8 (meta-algorithm M3.9 tunes thresholds) |
+| 26, 27 (fine-tuning, distillation) | L13 (GPU worker) |
+| Two-tower retrieval and graph neural networks (ranking pipeline, not NLP techniques) | L13 (GPU worker) |
+| 28 (continual learning) | L18 (M2.9 for drift) |
+
+Other gaps from the brief land as follows. Gap 13 (meta-algorithm conflicts)
+is the layer rules above. Gap 30 (plug-in format, versioning and live
+loading) belongs to part 7. Gap 69 (feature flags) applies to every method,
+family and meta-algorithm.
+
+The ported plugin logic lands in these families:
+
+| Plugin logic | Home |
+|---|---|
+| Information gain audit | C1 |
+| Cannibalization and duplication checks | C6 |
+| Variety, no template footprint | C8 |
+| Rule checker | C9 |
+| Natural keywords | C10 |
+| Ranking craft: snippet and answer format, title, publishing notes | C11 |
+| Ranking craft: short-lived topics | C12 |
+| Tier ladder, gaps and expansions | C13 |
+| Canonical URLs | C14 |
+| Exclusions and content safeguards | C17 |
+| Page states, rotation, spacing, the ledger, the indexing throttle and core-update postponement | C19 |
+| Thin-data and spike skips, mixed-country rule | C13 |
+| Link scope and the one-or-two-links limit | L10 |
+| Trust signals (dates and versions) | C12 |
+| Anchor rotation, and the anchor never matching the article's own target search | L9 |
+| Not reusing gain angles or research links in a topic group within 90 days | C1 |
+| Linked-page health check (loads, visible to logged-out visitors, not outdated) | L17 |
+| Optional sibling link between published articles in one topic group | L16 |
+| People Also Ask and live-results steps | Adapted or dropped (see the three facts in Context) |
+| Forum search limits and the browser forum search | Not needed, because Meanders searches its own index |
+| Link velocity and limits | L11 |
+| Page deletion and moves | L17 |
+
+### Boundaries between neighboring families
+
+Some families sit close together. Each pair has one boundary, so a method
+has one home.
+
+| Pair | Boundary |
+|---|---|
+| C6 and C7 | C7 measures similarity between texts. C6 decides whether two pages compete, using C7 and query data. |
+| C13 and C19 | C13 finds candidate pages and topics. C19 decides whether and when a candidate may be used (rotation, spacing, states). |
+| C18 and M2 | C18 measures outcomes. M2 decides whether the measurement is strong enough to act on. |
+| L19 and M4 | L19 holds the ranking-time exploration methods and active learning (choosing which items to label next). M4 allocates traffic and placements between configurations. |
+| M1.6 and M5.9 | M1.6 gates large changes. M5.9 asks the owner when evidence conflicts. |
+| M1.10 and M5.10 | M1.10 is the immediate switch. M5.10 proposes the slow retirement of methods that never help, and M1.10 or the owner carries it out. |
+| M3.7 and M1.1 | M1.1 defines the bounds. M3.7 keeps the search inside them. |
+| M5.6 and M5.7 | M5.6 records the tuned version. M5.7 records what is needed to reproduce it. |
+
+### Research process
+
+After the owner approves the family list, research runs one family at a
+time. Each family needs one commit per batch of methods, with all nine
+reviews.
+
+1. **Choose the family.** Follow the proposed order below.
+2. **Define the 10 methods.** For each method, write what it computes and the
+   problem it solves in plain words, before looking for sources.
+3. **Find sources.** Search primary sources only: patent office pages
+   (Google Patents, USPTO, EPO, WIPO) and, for paper-inspired methods,
+   publisher or preprint pages. Secondary articles aren't sources.
+4. **Verify each patent.** Record the title, number, assignee, filing and
+   grant dates, status (pending, granted, expired, abandoned) and what its
+   claims actually cover. Read the claims and abstract yourself. Never rely
+   on a blog's description.
+5. **Write the clean-room note.** Record the published idea in one or two
+   sentences, how the Meanders method differs, and what was written
+   independently. Don't copy claims, formulas, code or wording.
+6. **Label the method.** Use "inspired by" and never "Google ranking
+   factor". Never state that a search engine uses a patent.
+7. **Review and commit.** All nine reviews run. The documentation review
+   also checks that no patent text was copied.
+
+Each method record has these fields: identifier, family, name, origin,
+plain-language description, sources (with number and status where
+applicable), clean-room note, settings, feature flag name, tests, telemetry
+and verification date.
+
+### Proposed research order
+
+Release 1 (ADR-0001) is Phase 1: the ledger, ingestion, embeddings, search
+and the MCP toolkit. The methods engines come in Phase 3, but the method
+designs must be ready earlier, so the research follows the needs of the
+phases. The proposed order is:
+
+1. The ported plugin members of these families: C1, C6, C8, C9, C10, C11,
+   C12, C13, C14, C17, C19, L9, L10, L11, L17. A family holds 10 methods and
+   the plugin supplies only a few of them, so this step writes design
+   records for the ported members only. They are owner-designed, so they
+   need no patent research.
+2. C7, C2, C3, L1, C20: foundations for search, duplicates and entities.
+3. C4, C5, C15, C16.
+4. L2 to L8, L10 (Phase 2 linking families).
+5. C18, L12 to L16, L18 to L20 and the meta-algorithm layers (Phase 3).
+6. The remaining methods of the families in step 1, researched in the same
+   way as other methods and scheduled in step 2, 3, 4 or 5 according to the
+   phase in which the family is needed.
+
+## Alternatives considered
+
+* **Research and catalog together without an approved family list.** Faster,
+  but the families may need reshuffling later, which would waste research.
+  The owner chose the family list first (ADR-0014).
+* **Fewer, larger families.** The brief fixes 20 families of 10 per side,
+  and a smaller family is easier to review.
+* **A flat list of 50 meta-algorithms.** Without layers, nothing prevents two
+  of them from undoing each other. Layers with priorities and cooldowns
+  address the brief's hierarchy requirement.
+* **Using the plugin's existing structure as the families.** The plugin has
+  five methods. Meanders needs far more coverage, so the plugin's methods
+  become the owner-designed members of the families they fit.
+
+## Cross-cutting concerns
+
+* **Legal.** The catalog records inspiration and independent design. It
+  doesn't claim freedom to operate, and the owner should get legal advice if
+  that matters. Patent status is checked from primary sources on a recorded
+  date and can change.
+* **Security and privacy.** Method records contain no personal data.
+* **Testing.** Every method gets unit tests, contract tests for its
+  interface, and mutation tests for core logic. Part 15 sets the thresholds.
+* **Observability.** Each method has telemetry and a feature flag (gap 69).
+* **Rollout.** Methods stay off until their family passes its tests and the
+  meta-algorithm layers are in place.
+
+## Open questions
+
+1. **Origin labels.** Recommendation: allow three origins (patent-inspired,
+   paper-inspired, owner-designed), so the ported plugin methods are honestly
+   labeled. This changes the brief's "every method is patent-inspired". Do
+   you approve?
+2. **Family list.** Do you approve the 20 content families, the 20
+   internal-linking families and the 50 meta-algorithms as proposed, or do
+   you want to add, drop, merge or rename any?
+3. **Meta-algorithm layers.** Recommendation: five layers (guardrails,
+   evidence, search, allocation, governance) with a strict order of authority. Do
+   you approve the layers and their order?
+4. **Research order.** Recommendation: the order above, starting with the
+   ported plugin families. Do you approve it?
+5. **Batch size.** Recommendation: one family (10 methods) per commit, with
+   all nine reviews. Do you approve?
+6. **Legal advice.** Recommendation: record that the catalog is not a legal
+   opinion, and suggest getting legal advice before any commercial use. Do
+   you accept this?
+7. **Source of Google core update dates.** Meta-algorithm M1.4 freezes
+   decisions during core updates, but Meanders has no feed for them. Options:
+   you enter dates by hand in the dashboard, or Meanders detects a site-wide
+   shift in Search Console data and asks you to confirm. Recommendation:
+   manual entry first, with detection as a later addition. Do you approve?

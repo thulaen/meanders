@@ -36,7 +36,7 @@ to them.
 | 18 | Open questions | Each open item with a proposed answer. | Not started |
 | 19 | Gap traceability | Table mapping all 96 gaps to the part that covers them. | Not started |
 | 20 | Bootstrap | The review skills and hooks built under ADR-0015. | Not started |
-| A | Patent research | Family list, then verified patents (ADR-0014). | Not started |
+| A | [Patent research](appendix-a-patent-research.md) | Family list, then verified patents (ADR-0014). | Family list drafted |
 
 Each part is added in its own reviewed commit.
 
