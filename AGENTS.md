@@ -58,5 +58,8 @@ The commit-message hook rejects a commit without this line.
   hook files without the owner's approval.
 * After cloning or updating, run `lefthook install` and confirm
   `.git/hooks/pre-commit` exists. If the Lefthook binary cannot be found, the
-  generated hooks skip silently, so tier 3 must also check for missing
-  trailers.
+  generated hooks skip with only a warning, so tier 3 must also check for
+  missing trailers.
+* Antigravity has no blocking hook. It follows these rules and starts a
+  separate fresh session that receives the staged diff and the paths of the
+  brief and ADRs to run the adversarial review.
