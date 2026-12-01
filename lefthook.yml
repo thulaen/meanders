@@ -1,0 +1,16 @@
+# Lefthook configuration (tier 1 and tier 2 entry points).
+# Bootstrap state (ADR-0015): only built-in checks run today. The
+# specification adds Vale, markdownlint, lychee, gitleaks, Spotless and the
+# language linters as they are installed on /srv/data. Every check blocks.
+pre-commit:
+  commands:
+    staged-checks:
+      run: tools/hooks/check-staged.sh
+commit-msg:
+  commands:
+    message-and-trailer:
+      run: tools/hooks/check-commit-msg.sh {1}
+pre-push:
+  commands:
+    gate-trailers:
+      run: tools/hooks/check-push.sh

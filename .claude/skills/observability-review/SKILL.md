@@ -1,0 +1,29 @@
+---
+name: observability-review
+description: Use before every commit to main to review the staged change for logging, metrics, traces, audit and alerting.
+---
+
+# Logging and observability review
+
+Run this review on the staged change before every commit to main, including
+documentation commits. Read the whole staged diff first (`git diff --cached`).
+Judge the change only against what it contains and the specification in
+`docs/`. Don't edit files during a review. Report findings only.
+
+## Checklist
+
+* Critical paths log, trace and emit metrics. Errors are never swallowed.
+* No sensitive data in logs. Audit events exist for every setting change.
+* Alerts are actionable, with SLO coverage and no alert fatigue.
+* Progress, ETA and cancel behavior for long jobs.
+* For documentation: are required logs, metrics and alerts specified?
+
+## Output
+
+Report each finding with the file, the line, the problem and a fix. End with
+exactly one line:
+
+`REVIEW observability-review: PASS` when there are no blocking findings, or
+`REVIEW observability-review: FAIL (<count> blocking)` otherwise.
+
+A review that did not read the whole diff must not report PASS.

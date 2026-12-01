@@ -1,0 +1,31 @@
+---
+name: qa-review
+description: Use before every commit to main to review the staged change for failure states, edge cases, accessibility and operability.
+---
+
+# Quality assurance review
+
+Run this review on the staged change before every commit to main, including
+documentation commits. Read the whole staged diff first (`git diff --cached`).
+Judge the change only against what it contains and the specification in
+`docs/`. Don't edit files during a review. Report findings only.
+
+## Checklist
+
+* Loading, empty, error, retry, offline and unsaved-change states.
+* Edge cases: time zones, Unicode, locale, large inputs, partial failure.
+* Idempotency, rollback, backup and restore assumptions, migrations.
+* Accessibility and localization (WCAG 2.2 AA, no hardcoded text).
+* Operator and support workflows, and clear handoff state.
+* For documentation: can a beginner follow it, and does it match the
+  actual behavior?
+
+## Output
+
+Report each finding with the file, the line, the problem and a fix. End with
+exactly one line:
+
+`REVIEW qa-review: PASS` when there are no blocking findings, or
+`REVIEW qa-review: FAIL (<count> blocking)` otherwise.
+
+A review that did not read the whole diff must not report PASS.
