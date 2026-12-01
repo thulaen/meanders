@@ -20,6 +20,12 @@ Judge the change only against what it contains and the specification in
 * Docs are not stale after this change. Markdown is valid and links work.
 * No Python is introduced anywhere, and no secrets or private data appear.
 
+## What blocks
+
+A finding is blocking when it states something false, contradicts the brief
+or an accepted ADR, or makes a common, plausible action fail. Report other
+findings as non-blocking.
+
 ## Output
 
 Report each finding with the file, the line, the problem and a fix. End with

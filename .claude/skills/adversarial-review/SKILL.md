@@ -22,6 +22,12 @@ staged diff and the paths of the brief and ADRs.
 * Try to defeat the rules in AGENTS.md (hook bypasses, skipped reviews).
 * Re-check the findings of the other eight reviews for blind spots.
 
+## What blocks
+
+A finding is blocking when it states something false, contradicts the brief
+or an accepted ADR, or makes a common, plausible action fail. Report other
+findings as non-blocking.
+
 ## Output
 
 Report each finding with the file, the line, the problem and a fix. End with

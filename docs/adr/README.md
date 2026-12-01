@@ -22,6 +22,7 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0013 | Drive layout and external backups |
 | 0014 | Patent research starts with the family list |
 | 0015 | Review skills and hooks before specification approval |
+| 0016 | Process decisions for part 17 |
 
 ## Where these decisions supersede the brief
 

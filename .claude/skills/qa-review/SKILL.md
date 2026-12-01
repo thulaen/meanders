@@ -20,6 +20,12 @@ Judge the change only against what it contains and the specification in
 * For documentation: can a beginner follow it, and does it match the
   actual behavior?
 
+## What blocks
+
+A finding is blocking when it states something false, contradicts the brief
+or an accepted ADR, or makes a common, plausible action fail. Report other
+findings as non-blocking.
+
 ## Output
 
 Report each finding with the file, the line, the problem and a fix. End with

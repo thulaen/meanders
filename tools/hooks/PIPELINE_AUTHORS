@@ -1,0 +1,3 @@
+# Commit author emails of the pipeline account, one per line.
+# Only these authors may write Revert and Merge subjects that skip the
+# review record. Empty until the pipeline exists (part 15).

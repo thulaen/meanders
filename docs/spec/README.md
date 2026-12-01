@@ -32,7 +32,7 @@ to them.
 | 14 | Reliability and operations | Backups, RPO and RTO, SLOs, observability, fault injection. | Not started |
 | 15 | Quality gates | Tier table placing every item of the owner's list, adapted NASA rules, MC/DC. | Not started |
 | 16 | Release | The seven gates, signing, SBOM, provenance. | Not started |
-| 17 | [Process and documentation](17-process-and-documentation.md) | Trunk rules, reviews, agent coordination, documentation standard. | Draft for owner review |
+| 17 | [Process and documentation](17-process-and-documentation.md) | Trunk rules, reviews, agent coordination, documentation standard. | Draft, questions resolved |
 | 18 | Open questions | Each open item with a proposed answer. | Not started |
 | 19 | Gap traceability | Table mapping all 96 gaps to the part that covers them. | Not started |
 | 20 | Bootstrap | The review skills and hooks built under ADR-0015. | Not started |

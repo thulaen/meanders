@@ -1,8 +1,9 @@
 # Process and documentation
 
-Status: Draft for owner review
+Status: Draft for owner review. Open questions resolved by ADR-0016.
 Part: 17 of the Meanders specification
-Related: [ADR-0015](../adr/0015-bootstrap-skills-and-hooks-before-spec-approval.md),
+Related: [ADR-0016](../adr/0016-part-17-process-decisions.md),
+[ADR-0015](../adr/0015-bootstrap-skills-and-hooks-before-spec-approval.md),
 [handoff brief](../handoff-brief.md), [AGENTS.md](../../AGENTS.md)
 
 ## Context
@@ -65,14 +66,14 @@ themselves. Part 15 does.
    lands until `main` is green.
    This rule takes effect when tier 3 exists (part 15). Until then there is
    no run to check, and agents rely on the push hook and the owner's spot
-   checks. The proposed status source is the latest check run on `main`, read
-   with the `gh` CLI. This is open question 8.
+   checks. The status source is the latest check run on `main`, read with the
+   `gh` CLI (ADR-0016).
 4. Make small, complete commits. A commit passes tier 1 and leaves `main`
    releasable. Tier 2 runs at push. Today only the tier 1 built-in checks
    exist, and tier 2 has no commands yet (see
    [Interim state](#interim-state-of-the-process)). If a feature can't finish
-   in one commit, hide it behind a feature flag (see
-   [Open questions](#open-questions)).
+   in one commit, hide it behind a feature flag. The flag rules (names, owner,
+   removal date, default off) get an ADR when part 3 defines the first module.
 5. Never force-push. Never rewrite pushed history. Amending your own
    unpushed commit is allowed.
 6. Never merge. Never write a commit subject that starts with `Revert "` or
@@ -124,20 +125,20 @@ Rules:
 * The `Reviews:` line lists all nine tokens in the table's order. The
   commit-message hook rejects any other form.
 * Severity: each skill reports `PASS` or `FAIL` with a count of blocking
-  findings, but the skills don't define "blocking". The working definition
-  until the owner decides (see [Open questions](#open-questions)): a finding
-  is blocking when it states something false, contradicts the brief or an
-  accepted ADR, or makes a common, plausible action fail. Other findings go
-  into the commit body or a follow-up task.
-* Antigravity runs the adversarial review the same way. If it can't start a
-  subagent, it starts a separate fresh session that receives only the staged
-  diff and the paths of the brief and ADRs, and that didn't write the change.
-  Open question 7 asks the owner to confirm this.
+  findings. A finding is blocking when it states something false, contradicts
+  the brief or an accepted ADR, or makes a common, plausible action fail
+  (ADR-0016). Each skill carries this definition. Other findings go into the
+  commit body or a follow-up task.
+* Every agent, including Antigravity, runs the adversarial review with its
+  own subagent, which didn't write the change and receives the staged diff
+  and the paths of the brief and ADRs. The review doesn't use a separate
+  provider or session (ADR-0016).
 
 The hook checks that the line exists. It can't check that the reviews ran.
-The `Gates-Passed` trailer is also forgeable, because the hooks only look
-for its presence. Tier 3 must verify it against the real gate version
-(`tools/hooks/GATE_VERSION`), and the owner's spot checks are the real proof.
+The push hook checks the `Gates-Passed` version against the accepted list in
+`tools/hooks/GATE_VERSION`, but a hand-written trailer with an accepted
+version still passes. Tier 3 must verify the trailer too, and the owner's
+spot checks are the real proof.
 The commit body should say what each review found when a finding mattered.
 
 ### Coordination between agents
@@ -167,10 +168,11 @@ title, the module or part it touches, an owner (or "unclaimed"), a status
 part. An agent claims a task before starting and releases it when it stops.
 A claim with no activity for the ownership period expires.
 
-Where the board lives decides how claiming works, so the exact steps wait for
-the owner's answer (see [Open questions](#open-questions)). The rules above
-apply either way. Any agent, including Antigravity, must be able to read and
-write the board.
+The board is GitHub Issues without pull requests (ADR-0016). A task is an
+Issue, an agent claims it by assigning it to its account and releases it by
+unassigning it, and the ownership period applies to claims. Agents use the
+`gh` CLI. Any agent, including Antigravity, must be able to read and write
+Issues.
 
 #### Topic and page reservations
 
@@ -218,14 +220,15 @@ its trailer or fails tier 3:
    that passes every tier. Reverts are reapplied only with the fix.
 5. If the author is unavailable, the owner names another agent.
 
-Known hole: the hooks exempt subjects that start with `Revert "`, and
-`Merge ` subjects during a merge, from the `Reviews:` line and the
-`Gates-Passed` trailer, and they don't check who wrote the commit. An agent
-could abuse this. Agents never write such subjects (see
-[Trunk-based development](#trunk-based-development)). Tier 3 must flag any
-`Revert "` or merge commit that the pipeline account didn't author, and any
-commit without a valid trailer. The hook fix needs the owner's approval,
-because no agent edits the hook files.
+The hooks exempt subjects that start with `Revert "`, and `Merge ` subjects
+during a merge, from the `Reviews:` line and the `Gates-Passed` trailer, but
+only when the commit author's email is listed in
+`tools/hooks/PIPELINE_AUTHORS`. The list is empty until the pipeline exists,
+so no agent can use the exemption. Agents never write such subjects (see
+[Trunk-based development](#trunk-based-development)). A commit author can
+still be set by hand, so tier 3 must also flag any `Revert "` or merge commit
+that the pipeline account didn't author, and any commit without a valid
+trailer.
 
 ### Documentation standard
 
@@ -305,7 +308,9 @@ backstop described in this part starts working only when part 15 delivers it.
 
 The hooks can't stop an agent from editing the hook files, so tier 3 and the
 owner's spot checks are the backstop. No agent edits `.claude/`,
-`lefthook.yml` or `tools/hooks/` without the owner's approval.
+`lefthook.yml` or `tools/hooks/` without the owner's approval. The owner
+approved the five hook fixes in ADR-0016, and that approval covers that one
+change only. The gate version is now 0.2.0.
 
 ## Alternatives considered
 
@@ -335,46 +340,23 @@ owner's spot checks are the backstop. No agent edits `.claude/`,
 
 ## Open questions
 
-1. **Where does the task board live?** Options: a Markdown file in the
-   repository (simple, but every claim is a commit and can conflict), or
-   GitHub Issues without pull requests (no merge conflicts, visible to the
-   owner in the browser). Recommendation: GitHub Issues. Do you approve it?
-   Check that
-   Antigravity can read and write them.
-2. **Feature flag ADR.** The brief says unfinished features hide behind
-   feature flags and names OpenFeature. No code exists yet, so no flag is
-   needed today. Recommendation: write the ADR when part 3 defines the first
-   module, covering flag names (`module.feature`), an owner and a removal
-   date for every flag, and a rule that a flag defaults to off. Do you accept
-   this plan?
-3. **Review cost.** Nine reviews per commit, including a fresh subagent, cost
-   time and tokens on small documentation commits. Options: keep all nine for
-   every commit (the brief's rule), or let tiny commits such as a typo fix
-   use a shorter documented path. Recommendation: keep all nine, because the
-   brief forbids skipping and a typo fix is also a small diff that reviews
-   quickly. Do you accept keeping all nine?
-4. **Notification of a red `main`.** Recommendation: a browser notification
-   and an optional email, plus a banner on the dashboard health page. Part 14
-   specifies the mechanism. Do you accept this?
-5. **What "blocking" means.** The skills don't define it. Recommendation:
-   adopt the working definition in [Mandatory reviews](#mandatory-reviews)
-   and add it to each skill. Do you accept this definition?
-6. **Hook fixes.** Fixing the hooks needs your approval to edit the hook
-   files. Recommendation: approve these changes. Do you approve them?
-   * Let only the pipeline account use the `Revert "` and merge exemptions,
-     and have tier 3 verify the author.
-   * Have tier 3 verify the `Gates-Passed` version against
-     `tools/hooks/GATE_VERSION`.
-   * Allow a short flag directly before `;`, `&` or `)` in the Claude hook,
-     so `git commit -n;` and `(git push -f)` are blocked.
-   * Run the nested-shell and `eval` checks after quote stripping, so a
-     commit message that mentions them isn't blocked.
-   * Block only `git worktree add`, not `git worktree list`.
-7. **Antigravity and subagents.** Recommendation: Antigravity starts a
-   separate fresh session with the staged diff for the adversarial
-   review, with the paths of the brief and ADRs (see
-   [Mandatory reviews](#mandatory-reviews)), and `AGENTS.md` says
-   so. Can Antigravity do this, and do you accept it?
-8. **Status source for `main`.** Recommendation: read the latest check run on
-   `main` with the `gh` CLI, once the tier 3 pipeline exists. Do you accept
-   this?
+The owner answered all eight questions in ADR-0016. Two items remain for
+later parts:
+
+1. **Feature flag ADR.** Write it when part 3 defines the first module.
+   Flags are named `module.feature`, have an owner and a removal date, and
+   default to off.
+2. **Red `main` notification mechanism.** The owner chose a browser
+   notification, an optional email and a dashboard banner. Part 14 specifies
+   how they work.
+
+The other decisions are:
+
+| Question | Decision |
+|---|---|
+| Task board | GitHub Issues without pull requests. |
+| Review cost | All nine reviews on every commit. |
+| Meaning of "blocking" | The definition in [Mandatory reviews](#mandatory-reviews), added to each skill. |
+| Hook fixes | Approved and applied (gate version 0.2.0). |
+| Adversarial review | A subagent of the working agent, for every agent. |
+| Status source for `main` | The latest check run, read with the `gh` CLI. |

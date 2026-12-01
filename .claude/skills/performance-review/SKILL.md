@@ -19,6 +19,12 @@ Judge the change only against what it contains and the specification in
 * For documentation: does the described design stay inside the RAM budget
   and the scheduler rules?
 
+## What blocks
+
+A finding is blocking when it states something false, contradicts the brief
+or an accepted ADR, or makes a common, plausible action fail. Report other
+findings as non-blocking.
+
 ## Output
 
 Report each finding with the file, the line, the problem and a fix. End with
