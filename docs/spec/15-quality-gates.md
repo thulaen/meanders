@@ -59,7 +59,7 @@ opens an automatic revert commit, and no other work lands until `main` is
 green. The revert is a new commit on top of `main`, never a rewrite of pushed
 history. It is pushed by the Tier 3 pipeline's own service identity
 (ADR-0033), which uses a scoped token held in the encrypted settings, and
-no agent pushes it (default: this identity, proposed, owner to confirm). Releases run only from the release pipeline on a green `main`.
+no agent pushes it (default: this identity, confirmed by the owner in ADR-0041). Releases run only from the release pipeline on a green `main`.
 
 Tier 3 behavior beyond the revert:
 

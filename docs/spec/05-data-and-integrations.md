@@ -132,7 +132,7 @@ hardcoded).
 * It pulls engagement rate, engaged time, pages per session and the custom event
   for clicks on placed links (the tagging convention is defined in phase 1,
   part 10).
-* Data inside the lag window (a setting per source, default 3 days for Search Console and 2 days for GA4, M1.9, proposed, owner to confirm) is provisional.
+* Data inside the lag window (a setting per source, default 3 days for Search Console and 2 days for GA4, M1.9, confirmed by the owner in ADR-0041) is provisional.
 * Sampling and thresholding can hide rows. The module records the response's
   metadata about both and shows a warning on affected numbers.
 

@@ -116,12 +116,10 @@ preview). ADR-0037 to ADR-0040 add the 28 review skills, `ganitevolve`, the
 `Domain-Reviews:` hook check and the `GanitEvolve:` hook check. The
 performance-review skill already says 13 GB, so that edit is done.
 
-Under ADR-0031 no code starts until these three items are closed:
+Under ADR-0031 no code starts until this item is closed. Items 1 and 2 (the traceability files and the closing of their findings, with the owner's batch of defaults) are closed (ADR-0031, ADR-0041):
 
 | # | Item | Where |
 |---|---|---|
-| 1 | Requirement identifiers and traceability files for parts 1 to 23 and Appendix A | Part 23, `docs/traceability/` |
-| 2 | Close the findings of the traceability files (open questions inside approved parts, missing defaults, contradictions between parts), and the owner's batch of proposed defaults in `docs/traceability/OWNER-DECISIONS.md` | `docs/traceability/` |
 | 3 | Specify and approve the readiness check, and the hook changes for it and for Aegis | Part 23, ADR-0031 |
 
 One more item must close before the Dagger pipeline is built, not before code:

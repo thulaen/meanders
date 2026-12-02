@@ -93,7 +93,7 @@ the sum of the always-on limits is safe even if every always-on service reaches 
 | `onnx` | 0.7 GB | GLiNER and classifiers |
 | `opa` | 0.2 GB | Policy decisions (part 11) |
 | `grafana` | 0.3 GB | Dashboards and alert rules |
-| `prometheus` | 0.3 GB | Metrics store. Retention is the setting `metrics.retention_days`, default 15 days, with a size limit `metrics.retention_size_gb`, default 2 on disk (proposed, owner to confirm) |
+| `prometheus` | 0.3 GB | Metrics store. Retention is the setting `metrics.retention_days`, default 15 days, with a size limit `metrics.retention_size_gb`, default 2 on disk (confirmed by the owner in ADR-0041) |
 | `otel-collector` | 0.15 GB | Receives traces, metrics and logs, writes logs and traces to OpenSearch |
 | `aegis` | 0.5 GB | Defect and lessons service (part 23), uses the shared Kafka and OpenSearch |
 | **Always-on total** | **12.75 GB** | |
@@ -124,7 +124,7 @@ The 20 Postgres connections are shared as the connection budget below states.
 | `aegis` | 2 |
 | `backup` and administration | 2 |
 
-The split is a default (proposed, owner to confirm). Each client has a pool
+The split is a default (confirmed by the owner in ADR-0041). Each client has a pool
 maximum that equals its row, and a Tier 3 test checks that the sum does not
 exceed the Postgres limit.
 
@@ -145,7 +145,7 @@ the page cache.
   backup restore drill never run together. A group is a setting.
 * **Windows.** Heavy classes run in quiet hours that the owner sets. The quiet
   hours are a host setting with the default 01:00 to 06:00 in the site time
-  zone, local night (proposed, owner to confirm). A window may cross midnight. A job
+  zone, local night (confirmed by the owner in ADR-0041). A window may cross midnight. A job
   that does not fit waits and the dashboard says why.
 * **OOM safety.** Containers have `oom_kill_disable` off, so the kernel ends the
   one container that exceeds its limit and not the host. The scheduler marks

@@ -68,7 +68,7 @@ Part: [23](../spec/23-aegis-and-quality-loop.md)
 | REQ-23-059 | The performance-review skill says 13 GB. The owner-approved edit is done (ADR-0031, ADR-0034). | Closed before code; Open questions | Skill text says 13 GB (done). | A skill that says 12 GB again, expect flagged (derived). | none yet |
 | REQ-23-060 | A Dagger-in-rootless-sandbox acceptance test passes before the pipeline is built (ADR-0033). It is not a code blocker. Part 18 lists it as the one item before the pipeline. | Closed before code | Acceptance test result recorded before pipeline work starts (derived). | Rootless sandbox lacks a needed capability (derived). | none yet |
 | REQ-23-061 | The Aegis service is built from the repository, always on, with a 0.5 GB limit (part 4). | Aegis components | The Compose file lists `aegis` with that limit (derived). | none | none yet |
-| REQ-23-062 | The cadence table lists the weekly test restore and the Saturday night full run start (22:00, proposed, owner to confirm). | Schedules | The schedule lists both (derived). | none | none yet |
+| REQ-23-062 | The cadence table lists the weekly test restore and the Saturday night full run start (22:00, confirmed by the owner in ADR-0041). | Schedules | The schedule lists both (derived). | none | none yet |
 
 ## Findings
 

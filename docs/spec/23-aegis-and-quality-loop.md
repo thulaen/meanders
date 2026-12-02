@@ -172,7 +172,7 @@ to the Aegis identifier. Stack traces and logs are never mirrored raw.
 | Daily, off-peak | Unit tests with coverage, SpotBugs, PMD, lint, secret scan, docs checks, at low priority | Dell |
 | Weekly | An agent scan of the whole repository for defects, architecture, security, performance, regressions and operability. It starts at the first session of the week, or on demand, and any scan older than seven days is reported at session start | Agents |
 | Weekly | The test restore of the latest backup into a scratch database, a scheduled job of its own (part 14, Backups) | Dell |
-| Saturday night, start 22:00 in the site time zone (default, proposed, owner to confirm) | The full run (ADR-0034): end-to-end, smoke, mutation, fuzzing, property-based, integration, contract, load and recovery tests | Dell |
+| Saturday night, start 22:00 in the site time zone (default, confirmed by the owner in ADR-0041) | The full run (ADR-0034): end-to-end, smoke, mutation, fuzzing, property-based, integration, contract, load and recovery tests | Dell |
 | Sunday morning | The weekend report: pass rate, waivers, overrides, new lessons | Aegis |
 | Monthly | Lesson curation, waiver review, access and key review, dependency and licence review | Agents and owner |
 | Quarterly | Restore drill, fault-injection game day, threat model and runbook review | Agents and owner |
@@ -232,17 +232,18 @@ list their waivers.
 ### Closed before code
 
 These items are open elsewhere and must close before any code, under ADR-0031.
-Part 18 lists the same three. The Java vendor, the signing method, the L16
+Part 18 lists the same item. The Java vendor, the signing method, the L16
 sibling-link question and the rewording of "proposed" method records are closed
 (ADR-0035, ADR-0029). The edit of the performance-review skill from 12 GB to
 13 GB is done, and the `Domain-Reviews:` and `GanitEvolve:` hook checks are
 approved and in place (ADR-0039, ADR-0040).
 
-1. Requirement identifiers and traceability files for parts 1 to 23 and
-   Appendix A (written in `docs/traceability/`).
-2. Closing the findings of those files, and the owner's batch of proposed
-   defaults in `docs/traceability/OWNER-DECISIONS.md`.
-3. The readiness check script's own specification and test cases, and the hook
+Closed: requirement identifiers and traceability files for parts 1 to 23
+and Appendix A, and the closing of their findings with the owner's batch of defaults (ADR-0041).
+
+Open:
+
+1. The readiness check script's own specification and test cases, and the hook
    changes that call it and Aegis, with the owner's approval.
 
 One more item must close before the Dagger pipeline is built, not before code:

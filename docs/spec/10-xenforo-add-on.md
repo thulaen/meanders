@@ -52,7 +52,7 @@ forum. This shapes the whole design.
 
 The add-on never opens a connection to the Dell. If Meanders is offline,
 decisions wait in the add-on's table until the next poll. The poll interval
-is `addon.poll.interval_minutes`, default 5 (proposed, owner to confirm).
+is `addon.poll.interval_minutes`, default 5 (confirmed by the owner in ADR-0041).
 
 ### Signing and replay protection (part 22 item 10)
 
@@ -63,8 +63,8 @@ is `addon.poll.interval_minutes`, default 5 (proposed, owner to confirm).
   is a setting, default five minutes) or a reused nonce. Nonces are stored for
   the window.
 * Bodies have a size limit, `addon.request.max_body_kib`, default 1,024
-  (proposed, owner to confirm). Endpoints are rate limited per endpoint,
-  `addon.request.max_per_minute`, default 60 (proposed, owner to confirm).
+  (confirmed by the owner in ADR-0041). Endpoints are rate limited per endpoint,
+  `addon.request.max_per_minute`, default 60 (confirmed by the owner in ADR-0041).
   The nonce window is the timestamp window.
 * Keys rotate on a schedule or on demand. The add-on holds the current and the
   previous verification key during a rotation.
@@ -145,7 +145,7 @@ highest rank (part 8) and acknowledges. Unacknowledged decisions stay.
 
 An ACP page and a dashboard widget show, in green, amber or red. The state
 is the worst of these rules, with times in poll intervals (`addon.health.*`,
-defaults proposed, owner to confirm):
+defaults confirmed by the owner in ADR-0041):
 
 * **Green.** The last successful poll is at most 2 intervals old, no signature
   check failed in the last hour, and no error was recorded in the last hour.

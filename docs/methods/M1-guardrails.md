@@ -164,7 +164,7 @@ defines the limits for every weight and setting in the catalog. Nine methods are
 * **Origin:** design record (C18.10, ADR-0018).
 * **What it does:** Blocks or delays decisions that use data still inside the
   reporting lag window. The window is a setting per source, with the default 3 days for
-  Search Console and 2 days for GA4 (proposed, owner to confirm). The sources
+  Search Console and 2 days for GA4 (confirmed by the owner in ADR-0041). The sources
   report data about 3 days back (Search Console) and 1 to 2 days back (GA4).
   Data inside the window is marked provisional.
 * **Sources:** C18.10; ADR-0018.

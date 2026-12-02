@@ -11,7 +11,7 @@ Format: [README](README.md)
 | REQ-10-003 | Phase 2 (Release 2) supports XenForo 2.3.14, and the compatibility panel reports the running version. | Goals and non-goals | (derived) Install on 2.3.14 and check the panel shows the version. | (derived) Another XenForo version is reported as unsupported. | none yet |
 | REQ-10-004 | The add-on never opens a connection to the Dell, and every call goes from the Dell to the forum. | Direction of calls | (derived) Monitor the add-on's network use and check it makes no outbound call to the Dell. | (derived) The add-on has decisions waiting and Meanders is offline. | none yet |
 | REQ-10-005 | Meanders pushes suggestion batches to the add-on's push endpoint over HTTPS with a signed body. | Direction of calls | (derived) Push a signed batch and check it is accepted. | (derived) A non-HTTPS request is refused. | none yet |
-| REQ-10-006 | Meanders polls the add-on's feedback endpoint for decisions every `addon.poll.interval_minutes` (default 5, proposed, owner to confirm) and acknowledges what it read. | Direction of calls | (derived) Poll, acknowledge and poll again and check acknowledged decisions are not returned. | A decision made between poll and acknowledge (derived). | none yet |
+| REQ-10-006 | Meanders polls the add-on's feedback endpoint for decisions every `addon.poll.interval_minutes` (default 5, confirmed by the owner in ADR-0041) and acknowledges what it read. | Direction of calls | (derived) Poll, acknowledge and poll again and check acknowledged decisions are not returned. | A decision made between poll and acknowledge (derived). | none yet |
 | REQ-10-007 | Meanders polls the add-on's status endpoint for health and status. | Direction of calls | (derived) Poll status and check it returns the health data. | (derived) The endpoint is slow. | none yet |
 | REQ-10-008 | If Meanders is offline, decisions wait in the add-on's table until the next poll. | Direction of calls | (derived) Make decisions while Meanders is offline and check all are returned on the next poll. | A long outage (derived). | none yet |
 | REQ-10-009 | Every request from Meanders is signed, covering the body, a timestamp and a nonce. | Signing and replay protection | (derived) Send a correctly signed request and check it is accepted. | (derived) A request with a signature over only the body. | none yet |
@@ -63,4 +63,4 @@ Format: [README](README.md)
 
 ## Findings
 
-None. All findings are closed. Defaults marked proposed are listed in OWNER-DECISIONS.md for batch confirmation.
+None. All findings are closed. The defaults are confirmed in ADR-0041.

@@ -80,7 +80,7 @@ settings version, so a result can be reproduced (gap 58).
 
 * LambdaMART retraining on decisions and outcomes, weekly and when enough new
   labels arrive. The label threshold is `ranking.retrain.min_new_labels`,
-  default 200 (proposed, owner to confirm).
+  default 200 (confirmed by the owner in ADR-0041).
 * Small models over fixed embeddings, through Tribuo where it fits.
 * Unbiased learning to rank with position-bias correction (L18). The position
   where a suggestion was shown is recorded for every suggestion.
@@ -130,7 +130,7 @@ candidate must score no worse than the champion on nDCG@10 and Precision@6, and
 each metric stays above a floor from the first measured baseline (ADR-0003).
 The 0.95 target for nDCG@10 applies once the set reaches its size.
 The minimum size is `ranking.eval.min_set_size`, default 500 labeled pairs
-(proposed, owner to confirm). The size that applies is the larger of the
+(confirmed by the owner in ADR-0041). The size that applies is the larger of the
 setting and the size that the power check needs to detect the tolerance at 80
 percent power (M2.1), and the dashboard shows it. This interim
 gate is a release gate and stays hard: the report-only cases of the autotuner
@@ -165,7 +165,7 @@ check (Statistics for "no worse" below) never soften it.
 * A challenger scores the same live inputs as the champion and its results are
   logged but never shown.
 * A challenger needs a minimum number of days (M4.6) and a minimum number of decisions (`ranking.shadow.min_decisions`,
-  default 50, proposed, owner to confirm) and stays inside the extra CPU limit.
+  default 50, confirmed by the owner in ADR-0041) and stays inside the extra CPU limit.
 * The comparison uses the statistics above on the logged scores and on
   eventual decisions where the owner acts on a champion suggestion that the
   challenger also scored.
@@ -215,7 +215,7 @@ shadow mode when the owner decisions are enough.
   with a one-click rollback (M1.6).
 * **Data lag.** Search Console ranges end about 3 days back and GA4 ranges 1 to 2
   days back. The lag window is a setting per source (M1.9), default 3 days for
-  Search Console and 2 days for GA4 (proposed, owner to confirm).
+  Search Console and 2 days for GA4 (confirmed by the owner in ADR-0041).
 * **Noisy data.** Tuning requires a minimum number of pages per group
   (`evidence.sample.min_pages`, default 30, M2.1) and a minimum window length
   (`evidence.did.window_weeks`, default 6, limits 4 to 8, M2). Under these, the tuner records "insufficient data" and

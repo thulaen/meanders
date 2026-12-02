@@ -100,7 +100,7 @@ of family C15 (question and answer detection).
 the evaluation set (part 8) shows an nDCG gain of at least 0.01 over the
 current ranking, with the lower bound of the paired bootstrap interval above
 zero. The setting is `retrieval.late_interaction.min_gain`, default 0.01
-(proposed, owner to confirm). With the flag off, no late-interaction score is
+(confirmed by the owner in ADR-0041). With the flag off, no late-interaction score is
 produced.
 
 A technique that is deferred or on the GPU lane has a CPU fallback that is
@@ -117,8 +117,8 @@ state. No method silently uses a weaker technique.
    post that fails safety is kept with a flag and is never used as a link source
    or a snippet.
 3. **Chunk.** Posts split into chunks at topic shifts. A chunk has at most
-   8,000 tokens, a target of 1,000 tokens (default, proposed, owner to confirm)
-   and a minimum of 100 tokens (default, proposed, owner to confirm). A piece
+   8,000 tokens, a target of 1,000 tokens (default, confirmed by the owner in ADR-0041)
+   and a minimum of 100 tokens (default, confirmed by the owner in ADR-0041). A piece
    below the minimum merges into its neighbor, and a whole post below the
    minimum is one chunk. The chunk size rule in part 2 owns the settings. The
    model window is 8,192 tokens, so a full chunk fits with room for special

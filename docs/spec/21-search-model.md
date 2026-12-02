@@ -67,7 +67,7 @@ Three constraints shape the design:
 |---|---|---|
 | Search Console API | Daily clicks, impressions, average position per query and per page | Backfill 16 months on first run. Keep forever. Data ends 3 days back. |
 | Bing Webmaster API | The same kind of data for Bing | New source (ADR-0018). The first run backfills as far as the API returns and keeps it forever. The module records the history limit that the API reports and never assumes one. |
-| GA4 Data API | Engagement, engaged time, pages per session, clicks on placed links | Data ends 1 to 2 days back. The lag window is a setting, default 2 days (proposed, owner to confirm). |
+| GA4 Data API | Engagement, engaged time, pages per session, clicks on placed links | Data ends 1 to 2 days back. The lag window is a setting, default 2 days (confirmed by the owner in ADR-0041). |
 | Own forum crawl | Rendered page text, structure, links, canonicals, schema markup | Crawl as a logged-out visitor. Rendering only for pages that need it. |
 | XenForo link events | When links were placed, edited, moved or removed | From the add-on and the sync. |
 | PageSpeed Insights and CrUX | Speed and real-user experience metrics | Quotas apply. |
