@@ -1,8 +1,8 @@
 # ADR-0047: Active learning acquisition for the labeled set
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-02
-Decided by: Agent (needs owner approval)
+Decided by: Owner (thulaen), confirmed on 2026-12-02.
 
 ## Context
 
@@ -52,6 +52,5 @@ Add **active learning acquisition** to part 8
   preserving a 20% random control slice for unbiased drift monitoring.
 * Amends `docs/spec/08-ranking-learning-evaluation.md` and
   `docs/traceability/08-ranking-learning-evaluation.md`.
-* Open question: Should the random control slice default to `0.20` (20%) of
-  each weekly labeling batch (proposed: yes, `ranking.active_learning.control_ratio = 0.20`;
-  owner to confirm on ADR acceptance)?
+* Default random control slice is `ranking.active_learning.control_ratio = 0.20`
+  (confirmed by owner on 2026-12-02). Open questions: none.

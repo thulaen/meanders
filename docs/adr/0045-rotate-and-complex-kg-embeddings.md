@@ -1,8 +1,8 @@
 # ADR-0045: RotatE and ComplEx knowledge graph embeddings (techniques 29 and 30)
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-02
-Decided by: Agent (needs owner approval)
+Decided by: Owner (thulaen), confirmed on 2026-12-02.
 
 ## Context
 
@@ -54,6 +54,5 @@ Add **RotatE** (technique 29) and **ComplEx** (technique 30) to part 6
   pipeline without adding a new module or new always-on container.
 * Amends `docs/spec/06-language-and-retrieval.md` and
   `docs/traceability/06-language-and-retrieval.md`.
-* Open question: Should initial embedding dimension default to `d = 128`
-  (proposed: yes, `d = 128` with `knowledge.embeddings.dim` configurable in
-  settings; owner to confirm on ADR acceptance)?
+* Default embedding dimension is `knowledge.embeddings.dim = 1024` (confirmed
+  by owner on 2026-12-02). Open questions: none.

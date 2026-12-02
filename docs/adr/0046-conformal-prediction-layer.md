@@ -1,8 +1,8 @@
 # ADR-0046: Conformal prediction layer for link suggestions and duplicate verdicts
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-02
-Decided by: Agent (needs owner approval)
+Decided by: Owner (thulaen), confirmed on 2026-12-02.
 
 ## Context
 
@@ -29,7 +29,7 @@ Add a **split conformal prediction layer** to part 8
    calibration window (default 90 days, minimum 200 labeled decisions,
    configurable via `ranking.conformal.window_days` and
    `ranking.conformal.min_samples`) at target miscoverage `alpha` (default
-   `0.10` for 90% coverage, setting `ranking.conformal.alpha`).
+   `0.05` for 95% coverage, setting `ranking.conformal.alpha`).
 3. **Prediction sets and owner-facing display:** Every link suggestion and
    duplicate verdict carries its conformal prediction set (for example
    `{ACCEPT}`, `{REJECT}`, or `{ACCEPT, REJECT}` for uncertain items) plus the
@@ -52,7 +52,5 @@ Add a **split conformal prediction layer** to part 8
   and clear ambiguity badges to the owner.
 * Amends `docs/spec/08-ranking-learning-evaluation.md` and
   `docs/traceability/08-ranking-learning-evaluation.md`.
-* Open question: Should the default target miscoverage `ranking.conformal.alpha`
-  be `0.10` (90% coverage) or `0.05` (95% coverage) (proposed: `0.10` to keep
-  prediction sets sharp while flagging the top 10% most uncertain cases; owner
-  to confirm on ADR acceptance)?
+* Default target miscoverage is `ranking.conformal.alpha = 0.05` (95% coverage,
+  confirmed by owner on 2026-12-02). Open questions: none.

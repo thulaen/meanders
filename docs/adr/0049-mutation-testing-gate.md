@@ -1,8 +1,8 @@
 # ADR-0049: Mutation testing gate in Tier 2
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-02
-Decided by: Agent (needs owner approval)
+Decided by: Owner (thulaen), confirmed on 2026-12-02.
 
 ## Context
 
@@ -56,7 +56,5 @@ Specify and enforce the **Tier 2 mutation testing gate** in part 15
   Java 25 and TypeScript code.
 * Amends `docs/spec/15-quality-gates.md` and
   `docs/traceability/15-quality-gates.md`.
-* Open question: Should Tier 2 incremental mutation testing target only
-  git-changed files while Tier 3 runs full-repo mutation testing (proposed:
-  yes, to keep Tier 2 under its time budget while Tier 3 enforces the whole tree;
-  owner to confirm on ADR acceptance)?
+* Incremental mutation testing on git-changed files in Tier 2 and full-repo in
+  Tier 3 confirmed by owner on 2026-12-02. Open questions: none.

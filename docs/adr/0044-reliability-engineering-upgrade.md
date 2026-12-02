@@ -1,8 +1,8 @@
 # ADR-0044: Reliability engineering upgrade, checkpointing, recovery, and anti-OOM guardrails
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-02
-Decided by: Agent (needs owner approval; defaults confirmed by owner on 2026-12-02)
+Decided by: Owner (thulaen), confirmed on 2026-12-02.
 
 ## Context
 

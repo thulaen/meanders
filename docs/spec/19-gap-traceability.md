@@ -149,12 +149,17 @@ observability stack), part 15 (pass bar and gates), part 17 (process) and part
 ### Spec-level traceability gate to code (ADR-0050)
 
 * Extending ADR-0042 downward from gaps and `REQ-XX-NNN` rows to compiled code,
-  every automated test and every registered MCP tool declares its implementing
-  spec part, `REQ-XX-NNN` ID, and ADR via `@SpecTrace` (Java 25) or structured
-  `@spec-trace` metadata (TypeScript/PHP).
+  every individual `@Test` / `@ParameterizedTest` method and every registered
+  MCP tool declares `@SpecTrace` (Java 25) or per-test `@spec-trace` metadata
+  (TypeScript/PHP) with no class-level inheritance fallback. Unit tests target
+  exactly 1 requirement ID; multi-ID arrays are allowed only on explicitly
+  tagged integration/E2E tests; internal utility tests use
+  `@SpecTrace(internal = true, reason = "...")`.
 * A Tier 2 build gate (ArchUnit + AST linter) enforces 100 percent coverage
-  (ADR-0032) and fails if any test or MCP tool omits metadata or references a
-  non-existent spec part, requirement ID, or ADR.
+  (ADR-0032), performs a bidirectional check against `docs/spec/`,
+  `docs/traceability/`, and `docs/adr/` (blocking stale IDs and flagging active
+  requirements with zero passing tests), and pairs with mutation testing
+  (ADR-0049) to prevent hollow tests.
 
 ## Alternatives considered
 

@@ -1,8 +1,8 @@
 # ADR-0050: Spec-level traceability gate from gaps to code
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-02
-Decided by: Agent (needs owner approval)
+Decided by: Owner (thulaen), confirmed on 2026-12-02.
 
 ## Context
 
@@ -19,20 +19,26 @@ Extend part 19 (`docs/spec/19-gap-traceability.md`) and its traceability matrix
 (`docs/traceability/19-gap-traceability.md`, `REQ-19-012` and `REQ-19-013`)
 downward from gaps to code with a **Tier 2 spec-level traceability gate**:
 
-1. **Test and MCP tool annotations:**
-   - Every Java 25 test class/method and every registered MCP tool carries a
-     standardized `@SpecTrace(part = "...", req = "...", adr = "...")`
-     annotation (and TypeScript/PHP tests carry an equivalent structured
-     `@spec-trace` docblock/tag) referencing a valid spec part, `REQ-XX-NNN`
-     row, and implementing ADR (where applicable).
-2. **Tier 2 build gate:** A Tier 2 static check (ArchUnit rule for Java 25 plus
-   AST/metadata linter for TypeScript and PHP) validates on every build that:
-   - 100 percent of tests and 100 percent of registered MCP tools carry valid
-     traceability metadata (per ADR-0032).
-   - Every referenced part number, `REQ-XX-NNN` ID, and `ADR-NNNN` exists in
-     `docs/spec/`, `docs/traceability/`, and `docs/adr/`.
-   - Generated traceability reports link each `REQ-XX-NNN` row to its executing
-     tests and MCP tools.
+1. **Method-level test and MCP tool annotations (no class-level fallback):**
+   - Every individual `@Test` / `@ParameterizedTest` method in Java 25 and
+     every registered MCP tool carries `@SpecTrace` (and TypeScript/PHP tests
+     carry an equivalent per-test `@spec-trace` tag). Class-level inheritance
+     fallback is forbidden.
+   - Unit test methods must target **exactly 1** requirement ID; multi-ID
+     arrays are permitted only on explicitly tagged integration/E2E tests.
+   - Internal helper/utility tests not tied to a spec clause must declare an
+     explicit opt-out tag (`@SpecTrace(internal = true, reason = "...")`) so
+     nothing is left untagged by accident.
+2. **Tier 2 mechanical enforcement and bidirectional registry check:**
+   - An ArchUnit rule in CI (plus AST/metadata linter for TypeScript and PHP)
+     enforces method-level presence and cardinality on 100 percent of tests and
+     registered MCP tools (ADR-0032).
+   - CI parses the `docs/spec/` + `docs/traceability/` + `docs/adr/` registry
+     to block hallucinated or stale IDs **and** generates a bidirectional
+     traceability report flagging any active spec requirement with zero passing
+     tests.
+   - Paired with PITest / StrykerJS / Infection mutation testing (ADR-0049) on
+     spec-traced modules so hollow tests cannot game traceability.
 3. **Harmony with ADR-0042:** Extends rather than duplicates ADR-0042's
    pre-commit readiness hook by adding compile-time/AST verification across the
    full test and MCP tool inventory in Tier 2.
@@ -51,7 +57,6 @@ downward from gaps to code with a **Tier 2 spec-level traceability gate**:
   `REQ-XX-NNN` / `ADR-NNNN` -> Test & MCP Tool.
 * Amends `docs/spec/19-gap-traceability.md` and
   `docs/traceability/19-gap-traceability.md`.
-* Open question: Should `@SpecTrace` be mandatory at the test-class level with
-  optional method-level overrides, or mandatory on every individual test method
-  (proposed: class-level mandatory with method-level override when a class
-  spans multiple requirements; owner to confirm on ADR acceptance)?
+* Method-level `@SpecTrace` cardinality, internal opt-out, bidirectional
+  registry check, and mutation-testing pairing confirmed by owner on
+  2026-12-02. Open questions: none.

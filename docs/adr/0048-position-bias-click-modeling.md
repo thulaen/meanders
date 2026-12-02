@@ -1,8 +1,8 @@
 # ADR-0048: Position-bias corrected click modeling for learning to rank
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-02
-Decided by: Agent (needs owner approval)
+Decided by: Owner (thulaen), confirmed on 2026-12-02.
 
 ## Context
 
@@ -50,7 +50,5 @@ matrix (`docs/traceability/08-ranking-learning-evaluation.md`, `REQ-08-071` and
   top-slot inertia.
 * Amends `docs/spec/08-ranking-learning-evaluation.md` and
   `docs/traceability/08-ranking-learning-evaluation.md`.
-* Open question: Should the default minimum propensity clip
-  `ranking.ips.min_propensity` be `0.10` (max weight 10x) (proposed: yes,
-  `0.10` to prevent high-variance gradient spikes on deep ranks; owner to
-  confirm on ADR acceptance)?
+* Default minimum propensity clip is `ranking.ips.min_propensity = 0.10`
+  (confirmed by owner on 2026-12-02). Open questions: none.

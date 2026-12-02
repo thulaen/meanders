@@ -249,7 +249,7 @@ highest rank. A reject reason code list is fixed in the add-on (part 10).
   a split conformal non-conformity score `s(x, y) = 1 - p_hat(y | x)` over a
   rolling calibration window (`ranking.conformal.window_days`, default 90;
   `ranking.conformal.min_samples`, default 200) at target miscoverage
-  `ranking.conformal.alpha` (default `0.10`).
+  `ranking.conformal.alpha` (default `0.05`).
 * Link suggestions and duplicate verdicts carry conformal prediction sets and
   empirical coverage badges in the dashboard and MCP responses; multi-label
   ambiguous sets are never auto-applied.
