@@ -56,6 +56,7 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0047 | Active learning acquisition for the labeled set |
 | 0048 | Position-bias corrected click modeling for learning to rank |
 | 0049 | Mutation testing gate in Tier 2 |
+| 0050 | Spec-level traceability gate from gaps to code |
 
 ## Where these decisions supersede the brief
 

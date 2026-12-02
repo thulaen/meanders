@@ -146,6 +146,16 @@ numbers. Part 4 (memory and the second machine), part 14 (host care and the
 observability stack), part 15 (pass bar and gates), part 17 (process) and part
 12 (maintenance page) carry the matching amendments.
 
+### Spec-level traceability gate to code (ADR-0050)
+
+* Extending ADR-0042 downward from gaps and `REQ-XX-NNN` rows to compiled code,
+  every automated test and every registered MCP tool declares its implementing
+  spec part, `REQ-XX-NNN` ID, and ADR via `@SpecTrace` (Java 25) or structured
+  `@spec-trace` metadata (TypeScript/PHP).
+* A Tier 2 build gate (ArchUnit + AST linter) enforces 100 percent coverage
+  (ADR-0032) and fails if any test or MCP tool omits metadata or references a
+  non-existent spec part, requirement ID, or ADR.
+
 ## Alternatives considered
 
 * **Leaving the mapping to each part.** A reader could not tell what is missing.
