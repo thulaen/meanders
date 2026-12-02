@@ -190,6 +190,17 @@ The plugin calls the ledger tools of part 9. A fresh run starts with
 only against a development or test site, never the live ledger (AGENTS.md
 rule 6), and never dangerous ones.
 
+### SMT-checked policy invariants (ADR-0054)
+
+* Before Temporal schedules a multi-step plan, the `policy` module verifies
+  acyclicity, cumulative budget bounds, and policy compliance using **Z3** (MIT
+  license, ADR-0021) in an isolated worker process (never in-JVM JNI).
+* Verification enforces a per-plan timeout (`policy.smt.timeout_ms`, default
+  `2000`) and fails closed on `UNSAT` or `UNKNOWN`, returning an unsat-core
+  diagnostic.
+* Gated by OpenFeature flag `policy.smt_invariants` (ADR-0028), off by default
+  until phase 2.
+
 ## Alternatives considered
 
 * **A REST API only.** Agents would need custom clients. MCP is what Claude

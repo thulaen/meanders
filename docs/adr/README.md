@@ -60,6 +60,7 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0051 | Multi-objective autotuner with Pareto frontier |
 | 0052 | Learned sparse retrieval replacing BM25 across OpenSearch hybrid search |
 | 0053 | Temporal knowledge graph with valid-time edges |
+| 0054 | SMT-checked policy invariants in the policy engine |
 
 ## Where these decisions supersede the brief
 
