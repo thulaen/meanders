@@ -89,8 +89,8 @@ November 2026 core update" and ended with "The rollout was complete". The
 module therefore keeps three states for an update. **Pre-announced** means
 Google has said it is coming. **Rolling out** starts at release, and
 **complete** is the incident's `end`. The before-window ends at the rollout
-start, never at the pre-announcement. The freeze starts at rollout start by
-default (open question 10).
+start, never at the pre-announcement. Update windows flag data. They never
+pause link placement or tuning (ADR-0020).
 
 The feed has no machine-readable rollout field, so the module detects states
 from update text. Checked on 2026-12-01 against the incidents in the feed, the
@@ -101,17 +101,17 @@ Both patterns are settings.
 
 The module applies these rules in order:
 
-1. If any update text of the incident matches the release pattern, the update is **rolling
-   out** from that time, or **complete** when the incident has an `end`.
+1. If any update text of the incident matches the release pattern, the
+   update is **rolling out** from that time, or **complete** when the
+   incident has an `end`.
 2. Otherwise, if the earliest update text matches the pre-announcement
-   pattern, the update is **pre-announced**. This is a watch state with no
-   freeze.
+   pattern, the update is **pre-announced**. This is a watch state.
 3. Otherwise, for example because Google changed its wording, the module uses
    the incident's `begin` as the rollout start and marks the update
    **unconfirmed**. It asks the owner to confirm it in the dashboard. An
-   unconfirmed update still freezes placement but doesn't train models. An
-   incident that has an `end` but no release text, such as a cancelled
-   pre-announcement, also lands here and the owner decides.
+   unconfirmed update is flagged and doesn't train models. An incident that
+   has an `end` but no release text, such as a cancelled pre-announcement,
+   also lands here and the owner decides.
 
 The owner can set or correct the rollout start and end by hand at any time.
 A manual value wins over the feed.
@@ -122,19 +122,42 @@ All tables are in the `search_model` schema, carry a site identifier, and have
 row-level security.
 
 * **Immutable snapshots.** Raw crawled content and computed values are stored
-  by page and snapshot date. A new variable can be backfilled over old
-  snapshots, so past updates can be re-tested without waiting for new data.
+  by page and snapshot date. A new variable computed from page text can be
+  backfilled over the snapshots still held (see
+  [Retention and compression](#retention-and-compression)). A new variable
+  computed from Search Console, GA4 or Bing data can be backfilled over the
+  whole history, so past updates can be re-tested without waiting for new
+  data.
 * **Feature store.** Features are stored at the page-day level and at the
   page-query-day level, grouped into families. Granularity and retention are
-  settings, because storing every page for every day is large (open question
-  4). The brief's ranking and learning module also owns a shared feature
-  store. Part 3 decides whether the search-model features live there or in
-  the `search_model` schema.
+  settings, because storing every page for every day is large (the limits
+  are decided in the table under Open questions). The brief's ranking and
+  learning module also owns a shared feature store. Part 3 decides whether
+  the search-model features live there or in the `search_model` schema.
 * **Update timeline.** One row per core or spam update, with start and end
   dates, plus the windows used for before and after comparison.
 * **Provenance.** Every training run records its input columns, update
   window, settings version, seed, data snapshot and model hash, using Tribuo's
   provenance records.
+
+### Retention and compression
+
+All stored data is compressed. A setting picks the method, with compressed
+columns for hot data and compressed columnar files for cold data.
+
+* **Kept forever:** Search Console, GA4 and Bing history, the update timeline
+  and the computed features.
+* **Kept for 90 days (a setting):** full crawled page text and links.
+* **After 90 days:** the module keeps a compressed hash of each page's text
+  and a compressed diff whenever the page changed, plus the features already
+  computed. This saves most of the space, because most pages rarely change,
+  and keeps the history the models need to compare behavior across updates.
+
+The trade-off is that a text-derived feature added later can be computed only
+over the text still held, and over changes before that. The owner chose this
+tiered approach (ADR-0020). Deleting everything after 90 days was rejected,
+because the models compare several updates over months and need forward-in-time
+validation.
 
 ### Feature families
 
@@ -175,7 +198,7 @@ twice, with all spans as settings:
   gives an early look and is marked as such.
 
 The days between the rollout start and the rollout end are excluded from
-both windows. Open question 9 asks the owner to confirm the timing.
+both windows. The owner chose this timing (ADR-0020).
 
 ### Models
 
@@ -220,14 +243,13 @@ Temporal runs these schedules (all settings):
 * **After each update ends, plus 14 days:** run the update analysis.
 * **Monthly:** produce the trend forecasts.
 
-Link placement freezes automatically during core updates (meta-algorithm M1.4
-in Appendix A). The freeze starts when the status feed shows an update
-rolling out, and it ends when the feed shows an end date, plus a settling
-period (a setting). Spam updates are analysed but don't freeze placement by
-default, and a setting changes that. The feed is polled daily, so the freeze
-can start up to a day after the rollout begins. The module records the
-rollout start from the update text, flags any placement made in that gap, and
-excludes flagged placements from the analysis.
+Core and spam updates never pause link placement or tuning (ADR-0020). The
+module flags every row that falls inside an update window, and excludes
+flagged rows and placements made inside a window from lift estimates and from
+training. A setting widens the window by a settling period. The feed is
+polled daily, so the module may learn of a rollout up to a day late. It
+records the rollout start from the update text, so the late-flagged rows are
+still excluded afterwards.
 
 ### Forecasting
 
@@ -254,19 +276,44 @@ Weights publish only after all of these pass:
 
 A failed guardrail publishes nothing and records why.
 
+### Feeding the ranking system
+
+Signal weights are inputs to the link ranking and the content methods. The
+autotuner manages them like any other setting, so they can't run wild:
+
+* They move only inside each method's floor and ceiling, and by no more than
+  the maximum change per cycle (M1.1 and M1.2 in Appendix A).
+* The system rolls back automatically when the key measures drop (M1.3), and
+  the owner can roll back in one click.
+* Nobody approves a weight change. The owner chose a fully automatic loop for
+  the whole autotuner (ADR-0020). M1.6 announces large changes after they
+  happen, and the guardrails above carry the safety.
+
+The quality gates that stop regressions run in every tier (part 15):
+
+* Leakage tests prove no feature uses data from after its timestamp.
+* Time-split tests prove validation is forward in time.
+* Reproducibility tests retrain from a recorded snapshot and compare model
+  hashes.
+* Contract tests cover the `signal-weights.updated` event schema.
+* Ranking regression tests compare candidate weights against the current
+  champion on held-out data (nDCG@10 and Precision@6, with the ADR-0003
+  floor). A candidate that scores worse is never published.
+* Performance and memory gates keep training inside the 12 GB budget.
+
 ### Phasing
 
-This is a proposal (open question 5). The steps below are the module's own
-and are not the phases of ADR-0001. Each step maps to an ADR-0001 phase.
-Steps A and B widen release 1 (ADR-0001 Phase 1), so adopting them needs an
-amendment to ADR-0001.
+The owner approved Steps A to D (ADR-0020). The steps below are the module's
+own and are not the phases of ADR-0001. Each step maps to an ADR-0001 phase.
+Steps A and B widen release 1 (ADR-0001 Phase 1), and ADR-0020 supersedes
+ADR-0001's Phase 1 scope for that.
 
 * **Step A (ADR-0001 Phase 1, release 1):** ingestion and snapshots from
   Search Console, GA4, Bing, the status feed, and PageSpeed Insights and
   CrUX, plus the forum crawl snapshots (raw text and links, recorded without
   feature computation). It also covers the update timeline and the 16-month
   backfill. History starts recording on day one.
-* **Step B (ADR-0001 Phase 1 or 2):** feature families computed over the
+* **Step B (ADR-0001 Phase 1):** feature families computed over the
   stored snapshots, browser rendering for pages that need it, and the update
   outcome labels.
 * **Step C (ADR-0001 Phase 2, after the add-on):** XenForo link events and
@@ -312,39 +359,27 @@ amendment to ADR-0001.
 
 ## Open questions
 
-Questions 1 to 4 are decided (ADR-0019). The remaining questions keep their
-numbers.
+All questions are decided (ADR-0019 and ADR-0020). Only the verification
+tasks below remain.
 
 | Question | Decision |
 |---|---|
-| 1. Smile and licensing | License Meanders under the GPL, and keep the repository free of the owner's site names (ADR-0019). The GPL version is open question 11. |
+| 1. Smile and licensing | License Meanders under GPL-3.0-or-later. Use only Smile's core libraries (ADR-0019, ADR-0021). |
 | 2. Competitor tracking | Removed from scope. |
 | 3. Bing Webmaster API | Add it in Step A. The owner has an account. |
 | 4. Feature store size | Page-day features only for pages with impressions, and page-query-day features for each page's top queries, with both limits as settings. |
+| 5. Phasing | Steps A to D are approved, so history starts recording in release 1. This widens ADR-0001's Phase 1 (ADR-0020 supersedes it). |
+| 6. How automatic | Fully automatic. No owner approval gate for the whole autotuner (ADR-0020). |
+| 7. Forecast method | A seasonal naive baseline. Other methods are used only if they beat it on forward-in-time tests. |
+| 8. Library check | Done on 2026-12-02 (ADR-0021). Java version support and ONNX Runtime remain to verify before first use. |
+| 9. Timing of the update analysis | A preliminary run 14 days after an update ends, and a final run once the full after-window has settled. Only the final run trains models. |
+| 10. Freeze point | Placement and tuning never freeze for updates. Update windows only flag data (ADR-0020). |
+| 11. GPL version | GPL-3.0-or-later. |
 
-5. **Phasing.** Recommendation: Steps A to D above, so history starts
-   recording in release 1. Steps A and B widen ADR-0001 Phase 1, so approving
-   them means amending ADR-0001. Do you approve?
-6. **How automatic.** You asked for fully automatic. The guardrails and the
-   release gates still apply, and large weight changes still go to you for
-   approval (M1.6). Recommendation: keep both. Do you accept?
-7. **Forecast method.** Recommendation: a seasonal naive baseline, with
-   Bayesian structural or exponential smoothing models only if they beat it.
-   Do you approve?
-8. **Library check.** Recommendation: before first use, verify each
-   library's licence, maintenance and Java version support (Smile, the
-   LightGBM binding, Tablesaw, Hipparchus). Do you approve?
-9. **Timing of the update analysis.** You asked for the analysis 14 days after
-   each update ends. Search Console data lags 3 days, so that run sees only
-   11 settled days after the update. Recommendation: run a preliminary
-   analysis at 14 days, as you asked, and a final analysis once the full
-   after-window has settled (31 days for a 28-day span), and use only the
-   final run for training. Do you approve?
-10. **Freeze at pre-announcement or at release.** Google announces some
-    core updates days before they roll out. Recommendation: freeze at the
-    rollout start, and record the pre-announcement as a watch state. A
-    freeze at the pre-announcement would stop link placement for longer than
-    needed. Do you approve?
-11. **GPL version.** Smile is GPLv3 (still to be verified from its licence
-    file). Recommendation: license Meanders under GPL-3.0-or-later, so it
-    stays compatible with Smile and with later GPL versions. Do you approve?
+Remaining verification tasks:
+
+1. Confirm each library's minimum Java version and its native-library needs
+   (LightGBM and XGBoost use native code, so they run in an isolated process,
+   gap 32).
+2. Verify the ONNX Runtime licence and release from its primary source.
+3. Re-run the licence check when versions are pinned (tier 4 licence scan).

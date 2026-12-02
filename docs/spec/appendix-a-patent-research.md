@@ -154,7 +154,7 @@ the same setting in the same cycle.
 | M2 Evidence | Decides whether data is good enough to act on. | Can block actions from M3 and M4 when evidence is too weak. |
 | M3 Search | Proposes new settings and weights. | None over M4. M3 and M4 are peers, and they act on different things (settings versus traffic and placements). |
 | M4 Allocation | Decides how much traffic and how many placements each option gets. | None over M3. |
-| M5 Governance | Orders and times the others: priorities, cooldowns, conflicts and reporting. | Gates the timing and order of actions from M2 to M4. It can pause an action or report one (escalation, balance reports), but it never changes the content or direction of a decision. M1 actions are exempt from M5 cooldowns and scheduling, so a rollback, the owner safety switch or a freeze never waits. |
+| M5 Governance | Orders and times the others: priorities, cooldowns, conflicts and reporting. | Gates the timing and order of actions from M2 to M4. It can pause an action or report one (conflict records, balance reports), but it never changes the content or direction of a decision. M1 actions are exempt from M5 cooldowns and scheduling, so a rollback or the owner safety switch never waits. |
 
 The five layers here are about authority between meta-algorithms. They are
 not the four tuning layers in the brief's autotuner section (offline, online,
@@ -167,9 +167,9 @@ M1 holds the guardrails.
 | M1.1 | Hard bounds | Minimum and maximum on every setting. For every method weight, a floor above zero and a ceiling around its researched default, and a cap on its share of the total (ADR-0017). |
 | M1.2 | Step limit | Maximum change per cycle for each setting. |
 | M1.3 | Rollback | Rolls back automatically when key measures drop, and on the owner's one-click rollback. |
-| M1.4 | Core update freeze | Freezes decisions during Google core updates. Reads update dates from the Google Search Status incidents feed, with manual entry in the dashboard as a fallback (ADR-0018). |
+| M1.4 | Update window flagging | Flags data inside core and spam update windows and excludes it from lift estimates and training. It never pauses placement or tuning (ADR-0020). Reads update dates from the Google Search Status incidents feed, with manual entry as a fallback (ADR-0018). |
 | M1.5 | Spike filter | Ignores pages with spiking traffic. |
-| M1.6 | Owner approval gate | Sends large changes to the owner for approval. |
+| M1.6 | Large-change notice | Records and announces large changes to the owner after they happen, with one-click rollback. It never blocks a change (ADR-0020). |
 | M1.7 | Policy veto | Blocks any change that breaks a policy rule. |
 | M1.8 | Resource guard | Blocks or delays jobs that would break the 12 GB cap. |
 | M1.9 | Data freshness guard | Blocks or delays decisions that use data inside the lag window (3 days for Search Console, 1 to 2 for GA4). |
@@ -200,7 +200,7 @@ M1 holds the guardrails.
 | M4.4 | Stratified assignment | Balances groups by topic, traffic and age. |
 | M4.5 | Interleaving | Compares rankers by mixing their results. |
 | M4.6 | Shadow mode | Runs challengers without affecting results. |
-| M4.7 | Champion and challenger | Proposes promoting a challenger after it passes the release gates. M1.6 and the owner approve the promotion. |
+| M4.7 | Champion and challenger | Promotes a challenger automatically after it passes the release gates and shadow mode. M1 can reverse the promotion (ADR-0020). |
 | M4.8 | Budget pacing | Spreads placements over time. |
 | M4.9 | Exploration decay | Reduces exploration as evidence grows. |
 | M4.10 | Holdout reserve | Keeps a fixed share of pages untouched as a control for the lift estimates in M2. |
@@ -212,7 +212,7 @@ M1 holds the guardrails.
 | M5.6 | Registry recorder | Writes every tuned version to the model registry. |
 | M5.7 | Reproducibility recorder | Stores seeds, snapshots and settings versions. |
 | M5.8 | Impact reporter | Reports effects on the owner's key measures. |
-| M5.9 | Escalation | Pauses an action and asks the owner when evidence conflicts. |
+| M5.9 | Conflict handler | When evidence conflicts, keeps the current champion and settings, records the conflict and tells the owner. It never waits for an answer (ADR-0020). |
 | M5.10 | Balance monitor | Reports every method weight against its floor, ceiling and share cap, and flags weights that sit at a limit for long. It never switches a method off. |
 
 ### Balance rules (ADR-0017)
@@ -321,7 +321,7 @@ has one home.
 | C13 and C19 | C13 finds candidate pages and topics. C19 decides whether and when a candidate may be used (rotation, spacing, states). |
 | C18 and M2 | C18 measures outcomes. M2 decides whether the measurement is strong enough to act on. |
 | L19 and M4 | L19 holds the ranking-time exploration methods and active learning (choosing which items to label next). M4 allocates traffic and placements between configurations. |
-| M1.6 and M5.9 | M1.6 gates large changes. M5.9 asks the owner when evidence conflicts. |
+| M1.6 and M5.9 | M1.6 announces large changes after they happen. M5.9 holds the current settings when evidence conflicts. Neither blocks on the owner. |
 | M1.10 and M5.10 | M1.10 is the owner's safety switch. M5.10 only reports on weight balance, and neither retires a method. |
 | M3.7 and M1.1 | M1.1 defines the bounds. M3.7 keeps the search inside them. |
 | M5.6 and M5.7 | M5.6 records the tuned version. M5.7 records what is needed to reproduce it. |

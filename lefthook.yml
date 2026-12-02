@@ -6,6 +6,9 @@ pre-commit:
   commands:
     staged-checks:
       run: tools/hooks/check-staged.sh
+    hook-tests:
+      glob: "{.claude/hooks/*,tools/hooks/*,tools/hooks/tests/*}"
+      run: tools/hooks/tests/test-block-hook.sh
 commit-msg:
   commands:
     message-and-trailer:

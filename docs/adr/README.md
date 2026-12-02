@@ -26,6 +26,8 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0017 | Method catalog approval, balance rules and research rules |
 | 0018 | Add the search-model module and new data sources |
 | 0019 | License under the GPL and keep the owner's sites out of the repository |
+| 0020 | Search-model decisions: phasing, full automation and no freezes |
+| 0021 | Library licences and versions checked on 2026-12-02 |
 
 ## Where these decisions supersede the brief
 
@@ -47,7 +49,10 @@ Where an ADR changes it, the ADR wins.
 | Integrations limited to Search Console, GA4 and XenForo | ADR-0018 (adds Bing Webmaster, PageSpeed Insights, CrUX, the status feed and a forum crawl) |
 | Module list of 23 modules | ADR-0018 (adds `search-model`) |
 | ADR-0005 source list (Search Console, GA4, XenForo, own data) | ADR-0018 amends it |
-| ADR-0001 Phase 1 scope | Part 21 proposes widening it (Steps A and B). Needs an owner decision and an amendment. |
 | Site names, audience countries and topics in the brief and plugin files | ADR-0019 (replaced by placeholders) |
-| Repository public with no licence | ADR-0019 (GPL, version pending) |
+| Repository public with no licence | ADR-0019, ADR-0020 (GPL-3.0-or-later) |
 | ADR-0018 (licence question, competitor tracking) | ADR-0019 amends it |
+| Autotuner: "Owner approval for large changes" | ADR-0020 (no approval gate, whole autotuner) |
+| Autotuner: "Freeze during Google core updates" | ADR-0020 (no freezes; windows only flag data) |
+| ADR-0001 Phase 1 scope | ADR-0020 supersedes it for search-model Steps A and B |
+| Brief's "Smile 3+ (licence)" rejection | ADR-0021 (core libraries only, GPLv3) |

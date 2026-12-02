@@ -316,8 +316,8 @@ backstop described in this part starts working only when part 15 delivers it.
 The hooks can't stop an agent from editing the hook files, so tier 3 and the
 owner's spot checks are the backstop. No agent edits `.claude/`,
 `lefthook.yml` or `tools/hooks/` without the owner's approval. The owner
-approved the five hook fixes in ADR-0016, and that approval covers that one
-change only. The gate version is now 0.2.0.
+approved five hook fixes in ADR-0016 and a second set in ADR-0020. Each
+approval covers its one change only. The gate version is now 0.3.0.
 
 ## Alternatives considered
 
