@@ -63,7 +63,8 @@ Feature flags apply only while a method is not built (ADR-0017).
 | C11 Answer format and snippet fit | [C11-answer-format.md](C11-answer-format.md) | Draft: 6 design records ported from the plugin (C11.7 to C11.10 scheduled in Appendix A step 6) |
 | C12 Freshness and decay | [C12-freshness-and-decay.md](C12-freshness-and-decay.md) | Draft: 3 design records ported from the plugin (C12.4 to C12.10 scheduled in Appendix A step 6) |
 | C13 Opportunity discovery | [C13-opportunity-discovery.md](C13-opportunity-discovery.md) | Draft: 8 design records ported from the plugin (C13.9 and C13.10 scheduled in Appendix A step 6) |
-| C2 to C5, C7, C14 to C20, L1 to L20, M1 to M5 | | Not started |
+| C14 Query and page matching | [C14-query-and-page-matching.md](C14-query-and-page-matching.md) | Draft: 3 design records ported from the plugin (C14.4 to C14.10 scheduled in Appendix A step 6) |
+| C2 to C5, C7, C15 to C20, L1 to L20, M1 to M5 | | Not started |
 
 The pilot checked the record format. The remaining families (C2 to C5, C7,
-C14 to C20, L1 to L20 and M1 to M5) follow it.
+C15 to C20, L1 to L20 and M1 to M5) follow it.
