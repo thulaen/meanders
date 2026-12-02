@@ -64,7 +64,10 @@ holds. The exception ended when the owner approved the specification (ADR-0029),
   `*.ts`, `*.tsx` or `*.php` (ADR-0040). It adds the
   `Gates-Passed: commit@<version>` trailer.
 * **Pre-push.** `check-push.sh` checks every outgoing commit. It fails closed if
-  the range cannot be computed.
+  the range cannot be computed. A new branch or a deleted branch sends an
+  all-zero object id. The hook treats any id made only of zeros as zero, whatever
+  its length, so it works in SHA-1 (40 characters) and SHA-256 (64 characters)
+  repositories (ADR-0043). The Meanders repository uses SHA-256.
 * **Claude Code.** `block-unsafe-git.sh` runs before every Bash call and blocks
   unsafe git commands and forbidden tools. Its tests prove each case.
 * **Installation.** `lefthook install` after every fresh clone, then confirm

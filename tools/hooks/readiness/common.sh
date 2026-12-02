@@ -1,0 +1,161 @@
+# Shared helpers of the readiness check (part 23). Sourced, never run.
+# REQ: REQ-23-063
+# REQ: REQ-23-072
+# REQ: REQ-23-073
+# Reads the staged index (or one commit's tree), never the working tree.
+# A violation prints one line: readiness: <rule> <file>:<line> <message>.
+# The functions below exit 2 only when called from the main shell; inside
+# $(...) callers test the status and call die2 themselves.
+
+FAIL=0
+PFX=":"        # ":" reads the index, "<sha>:" reads one commit
+SRC=index      # index or commit
+SHA=""
+OLDREF=""      # the parent tree-ish, empty when there is none
+END_MARK=$'\001END'
+
+shown() { printf '%s' "${1//[$'\t\n\r']/?}"; } # a name safe to print
+viol() { # RULE FILE LINE MESSAGE
+  printf 'readiness: %s %s:%s %s\n' "$1" "$(shown "$2")" "$3" "$4" >&2
+  FAIL=1
+}
+die2() { # MESSAGE [FILE]: the check could not run (fail closed)
+  local f=${2:-readiness}
+  printf 'readiness: E0 %s:0 %s\n' \
+    "$(shown "${f#"${top:-/none}/"}")" "$1" >&2
+  exit 2
+}
+awk_rc() { # STATUS NAME: 0 pass, 1 rule failed, anything else is fatal
+  case $1 in
+    0) ;;
+    1) FAIL=1 ;;
+    *) die2 "$2 could not run" "$2" ;;
+  esac
+}
+
+new_show() { # PATH: content of a file in the checked tree
+  git show "${PFX}$1" 2>/dev/null | tr -d '\r'
+  return "${PIPESTATUS[0]}"
+}
+old_show() { # PATH: content of a file in the parent tree
+  [ -n "$OLDREF" ] || return 1
+  git show "${OLDREF}:$1" 2>/dev/null | tr -d '\r'
+  return "${PIPESTATUS[0]}"
+}
+# list_into ARRAY DIR: every file below DIR in the checked tree, read
+# NUL-separated so that no name is quoted or split. Returns 1 on a git error.
+list_into() {
+  declare -n _li_out=$1
+  local -a raw=()
+  local n
+  if [ "$SRC" = index ]; then
+    mapfile -d '' -t raw < <(git ls-files -z --cached -- "$2" 2>/dev/null \
+      && printf '%s\0' "$END_MARK")
+  else
+    mapfile -d '' -t raw < <(git ls-tree -r -z --name-only "$SHA" -- "$2" \
+      2>/dev/null && printf '%s\0' "$END_MARK")
+  fi
+  n=${#raw[@]}
+  { [ "$n" -ge 1 ] && [ "${raw[n-1]}" = "$END_MARK" ]; } || return 1
+  _li_out=("${raw[@]:0:n-1}")
+}
+slurp() { # PATH...: every file behind a marker line; 1 when unreadable
+  local f c
+  for f in "$@"; do
+    case $f in
+      *$'\t'*|*$'\n'*)
+        printf 'readiness: E0 %s:0 file name is not supported\n' \
+          "$(shown "$f")" >&2
+        return 1 ;;
+    esac
+    if ! c=$(new_show "$f"); then
+      printf 'readiness: E0 %s:0 file is unreadable\n' "$f" >&2
+      return 1
+    fi
+    printf '\001%s\n%s\n' "$f" "$c"
+  done
+}
+# Messages: comment lines and carriage returns are dropped (git does too).
+clean_msg() { tr -d '\r' | grep -v '^#' || true; }
+
+is_pipeline() { # EMAIL
+  local list=${here}/PIPELINE_AUTHORS
+  [ -r "$list" ] || die2 "PIPELINE_AUTHORS is unreadable" "$list"
+  [ -n "$1" ] || return 1
+  grep -vE '^[[:space:]]*(#|$)' "$list" | grep -qxF "$1"
+}
+
+read_baseline() { # sets BASE; fails closed on a bad file
+  local f=${lib}/BASELINE
+  [ -r "$f" ] || die2 "BASELINE is missing or unreadable" "$f"
+  BASE=$(tr -d '[:space:]' < "$f")
+  case $BASE in
+    *[!0-9a-f]*|'') die2 "BASELINE is not a commit id" "$f" ;;
+  esac
+  case ${#BASE} in
+    40|64) ;;
+    *) die2 "BASELINE is not a full commit id" "$f" ;;
+  esac
+  git cat-file -e "${BASE}^{commit}" 2>/dev/null \
+    || die2 "BASELINE names a commit that does not exist" "$f"
+}
+
+read_ignore() { # fills IGNORE with the globs of ignore.txt
+  local f=${lib}/ignore.txt
+  [ -r "$f" ] || die2 "ignore.txt is missing or unreadable" "$f"
+  IGNORE=$(grep -vE '^[[:space:]]*(#|$)' "$f" | tr -d '\r' || true)
+}
+is_ignored() { # PATH
+  local pat
+  while IFS= read -r pat; do
+    [ -n "$pat" ] || continue
+    # shellcheck disable=SC2254
+    case ${1,,} in ${pat,,}) return 0 ;; esac
+  done <<< "$IGNORE"
+  return 1
+}
+is_code() { # PATH: the R7 definition of code
+  local p=${1,,} b=${1,,}
+  b=${b##*/}
+  case $p in
+    src/*|backend/*|frontend/*|xenforo/*|tools/*|.claude/*|.github/*)
+      return 0 ;;
+    .githooks/*|*/.githooks/*) return 0 ;;
+  esac
+  case $b in
+    dockerfile*|docker-compose*|build.gradle*) return 0 ;;
+    *lefthook*.y*ml) return 0 ;;
+    settings.gradle*|package.json|composer.json) return 0 ;;
+    *.java|*.ts|*.tsx|*.php|*.css|*.sql|*.sh|*.rego) return 0 ;;
+  esac
+  return 1
+}
+is_hook_path() { # PATH: files that need the owner's approval (R11)
+  local b=${1,,}
+  b=${b##*/}
+  case $b in *lefthook*.y*ml) return 0 ;; esac
+  case ${1,,} in
+    .claude/skills/*|.claude/hooks/*|tools/hooks/*) return 0 ;;
+    .claude/settings.json|.claude/settings.local.json) return 0 ;;
+    .githooks/*|*/.githooks/*) return 0 ;;
+  esac
+  return 1
+}
+is_test_path() { # PATH: the R9 definition of a test file
+  case ${1,,} in
+    src/test/*|*/tests/*|*.test.*|*test.java|*.spec.*) return 0 ;;
+  esac
+  return 1
+}
+marker_of() { # PATH: regex of the comment opener for the file type
+  local b=${1,,}
+  case ${b##*/} in
+    dockerfile*|gate_version) printf '#' ;;
+    *.java|*.ts|*.tsx|*.php|*.gradle) printf '//' ;;
+    *.css) printf '/[*]' ;;
+    *.sql) printf '%s' '--' ;;
+    *.sh|*.yml|*.yaml|*.rego) printf '#' ;;
+    *) printf '' ;;
+  esac
+}
+ID_RE='REQ-(([0-9][0-9])|A)-[0-9][0-9][0-9]'

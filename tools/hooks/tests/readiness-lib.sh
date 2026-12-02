@@ -1,0 +1,209 @@
+# Shared helpers for the readiness tests. Sourced, never run alone.
+# REQ: REQ-23-063
+# REQ: REQ-23-070
+# Every fixture is a small git repository under a scratch directory that
+# lives on /srv/data (TMPDIR) and is removed on exit.
+
+RT_HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+RT_ROOT=$(cd "$RT_HERE/../../.." && pwd)
+RT_PASS=0
+RT_FAIL=0
+RT_SCRIPT=tools/hooks/check-readiness.sh
+RT_BIN=${RT_BIN:-/srv/data/meanders/tools/node_modules/.bin}
+
+for v in $(env | sed -n 's/^\(GIT_[A-Z_]*\)=.*/\1/p'); do unset "$v"; done
+RT_TMP=${TMPDIR:-$RT_ROOT/../tmp}
+mkdir -p "$RT_TMP" || { echo "no scratch directory" >&2; exit 2; }
+RT_WORK=$(mktemp -d "$RT_TMP/readiness-test.XXXXXX") || exit 2
+trap 'rm -rf "$RT_WORK"' EXIT
+
+rt_ok() { RT_PASS=$((RT_PASS + 1)); }
+rt_bad() {
+  RT_FAIL=$((RT_FAIL + 1))
+  printf 'FAIL: %s\n' "$1"
+  [ -n "${2:-}" ] && printf '%s\n' "$2" | head -6 | sed 's/^/    /'
+  return 0
+}
+rt_summary() {
+  printf '%s: %s passed, %s failed\n' "$1" "$RT_PASS" "$RT_FAIL"
+  [ "$RT_FAIL" -eq 0 ]
+}
+
+# expect NAME WANT_RC [REGEX]: judge the last run (RC and OUT).
+expect() {
+  local name=$1 want=$2 re=${3:-}
+  if [ "$RC" != "$want" ]; then
+    rt_bad "$name (rc $RC, want $want)" "$OUT"
+  elif [ -n "$re" ] && ! printf '%s\n' "$OUT" | grep -Eq -- "$re"; then
+    rt_bad "$name (no match for: $re)" "$OUT"
+  else
+    rt_ok
+  fi
+}
+# refute NAME REGEX: the last output must not match.
+refute() {
+  if printf '%s\n' "$OUT" | grep -Eq -- "$2"; then
+    rt_bad "$1 (output has: $2)" "$OUT"
+  else
+    rt_ok
+  fi
+}
+# truth NAME CMD...: passes when the command succeeds.
+truth() {
+  local name=$1
+  shift
+  if "$@"; then rt_ok; else rt_bad "$name"; fi
+}
+
+ann() {
+  case $1 in
+    '/*') printf '/* REQ: %s */\n' "$2" ;;
+    *) printf '%s REQ: %s\n' "$1" "$2" ;;
+  esac
+}
+
+row() { printf '| %s | %s | %s | %s | %s | %s |\n' "$@"; }
+trace_head() {
+  printf '# Traceability: part %s\n\nStatus: fixture\n\n' "$1"
+  printf '## Requirements\n\n'
+  printf '| ID | Requirement | Section | Test cases | Edge cases | Code |\n'
+  printf '|---|---|---|---|---|---|\n'
+}
+spec_file() { # NN title status section
+  printf '# %s\n\nStatus: %s\nPart: %s\n\n' "$2" "$3" "$1"
+  printf '## %s\n\nText of the section.\n\n' "$4"
+  printf '## Open questions\n\nOpen questions: none.\n'
+}
+
+rt_build_tpl() {
+  local t=$RT_WORK/tpl h=$RT_ROOT/tools/hooks
+  mkdir -p "$t/docs/spec" "$t/docs/traceability" "$t/docs/adr" \
+    "$t/src/test" "$t/tools/hooks" "$t/.claude/skills/x"
+  git -C "$t" init -q -b main
+  git -C "$t" config user.name "Fixture User"
+  git -C "$t" config user.email "dev@fixture.test"
+  spec_file 01 "Alpha part" "Approved by the owner on 2026-01-01" \
+    "Alpha rules" > "$t/docs/spec/01-alpha.md"
+  printf '## Beta rules\n\nMore text.\n' >> "$t/docs/spec/01-alpha.md"
+  spec_file 02 "Gamma part" "Approved by the owner on 2026-01-01" \
+    "Gamma rules" > "$t/docs/spec/02-gamma.md"
+  printf '# Parts\n\nNo status line here.\n' > "$t/docs/spec/README.md"
+  {
+    trace_head 01
+    row REQ-01-001 "The alpha service returns the stored alpha value." \
+      "Alpha rules" "Call alpha, expect the value." \
+      "Empty store returns nothing." "src/Alpha.java"
+    row REQ-01-002 "The beta queue drops every message older than the window." \
+      "Beta rules" "Send an old message, expect a drop." \
+      "A message exactly at the limit stays." "none yet"
+  } > "$t/docs/traceability/01-alpha.md"
+  {
+    trace_head 02
+    row REQ-02-001 "The gamma planner schedules the nightly job after backup." \
+      "Gamma rules" "Finish a backup, expect the job to start." \
+      "Backup that never finishes." "none yet"
+    row REQ-02-002 "The delta exporter writes one sorted line per record." \
+      "Gamma rules" "Export three records, expect three lines." \
+      "Zero records give an empty file." "none yet"
+  } > "$t/docs/traceability/02-gamma.md"
+  printf '# ADR-0001\n\nStatus: Accepted\nDecided by: Owner (fixture)\n' \
+    > "$t/docs/adr/0001-owner-decision.md"
+  printf '# ADR-0002\n\nStatus: Proposed\nDecided by: Owner (fixture)\n' \
+    > "$t/docs/adr/0002-proposed-thing.md"
+  printf '# ADR-0003\n\nStatus: Accepted\nDecided by: Agent\n' \
+    > "$t/docs/adr/0003-agent-decision.md"
+  { printf 'class Alpha {}\n'; ann // REQ-01-001; } > "$t/src/Alpha.java"
+  { printf 'class AlphaTest {}\n'; ann // REQ-01-001; } \
+    > "$t/src/test/AlphaTest.java"
+  printf '# Skill\n' > "$t/.claude/skills/x/SKILL.md"
+  cp "$h"/check-*.sh "$h/GATE_VERSION" "$h/PIPELINE_AUTHORS" \
+    "$t/tools/hooks/" 2>/dev/null
+  cp -r "$h/readiness" "$t/tools/hooks/" 2>/dev/null
+  rm -f "$t/tools/hooks/readiness/BASELINE"
+  mkdir -p "$t/tools/hooks/readiness"
+  printf 'gen/*\n' >> "$t/tools/hooks/readiness/ignore.txt"
+  cp "$RT_ROOT/lefthook.yml" "$t/"
+  printf 'tools/hooks/readiness/BASELINE\nmsg.txt\n' \
+    >> "$t/.git/info/exclude"
+  git -C "$t" add -A
+  git -C "$t" commit -q -m "chore: fixture base"
+  git -C "$t" rev-parse HEAD > "$t/tools/hooks/readiness/BASELINE"
+}
+
+RT_N=0
+new_fx() {
+  [ -d "$RT_WORK/tpl" ] || rt_build_tpl
+  RT_N=$((RT_N + 1))
+  FX=$RT_WORK/fx$RT_N
+  cp -a "$RT_WORK/tpl" "$FX"
+  MSG=$FX/msg.txt
+}
+g() { git -C "$FX" "$@"; }
+
+ready() {
+  OUT=$(cd "$FX" && "$FX/$RT_SCRIPT" "$@" 2>&1)
+  RC=$?
+}
+t() { ready --staged; expect "$@"; }
+ta() { ready --all; expect "$@"; }
+tm() { ready --message "$MSG"; expect "$@"; }
+# tc NAME RC RE: commit the staged change without hooks, then --commit.
+tc() { g commit -q -F "$MSG"; ready --commit HEAD; expect "$@"; }
+
+trf() { printf '%s' "$FX"/docs/traceability/"$1"-*.md; }
+spf() { printf '%s' "$FX"/docs/spec/"$1"-*.md; }
+# edt NN SEDEXPR: edit and stage a traceability file. eds: a spec part.
+edt() { sed -i "$2" $(trf "$1"); g add -A docs; }
+eds() { sed -i "$2" $(spf "$1"); g add -A docs; }
+# cell NN ID N VALUE: replace cell N (2 = Requirement ... 6 = Code).
+cell() {
+  local f
+  f=$(trf "$1")
+  CELLV=" $4 " awk -F'|' -v OFS='|' -v id=" $2 " -v n="$3" \
+    '$2 == id { $(n + 1) = ENVIRON["CELLV"] } { print }' "$f" > "$f.new"
+  mv "$f.new" "$f"
+  g add -A docs
+}
+row_code() { # ID VALUE
+  local part=${1#REQ-}
+  cell "${part%%-*}" "$1" 6 "$2"
+}
+
+put() { # PATH MARKER ID...: write a code file with annotations, stage it.
+  local p=$1 m=$2
+  shift 2
+  mkdir -p "$(dirname "$FX/$p")"
+  { printf 'body of %s\n' "$(basename "$p")"
+    for i in "$@"; do ann "$m" "$i"; done; } > "$FX/$p"
+  g add -f "$p"
+}
+msg() { # SUBJECT [LINE...]
+  { printf '%s\n' "$1"; shift
+    [ $# -gt 0 ] && printf '\n'
+    for l in "$@"; do printf '%s\n' "$l"; done; } > "$MSG"
+}
+# good BETA-ID: a fully traced change for REQ-01-002 (code, test, row).
+good() {
+  put src/Beta.java // REQ-01-002
+  put src/test/BetaTest.java // REQ-01-002
+  row_code REQ-01-002 src/Beta.java
+  msg "feat(beta): add queue" "Spec: REQ-01-002"
+}
+pipe_author() { # make ci@pipeline.fixture a pipeline author (committed)
+  printf 'ci@pipeline.fixture\n' >> "$FX/tools/hooks/PIPELINE_AUTHORS"
+  g add tools/hooks/PIPELINE_AUTHORS
+  g commit -q -m "chore: authors"
+}
+docs_change() { printf 'more\n' > "$FX/docs/note.md"; g add docs/note.md; }
+# readya: like ready, but tells the script that the message belongs to an
+# amend (the unit tests have no parent process to inspect).
+readya() {
+  OUT=$(cd "$FX" && READINESS_AMEND=1 "$FX/$RT_SCRIPT" "$@" 2>&1)
+  RC=$?
+}
+tma() { readya --message "$MSG"; expect "$@"; }
+sgood() { # a fully traced change in shell files
+  put lib/beta.sh '#' REQ-01-002
+  put lib/tests/beta.sh '#' REQ-01-002
+  row_code REQ-01-002 lib/beta.sh
+}

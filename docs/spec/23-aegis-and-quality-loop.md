@@ -88,7 +88,7 @@ Exit 0 means pass. Exit 1 means a rule failed. Exit 2 means the script could not
 run (missing directory, unreadable file, unparsable row) and it blocks like exit
 1: the check fails closed. Every violation prints one line:
 `readiness: <rule> <file>:<line> <message>`. Under Aegis (part 23) every failure
-is also sent as an `aegis.gate.result` event.
+is also sent as an `aegis.gate.result` event once Aegis exists. Until then the script only prints locally.
 
 **Rules.**
 
@@ -102,9 +102,9 @@ is also sent as an `aegis.gate.result` event.
 | R6 Part status | The status line of every part starts with `Approved`, `Amended, pending owner review` or `Draft for owner review` (at pre-commit); in a commit that cites requirements (R7), the status of each cited part starts with `Approved`. An amendment to a part is approved by the owner, recorded in an ADR, before code cites it | spec parts |
 | R7 Spec trailer | A staged change to code, tests, hooks, skills or `lefthook.yml` (in commits after the baseline, below) has one `Spec: REQ-...` trailer (comma-separated IDs). Every ID exists, is not withdrawn and sits in an approved part (R6). Documentation-only commits need no trailer | commit |
 | R8 Annotation | Every staged file of a type in the comment table below contains at least one comment `REQ: REQ-xx-nnn` naming a cited ID, and every annotated ID is cited in the trailer. Other files (Markdown, skills, JSON) are exempt from R8 and are covered by R7 and R11 | commit |
-| R9 Tests exist | Every cited ID appears in an annotation in a test file (a path matching `src/test/*`, `*/tests/*`, `*.test.*`, `*Test.java` or `*.spec.*`, in the index or in HEAD). A change with no test for a cited ID fails | commit |
+| R9 Tests exist | Every cited ID appears in an annotation in a test file (a path matching `src/test/*`, `*/tests/*`, `*.test.*`, `*Test.java` or `*.spec.*`) that exists after the change, in the index or in the commit: a test that the change deletes or moves away does not count. A change with no test for a cited ID fails | commit |
 | R10 Code column | For each cited ID, its traceability row is staged and its Code cell is no longer `none yet` | commit |
-| R11 Hooks and skills | A staged change to `.claude/skills/*`, `tools/hooks/*`, `lefthook.yml` or `.claude/hooks/*` has an `Owner-Approval: ADR-<NNNN>` trailer that names an existing ADR (found by the glob `docs/adr/NNNN-*.md`) with the line `Status: Accepted` and a line that starts `Decided by: Owner`. The check cannot prove who typed the ADR, so Tier 3 also compares it with the commit history of the ADR (known limit, see below) | commit |
+| R11 Hooks and skills | A staged change to `.claude/skills/*`, `tools/hooks/*`, `.claude/hooks/*`, any file named `*lefthook*.y*ml` at any depth (`lefthook.yml`, `lefthook.yaml`, `lefthook-local.yml`, `.lefthook.yml`), `.githooks/*`, `.claude/settings.json` or `.claude/settings.local.json` (they wire hooks) has an `Owner-Approval: ADR-<NNNN>` trailer that names an existing ADR (found by the glob `docs/adr/NNNN-*.md`) with the line `Status: Accepted` and a line that starts `Decided by: Owner`. The check cannot prove who typed the ADR, so Tier 3 also compares it with the commit history of the ADR (known limit, see below) | commit |
 | R12 Conflicting defaults | A setting name in backticks followed, in the same cell or sentence, by the word `default` and a value is a default. The value is the next token made of letters, digits and `.` `_` `:` `/` `%` `-`, with a trailing `.` or `,` removed (so `default 0.5` is the value `0.5`). The same name with two different values anywhere in the spec or traceability files fails until one is fixed. Forms such as "off by default" are ignored | whole tree |
 
 **Test cases** (`tools/hooks/tests/test-readiness.sh`, one fixture repository per
@@ -124,7 +124,7 @@ case, run by the `readiness-tests` hook and in Tier 2):
 9. R8: a code file with no annotation fails; an annotation not in the trailer
    fails; a file with both passes.
 10. R9: a cited ID with no test annotation fails; one in an existing test file
-    passes.
+    passes; a test that the same change deletes or moves away does not count.
 11. R10: a cited ID whose Code cell says `none yet` fails; an updated row
     passes, and the row must be staged in the same commit.
 12. R11: a hook edit without `Owner-Approval:` fails; one naming a missing,
@@ -139,9 +139,9 @@ case, run by the `readiness-tests` hook and in Tier 2):
 
 **Comment syntax for R8.** `// REQ: ...` in `.java`, `.ts`, `.tsx`, `.php` and `.gradle`; `/* REQ: ... */` in `.css`; `-- REQ: ...` in `.sql`; `# REQ: ...` in `.sh`, `.yml`, `.yaml`, `.rego`, `Dockerfile*` and `GATE_VERSION`. A file type that is not in this list has no annotation and is exempt from R8, but R7 still applies to it. A new annotated type needs a new row here (a hook-owned change under R11).
 
-**What counts as code for R7.** A staged path under `src/`, `backend/`, `frontend/`, `xenforo/`, `tools/`, `.claude/`, `.github/`, or named `lefthook.yml`, `Dockerfile*`, `docker-compose*`, `build.gradle*`, `settings.gradle*`, `package.json`, `composer.json`, or ending in `.java`, `.ts`, `.tsx`, `.php`, `.css`, `.sql`, `.sh`, `.rego`. It is a superset of the paths that `tools/hooks/check-commit-msg.sh` treats as code-bearing. Documentation (`docs/`, `reference/`, root Markdown) is not code. Build files with no comment syntax (`package.json`, `composer.json`) need R7 only; `.gradle` uses `//`, `.rego` and `Dockerfile*` use `#`.
+**What counts as code for R7.** A staged path under `src/`, `backend/`, `frontend/`, `xenforo/`, `tools/`, `.claude/`, `.github/`, `.githooks/`, or named `*lefthook*.y*ml` (any depth, so `lefthook.yml`, `lefthook-local.yml` and `.lefthook.yaml` count), `Dockerfile*`, `docker-compose*`, `build.gradle*`, `settings.gradle*`, `package.json`, `composer.json`, or ending in `.java`, `.ts`, `.tsx`, `.php`, `.css`, `.sql`, `.sh`, `.rego`. It is a superset of the paths that `tools/hooks/check-commit-msg.sh` treats as code-bearing. Documentation (`docs/`, `reference/`, root Markdown) is not code. Build files with no comment syntax (`package.json`, `composer.json`) need R7 only; `.gradle` uses `//`, `.rego` and `Dockerfile*` use `#`.
 
-**Baseline and exemptions.** `tools/hooks/readiness/BASELINE` holds the commit that R7 to R11 start from. `--commit` and `--all` skip that commit and its ancestors, so old history is not judged. A merge or revert commit by a pipeline author is exempt, as in the existing hooks. A revert commit by anyone else takes its `Spec:` IDs from the commit named in `This reverts commit <sha>` (R7), is exempt from R8, R9 and R10 (a revert may put `none yet` back in a Code cell and may remove a test), and still needs `Owner-Approval:` when it touches hook or skill files (R11).
+**Baseline and exemptions.** `tools/hooks/readiness/BASELINE` holds the commit that R7 to R11 start from. `--commit` skips that commit and its ancestors, so old history is not judged. `--all` runs the tree rules R1 to R6 and R12 only, so the baseline does not apply to it. A merge or revert commit by a pipeline author is exempt, as in the existing hooks. A revert commit by anyone else takes its `Spec:` IDs from the commit named in `This reverts commit <sha>` (R7); when that commit carries no `Spec:` trailer (any commit before the baseline, or a revert itself), the revert's own single `Spec:` trailer is used and R7 applies to it. It is exempt from R8, R9 and R10 (a revert may put `none yet` back in a Code cell and may remove a test), and still needs `Owner-Approval:` when it touches hook or skill files (R11).
 
 **Edge cases.**
 
@@ -172,17 +172,42 @@ case, run by the `readiness-tests` hook and in Tier 2):
 3. `tools/hooks/GATE_VERSION`: a new line `0.4.0`.
 4. `tools/hooks/check-commit-msg.sh`: no change (the readiness script reads the
    message itself), so the existing trailers stay as they are.
-5. Tests in `tools/hooks/tests/test-readiness.sh`, run by a second `run` command
-   named `readiness-tests` in `lefthook.yml` with the same glob as `hook-tests`.
+5. Tests in `tools/hooks/tests/test-readiness.sh` and the other readiness test
+   scripts, run by a second `run` command named `readiness-tests` in
+   `lefthook.yml` with the glob `{.claude/hooks/*,tools/hooks/**}`. It runs
+   `tools/hooks/tests/run-all.sh readiness`, which runs `test-readiness.sh`
+   and the smoke, integration and end-to-end readiness tests.
 6. When Aegis is down or does not exist yet, the script prints its failures
    locally and still fails the check for the rule that failed; it never fails
    because it could not report to Aegis.
+
+**Implementation reading (ADR-0042).** The first implementation reads the rules like this, and a change to any item starts with a change here.
+
+* `overlaps-reviewed.md` (in `docs/traceability/`) is a table `| First row | Second row | Reason |` with two requirement IDs, in either order, and a non-empty reason. It never excuses identical text.
+* `BASELINE`, `ignore.txt` and the pipeline-author list are read from the hook directory next to the script. The tree rules read the index.
+* R8 applies to staged files that count as code for R7, are not on the ignore list and have a type in the comment table. A file such as `docs/x.yaml` is exempt. One ID per annotation comment.
+* More than one `Spec:` trailer fails R7. Extension rules apply anywhere in the tree (`docs/x.sh` is code, Markdown is not). Deleting a code file is a code change.
+* The R9 test path `src/test/*` matches from the repository root. The other test patterns match at any depth.
+* The comparison of an ADR with its commit history for R11 (Tier 3) is not implemented yet. The check of the `Owner-Approval:` trailer is.
+* R12 is literal: the value is the next token after `default`, so prose such as "default is 5" reads as the value `is`. The tree has no conflict under this reading, and prose should not use `default` next to a backticked setting.
+* `readiness-tests` runs `tools/hooks/tests/run-all.sh readiness`, which runs the unit, smoke, integration and end-to-end readiness tests. Every commit that touches a hook file therefore also runs the end-to-end test.
+* `--staged` runs R1 to R6 only. R12 runs only in `--all`.
+* `--all` reads the index, like `--staged`. `check-push.sh` runs it once per push, so the pre-push check judges the index of the repository where the push runs, not the pushed commits. The commits themselves are judged by `--commit`. This limit stays; Tier 3 on the pushed commits is the backstop.
+* A commit is a revert only when its subject starts with `Revert "` and its message has a line `This reverts commit <sha>`. A `Revert "` subject without that line fails R7 with its own message and is then judged as an ordinary commit. The line on any other subject is ordinary text: the commit is judged as an ordinary commit with its own `Spec:` trailer, and R8 to R10 apply. The revert exemption from R8 to R10 also needs a genuine revert: every changed path of the commit is among the paths touched by the reverted commit, and every path touched by the reverted commit has, in the commit, the same content as in the parent of the reverted commit (a deleted path is absent). A commit that adds another file, or restores only some of the paths, is judged as an ordinary commit and carries its own `Spec:` trailer.
+* A merge exemption needs a real merge (two parents, or a merge in progress) and a subject that starts with `Merge `. A pipeline-author commit with a `Merge ` subject that is not a merge is judged normally.
+* Paths are read NUL-separated (`-z`), so names with a tab, newline, quote or backslash are judged like any other path. A name with a tab or newline inside `docs/spec` or `docs/traceability` stops the check (exit 2). Printed file names show such characters as `?`.
+* Path rules (R7 code, R11 hook files, the comment type of R8, test paths of R9, the ignore list) compare the lower-case path, as `check-commit-msg.sh` does: `Foo.JAVA`, `a.Sql` and `X.TS` are code.
+* Ignore patterns are anchored to the repository root and to the module roots `backend/`, `frontend/`, `xenforo/` and `tools/` (for example `backend/build/*`). A directory named `target` deeper in a source tree is not ignored.
+* An amend is judged against the parent of the commit that it replaces (`HEAD^`, or the empty tree for a root commit), because the new commit takes that place. The commit-msg hook finds an amend by looking at the nearest parent process that is a `git commit` working in this repository and reading all of its arguments, skipping only the value that follows `-m`, `--message`, `-F`, `--file` or a short cluster that ends in `m` or `F`, so `git commit -m x --amend` is an amend and a message text is never read as an option; an argument `--amend` or an abbreviation of it (`--am`, `--ame`, `--amen`) counts. `READINESS_AMEND=1` forces the amend reading and prints a warning: it is an override for environments without `/proc` and for the tests, not for normal use. A fixed-up amended code commit with its updated row passes R10, and an amend that changes only the message is judged on the full change against `HEAD^`. Without the detection an amend that changes only the message would pass as a documentation-only commit, so Tier 3 (`--commit`) stays the backstop.
 
 **Known limits.** The check proves that the paper trail exists and agrees with
 itself. It cannot prove that a test is a good test or that an ADR was typed by
 the owner. Reviews (part 17) and the adversarial review stay in force. Hooks
 cannot stop an agent from editing hook files, so Tier 3 (part 15) is the
 backstop: it runs the same script on the pushed commits from the pipeline.
+The annotation marker (the comment opener of R8 and R9) is accepted anywhere
+on a line, not only at its start. Amend detection reads `/proc`; without it
+the commit counts as not an amend, and Tier 3 is the backstop.
 
 **Rollout.** The owner approves this section and the hook changes first, in an ADR
 (ADR-0042, accepted). Part 23 then becomes `Approved`. Only then

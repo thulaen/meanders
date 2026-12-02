@@ -1,7 +1,9 @@
 # Lefthook configuration (tier 1 and tier 2 entry points).
+# REQ: REQ-23-070
 # Bootstrap state (ADR-0015): only built-in checks run today. The
 # specification adds Vale, markdownlint, lychee, gitleaks, Spotless and the
 # language linters as they are installed on /srv/data. Every check blocks.
+# The readiness commands come from ADR-0042 (part 23).
 pre-commit:
   commands:
     staged-checks:
@@ -9,10 +11,18 @@ pre-commit:
     hook-tests:
       glob: "{.claude/hooks/*,tools/hooks/*,tools/hooks/tests/*}"
       run: tools/hooks/tests/test-block-hook.sh
+    readiness-staged:
+      glob: "docs/{spec,traceability}/**"
+      run: tools/hooks/check-readiness.sh --staged
+    readiness-tests:
+      glob: "{.claude/hooks/*,tools/hooks/**}"
+      run: tools/hooks/tests/run-all.sh readiness
 commit-msg:
   commands:
     message-and-trailer:
       run: tools/hooks/check-commit-msg.sh {1}
+    readiness-message:
+      run: tools/hooks/check-readiness.sh --message {1}
 pre-push:
   commands:
     gate-trailers:

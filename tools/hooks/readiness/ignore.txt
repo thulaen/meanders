@@ -1,0 +1,30 @@
+# Generated files are not code for R7 and R8 (part 23, edge cases).
+# One shell glob per line, matched in lower case against the path in the
+# change. Directory patterns are anchored to the repository root and the
+# module roots, so a source directory that is named target is not ignored.
+# This list is a hook file and falls under R11.
+*package-lock.json
+*pnpm-lock.yaml
+*yarn.lock
+*composer.lock
+*gradle.lockfile
+build/*
+dist/*
+target/*
+node_modules/*
+backend/build/*
+backend/dist/*
+backend/target/*
+backend/node_modules/*
+frontend/build/*
+frontend/dist/*
+frontend/target/*
+frontend/node_modules/*
+xenforo/build/*
+xenforo/dist/*
+xenforo/target/*
+xenforo/node_modules/*
+tools/build/*
+tools/dist/*
+tools/target/*
+tools/node_modules/*
