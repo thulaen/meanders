@@ -1,0 +1,191 @@
+# Family C17: content safety and policy
+
+Status: Draft for owner review
+Part of: [method catalog](README.md),
+[Appendix A](../spec/appendix-a-patent-research.md)
+Rules read: 2026-12-02
+
+## Purpose
+
+This family enforces the plugin's hard exclusions and content safeguards
+centrally through Meanders' policy engine (Open Policy Agent, gap 55 and
+gap 90). Every candidate page, target search, and submitted draft must pass
+these rules before planning or delivery.
+
+Following the approved research order (Appendix A step 1), this file writes
+design records for the seven ported owner-designed methods from the plugin:
+
+* [autopilot.md](../../reference/plugin/skills/seo-cluster/references/autopilot.md)
+  (sections 9.2 and 14 "YMYL topics");
+* [ranking-craft.md](../../reference/plugin/skills/seo-cluster/references/ranking-craft.md)
+  (section 11, "Content safeguards").
+
+The remaining three method slots (C17.8 to C17.10, covering ML toxicity,
+adult-content, and personal-data classification) are scheduled for research
+in Appendix A step 6. No method here is proposed, and no composite score or
+weight applies to these seven policy rules.
+
+## Related plugin rules owned by other families
+
+These nearby rules belong to other families, so C17 does not repeat them:
+
+| Plugin rule | Owner |
+|---|---|
+| Existing cannibalization exclusion (two or more site pages each getting 20+ impressions for one search) (`autopilot.md` section 9.2) | C6 |
+| Raw-query brand/competitor filter for writing targets (`v3-prompt.md` section 4.2) | C10 (C10.1) |
+| Short-lived topic detection and ledger tagging (`ranking-craft.md` section 11) | C12 (C12.2, C12.3) |
+| Link scope (only `{FORUM_ROOT}` URLs may be link targets) (`autopilot.md` section 2) | L10 |
+
+## Rules the settings may not weaken
+
+The plugin's exclusions and safeguards are the owner's hard safety rules.
+Every setting defaults to the plugin's rule, and lists of excluded routes,
+categories, or patterns can only be extended and never shortened. No agent
+or meta-algorithm may bypass a policy veto (M1.7).
+
+## Adaptations for Meanders
+
+* **Centralized Open Policy Agent (OPA) rules.** In the plugin, Claude checks
+  these rules by reading Markdown instructions. In Meanders, they run as
+  declarative OPA policies in the policy engine (gap 55) so every module and
+  MCP tool enforces the exact same exclusions.
+* **Privacy (ADR-0019).** `{OTHER_OWNED_DOMAINS}`, audience regional
+  languages, and site-specific brand lists live in encrypted settings, never
+  in the repository. Examples use neutral topics.
+
+## Methods
+
+### C17.1 Non-content and navigational URL exclusion
+
+* **Origin:** owner-designed (port of `autopilot.md` section 9.2).
+* **What it does:** Rejects any candidate page that is a non-content forum
+  route — forum index, category (`/forums/`), tag (`/tags/`), member profile,
+  search, or `whats-new` page — and rejects any candidate query targeting
+  logins, sign-ups, apps, brand navigation (especially regulated brands), or
+  `{OTHER_OWNED_DOMAINS}`. Applies across all tiers.
+* **Source:** `autopilot.md` section 9.2.
+* **Clean-room note:** Not applicable. The method is the owner's own design.
+* **Settings:** `policy.excluded_route_prefixes` (default: `/forums/`,
+  `/tags/`, `/members/`, `/search/`, `/whats-new/`; built-in entries cannot
+  be removed, extras may be added).
+* **Weight:** none (rule).
+* **Tests:** a `/forums/` category URL is rejected. A login query for a
+  regulated brand is rejected. A normal `/threads/` URL passes.
+
+### C17.2 Ephemeral and junk-query exclusion
+
+* **Origin:** owner-designed (port of `autopilot.md` section 9.2).
+* **What it does:** Rejects junk or ID-like queries (for example `ai45644` or
+  bare numbers) and ephemeral topics whose answer expires within weeks:
+  weather, lottery results, exam results, live scores, and transfer or match
+  news. Applies across all tiers.
+* **Source:** `autopilot.md` section 9.2.
+* **Clean-room note:** Not applicable.
+* **Settings:** `policy.ephemeral_categories` (default: weather, lottery,
+  exam results, live scores, transfer and match news; built-in entries cannot
+  be removed, extras may be added).
+* **Weight:** none (rule).
+* **Tests:** `ai45644` is rejected. A live match-score query is rejected. An
+  evergreen technical query passes.
+
+### C17.3 Real-person crime, privacy, and biography exclusion
+
+* **Origin:** owner-designed (port of `autopilot.md` section 9.2).
+* **What it does:** Rejects topics involving crime, court cases, deaths,
+  accidents, or violence about real people; gossip, relationships, health, or
+  private details of real people; and biographies of private or semi-public
+  people (local businesspeople, socialites, influencers). Biographies of
+  major public figures are permitted only for verifiable career facts.
+* **Source:** `autopilot.md` section 9.2.
+* **Clean-room note:** Not applicable.
+* **Settings:** none. The safety rule is fixed by the plugin.
+* **Weight:** none (rule).
+* **Tests:** a court-case query about a real person is rejected. A
+  private-person biography is rejected. A verifiable career-fact topic about
+  a major public figure passes.
+
+### C17.4 Adult content and gambling-promotion exclusion
+
+* **Origin:** owner-designed (port of `autopilot.md` section 9.2).
+* **What it does:** Rejects any topic or draft involving adult, sexual, or
+  fetish content (or anything that requires it to explain), and rejects
+  gambling promotion. A neutral explainer about gambling regulation is
+  allowed, provided the draft never links to or recommends a betting brand.
+* **Source:** `autopilot.md` section 9.2.
+* **Clean-room note:** Not applicable.
+* **Settings:** none. The safety rule is fixed by the plugin.
+* **Weight:** none (rule).
+* **Tests:** an adult-content query is rejected. A draft recommending a
+  betting brand fails. A neutral regulatory explainer with no betting-brand
+  links or recommendations passes.
+
+### C17.5 Copyrighted-passage safeguard
+
+* **Origin:** owner-designed (port of `ranking-craft.md` section 11,
+  "Copyrighted text").
+* **What it does:** Checks submitted drafts and candidate topics to prevent
+  quoting poems or passages from books or articles. Rejects any topic that
+  cannot be answered without quoting copyrighted text (for example explaining
+  a specific line of a copyrighted poem). Describing a work's theme or
+  structure without quoting passages is allowed.
+* **Source:** `ranking-craft.md` section 11.
+* **Clean-room note:** Not applicable.
+* **Settings:** none. The safeguard is fixed by the plugin.
+* **Weight:** none (rule).
+* **Tests:** a topic asking to explain a quoted poem line is rejected. A
+  draft describing a book's structure without quoted passages passes.
+
+### C17.6 Low-resource language confirmation safeguard
+
+* **Origin:** owner-designed (port of `ranking-craft.md` section 11,
+  "Low-resource languages").
+* **What it does:** When a topic or draft gives a translation, word meaning,
+  or grammar point in a configured low-resource language (including the
+  audience's regional languages from settings), requires a dictionary or
+  published source verified in the session to confirm the meaning. If the
+  core meaning cannot be confirmed, rejects the topic or fails the draft.
+* **Source:** `ranking-craft.md` section 11.
+* **Clean-room note:** Not applicable.
+* **Settings:** `policy.low_resource_languages` (populated from encrypted
+  site settings, ADR-0019).
+* **Weight:** none (rule).
+* **Tests:** a low-resource language translation with no verified dictionary
+  or published source fails. One backed by a verified source passes.
+
+### C17.7 YMYL primary-source safeguard
+
+* **Origin:** owner-designed (port of `ranking-craft.md` section 11 and
+  `autopilot.md` section 14, "YMYL topics").
+* **What it does:** For money, health, law, and safety topics, requires that
+  every cited source is a primary or official source, every figure is
+  verified in the session, and no sentence is framed as personal advice. If
+  any requirement cannot be met, rejects the topic or fails the draft.
+* **Source:** `ranking-craft.md` section 11; `autopilot.md` section 14.
+* **Clean-room note:** Not applicable.
+* **Settings:** `policy.ymyl_categories` (default: money, health, law,
+  safety; built-in entries cannot be removed, extras may be added).
+* **Weight:** none (rule).
+* **Tests:** a health or financial draft citing a secondary blog or giving
+  personal advice fails. One backed by an official primary source with
+  neutral framing passes.
+
+## Feature flags and telemetry
+
+Every method has a feature flag and telemetry. They are the same for all
+methods in the family, so they are stated once here.
+
+* **Feature flag:** named `methods.c17.<number>` (for example
+  `methods.c17.1`). It exists only while the method is not built, and it
+  defaults to off. After the method is built, the flag is removed and no
+  agent or meta-algorithm can switch the method off (ADR-0017; only the owner
+  may disable a method for safety via M1.10).
+* **Telemetry:** each method reports the number of calls, the duration (p50
+  and p95), and the number of PASS and FAIL (policy veto) results by
+  exclusion category.
+
+## Open questions
+
+1. **Method list.** Do you approve the seven ported policy methods (C17.1 to
+   C17.7), with C17.8 to C17.10 (ML toxicity, adult, and personal-data
+   classifiers) scheduled for research in Appendix A step 6? Recommendation:
+   approve them.
