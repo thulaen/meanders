@@ -1,8 +1,8 @@
 # ADR-0062: RLAIF judge harness with rubric, owner audits, and bias checks
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-02
-Decided by: Agent (needs owner approval)
+Decided by: Owner (thulaen), confirmed on 2026-12-02.
 
 ## Context
 
@@ -69,7 +69,6 @@ Add an **RLAIF judge harness** to part 8
   exponential decay, owner spot audits, and weekly bias guardrails.
 * Amends `docs/spec/08-ranking-learning-evaluation.md` and
   `docs/traceability/08-ranking-learning-evaluation.md`.
-* Open question: Should the default owner spot-audit rate on judge labels be
-  `0.10` (10%) with a `60`-day judge label decay half-life
-  (`ranking.rlaif.audit_sample_rate = 0.10`, `ranking.rlaif.decay_half_life_days = 60`)
-  (proposed: yes; owner to confirm on ADR acceptance)?
+* Default owner spot-audit rate is `ranking.rlaif.audit_sample_rate = 0.10`
+  and judge label decay half-life is `ranking.rlaif.decay_half_life_days = 60`
+  (confirmed by owner on 2026-12-02). Open questions: none.

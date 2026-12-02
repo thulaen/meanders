@@ -1,8 +1,8 @@
 # ADR-0059: Self-improving method synthesis loop
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-02
-Decided by: Agent (needs owner approval)
+Decided by: Owner (thulaen), confirmed on 2026-12-02.
 
 ## Context
 
@@ -63,7 +63,6 @@ matrix (`docs/traceability/07-methods-framework.md`, `REQ-07-096` and
   patterns while preserving 100% gate compliance and instant rollback.
 * Amends `docs/spec/07-methods-framework.md` and
   `docs/traceability/07-methods-framework.md`.
-* Open question: Should rejected synthesis candidates be pruned after `90` days
-  while accepted candidates and migration notes are retained for `365` days
-  (proposed: yes, `methods.synthesis.rejected_retention_days = 90`; owner to
-  confirm on ADR acceptance)?
+* Rejected candidate retention is `methods.synthesis.rejected_retention_days = 90`
+  with 365-day retention for accepted methods (confirmed by owner on
+  2026-12-02). Open questions: none.

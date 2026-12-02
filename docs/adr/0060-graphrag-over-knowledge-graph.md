@@ -1,8 +1,8 @@
 # ADR-0060: GraphRAG over the knowledge graph
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-02
-Decided by: Agent (needs owner approval)
+Decided by: Owner (thulaen), confirmed on 2026-12-02.
 
 ## Context
 
@@ -65,7 +65,6 @@ matrix (`docs/traceability/06-language-and-retrieval.md`, `REQ-06-053` and
   knowledge graph for the dashboard, MCP toolkit, and coding agents.
 * Amends `docs/spec/06-language-and-retrieval.md` and
   `docs/traceability/06-language-and-retrieval.md`.
-* Open question: Should the default GraphRAG abstention support floor be `0.60`
-  (`knowledge.graphrag.min_support_score = 0.60`) (proposed: yes, `0.60` to
-  strongly prefer abstention over unsupported claims; owner to confirm on ADR
-  acceptance)?
+* Default GraphRAG abstention support floor is
+  `knowledge.graphrag.min_support_score = 0.60` (confirmed by owner on
+  2026-12-02). Open questions: none.

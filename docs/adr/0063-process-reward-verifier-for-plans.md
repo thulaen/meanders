@@ -1,8 +1,8 @@
 # ADR-0063: Process reward verifier for multi-step plans
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-02
-Decided by: Agent (needs owner approval)
+Decided by: Owner (thulaen), confirmed on 2026-12-02.
 
 ## Context
 
@@ -67,7 +67,5 @@ Add a **process reward verifier (PRV) for plans** to part 11
   catch bad steps mid-plan before Temporal scheduling.
 * Amends `docs/spec/11-mcp-toolkit-and-policy.md` and
   `docs/traceability/11-mcp-toolkit-and-policy.md`.
-* Open question: Should the default step-rejection threshold be `0.40`
-  (`policy.prv.min_step_score = 0.40`) (proposed: yes, `0.40` to flag clearly
-  weak steps without over-blocking novel valid plans; owner to confirm on ADR
-  acceptance)?
+* Default step-rejection threshold is `policy.prv.min_step_score = 0.40`
+  (confirmed by owner on 2026-12-02). Open questions: none.

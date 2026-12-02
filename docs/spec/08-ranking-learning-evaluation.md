@@ -308,10 +308,19 @@ highest rank. A reject reason code list is fixed in the add-on (part 10).
   (ambiguous duplicates, borderline cannibalization, contested links, or
   ADR-0046 multi-label conformal sets) to a small local Apache-2.0/MIT
   reasoning model.
-* Bounded by `ranking.cascade.max_tokens_per_item` (default `512`) and
-  `ranking.cascade.max_items_per_run` (default `100`), with full routing logs
-  retained 90 days; gated during rollout by `ranking.reasoning_cascade`
-  (ADR-0028, off by default) with permanent kill switch in dashboard M1.10.
+* Completion-first budget splits into `ranking.cascade.max_thinking_tokens`
+  (default `2048`, tunable to `4096`) and
+  `ranking.cascade.verdict_reserve_tokens` (default `512`), using `llama.cpp`
+  `--reasoning-budget` soft-landing, DRY loop guards, `Q8_0` KV-cache (`n_ctx`
+  6144/8192 <= 3.0 GB), and GBNF JSON Schema verdicts with an automatic
+  deterministic Finalizer Pass on thinking exhaustion (base-ranker fallback
+  strictly for unrecoverable crashes).
+* `ranking.cascade.max_items_per_run` (default `100`) and wall-clock limits are
+  checked strictly between items; every trace logs completion mode
+  (`natural_finish`, `soft_landing_verdict`, `finalizer_pass`, target >= 95%
+  natural completion) and is retained 90 days. Gated during rollout by
+  `ranking.reasoning_cascade` (ADR-0028, off by default) with permanent kill
+  switch in dashboard M1.10.
 
 ### RLAIF judge harness (ADR-0062)
 

@@ -1,8 +1,8 @@
 # ADR-0058: World model and Monte Carlo tree search planning
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-02
-Decided by: Agent (needs owner approval)
+Decided by: Owner (thulaen), confirmed on 2026-12-02.
 
 ## Context
 
@@ -62,7 +62,5 @@ Add a **world model and MCTS planner** to part 21
   traces and zero always-on memory overhead.
 * Amends `docs/spec/21-search-model.md` and
   `docs/traceability/21-search-model.md`.
-* Open question: Should the default overnight MCTS rollout cap be `500`
-  simulations per planning run (`search_model.mcts.max_rollouts = 500`)
-  (proposed: yes, `500` rollouts to bound overnight worker runtime and memory;
-  owner to confirm on ADR acceptance)?
+* Default overnight rollout cap is `search_model.mcts.max_rollouts = 500`
+  (confirmed by owner on 2026-12-02). Open questions: none.
