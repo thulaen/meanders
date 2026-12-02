@@ -91,6 +91,7 @@ Feature flags apply only while a method is not built (ADR-0017).
 | L13 Learning to rank | [L13-learning-to-rank.md](L13-learning-to-rank.md) | Draft: 9 researched methods and 1 design record |
 | L14 Diversity and coverage | [L14-diversity-and-coverage.md](L14-diversity-and-coverage.md) | Draft: 9 researched methods and 1 proposed rule (L14.10) |
 | L15 Cannibalization-safe linking | [L15-cannibalization-safe-linking.md](L15-cannibalization-safe-linking.md) | Draft: 9 researched methods and 1 owner-designed rule (L15.10) |
-| L16, L18 to L20, M1 to M5 | | Not started |
+| L16 Hub and cluster structure | [L16-hub-and-cluster-structure.md](L16-hub-and-cluster-structure.md) | Draft: 9 researched methods and 1 owner-designed rule (L16.10) |
+| L18 to L20, M1 to M5 | | Not started |
 
-The pilot checked the record format. The remaining families (L16, L18 to L20 and M1 to M5) follow it.
+The pilot checked the record format. The remaining families (L18 to L20 and M1 to M5) follow it.
