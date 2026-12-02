@@ -94,6 +94,7 @@ Feature flags apply only while a method is not built (ADR-0017).
 | L16 Hub and cluster structure | [L16-hub-and-cluster-structure.md](L16-hub-and-cluster-structure.md) | Draft: 9 researched methods and 1 owner-designed rule (L16.10) |
 | L18 Feedback learning | [L18-feedback-learning.md](L18-feedback-learning.md) | Draft: 9 researched methods and 1 proposed rule (L18.10) |
 | L19 Exploration and cold start | [L19-exploration-and-cold-start.md](L19-exploration-and-cold-start.md) | Draft: 9 researched methods and 1 proposed rule (L19.10) |
-| L20, M1 to M5 | | Not started |
+| L20 Explanation | [L20-explanation.md](L20-explanation.md) | Draft: 9 researched methods and 1 proposed rule (L20.10) |
+| M1 to M5 | | Not started |
 
-The pilot checked the record format. The remaining families (L20 and M1 to M5) follow it.
+The pilot checked the record format. The remaining families (M1 to M5) follow it.
