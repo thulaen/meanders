@@ -409,6 +409,19 @@ rootless sandbox with no host Docker socket mounted.
 * Gated during rollout by OpenFeature flag `aegis.episodic_memory` (ADR-0028,
   off by default), with permanent kill switch in dashboard M1.10.
 
+### Self-healing operations loop (ADR-0068)
+
+* Owned by `aegis` (<= 128 MB incremental heap, zero new containers): extends
+  the weekend run by mapping Aegis defect classes to versioned, idempotent
+  Temporal repair playbooks.
+* State-mutating or service-restarting playbooks require explicit owner
+  approval and SMT verification (ADR-0054) before execution; every playbook
+  runs mandatory post-repair verification, records outcomes in Aegis episodic
+  memory (ADR-0066), and retains audit logs for
+  `aegis.healing.audit_retention_days` (default `365`).
+* Gated during rollout by OpenFeature flag `aegis.self_healing_loop` (ADR-0028,
+  off by default), with permanent kill switch in dashboard M1.10.
+
 ## Alternatives considered
 
 * **GlitchTip or Sentry for errors.** Python (ADR-0034).
