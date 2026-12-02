@@ -57,6 +57,7 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0048 | Position-bias corrected click modeling for learning to rank |
 | 0049 | Mutation testing gate in Tier 2 |
 | 0050 | Spec-level traceability gate from gaps to code |
+| 0051 | Multi-objective autotuner with Pareto frontier |
 
 ## Where these decisions supersede the brief
 

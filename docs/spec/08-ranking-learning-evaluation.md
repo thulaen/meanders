@@ -280,6 +280,17 @@ highest rank. A reject reason code list is fixed in the add-on (part 10).
   ranker and gated by OpenFeature flag `ranking.position_bias_ips` (ADR-0028),
   off by default until phase 3.
 
+### Multi-objective Pareto autotuner (ADR-0051)
+
+* The phase 3 weekly autotuner in the `ranking` module computes a non-dominated
+  Pareto frontier across four objectives: ranking gain, crawl budget impact,
+  link equity concentration, and owner effort.
+* The owner selects the active operating point as a versioned setting
+  (`ranking.autotuner.pareto_point`, default `BALANCED`), and every frontier
+  snapshot is persisted for audit and rollback.
+* Gated by OpenFeature flag `ranking.pareto_autotuner` (ADR-0028), off by
+  default until phase 3.
+
 ## Alternatives considered
 
 * **Champion comparison only.** A weak first champion would let quality drift
