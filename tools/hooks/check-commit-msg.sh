@@ -37,9 +37,14 @@ req="privacy-redaction aegis-lessons"
 add_req() {
   case " $req " in *" $1 "*) ;; *) req="$req $1" ;; esac
 }
+need_ge=0
 while IFS= read -r f; do
   [ -z "$f" ] && continue
-  case "$f" in
+  lf=${f,,}
+  case "$lf" in
+    *.java|*.ts|*.tsx|*.php) need_ge=1 ;;
+  esac
+  case "$lf" in
     .claude/skills/*|tools/hooks/*|lefthook.yml|src/*|backend/*|\
     frontend/*|xenforo/*)
       add_req spec-compliance ;;&
@@ -68,12 +73,21 @@ while IFS= read -r f; do
       add_req policy-guardrail ;;&
     *storage*|*backup*|*pgbackrest*)
       add_req storage-backup ;;&
-    *docker-compose*|*Dockerfile*|*dagger/*|.github/*)
+    *docker-compose*|*dockerfile*|*dagger/*|.github/*)
       add_req container-deploy ;;&
     *parser*|*bbcode*|*tika*|*fuzz*)
       add_req fuzz-parser ;;
   esac
 done < <(git diff --cached --name-only || true)
+if [ "$need_ge" -eq 1 ]; then
+  gline=$(tr -d '\r' < "$msg_file" \
+    | sed -n 's/^GanitEvolve:[[:space:]]*//p' | head -1)
+  if [ -z "$gline" ]; then
+    echo "commit-msg: missing 'GanitEvolve:' line (ADR-0040)." >&2
+    echo "Use 'GanitEvolve: <run-id>' or 'GanitEvolve: skipped (plumbing)'." >&2
+    exit 1
+  fi
+fi
 dline=$(tr -d '\r' < "$msg_file" | sed -n 's/^Domain-Reviews:[[:space:]]*//p' \
   | head -1 | tr -d '[:blank:]')
 if [ -z "$dline" ]; then

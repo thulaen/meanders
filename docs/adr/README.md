@@ -46,6 +46,7 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0037 | Expand mandatory and domain review skills to 28 non-overlapping skills |
 | 0038 | Add GanitEvolve evolutionary coding skill and require agents to run all skills autonomously |
 | 0039 | Path-aware hard-blocking commit hook for all 28 review skills |
+| 0040 | Make GanitEvolve a mandatory step in every coding workflow |
 
 ## Where these decisions supersede the brief
 

@@ -65,6 +65,12 @@ Domain-Reviews: privacy-redaction,aegis-lessons[,<applicable domain skills>]
 The commit-message hook rejects a commit without `Reviews:` and every
 path-required skill in `Domain-Reviews:` (ADR-0039).
 
+For every code commit (`*.java`, `*.ts`, `*.tsx`, `*.php`), `GanitEvolve` is
+also mandatory (ADR-0040): run full Ultra `GanitEvolve` on algorithmic or
+performance-sensitive code (`GanitEvolve: <run-id>`), or record
+`GanitEvolve: skipped (plumbing)` for pure DTO/config/layout wiring. The
+commit-message hook rejects any code commit missing `GanitEvolve:`.
+
 ## More rules from the brief
 
 * Every module has a specification before it has code. A behavior change
