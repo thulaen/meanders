@@ -1,6 +1,6 @@
 ---
 name: performance-review
-description: Use before every commit to main to review the staged change for speed, memory and the 12 GB RAM budget.
+description: Use before every commit to main to review the staged change for speed, memory and the 13 GB RAM budget.
 ---
 
 # Performance review
@@ -13,7 +13,7 @@ Judge the change only against what it contains and the specification in
 ## Checklist
 
 * Hot paths, N+1 queries, missing indexes, unbounded loops or queues.
-* Memory growth, buffer sizes, OOM risk, and fit inside the 12 GB cap.
+* Memory growth, buffer sizes, OOM risk, and fit inside the 13 GB cap.
 * Blocking calls on virtual threads, missing pagination, cache misuse.
 * Are p50 and p95 targets stated and measurable?
 * For documentation: does the described design stay inside the RAM budget
