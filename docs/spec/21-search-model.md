@@ -350,6 +350,18 @@ ADR-0001's Phase 1 scope for that.
   `knowledge` module's public API (preserving `REQ-21-069` schema isolation),
   gated by `knowledge.temporal_graph` (ADR-0028).
 
+### World model and MCTS planning (ADR-0058)
+
+* Owned by `search_model` in the overnight (or optional GPU worker) lane
+  (<= 1.2 GB ephemeral RAM, zero always-on RAM), predicting ranking, click, and
+  cannibalization outcomes of candidate forum actions and planning sequences via
+  MCTS under crawl, effort, and rollout budgets
+  (`search_model.mcts.max_rollouts`, default `500`).
+* Gated during rollout by OpenFeature flag `search_model.world_model_mcts`
+  (ADR-0028, off by default), with the permanent kill switch in dashboard M1.10
+  once shipped; promoted only on paired bootstrap gain in the simulation
+  harness, with rollout traces retained 365 days.
+
 ## Alternatives considered
 
 * **A Python training pipeline.** Rejected: no Python anywhere (brief).
