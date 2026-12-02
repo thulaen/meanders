@@ -16,4 +16,5 @@ commit-msg:
 pre-push:
   commands:
     gate-trailers:
+      use_stdin: true
       run: tools/hooks/check-push.sh
