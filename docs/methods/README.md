@@ -60,7 +60,8 @@ Feature flags apply only while a method is not built (ADR-0017).
 | C8 Content quality scoring | [C8-content-quality.md](C8-content-quality.md) | Draft: 5 design records ported from the plugin (C8.6 to C8.10 scheduled in Appendix A step 6) |
 | C9 Rule checking and readability | [C9-rule-checking.md](C9-rule-checking.md) | Draft: 10 design records ported from the plugin |
 | C10 Natural keyword handling | [C10-natural-keywords.md](C10-natural-keywords.md) | Draft: 9 design records ported from the plugin (C10.10 scheduled in Appendix A step 6) |
-| C2 to C5, C7, C11 to C20, L1 to L20, M1 to M5 | | Not started |
+| C11 Answer format and snippet fit | [C11-answer-format.md](C11-answer-format.md) | Draft: 6 design records ported from the plugin (C11.7 to C11.10 scheduled in Appendix A step 6) |
+| C2 to C5, C7, C12 to C20, L1 to L20, M1 to M5 | | Not started |
 
 The pilot checked the record format. The remaining families (C2 to C5, C7,
-C11 to C20, L1 to L20 and M1 to M5) follow it.
+C12 to C20, L1 to L20 and M1 to M5) follow it.
