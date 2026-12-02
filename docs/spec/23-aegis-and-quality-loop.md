@@ -351,13 +351,15 @@ list their waivers.
 * **Isolation.** Test jobs run in their own parent cgroup, with a low CPU weight
   and low disk priority, and their own Compose project and network. They never
   touch production data, ports or volumes.
-* **Reduced product mode.** From the start of the window the scheduler pauses
-  backfills, the crawl, training jobs and the heaviest batch work.
-  The product keeps serving. Its essential services have a budget of 8.0 GB.
-* **Test budget.** The tests have a budget of 5.0 GB, so the two stay within the
-  13 GB cap (ADR-0034). Suites run in stages (for example PostgreSQL and
-  OpenSearch first, then Kafka and Temporal), with lean container settings, so
-  no stage exceeds the budget.
+* **Heavy-window state.** From the start of the window the scheduler stops
+  `grafana`, `prometheus` and `aegis` and holds backfills, the crawl and
+  training jobs. The product keeps serving with every AI and pipeline service up
+  (ADR-0076, ADR-0078). Part 34 owns the numbers.
+* **Staged suites.** The suites run one stage at a time (for example PostgreSQL
+  and OpenSearch first, then Kafka and Temporal), with lean container settings.
+  A stage starts only the containers it needs and tears them down before the
+  next stage. Each stage stays within `resources.test_stage_ceiling_gb` of part
+  34 (ADR-0079).
 * **Pause rules.** A test job pauses when the application's latency passes its
   threshold or memory pressure rises, and it resumes from its checkpoint.
 * **Not feasible.** If a suite cannot fit its budget, the agent says so with
@@ -450,10 +452,7 @@ to close before code, and this part adds none of its own.
 * **Aegis before it exists.** Aegis does not exist yet, so until it does,
   agents read the latest gate results and GitHub Issues in its place (rules 9
   and 11 of `AGENTS.md`).
-* **Memory margin.** The essential services (8.0 GB) and the tests (5.0 GB) add
-  up to the 13 GB cap (ADR-0034), but both are ceilings, not expected use. The
-  Dell has 16 GB, so 3 GB stay outside the cap for the host and the file
-  cache. Inside the cap, the scheduler admits no heavy job when measured use
-  plus the job's estimate passes the cap minus the headroom setting (default 10
-  percent, part 4). Tests pause on measured memory pressure and resume from
-  their checkpoint, so the product limits in part 4 stay as they are.
+* **Memory margin.** Part 34 proves that the product and one test stage stay
+  within the 13 GB cap (ADR-0034). The Dell has 16 GB, so 3 GB stay outside the
+  cap for the host and the file cache. Tests pause on measured memory pressure
+  and resume from their checkpoint.

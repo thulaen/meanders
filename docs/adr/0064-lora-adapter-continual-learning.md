@@ -1,6 +1,6 @@
 # ADR-0064: LoRA adapter continual learning with model merging and rollback
 
-Status: Accepted
+Status: Accepted (training estimate superseded in part by ADR-0078: chunked to at most 3.0 GB)
 Date: 2026-12-02
 Decided by: Owner (thulaen), confirmed on 2026-12-02.
 

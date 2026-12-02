@@ -85,6 +85,7 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0076 | One balanced profile, the 0.6B reranker only, and the app heap rule |
 | 0077 | Evolution and compatibility policy |
 | 0078 | Balanced profile states and the L12.9 model |
+| 0079 | Staged weekend suites on the Dell |
 
 ## Where these decisions supersede the brief
 

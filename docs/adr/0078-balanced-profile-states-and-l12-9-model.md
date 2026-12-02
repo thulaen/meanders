@@ -1,6 +1,6 @@
 # ADR-0078: Balanced profile states and the L12.9 model
 
-Status: Accepted
+Status: Accepted (job ceiling corrected to 3.0 GB and the weekend run replaced by staged suites in ADR-0079; part 34 now exists)
 Date: 2026-12-02
 Decided by: Owner (thulaen), who answered the Phase 0 questions on 2026-12-02:
 heavy-window pause, keep the weekend run's reduced mode as a named state, and
@@ -22,9 +22,9 @@ a local 4B model that ADR-0076 removed.
    window** state. They are states of one profile, not two profiles.
    * **Day.** All always-on services run. The proof (part 34, planned) is
      always-on limits + a job ceiling of 1.5 GB + 0.25 GB headroom <= 13 GB.
-   * **Heavy window.** Inside the quiet hours of part 4, the scheduler pauses
+   * **Heavy window.** Inside the quiet hours of part 4, the scheduler stops
      named non-essential services (set in part 34) and raises the worker limit
-     to a proven value so jobs up to 3.5 GB run one at a time. The proof is
+     to a proven value so jobs up to 3.0 GB run one at a time (part 34 computes the ceiling). The proof is
      essential services + the largest job + headroom <= 13 GB.
    Entering and leaving the window is a defined transition with a drain step
    (part 26, planned). A job whose estimate exceeds the current state's ceiling

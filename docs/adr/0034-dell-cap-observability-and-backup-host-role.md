@@ -1,6 +1,6 @@
 # ADR-0034: Dell memory cap, observability stack and the role of the second machine
 
-Status: Accepted
+Status: Accepted (reduced product mode of part 23 superseded in part by ADR-0079; the always-on total of item 6 is now owned by part 34)
 Date: 2026-12-02
 Decided by: Owner (thulaen). The numbers were drafted by an agent and are
 verified by the memory tests of part 15.

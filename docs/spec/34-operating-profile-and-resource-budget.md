@@ -1,0 +1,232 @@
+# Operating profile and resource budget
+
+Status: Draft for owner review (ADR-0076, ADR-0078)
+Part: 34 of the Meanders specification
+Related: [part 4](04-infrastructure.md), [part 14](14-reliability-and-operations.md),
+[part 22](22-operations-and-reliability.md), [part 23](23-aegis-and-quality-loop.md),
+[ADR-0034](../adr/0034-dell-cap-observability-and-backup-host-role.md),
+[ADR-0044](../adr/0044-reliability-engineering-upgrade.md),
+[ADR-0055](../adr/0055-adaptive-degradation-ladder.md),
+[ADR-0074](../adr/0074-single-source-of-truth-for-specification.md),
+[ADR-0076](../adr/0076-single-balanced-profile-and-budget-decisions.md),
+[ADR-0078](../adr/0078-balanced-profile-states-and-l12-9-model.md)
+
+## Purpose
+
+This part owns every memory limit, every internal memory setting and the proof
+that the stack cannot run out of memory on the Dell. Other parts cite it and do
+not restate its values (ADR-0074). The limits here are initial values. The
+walking skeleton measures real use, and a measured value that does not fit
+changes this part and its proof, never a limit alone.
+
+## Parameters
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `resources.cap_gb` | 13.0 | Parent cgroup memory limit (ADR-0034) |
+| `resources.proof_headroom_gb` | 0.25 | Static headroom in the proof |
+| `resources.day_job_ceiling_gb` | 1.5 | Largest extra container job in the day state |
+| `resources.heavy_job_ceiling_gb` | 3.0 | Largest worker job in the heavy window (see the proof) |
+| `resources.test_stage_ceiling_gb` | 2.4 | Largest weekend test stage, all containers and JVMs together (ADR-0079) |
+| `scheduler.admission_headroom_pct` | 10 | Runtime guard on measured use (part 4, scheduler) |
+
+One resource profile exists: `balanced` (ADR-0076). It has two states, day and
+heavy window (ADR-0078). The degradation ladder of ADR-0055 runs in both.
+
+## Day state
+
+All services run. Limits in MB, with 1 GB = 1024 MB shown in GB for reading.
+
+| Service | Limit (GB) | Inside the limit |
+|---|---|---|
+| `postgres` | 1.8 | `shared_buffers` 512 MB, `work_mem` 8 MB, `maintenance_work_mem` 128 MB, `autovacuum_work_mem` 64 MB, 20 connections, `temp_file_limit` 2 GB |
+| `opensearch` | 2.0 | heap 1024 MB (min = max), `MaxDirectMemorySize` 256 MB, the rest is reclaimable page cache |
+| `kafka` | 0.8 | heap 384 MB, metaspace 64 MB, direct 64 MB |
+| `app` | 1.5 | heap 1024 MB, metaspace 192 MB, direct 128 MB, code cache 96 MB, stacks 64 MB, native 32 MB |
+| `worker` | 1.3 | heap 640 MB, metaspace 160 MB, direct 96 MB, code cache 64 MB, stacks 32 MB, native 339 MB |
+| `temporal` | 0.5 | Go memory limit 400 MB |
+| `llm-embed` | 0.8 | weights about 460 MB (quantized 0.6B), context 1024 tokens, key-value cache about 112 MB, buffers about 100 MB |
+| `llm-rerank` | 0.8 | same layout as `llm-embed` |
+| `onnx` | 0.6 | models at most 350 MB, two intra-op threads, arena capped |
+| `opa` | 0.15 | Go memory limit 120 MB |
+| `grafana` | 0.25 | Go memory limit 200 MB |
+| `prometheus` | 0.25 | retention by size (part 4 setting) |
+| `otel-collector` | 0.1 | memory limiter at 70 percent |
+| `aegis` | 0.4 | heap 192 MB, metaspace 96 MB, direct 32 MB, code cache 32 MB, stacks 16 MB, native 32 MB |
+| **Always-on total** | **11.25** | |
+
+The worker serves the online lookups moved from the app (GraphRAG, plan
+verifier, episodic memory; about 0.3 GB) in both states (ADR-0076).
+
+## Heavy-window state
+
+Inside the quiet hours of part 4 (and the weekend run, part 23), the scheduler
+stops `grafana`, `prometheus` and `aegis`. Stopped, not paused: a paused
+container keeps its memory. The worker restarts with a larger limit.
+
+| Service | Limit (GB) | Inside the limit |
+|---|---|---|
+| `postgres`, `opensearch`, `kafka`, `app`, `temporal`, `llm-embed`, `llm-rerank`, `onnx`, `opa`, `otel-collector` | as in the day state, total 9.05 | |
+| `worker` | 3.7 | heap 2560 MB, metaspace 160 MB, direct 128 MB, code cache 64 MB, stacks 32 MB, native 845 MB |
+| **Total** | **12.75** | |
+
+The largest job is the worker limit minus the online lookups (0.3 GB) minus the
+JVM overhead (metaspace, direct, code cache, stacks: 0.4 GB), which is 3.0 GB.
+That is 2253 MB of heap (2560 MB minus the 307 MB of lookups) plus 845 MB of
+native memory, so a job may use at most about 2.2 GB of Java heap and the rest
+as native memory (for example XGBoost4J or Smile).
+The AI and pipeline services (`llm-embed`, `llm-rerank`, `onnx`, `opa`) never
+stop. Aegis intake queues on its Kafka topics while it is stopped and replays
+when it starts.
+
+## Weekend test stage
+
+The weekend full run (part 23) runs in the heavy-window state with the worker in
+its day setting (1.3 GB), so no heavy worker job and a test stage never run
+together. One stage runs at a time, in its own parent cgroup with `memory.max`
+equal to `resources.test_stage_ceiling_gb`. A stage starts only the containers it
+needs and tears them down before the next stage starts. The ceiling is 13.0 -
+0.25 - 10.35 = 2.4 GB, and it covers the build JVM, the test JVMs and every
+test container. A stage that needs more is split.
+
+## Proof
+
+Let C be the cap, H the proof headroom, L the sum of limits and J the largest
+extra job.
+
+| State | Sum of limits | Largest extra job | Headroom | Total | Result |
+|---|---|---|---|---|---|
+| Day | 11.25 | 1.5 (build, test, crawl, test forum or restore drill, in its own container) | 0.25 | 13.00 | holds, C = 13.00 |
+| Heavy window | 12.75 (9.05 + worker 3.7) | none: extra containers are excluded in this state | 0.25 | 13.00 | holds, C = 13.00 |
+| Weekend test stage | 10.35 (9.05 + worker 1.3) | test stage, 2.4 | 0.25 | 13.00 | holds, C = 13.00 |
+
+Both states reach the cap exactly, so no limit may rise without another falling.
+The rule is checked by a script (Tier 2): L + J + H <= C for each state, with the
+numbers read from the Compose files and the settings above. Memory the kernel
+reclaims (page cache) is not counted as use, and the limits count only
+non-reclaimable memory plus the cache each service is allowed to keep.
+
+## Service internals
+
+* Every JVM runs with `-XX:+ExitOnOutOfMemoryError`, explicit `-Xmx`,
+  `-XX:MaxMetaspaceSize`, `-XX:MaxDirectMemorySize` and
+  `-XX:ReservedCodeCacheSize` (values above, ADR-0044). `MaxRAMPercentage` is
+  not used.
+* The worker JVM cannot grow its heap after start. The heavy-window flags are in
+  a separate Compose override, and the transition restarts the worker.
+* The sum of heap, metaspace, direct, code cache, stacks and native of each JVM
+  does not exceed its container limit in MB (1 GB = 1024 MB, so 3.7 GB is 3789
+  MB after rounding up).
+* PostgreSQL worst case: `shared_buffers` 512 MB + 20 sessions at 2 sort nodes of
+  `work_mem` 8 MB (320 MB) + `maintenance_work_mem` 128 MB + three autovacuum
+  workers at 64 MB (192 MB) + session overhead 200 MB + WAL buffers and
+  postmaster 66 MB = 1418 MB, below the 1843 MB limit.
+* Model containers cap the context size, so the key-value cache cannot grow
+  beyond its row. Weights plus cache plus buffers is about 672 MB against 819 MB.
+
+## Kernel settings
+
+* The parent cgroup has `memory.max` = 13 GB and `memory.swap.max` = 0.
+* `memory.low` protects `postgres`, `opensearch`, `app` and `temporal` from
+  reclaim by other services.
+* `oom_score_adj` tiers follow ADR-0044. `oom_kill_disable` stays off, so the
+  kernel ends only the container over its limit (part 4).
+* Memory pressure (PSI) feeds the degradation ladder (ADR-0055). The ladder is
+  never part of the proof: the proof holds with the ladder idle.
+
+## Transitions
+
+* **Enter the heavy window.** (1) Stop admitting jobs that need an extra
+  container. (2) Wait for running extra containers to end. (3) Drain the worker
+  between items and stop it. (4) Stop `grafana`, `prometheus` and `aegis`.
+  (5) Start the worker with the heavy override and limit. The order keeps the
+  parent total under the cap at every step.
+* **Leave the heavy window.** (1) Checkpoint or finish the running job.
+  (2) Stop the worker. (3) Start it with the day override. (4) Start `aegis`,
+  `prometheus` and `grafana`.
+* A job that overruns the window end checkpoints and stops (part 22). It
+  resumes in the next window.
+* Online lookups during a worker restart wait up to 30 seconds with a retry
+  (part 14 retry classes), then return a typed error.
+
+## Job admission
+
+* A job states its memory estimate. In the day state an extra-container job with
+  an estimate above `resources.day_job_ceiling_gb` waits for the heavy window,
+  and a worker job above the worker's day room (1.3 GB limit minus 0.3 GB lookups
+  minus 0.4 GB overhead, 0.6 GB) waits as well. In the heavy
+  window a worker job above `resources.heavy_job_ceiling_gb` waits for a GPU
+  worker (ADR-0023). The dashboard says why.
+* Runtime guard, day state only. If the measured use of the always-on services
+  alone exceeds the admission ceiling (the cap minus
+  `scheduler.admission_headroom_pct`, 11.7 GB by default), the scheduler admits
+  no extra-container job, the dashboard says "always-on memory above the
+  ceiling", and a warning incident is raised. Otherwise measured parent use
+  plus the estimate must be at most the ceiling. In the heavy window and in a
+  weekend test stage the limits govern and the guard is not applied, because the
+  worker or the test stage is the only job and its limit is fixed (counting it
+  twice would block every heavy job).
+* Backup, crawl, restore drill, builds and tests run in the day state. If one is
+  still running when quiet hours begin, the window waits for it to end.
+* Jobs above 3.0 GB are chunked or GPU-only. ADR-0064's LoRA training estimate
+  (3.5 GB) is reduced to 3.0 GB by chunking.
+
+## Verification
+
+* Tier 2: the sum check above, on the Compose files.
+* Tier 3: measured use per service under load stays within its limit, and the
+  measured always-on total stays below the admission ceiling.
+* Tier 3 chaos: for each service, kill it with `SIGKILL` and with a tight
+  `-Xmx`, and check that only that container restarts.
+* Tier 3: a full enter and leave transition, with the parent total sampled at
+  each step.
+
+## Test cases
+
+1. Day limits sum to 11.25 GB and the proof row holds (REQ-34-003).
+2. Compose files with a limit raised by 0.1 GB and none lowered, expect the sum
+   check to fail (REQ-34-003).
+3. Heavy-window limits sum to 12.75 GB (REQ-34-005).
+4. Enter the window with a build running, expect the transition to wait (REQ-34-007).
+5. Stop test: after step 4 of entering, `grafana`, `prometheus` and `aegis` hold
+   no memory (REQ-34-006).
+6. A 3.2 GB worker job in the heavy window, expect it to wait for a GPU worker
+   (REQ-34-009).
+7. A 2.0 GB build in the day state, expect it to wait for the heavy window
+   (REQ-34-009).
+8. Kill `postgres` with `SIGKILL`, expect only `postgres` to restart (REQ-34-010).
+9. Worker with the day flags receives a job needing 2 GB heap, expect
+   `ExitOnOutOfMemoryError` to end only the worker (REQ-34-008).
+10. Aegis stopped for the window, 50 events queued, expect all replayed once
+    after it starts (REQ-34-006).
+11. A test stage that needs 3.0 GB, expect it to be split before it starts
+    (REQ-34-014).
+12. A test stage and a heavy worker job both queued, expect them to run one at a
+    time (REQ-34-014).
+
+## Edge cases
+
+* A model container grows beyond its row because the context size was left
+  unbounded: the Tier 2 check on the container arguments fails.
+* The window ends while a job holds a lock: the job checkpoints and releases its
+  lease before the worker stops (part 22).
+* Memory measured above a service limit after a library upgrade: the Tier 3 test
+  fails and this part changes first.
+* A service is added: its limit comes from another service, and the sum check
+  fails otherwise.
+* Page cache fills the parent cgroup: reclaim happens and the use counter shows
+  the cache. The alert uses non-reclaimable memory.
+* A clock change moves the quiet hours: the scheduler reads the window once per
+  minute and never starts a transition inside a transition.
+* The Docker daemon restarts in the middle of a transition: the scheduler reads
+  container state at start and resumes from the first incomplete step.
+
+## Module contract
+
+No public API and no data schema. The settings above are read by the
+`jobs` module (scheduler). The Compose files are the only other consumer.
+
+## Open questions
+
+None. The owner chose staged weekend suites on the Dell (ADR-0079). The limits
+are initial values, and the walking skeleton measures them.

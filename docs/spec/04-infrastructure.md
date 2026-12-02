@@ -75,41 +75,10 @@ none. It lists digest updates, and an agent makes the small commit after the gat
 ### Memory budget (13 GB cap)
 
 The cap is a parent cgroup for the whole stack, set through the Compose
-`cgroup_parent` option and a systemd slice that the host creates once. Each
-service also has its own limit. The limits below add up to less than 13 GB, so
-the sum of the always-on limits is safe even if every always-on service reaches its own limit. Jobs and profiles added on top (builds and tests, crawl and backup) are admitted by the scheduler against measured use.
-
-| Service | Container limit | Inside the limit |
-|---|---|---|
-| `postgres` | 2.0 GB | `shared_buffers` 512 MB, `work_mem` 16 MB, `maintenance_work_mem` 256 MB, 20 connections, split as in the connection budget below |
-| `opensearch` | 2.4 GB | heap 1.2 GB, off-heap and page cache for the rest |
-| `kafka` | 1.1 GB | heap 512 MB |
-| `app` | 1.6 GB | heap 1.0 GB, metaspace and native memory 0.4 GB |
-| `worker` | 1.0 GB | heap 0.6 GB |
-| `temporal` | 0.5 GB | |
-| `llm-embed` | 1.0 GB | 0.6B model, quantized |
-| `llm-rerank` | 1.0 GB | 0.6B model, quantized |
-| `onnx` | 0.7 GB | GLiNER and classifiers |
-| `opa` | 0.2 GB | Policy decisions (part 11) |
-| `grafana` | 0.3 GB | Dashboards and alert rules |
-| `prometheus` | 0.3 GB | Metrics store. Retention is the setting `metrics.retention_days`, default 15 days, with a size limit `metrics.retention_size_gb`, default 2 on disk (confirmed by the owner in ADR-0041) |
-| `otel-collector` | 0.15 GB | Receives traces, metrics and logs, writes logs and traces to OpenSearch |
-| `aegis` | 0.5 GB | Defect and lessons service (part 23), uses the shared Kafka and OpenSearch |
-| **Always-on total** | **12.75 GB** | |
-
-The always-on limits total 12.75 GB, which leaves 0.25 GB of the 13 GB cap as
-headroom. The Dell has 16 GB, so 3 GB stay with the operating system and the
-file cache. Real use sits well below the limits, because they are ceilings. The model limits add up to 2.7 GB against the brief's 1.5 to 2 GB estimate for the same models, because a limit has to cover the peak. The 10 percent headroom setting of the scheduler applies to measured use, not to these limits. The
-headroom is a setting (default 10 percent). If the measured use of the
-always-on services alone sits above the admission ceiling (the cap minus the
-headroom, 11.7 GB by default), the scheduler admits no heavy job, the
-dashboard says "always-on memory above the ceiling", and a warning incident
-asks the owner to lower a limit or the headroom setting. A Tier 3 test fails if
-the measured always-on use under load exceeds the ceiling, so the limits are
-lowered before release. The
-builds-and-tests window needs 1 to 3 GB. The scheduler (below) starts it only
-when the measured use of the parent cgroup leaves room for its estimate, and
-it pauses heavy batch work first. The 4B reranker was removed (ADR-0076).
+`cgroup_parent` option and a systemd slice that the host creates once. Every
+service limit, every internal memory setting and the proof that the stack fits
+the cap are owned by [part 34](34-operating-profile-and-resource-budget.md)
+(ADR-0074, ADR-0076, ADR-0078). This part does not restate them.
 
 The 20 Postgres connections are shared as the connection budget below states.
 
@@ -125,10 +94,10 @@ The split is a default (confirmed by the owner in ADR-0041). Each client has a p
 maximum that equals its row, and a Tier 3 test checks that the sum does not
 exceed the Postgres limit.
 
-These figures are starting values. A Tier 3 memory test measures real use
-under load, and the owner can change the limits in host settings within
-the floors that M1.8 enforces. The 16 GB Dell leaves the rest for the host and
-the page cache.
+A Tier 3 memory test measures real use under load (part 34). The owner can
+change limits in host settings within the floors that M1.8 enforces, and part 34
+states the proof that any change must keep. The 16 GB Dell leaves the rest for
+the host and the page cache.
 
 ### Scheduler
 
