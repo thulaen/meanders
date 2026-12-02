@@ -80,6 +80,10 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0071 | Hardening plan for agent-written code |
 | 0072 | Part 23 readiness amendments from the build reviews |
 | 0073 | Accept the method catalog recommendations |
+| 0074 | Single source of truth for the specification |
+| 0075 | One Compose project, no on-demand agents, and queue scope rules |
+| 0076 | One balanced profile, the 0.6B reranker only, and the app heap rule |
+| 0077 | Evolution and compatibility policy |
 
 ## Where these decisions supersede the brief
 
