@@ -1,6 +1,6 @@
 # ADR-0018: Add the search-model module and new data sources
 
-Status: Accepted for the module and the new sources. Part 21 is a draft. The Smile decision is conditional on resolving the licence question.
+Status: Accepted. Amended by ADR-0019 (licence question resolved, competitor tracking removed). Part 21 is a draft.
 Date: 2026-12-01
 Decided by: Owner (thulaen). Details in part 21 were drafted by an agent.
 
@@ -46,14 +46,10 @@ sources and libraries. Some of them go beyond the brief.
 * **Smile licence.** Smile is published under GPLv3 (agent's reading, to be
   verified from the project's licence file before first use). The Meanders
   repository is public and has no licence file. Publishing source that links
-  Smile would require a GPL-compatible licence for the combined work. This is
-  an open question in part 21: choose a licence, keep the repository private,
-  or keep Smile out of the shipped build.
+  Smile would require a GPL-compatible licence for the combined work.
+  ADR-0019 resolves this: the owner chose to license Meanders under the GPL.
 * **New sources.** Bing Webmaster, PageSpeed Insights, CrUX and the status
   feed need quotas, credentials and retention rules (part 5 and part 21).
-* **Competitor tracking.** The owner's notes mention tracking competing top
-  pages. Without a search results source (ADR-0005) Meanders has none, so
-  part 21 leaves it out until the owner names a source.
 * **Reverse engineering.** The module learns empirical patterns from the
   site's own data. It makes no claim about how Google works, and it never
   states that a patent is used (brief, methods section).

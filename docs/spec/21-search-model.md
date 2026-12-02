@@ -56,8 +56,6 @@ Three constraints shape the design:
 * Learning how Google ranks other sites. The module covers only this forum.
 * Claiming how Google works, or that any patent is used. Findings are
   empirical patterns in this site's data.
-* Tracking competing pages. Without a search results source (ADR-0005) there
-  is none, so it is out of scope until the owner names one (open question 2).
 * Writing articles or changing the forum directly. The module publishes
   weights and forecasts only.
 
@@ -68,7 +66,7 @@ Three constraints shape the design:
 | Source | What it gives | Notes |
 |---|---|---|
 | Search Console API | Daily clicks, impressions, average position per query and per page | Backfill 16 months on first run. Keep forever. Data ends 3 days back. |
-| Bing Webmaster API | The same kind of data for Bing | New source (ADR-0018). Scope and history limits to confirm (open question 3). |
+| Bing Webmaster API | The same kind of data for Bing | New source (ADR-0018). Scope and history limits to confirm. |
 | GA4 Data API | Engagement, engaged time, pages per session, clicks on placed links | Data ends 1 to 2 days back. |
 | Own forum crawl | Rendered page text, structure, links, canonicals, schema markup | Crawl as a logged-out visitor. Rendering only for pages that need it. |
 | XenForo link events | When links were placed, edited, moved or removed | From the add-on and the sync. |
@@ -195,7 +193,7 @@ Tablesaw (statistics and data frames), JGraphT (link graph and PageRank),
 ONNX Runtime
 Java (embeddings) and Smile.
 Verification tasks before first use: the LightGBM binding and its maintenance
-status, and the licence of every library (open question 1).
+status, and the licence of every library (ADR-0019).
 
 ### Guarding against overfitting
 
@@ -314,24 +312,16 @@ amendment to ADR-0001.
 
 ## Open questions
 
-1. **Smile and licensing.** The owner chose to use Smile. Smile is published
-   under GPLv3 (to be verified from its licence file), and the Meanders
-   repository is public with no licence file. Publishing source that links
-   Smile would need a GPL-compatible licence for the combined work.
-   Recommendation: keep Smile behind an interface, keep the repository
-   private, or choose a GPL-compatible licence on purpose. Do you want to keep
-   the repository private, or license Meanders under the GPL?
-2. **Competitor tracking.** Your notes ask to track competing top pages.
-   Without a search results source this isn't possible. Recommendation: leave
-   it out of release 1 and revisit if you add a source. Do you agree?
-3. **Bing Webmaster API.** Confirm that you have an account and API key for
-   {SITE_DOMAIN}. Recommendation: add it as a source in Phase 1 alongside
-   Search Console. Do you approve?
-4. **Feature store size.** 60,000 pages for 16 months is tens of millions of
-   page-day rows before the hundreds of columns. Recommendation: store
-   page-day features only for pages with impressions, and page-query-day
-   features for each page's top queries, with both limits as settings. Do you
-   approve?
+Questions 1 to 4 are decided (ADR-0019). The remaining questions keep their
+numbers.
+
+| Question | Decision |
+|---|---|
+| 1. Smile and licensing | License Meanders under the GPL, and keep the repository free of the owner's site names (ADR-0019). The GPL version is open question 11. |
+| 2. Competitor tracking | Removed from scope. |
+| 3. Bing Webmaster API | Add it in Step A. The owner has an account. |
+| 4. Feature store size | Page-day features only for pages with impressions, and page-query-day features for each page's top queries, with both limits as settings. |
+
 5. **Phasing.** Recommendation: Steps A to D above, so history starts
    recording in release 1. Steps A and B widen ADR-0001 Phase 1, so approving
    them means amending ADR-0001. Do you approve?
@@ -355,3 +345,6 @@ amendment to ADR-0001.
     rollout start, and record the pre-announcement as a watch state. A
     freeze at the pre-announcement would stop link placement for longer than
     needed. Do you approve?
+11. **GPL version.** Smile is GPLv3 (still to be verified from its licence
+    file). Recommendation: license Meanders under GPL-3.0-or-later, so it
+    stays compatible with Smile and with later GPL versions. Do you approve?

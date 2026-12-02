@@ -2,7 +2,8 @@
 
 Status: Draft for owner review. Open questions resolved by ADR-0016.
 Part: 17 of the Meanders specification
-Related: [ADR-0016](../adr/0016-part-17-process-decisions.md),
+Related: [ADR-0019](../adr/0019-license-and-site-privacy.md),
+[ADR-0016](../adr/0016-part-17-process-decisions.md),
 [ADR-0015](../adr/0015-bootstrap-skills-and-hooks-before-spec-approval.md),
 [handoff brief](../handoff-brief.md), [AGENTS.md](../../AGENTS.md)
 
@@ -245,6 +246,12 @@ All documents follow the Google developer documentation style guide:
 Documents live in the repository as Markdown and change in the same commit
 as the behavior they describe. Specifications and documentation have no
 length limit.
+
+Documents, commits and issues never name or identify the owner's sites
+(domains, subdomains, other owned sites, hosting providers, audience
+countries and languages, and the forum's topic list). Use placeholders such
+as `{SITE_DOMAIN}`. The real values live in encrypted settings outside the
+repository (ADR-0019).
 
 #### Specification parts
 

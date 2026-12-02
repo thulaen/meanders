@@ -65,3 +65,9 @@ The commit-message hook rejects a commit without this line.
   diff and the paths of the brief and ADRs.
 * A finding is blocking when it states something false, contradicts the brief
   or an accepted ADR, or makes a common, plausible action fail.
+* Never write the owner's site names or identifying details anywhere in the
+  repository, in commits, in issues or in published pages. That covers
+  domains, subdomains, other owned sites, hosting providers, audience
+  countries, audience languages and the forum's topic list. Use placeholders
+  such as `{SITE_DOMAIN}` and `{FORUM_ROOT}`. The real values live in
+  encrypted settings outside the repository (ADR-0019).
