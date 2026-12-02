@@ -8,6 +8,7 @@ Related: [part 3](03-architecture.md), [part 9](09-ledger-and-planning.md),
 [ADR-0008](../adr/0008-mcp-remote-bridge.md),
 [ADR-0017](../adr/0017-method-catalog-approval-and-balance.md),
 [ADR-0020](../adr/0020-search-model-decisions.md),
+[ADR-0028](../adr/0028-feature-flags.md),
 [handoff brief](../handoff-brief.md)
 
 ## Context
@@ -16,7 +17,7 @@ Claude (the owner's accounts), Claude Code and Antigravity connect to the same
 Meanders instance. They inspect, plan and tune while Meanders runs. The brief
 requires hard limits, dry-run preview, versioned settings with rollback, an
 audit log, permission tiers enforced by Open Policy Agent (OPA), version checks
-against concurrent edits, and reservations. This part covers gaps 7 to 13, 55,
+against concurrent edits, and reservations. This part covers gaps 7 to 14, 55,
 68 and 90.
 
 ## Goals and non-goals
@@ -44,7 +45,9 @@ against concurrent edits, and reservations. This part covers gaps 7 to 13, 55,
 * The HTTP transports are unauthenticated by default, so Spring Security is
   mandatory: an API key per client, or OAuth where the client supports it. Keys
   are scoped to a tier and to a site, are stored hashed, can be revoked, and
-  show their last use in the dashboard.
+  show their last use in the dashboard. There is one key per client program
+  (Claude Code, the Claude desktop app, Antigravity), not one per agent session.
+  Each call carries a session label, which the audit log records.
 * **Clients.** Claude Code connects directly to the Dell. The Claude desktop
   app connects through the `mcp-remote` bridge on Windows (ADR-0008). Its
   version is pinned and checked, and the bridge's own download is verified by
@@ -52,7 +55,9 @@ against concurrent edits, and reservations. This part covers gaps 7 to 13, 55,
   supported client.
 * **Per-call context.** Each call carries `site_id`, the client identity, a
   request id and an idempotency key for changes. The server rejects a call
-  without them, except for host-level read tools.
+  without them, except for host-level read tools. Write tools require the
+  client-provided key and are idempotent by it. Read tools accept the key and
+  ignore it (part 9).
 
 ### Tool catalog
 
@@ -65,9 +70,22 @@ contributes its own tools. The groups:
 | Ledger | `ledger.start_run`, `ledger.get_candidates`, `ledger.check_duplicate`, `ledger.approve_plan`, `ledger.record_article` | Read, then Tune for writes of one's own reservation |
 | Reservations | `reservation.acquire`, `reservation.release`, `reservation.list` | Tune |
 | Tune | `settings.preview`, `settings.set`, `settings.rollback`, `profile.apply` | Tune |
-| Models | `models.list`, `models.set_active`, `models.download` | Tune, Dangerous for deleting |
+| Models | `models.list`, `models.set_active`, `models.download` | Tune. `models.set_active` is Dangerous when the swap changes the embedding space (see below), and `models.delete` is always Dangerous |
 | Dangerous | `settings.set` on owner-only keys, `models.delete`, `data.purge`, `reembed.start`, `restore.start` | Owner approval |
 | Admin | Key management and the owner switch-off, in the dashboard only | Owner only. Not exposed as MCP tools |
+
+**Model swaps.** A swap of the active model for a role is Tune when the new
+model uses the same embedding space as the old one. It is Dangerous, and needs the owner's approval for
+that exact request, when the new model changes the embedding space, because it
+starts a re-embedding job with vector versioning (part 4). The model record
+(the model registry of part 8) declares its embedding space, and the policy compares the old and the new value.
+A model without a declared embedding space is treated as changing it. Part 12
+(Model hub page) states the same rule.
+
+**Feature flag before the approval screen.** The Dangerous tools are listed in
+the catalog, but each one is registered only when the dashboard approval screen
+exists. Until then they sit behind a feature flag (ADR-0028), are hidden from
+the tool list and are refused if called.
 
 Every tool has a typed input and output schema, a description written for an
 agent, and a documented error list. Tools return RFC 9457 problem details with
@@ -85,16 +103,17 @@ stable codes. Lists are paginated with a bounded size.
 **Approval.** A dangerous call returns "pending approval" with a request id. The
 owner sees the exact request, its dry-run result and its limits in the
 dashboard, and approves or rejects. Approval is bound to the request hash and
-expires, so an agent cannot reuse it for a different request.
+expires, so an agent cannot reuse it for a different request. The approval
+expires after 15 minutes by default, and the value is a setting.
 
 ### Policy with Open Policy Agent (gaps 68 and 90)
 
 * OPA runs as a small `opa` container on the internal network (a 0.2 GB limit
   in part 4). It has no official embedded Java library, so the application
   calls its decision API with a short timeout. Policies are Rego files in
-  `policy/`, tested with OPA's own test runner in Tier 2. Compiling policies to
-  WebAssembly for in-process use is the fallback, and the question is open
-  below.
+  `policy/`, tested with OPA's own test runner in Tier 2. The container is the
+  chosen placement. Compiling policies to WebAssembly for in-process use is not
+  part of this design, and adopting it needs a change to this part and an ADR.
 * Policy inputs: the caller, tier, tool, arguments, setting metadata, current
   version and site.
 * Policy covers: tier checks, M1 hard bounds as a second line of defense, the
@@ -102,7 +121,8 @@ expires, so an agent cannot reuse it for a different request.
   rule, and rate limits per client.
 * A policy change is a repository change that goes through the gates. Policy
   decisions are logged with the policy version.
-* An An OPA failure fails closed for changes. Reads that do not touch restricted data continue, and the Spring Security key and tier checks still apply.
+* An OPA failure fails closed for changes. Reads that do not touch restricted
+  data continue, and the Spring Security key and tier checks still apply.
 
 ### Hard limits, dry-run and rollback (gaps 7 to 9)
 
@@ -166,7 +186,9 @@ that an agent might treat as instructions without marking it as quoted data.
 ### The plugin's use
 
 The plugin calls the ledger tools of part 9. A fresh run starts with
-`ledger.start_run`. Claude Code and Antigravity use read tools, and tune tools only against a development or test site, never the live ledger (AGENTS.md rule 6), and never dangerous ones.
+`ledger.start_run`. Claude Code and Antigravity use read tools, and tune tools
+only against a development or test site, never the live ledger (AGENTS.md
+rule 6), and never dangerous ones.
 
 ## Alternatives considered
 
@@ -187,13 +209,9 @@ The plugin calls the ledger tools of part 9. A fresh run starts with
 * **Observability.** Calls per tool and client, latency p50 and p95, rejections
   by reason and approvals pending.
 * **Rollout.** Read and tune tools in phase 1. Dangerous tools arrive with
-  their dashboard approval screen.
+  their dashboard approval screen, and stay behind a feature flag until it
+  exists.
 
 ## Open questions
 
-1. **OPA placement.** A small container or WebAssembly in the JVM?
-   Recommendation: the container, because it is simpler and costs 0.2 GB.
-2. **Client keys.** One key per client program, or per agent session?
-   Recommendation: per program, with a session label in each call.
-3. **Approval expiry.** Is 15 minutes right for an approval request?
-   Recommendation: yes, a setting.
+Open questions: none. Resolved by ADR-0029.

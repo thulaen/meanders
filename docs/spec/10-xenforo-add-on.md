@@ -36,8 +36,8 @@ forum. This shapes the whole design.
 * Publishing articles (ADR-0006). The add-on changes posts only by placing
   accepted links.
 * Placing links without the owner's decision. Auto-acceptance is not in scope.
-* Supporting XenForo versions other than 2.3.14 in release 2. The compatibility
-  panel reports the running version.
+* Supporting XenForo versions other than 2.3.14 in phase 2, which ships as
+  Release 2 (part 1). The compatibility panel reports the running version.
 
 ## Design
 
@@ -51,17 +51,21 @@ forum. This shapes the whole design.
 | Forum content | Forum to Dell | The normal sync of part 5 |
 
 The add-on never opens a connection to the Dell. If Meanders is offline,
-decisions wait in the add-on's table until the next poll.
+decisions wait in the add-on's table until the next poll. The poll interval
+is `addon.poll.interval_minutes`, default 5 (proposed, owner to confirm).
 
 ### Signing and replay protection (part 22 item 10)
 
-* Every request from Meanders is signed (Ed25519 is recommended: the Dell holds the signing key in encrypted
-  settings and the forum holds only a verification key. With HMAC-SHA-256 the
-  forum would hold the same secret). The body, a timestamp and a nonce are covered.
+* Every request from Meanders is signed with Ed25519. The Dell holds the
+  signing key in encrypted settings and the forum holds only a verification
+  key. The signature covers the body, a timestamp and a nonce.
 * The add-on rejects a request with a bad signature, an old timestamp (window
   is a setting, default five minutes) or a reused nonce. Nonces are stored for
   the window.
-* Bodies have a size limit. Endpoints are rate limited.
+* Bodies have a size limit, `addon.request.max_body_kib`, default 1,024
+  (proposed, owner to confirm). Endpoints are rate limited per endpoint,
+  `addon.request.max_per_minute`, default 60 (proposed, owner to confirm).
+  The nonce window is the timestamp window.
 * Keys rotate on a schedule or on demand. The add-on holds the current and the
   previous verification key during a rotation.
 
@@ -85,12 +89,19 @@ anchor highlighted in its sentence, the destination title and snippet, the
 score and the "why" signals. The owner can accept, reject with a reason code
 from a fixed list, or edit the anchor within the sentence. The list is
 filterable, sortable and paginated, supports keyboard use and meets the
-XenForo admin accessibility conventions plus WCAG 2.2 AA where the admin
-framework allows.
+XenForo admin accessibility conventions. Every template and control that the
+add-on adds meets WCAG 2.2 AA. The XenForo admin shell, navigation and
+standard form controls belong to the framework, are outside this requirement
+and are not changed by the add-on. The pass condition is an automated
+accessibility check plus a keyboard-only run of the add-on's own pages with no
+serious findings.
 
-Reject reason codes (a fixed list, versioned): off topic, anchor wrong, source
-wrong, destination wrong, too many links here, already linked elsewhere, content
-policy, and other with a short note.
+Reject reason codes (a fixed list of eight, versioned): off topic, anchor
+wrong, source wrong, destination wrong, too many links here, already linked
+elsewhere, content policy, and other with a short note. The list is complete
+for the first release and grows only by a versioned change. The note is at
+most `addon.reject.note_max_chars` characters, default 200 (proposed, owner to
+confirm). "Other" needs a note.
 
 ### Placing a link
 
@@ -132,7 +143,18 @@ highest rank (part 8) and acknowledges. Unacknowledged decisions stay.
 
 ### Health panel
 
-An ACP page and a dashboard widget show, in green, amber or red:
+An ACP page and a dashboard widget show, in green, amber or red. The state
+is the worst of these rules, with times in poll intervals (`addon.health.*`,
+defaults proposed, owner to confirm):
+
+* **Green.** The last successful poll is at most 2 intervals old, no signature
+  check failed in the last hour, and no error was recorded in the last hour.
+* **Amber.** The last successful poll is more than 2 and at most 6 intervals
+  old, or a signature check or an error occurred in the last hour.
+* **Red.** The last successful poll is more than 6 intervals old, a
+  compatibility check fails, or the cron jobs have not run for 1 hour.
+
+The panel shows:
 
 * connection to Meanders: last poll, last push, signature checks that failed,
   versions,
@@ -201,9 +223,7 @@ provenance.
 
 ## Open questions
 
-1. **Signing algorithm.** HMAC or Ed25519? Recommendation: Ed25519, because the
-   forum then holds only a verification key.
-2. **Reject reasons.** Is the reject reason list complete? Recommendation:
-   start with it and extend by a versioned change.
-3. **Poll interval.** Is a poll every few minutes right for decisions?
-   Recommendation: yes, a setting.
+Open questions: none. Resolved by ADR-0029. The accepted recommendations are in
+the design: the signing algorithm is Ed25519 (Signing and replay protection),
+the reject reason list starts as stated and grows by a versioned change (ACP
+list), and the poll interval is a setting (Direction of calls).

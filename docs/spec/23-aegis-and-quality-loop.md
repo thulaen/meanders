@@ -11,7 +11,12 @@ Related: [part 4](04-infrastructure.md), [part 11](11-mcp-toolkit-and-policy.md)
 [ADR-0031](../adr/0031-specification-readiness-before-code.md),
 [ADR-0032](../adr/0032-hundred-percent-pass-bar-and-waivers.md),
 [ADR-0033](../adr/0033-dagger-pipeline.md),
-[ADR-0034](../adr/0034-dell-cap-observability-and-backup-host-role.md)
+[ADR-0034](../adr/0034-dell-cap-observability-and-backup-host-role.md),
+[ADR-0036](../adr/0036-amend-adr-0025-math-split-preview-and-ram-cap.md),
+[ADR-0037](../adr/0037-twenty-eight-review-skills.md),
+[ADR-0038](../adr/0038-ganitevolve-and-agent-autonomous-skills.md),
+[ADR-0039](../adr/0039-path-aware-review-hook-enforcement.md),
+[ADR-0040](../adr/0040-ganitevolve-mandatory-coding-workflow.md)
 
 ## Context
 
@@ -58,14 +63,15 @@ readiness gate and the maintenance program.
   question in a part, or a code change without a `Spec:` trailer that names the
   requirements. Code is annotated with the requirement it implements. The
   readiness check joins the commit gate when the owner approves the hook change.
-* **Retrofit.** Requirement identifiers do not exist yet. Adding them to parts 1
-  to 22 is a documentation task that must finish before any code (below).
+* **Retrofit.** The identifiers and traceability files for parts 1 to 23 and
+  Appendix A are written in `docs/traceability/`. Closing their findings is a
+  documentation task that must finish before any code (below).
 
 ### Aegis components
 
 | Component | What it is |
 |---|---|
-| Aegis service | A small Spring Boot service (limit in part 4) with an HTTP API and MCP tools |
+| Aegis service | A small Spring Boot service, built from the repository, an always-on container with a 0.5 GB limit (part 4), with an HTTP API and MCP tools |
 | Kafka topics | `aegis.issue.opened`, `.updated`, `.closed`, `.waived`, `aegis.lesson.created`, `aegis.gate.result`, with schemas in `contracts/events/` |
 | OpenSearch indexes | `aegis-issues` and `aegis-lessons`, for text and similarity search |
 | PostgreSQL | An `aegis` schema holds the system of record, with row-level security like every schema |
@@ -102,7 +108,7 @@ timestamps.
 | Source | How it arrives |
 |---|---|
 | Quality gate failures | The Dagger pipeline posts the gate result and failing items |
-| The nine reviews | Each review posts its findings, blocking or not |
+| The reviews (nine core and 19 domain, ADR-0037) | Each review posts its findings, blocking or not |
 | SpotBugs with FindSecBugs, PMD, CodeQL | Findings are imported after each run |
 | Grafana alerts | A webhook receives firing alerts, with flap suppression |
 | OpenTelemetry errors and slow spans | Grouped by fingerprint from the collector |
@@ -118,8 +124,8 @@ Only symptom-based alerts create issues. Alert fatigue is tracked (part 14).
   path (part 3). A release is also blocked by any open P0 or P1 anywhere.
 * **Hooks.** The pre-commit, pre-push and release checks ask Aegis. A local cache
   of open P0 and P1 issues, refreshed on every successful call, serves hooks when
-  Aegis is down. With no cache, a hook blocks only if it cannot prove there is no
-  open P0 for the area, and it tells the agent how to ask the owner.
+  Aegis is down. With no cache, a hook blocks unless it can prove there is no
+  open P0 and no open P1 for the area, and it tells the agent how to ask the owner. This matches the blocking rule above.
 * **Override.** The owner can override a block. The override records who, why,
   scope and expiry in Aegis, and it appears in the weekend report.
 * **Hook changes.** The hook scripts that call Aegis are hook files. They need an
@@ -165,7 +171,8 @@ to the Aegis identifier. Stack traces and logs are never mirrored raw.
 | On every change | Tier 1 and Tier 2 gates, lesson pre-check | Dell |
 | Daily, off-peak | Unit tests with coverage, SpotBugs, PMD, lint, secret scan, docs checks, at low priority | Dell |
 | Weekly | An agent scan of the whole repository for defects, architecture, security, performance, regressions and operability. It starts at the first session of the week, or on demand, and any scan older than seven days is reported at session start | Agents |
-| Saturday night | The full run: end-to-end, smoke, mutation, fuzzing, property-based, integration, contract, load and recovery tests | Dell |
+| Weekly | The test restore of the latest backup into a scratch database, a scheduled job of its own (part 14, Backups) | Dell |
+| Saturday night, start 22:00 in the site time zone (default, proposed, owner to confirm) | The full run (ADR-0034): end-to-end, smoke, mutation, fuzzing, property-based, integration, contract, load and recovery tests | Dell |
 | Sunday morning | The weekend report: pass rate, waivers, overrides, new lessons | Aegis |
 | Monthly | Lesson curation, waiver review, access and key review, dependency and licence review | Agents and owner |
 | Quarterly | Restore drill, fault-injection game day, threat model and runbook review | Agents and owner |
@@ -224,11 +231,24 @@ list their waivers.
 
 ### Closed before code
 
-These items are open elsewhere and must close before any code, under ADR-0031. The Java vendor, the signing method, the L16 sibling-link question and the rewording of "proposed" method records are closed (ADR-0035, ADR-0029):
+These items are open elsewhere and must close before any code, under ADR-0031.
+Part 18 lists the same three. The Java vendor, the signing method, the L16
+sibling-link question and the rewording of "proposed" method records are closed
+(ADR-0035, ADR-0029). The edit of the performance-review skill from 12 GB to
+13 GB is done, and the `Domain-Reviews:` and `GanitEvolve:` hook checks are
+approved and in place (ADR-0039, ADR-0040).
 
-1. Requirement identifiers and traceability files for parts 1 to 23 and Appendix A (written in `docs/traceability/`; their findings are tracked in part 18).
-2. The readiness check script's own specification and test cases, and the hook
+1. Requirement identifiers and traceability files for parts 1 to 23 and
+   Appendix A (written in `docs/traceability/`).
+2. Closing the findings of those files, and the owner's batch of proposed
+   defaults in `docs/traceability/OWNER-DECISIONS.md`.
+3. The readiness check script's own specification and test cases, and the hook
    changes that call it and Aegis, with the owner's approval.
+
+One more item must close before the Dagger pipeline is built, not before code:
+the acceptance test that Dagger runs inside a rootless sandbox (ADR-0033). It
+passes when a pipeline run starts, builds a test image and exits inside the
+rootless sandbox with no host Docker socket mounted.
 
 ## Alternatives considered
 
@@ -252,6 +272,16 @@ These items are open elsewhere and must close before any code, under ADR-0031. T
 
 ## Open questions
 
-Part 18 is the single list of items to close before code. This part adds none of its own: the five items above are tracked there. The performance-review skill still says 12 GB and needs an owner-approved edit to 13 GB (ADR-0031). Aegis does not exist yet, so until it does, agents read the latest gate results and GitHub Issues in its place (rules 9 and 11 of AGENTS.md).
+Open questions: none. Resolved by ADR-0029. Part 18 is the single list of items
+to close before code, and this part adds none of its own.
 
-The 5.0 GB test cgroup sits under the 13 GB cap. Tests pause on measured memory pressure, so the product limits in part 4 stay as they are. A Dagger-in-rootless-sandbox acceptance test is required before the pipeline is built (ADR-0033).
+* **Aegis before it exists.** Aegis does not exist yet, so until it does,
+  agents read the latest gate results and GitHub Issues in its place (rules 9
+  and 11 of `AGENTS.md`).
+* **Memory margin.** The essential services (8.0 GB) and the tests (5.0 GB) add
+  up to the 13 GB cap (ADR-0034), but both are ceilings, not expected use. The
+  Dell has 16 GB, so 3 GB stay outside the cap for the host and the file
+  cache. Inside the cap, the scheduler admits no heavy job when measured use
+  plus the job's estimate passes the cap minus the headroom setting (default 10
+  percent, part 4). Tests pause on measured memory pressure and resume from
+  their checkpoint, so the product limits in part 4 stay as they are.

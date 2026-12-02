@@ -8,7 +8,9 @@ Rules read: 2026-12-02
 ## Purpose
 
 This family controls how fast internal links arrive at any destination page,
-replacing long blanket cooldowns with rolling velocity limits.
+replacing long blanket cooldowns with rolling velocity limits. The limits are
+rules in the business rules stage of part 7, which runs after final ranking
+(L13). They remove or delay a candidate and never change a score.
 
 Following the approved research order (Appendix A step 1), this file writes
 design records for the three ported owner-designed methods from the plugin:

@@ -71,9 +71,10 @@ reaches out to a forum server on the internet. The repository is public
 
 ### Network and transport (gap 53)
 
-* TLS on the application port with a certificate from a private authority, or
-  from the owner's choice, valid for the Dell's name. Browsers get the
-  authority's root through the owner's own device setup.
+* TLS on the application port with a certificate from a private authority,
+  valid for the Dell's name, so no name is published. Browsers get the
+  authority's root through the owner's own device setup. A public certificate
+  for a name the owner controls is not used by default.
 * Mutual TLS for workers on other machines, with certificates issued by the
   primary host and short lifetimes.
 * Outbound calls to the forum use HTTPS with normal validation and a host-name
@@ -84,21 +85,34 @@ reaches out to a forum server on the internet. The repository is public
 ### Authentication and sessions
 
 * A single owner account for the dashboard with a strong password and
-  multi-factor authentication. Sessions are short and renewable.
+  multi-factor authentication by authenticator app codes. A hardware key is an
+  optional additional method. Sessions are short and renewable.
 * Password and multi-factor recovery use time-limited single-use reset links,
   answers that do not reveal whether an account exists, rate limits and audit. A
   reset never removes multi-factor authentication. A recovery path works when
   the main application is down, and it never grants unauthenticated
-  administration. Because there is one owner, the recovery path is a command on
-  the Dell that needs SSH access and the age key.
+  administration. Because there is one owner, the recovery path has two routes.
+  The first is a command on the Dell that needs SSH access and the age key. The
+  second works when the application is down and SSH is not at hand: offline
+  single-use recovery codes (ADR-0029). A set has 10 codes of 20 characters each
+  (default, proposed, owner to confirm). The owner sees the set once, at
+  creation, and stores it offline. The system keeps only salted hashes. Each
+  code works once and, like a reset link, never removes multi-factor
+  authentication. Regeneration: the owner can create a new set at any time, which
+  invalidates the old set, and the dashboard warns when fewer than 3 codes remain
+  (default, proposed, owner to confirm). Every use and every regeneration is
+  audited and raises a notice.
 * Agent keys are covered in part 11.
 
 ### Authorization and row-level security
 
-* Every table has row-level security (gap list: RLS) by `site_id`, and no
+* Every table has row-level security by `site_id`, and no
   application role is a superuser or bypasses RLS.
 * One database role per module and schema (part 3). Cross-schema access is
   denied.
+  The application keeps one connection pool and switches to the module's role
+  with `SET LOCAL ROLE` at the start of each transaction, together with the site
+  scope below, so the roles add no connections to the budget of part 4.
 * The application sets the scope with `SET LOCAL` at the start of each
   transaction from the `ScopedValue`. A missing scope fails closed, including
   on pooled connections. Tier 2 tests check this on every table.
@@ -106,25 +120,28 @@ reaches out to a forum server on the internet. The repository is public
 ### Threat model per module (gap 76)
 
 Each module has a threat table in its own spec section. The shared threats and
-controls are below, extended from part 22 item 12.
+controls are below, extended from part 22 item 12. Each row names the earliest
+tier that runs its negative test. The "RLS bypass" and "Diagnostic leak" rows
+only point to the sections that state those requirements, so each requirement
+has one home.
 
-| Threat | Control | Negative test |
-|---|---|---|
-| Forum or web text carries instructions | Text is data. Crawled text is never passed to a tool as an instruction. MCP mutation tools stay behind tiers and owner approval | Planted instruction text changes nothing |
-| SSRF through the crawler or a submitted URL | Fixed origin allowlist, no private or loopback addresses, safe redirect handling, Tika resource limits | Loopback, private range and redirect injection are rejected |
-| Replay or spoof of a suggestion | Signing, body limit, nonce, timestamp window, re-read of committed state (part 10) | Duplicate and spoofed requests change nothing |
-| RLS bypass | Non-owner roles, no superuser, scope bound per transaction | Missing scope fails closed |
-| Stale worker overwrite | Fencing tokens (part 22 item 2) | A late worker cannot replace a newer result |
-| Diagnostic leak | Allowlist redaction | A seeded secret is absent from logs and bundles |
-| Resource exhaustion | Bounded sizes, fair queues, deadlines | A huge input and a retry storm stay bounded |
-| Container escape through the CI runner | The runner never mounts the host Docker socket | The runner has no socket |
-| Malicious model file | Checksums, size limits, models run in a container with no network | A model with a bad checksum is refused |
-| Malicious dependency | Locked versions, review of updates, scans, provenance | A changed lock file fails the build |
-| Tampered release | Signed artifacts and provenance checked at update | An unsigned image is refused |
-| Compromised agent key | Tiers, rate limits, revocation, audit | A revoked key is rejected at once |
-| Add-on compromise on the forum | The add-on can only return decisions. Meanders treats them as data and validates them | A malformed or impossible decision is rejected and logged |
-| SQL injection | jOOQ and prepared statements, no string-built queries | Injection strings stored and read back as text |
-| XSS, CSRF, CORS | Strict CSP, escaped output, CSRF tokens, a closed CORS list | Scripted payloads render as text |
+| Threat | Control | Negative test | Tier |
+|---|---|---|---|
+| Forum or web text carries instructions | Text is data. Crawled text is never passed to a tool as an instruction. MCP mutation tools stay behind tiers and owner approval | Planted instruction text changes nothing | 2 |
+| SSRF through the crawler or a submitted URL | Fixed origin allowlist, no private or loopback addresses, safe redirect handling, Tika resource limits | Loopback, private range and redirect injection are rejected | 2 |
+| Replay or spoof of a suggestion | Signing, body limit, nonce, timestamp window, re-read of committed state (part 10) | Duplicate and spoofed requests change nothing | 2 |
+| RLS bypass | See Authorization and row-level security | Missing scope fails closed | 2 |
+| Stale worker overwrite | Fencing tokens (part 22 item 2) | A late worker cannot replace a newer result | 3 |
+| Diagnostic leak | See Secrets (leak checks) and part 12 (Error center) | A seeded secret is absent from logs and bundles | 3 |
+| Resource exhaustion | Bounded sizes, fair queues, deadlines | A huge input and a retry storm stay bounded | 3 |
+| Container escape through the CI runner | The runner never mounts the host Docker socket | The runner has no socket | 2 |
+| Malicious model file | Checksums, size limits, models run in a container with no network | A model with a bad checksum is refused | 2 |
+| Malicious dependency | Locked versions, review of updates, scans, provenance | A changed lock file fails the build | 2 |
+| Tampered release | Signed artifacts and provenance checked at update | An unsigned image is refused | 4 |
+| Compromised agent key | Part 11 key rules (tiers, rate limits, revocation, audit) | A revoked key is rejected at once | 2 |
+| Add-on compromise on the forum | The add-on can only return decisions. Meanders treats them as data and validates them | A malformed or impossible decision is rejected and logged | 2 |
+| SQL injection | jOOQ and prepared statements, no string-built queries | Injection strings stored and read back as text | 2 |
+| XSS, CSRF, CORS | Strict CSP, escaped output, CSRF tokens, a closed CORS list | Scripted payloads render as text | 2 |
 
 ### Fuzzing and parsers (gap 81)
 
@@ -158,7 +175,9 @@ in Tier 3, and full runs in Tier 4. A crash or a hang fails the gate.
   text, embeddings, entities and snippets derived from it, keeps aggregate
   numbers, and records the removal. Backups age out under their retention
   rules, and a restore re-applies the deletion log (a tombstone list) before
-  the data is used.
+  the data is used. A tombstone is kept for as long as the oldest retained
+  backup, and is never removed while any backup that could hold the deleted
+  data exists.
 * **Deletion requests.** A request about a person's data is handled by a tool
   that finds posts by the forum's user id, applies the same removal, and logs it.
 * **Record of processing and impact assessment (gap 96).** The repository holds
@@ -168,6 +187,8 @@ in Tier 3, and full runs in Tier 4. A crash or a hang fails the gate.
   personal-data detection. Both are updated when processing changes and are
   checked for staleness in Tier 4.
 * **Telemetry stays on the home network** (gap 42). No data leaves for vendors.
+  This part owns the rule, and part 14 describes the telemetry path that
+  implements it.
 
 ### Repository privacy (ADR-0019)
 
@@ -200,16 +221,11 @@ offline key copy (part 14).
 
 ## Cross-cutting concerns
 
-* **Testing.** The negative tests above run in Tier 2 and Tier 3.
+* **Testing.** The negative tests above run in the tier named in the table: Tier 2, 3 or 4.
 * **Observability.** Security events feed alerts without sensitive data.
 * **Rollout.** Secrets handling, RLS and the leak checks come in phase 1,
   before any data is stored.
 
 ## Open questions
 
-1. **Certificate authority.** A private authority or a public certificate for a
-   name you control? Recommendation: private, so no name is published.
-2. **Multi-factor method.** Authenticator app codes or a hardware key?
-   Recommendation: authenticator codes now, a hardware key as an option.
-3. **Deletion log retention.** How long keep tombstones? Recommendation: as long
-   as the oldest backup.
+Open questions: none. Resolved by ADR-0029.

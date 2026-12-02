@@ -18,9 +18,12 @@ owner says so. The owner has said so, with one condition (ADR-0014): first
 propose the names and scope of the 40 families and the 50 meta-algorithms,
 get approval, and only then research each method from primary sources.
 
-This document is that proposal. It doesn't name any patent, and it doesn't
-describe any individual method. It proposes the groupings and the process
-that the research will follow.
+This document records that proposal, which the owner approved (family list:
+ADR-0017, methods: ADR-0029). It doesn't name any patent, and it doesn't
+describe any individual method. It fixes the groupings and the process that the
+research follows. The two ADRs in the Status line are both needed: ADR-0017
+approved the family list and the layers, and ADR-0029 approved the method
+records.
 
 Three facts shape the proposal:
 
@@ -70,7 +73,9 @@ Three facts shape the proposal:
 The brief says every method is patent-inspired. Some methods are not. The
 plugin's rules were designed by the owner and ported. Other
 methods come from published papers rather than patents, which ground rule 6
-also covers ("patents or papers"). So each method has one of three origins:
+of the brief (`docs/handoff-brief.md`) also covers ("patents or papers"). The
+rule numbers here are the brief's, and AGENTS.md numbers its rules differently
+(its clean-room rule is under "More rules from the brief"). So each method has one of three origins:
 
 | Origin | Meaning | Research needed |
 |---|---|---|
@@ -172,7 +177,7 @@ M1 holds the guardrails.
 | M1.6 | Large-change notice | Records and announces large changes to the owner after they happen, with one-click rollback. It never blocks a change (ADR-0020). |
 | M1.7 | Policy veto | Blocks any change that breaks a policy rule. |
 | M1.8 | Resource guard | Blocks or delays jobs that would break the 13 GB cap. |
-| M1.9 | Data freshness guard | Blocks or delays decisions that use data inside the lag window (3 days for Search Console, 1 to 2 for GA4). |
+| M1.9 | Data freshness guard | Blocks or delays decisions that use data inside the lag window. The lag window is a setting for each source, with the default 3 days for Search Console and 2 days for GA4 (the upper end of the 1 to 2 days that part 5 states, proposed, owner to confirm). |
 | M1.10 | Owner safety switch | Lets only the owner switch off a method, family or meta-algorithm, and only for safety. The tuner and agents can never switch anything off (ADR-0017). |
 | M2.1 | Minimum sample size | Requires enough data before any change. |
 | M2.2 | Significance testing | Requires statistical significance before promotion. |
@@ -250,7 +255,18 @@ convention in Phase 1.
 
 ### Where the NLP techniques land
 
-Each of the 28 NLP techniques in the brief has one primary home. A technique
+Each of the 28 NLP techniques in the brief has one primary home. The numbers
+follow the brief's list: 1 zero-shot entity recognition, 2 zero-shot relation
+extraction, 3 entity linking, 4 coreference resolution, 5 keyphrase extraction,
+6 topic modeling, 7 semantic segmentation, 8 late chunking, 9 claim and fact
+extraction, 10 question and answer detection, 11 language identification, 12
+binary-quantized first pass, 13 query and term expansion, 14 late-interaction
+rescoring, 15 cross-lingual matching, 16 near-duplicate detection, 17 query
+intent classification, 18 best-sentence selection, 19 anchor selection, 20
+anchor diversity scoring, 21 extractive snippets, 22 toxicity and adult-content
+classification, 23 personal-data detection, 24 text quality scoring, 25 score
+calibration, 26 contrastive fine-tuning, 27 distillation, 28 continual
+learning. A technique
 may list a supporting family after its primary one. The research and
 implementation of a technique follow its primary family.
 
@@ -322,6 +338,7 @@ has one home.
 | C18 and M2 | C18 measures outcomes. M2 decides whether the measurement is strong enough to act on. |
 | L19 and M4 | L19 holds the ranking-time exploration methods and active learning (choosing which items to label next). M4 allocates traffic and placements between configurations. |
 | M1.6 and M5.9 | M1.6 announces large changes after they happen. M5.9 holds the current settings when evidence conflicts. Neither blocks on the owner. |
+| M1.3 and M5.9 | M1 wins. M1.3 rolls back at once and is exempt from M5 timing. M5.9 then holds the rolled-back settings as the current champion, records the conflict and tells the owner. M5.9 never delays or reverses a rollback. |
 | M1.10 and M5.10 | M1.10 is the owner's safety switch. M5.10 only reports on weight balance, and neither retires a method. |
 | M3.7 and M1.1 | M1.1 defines the bounds. M3.7 keeps the search inside them. |
 | M5.6 and M5.7 | M5.6 records the tuned version. M5.7 records what is needed to reproduce it. |
@@ -329,8 +346,8 @@ has one home.
 ### Research process
 
 After the owner approves the family list, research runs one family at a
-time. Each family needs one commit per batch of methods, with all nine
-reviews.
+time. Each family needs one commit, with all nine
+reviews (ADR-0017: one family per commit).
 
 1. **Choose the family.** Follow the proposed order below.
 2. **Define the 10 methods.** For each method, write what it computes and the
@@ -370,7 +387,8 @@ phases. The proposed order is:
    need no patent research.
 2. C7, C2, C3, L1, C20: foundations for search, duplicates and entities.
 3. C4, C5, C15, C16.
-4. L2 to L8, L10 (Phase 2 linking families).
+4. L2 to L8 (Phase 2 linking families). The remaining L10 methods follow
+   in this step through step 6.
 5. C18, L12 to L16, L18 to L20 and the meta-algorithm layers (Phase 3).
 6. The remaining methods of the families in step 1, researched in the same
    way as other methods and scheduled in step 2, 3, 4 or 5 according to the
@@ -406,13 +424,11 @@ phases. The proposed order is:
 
 ## Open questions
 
-The owner answered the questions in this appendix in ADR-0017 and ADR-0018.
-One item remains:
-
-1. **Per-method bands and share caps.** Research must find a starting weight,
-   a floor, a ceiling and a share cap for every method. Until then the
-   defaults are settings with placeholder limits that part 7 defines. The
-   owner reviews the values family by family during research.
+Open questions: none. Resolved by ADR-0017, ADR-0018 and ADR-0029. The
+per-method starting weights, floors, ceilings and share caps were produced by
+the research and sit in the family files of `docs/methods/`. ADR-0029 approved
+them as proposals, and the autotuner moves them only inside the ADR-0017
+bands. A Tier 2 weight table check (part 7) enforces them.
 
 The decisions are:
 

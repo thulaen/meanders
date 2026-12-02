@@ -4,6 +4,8 @@ Status: Approved by the owner on 2026-12-02 (amended parts reviewed and approved
 Part: 14 of the Meanders specification
 Related: [part 4](04-infrastructure.md), [part 12](12-dashboard-and-design-system.md),
 [part 13](13-security-and-privacy.md),
+[part 15](15-quality-gates.md), [part 16](16-release.md),
+[part 23](23-aegis-and-quality-loop.md),
 [part 22](22-operations-and-reliability.md),
 [ADR-0008](../adr/0008-mcp-remote-bridge.md),
 [ADR-0009](../adr/0009-opensearch-only-for-vectors.md),
@@ -19,7 +21,7 @@ One owner depends on Meanders running on one machine. The system must survive
 restarts, full disks, a failing dependency, bad updates and a lost drive, and it
 must tell the owner honestly what is wrong. This part covers backups and
 recovery, objectives, observability inside the memory budget, incidents, fault
-injection and capacity. It covers gaps 42, 50, 51, 52, 72 to 75, 87 and 88.
+injection and capacity. It covers gaps 37 to 39, 42, 50, 51, 52, 72 to 75, 87 and 88.
 
 ## Goals and non-goals
 
@@ -50,7 +52,7 @@ injection and capacity. It covers gaps 42, 50, 51, 52, 72 to 75, 87 and 88.
 | Dashboard page load | p95 under 2 seconds for list pages | Part 12 |
 | Job success | 99 percent of scheduled runs finish within their window | |
 
-These are starting values and settings. Each has an error budget that the
+These starting values are accepted (ADR-0029) and are settings. Each has an error budget that the
 dashboard shows. When a budget is gone, new feature releases pause until
 reliability work restores it, and the dashboard says so.
 
@@ -58,7 +60,8 @@ reliability work restores it, and the dashboard says so.
 
 * **PostgreSQL.** pgBackRest with a full backup weekly, differential daily and
   continuous write-ahead log archiving, encrypted, to the external target
-  (ADR-0013). Point-in-time recovery is supported.
+  (ADR-0013), which is the second machine `{BACKUP_HOST}` reached over SSH, with
+  the acceptance test of part 4 (ADR-0034). Point-in-time recovery is supported.
 * **OpenSearch.** Snapshots to the target. Text and metadata can be rebuilt from
   PostgreSQL, but vectors cannot be rebuilt cheaply (ADR-0009), so vector
   snapshots run daily.
@@ -68,10 +71,16 @@ reliability work restores it, and the dashboard says so.
 * **Kafka.** Not a system of record. The outbox in PostgreSQL holds unsent
   events, and consumers are idempotent, so topics are rebuilt.
 * **Temporal.** Its schema is in PostgreSQL and is backed up with it.
-* **Test restores.** Weekly, an automated job restores the latest backup into a
+* **Backup container.** The `backup` container is a job that the scheduler
+  admits (part 4). It is not always on and is not in the always-on total.
+* **Test restores.** The weekly test restore is a scheduled job of its own, not
+  a Tier 4 check. Weekly, the job restores the latest backup into a
   scratch database and checks row counts, RLS and a sample query. The monthly
   drill adds a full restore of OpenSearch vectors and a start of the stack on
-  the scratch copy. A failed test restore is a high-severity incident.
+  the scratch copy. A failed test restore is a high-severity incident. The Tier 4 backup gate
+  (part 15 item 38) reads the weekly job's latest result and fails if it
+  failed or is older than its interval plus slack, and Tier 4 runs the monthly
+  drill itself.
 * **Backup health.** Last success, size, age and test result are on the
   dashboard, with an alert when a backup is older than its interval plus slack.
 
@@ -85,7 +94,8 @@ restore-on-a-scratch-machine drill is a Tier 4 check (ADR-0023).
 ### Observability within the budget (gap 51)
 
 * **Metrics.** Micrometer with an OpenTelemetry pipeline. Metrics are stored in
-  OpenSearch with a retention setting (part 5). High-cardinality labels such as
+  Prometheus with the retention setting `metrics.retention_days` and the size limit `metrics.retention_size_gb` (part 4), and the Grafana stack
+  reads them there. OpenSearch holds no metrics. High-cardinality labels such as
   page ids, tokens and error text are forbidden.
 * **Logs.** Structured JSON logs with `site_id`, trace id, module and a stable
   event code. Sensitive data is never logged. Logs go to OpenSearch, with a
@@ -97,11 +107,11 @@ restore-on-a-scratch-machine drill is a Tier 4 check (ADR-0023).
   overhead. A dump on demand attaches to an incident.
 * **Slow queries.** `pg_stat_statements` and `auto_explain` (gap 88) record slow
   queries, and a Tier 2 check fails on N+1 patterns.
-* **Memory.** OpenSearch holds logs and traces inside the budget of part 4. A
-  size limit and retention keep it from growing past its share of disk, and the
-  indexes roll over.
+* **Disk share.** OpenSearch holds logs and traces inside the budget of part 4,
+  and Prometheus holds metrics inside its own limit. A size limit and retention
+  keep each from growing past its share of disk, and the indexes roll over.
 * **Grafana stack.** Grafana, Prometheus and an OpenTelemetry collector run on the
-  Dell (part 4). Logs and traces stay in OpenSearch. Errors and slow spans are
+  Dell (part 4). Metrics go to Prometheus, and logs and traces go to OpenSearch. Errors and slow spans are
   grouped by fingerprint and sent to Aegis (part 23, ADR-0034). No Python error
   tracker is used.
 * **Dashboards and alerts.** Alerts are on symptoms (objectives and error
@@ -142,7 +152,7 @@ Gatling tests drive the application and the MCP endpoint with realistic mixes.
 Capacity uses weighted work units with p50, p95 and p99 service times, and the
 dashboard shows an honest drain estimate, or "No finite drain estimate at
 current capacity" with the limiting resource. A load test at twice the expected
-load must stay within the memory cap.
+load must stay within the memory cap of 13 GB (ADR-0034, part 4).
 
 ### Test data (gap 52)
 
@@ -162,7 +172,8 @@ The Dell is always on and runs heavy suites, so the host has its own checks:
   and every heavy run reports its write volume. A health or endurance alert
   becomes an Aegis issue.
 * **Patching.** Operating system and Docker updates run in a window that the
-  owner sets, never during the weekend run, with a reboot plan and a health
+  owner sets, never during the weekend run (the weekend full run of part 23, which starts
+  on Saturday night, ADR-0034, start time in part 23), with a reboot plan and a health
   check afterward.
 * **Time and certificates.** Time sync is checked, and certificate expiry raises
   an alert before it happens.
@@ -186,10 +197,11 @@ Part 4 specifies the update procedure. This part adds the checks: the update
 drill in Tier 4 on a scratch copy, with a deliberately failing new version to
 prove automatic rollback, and a check that migrations are expand-then-contract.
 
-### Telemetry stays home (gap 42)
+### Telemetry path (gap 42)
 
-All telemetry goes to the local collector and OpenSearch. No vendor receives
-data. Version checks and advisory feeds are outbound pulls of public data that
+Part 13 (Privacy) states the rule that telemetry stays on the home network.
+This part implements it: all telemetry goes to the local collector, then to
+Prometheus for metrics and OpenSearch for logs and traces. Version checks and advisory feeds are outbound pulls of public data that
 carry no identifying content.
 
 ### Windows MCP bridge signing (gap 38)
@@ -214,8 +226,5 @@ If a dedicated bridge is built later, it follows part 16 for signing. The
 
 ## Open questions
 
-1. **Recovery objectives.** Are 15 minutes and 4 hours acceptable?
-   Recommendation: yes for one owner.
-2. **Trace sampling.** Is 10 percent right? Recommendation: yes, a setting.
-3. **Backup target.** Resolved by ADR-0034: the second machine `{BACKUP_HOST}`, reached over
-   SSH, with the acceptance test of part 4.
+Open questions: none. Resolved by ADR-0029. The backup target is resolved by
+ADR-0034.

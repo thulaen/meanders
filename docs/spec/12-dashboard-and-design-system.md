@@ -3,7 +3,9 @@
 Status: Approved by the owner on 2026-12-02 (amended parts reviewed and approved 2026-12-02)
 Part: 12 of the Meanders specification
 Related: [part 3](03-architecture.md), [part 8](08-ranking-learning-evaluation.md),
+[part 11](11-mcp-toolkit-and-policy.md),
 [part 14](14-reliability-and-operations.md),
+[part 16](16-release.md),
 [part 22](22-operations-and-reliability.md),
 [ADR-0012](../adr/0012-source-sans-3-font.md),
 [ADR-0020](../adr/0020-search-model-decisions.md),
@@ -65,13 +67,18 @@ under ADR-0021.
 
 ### Design direction
 
-The direction is BBC GEL by GOV.UK Design System by Kraken, light only. The
-principles borrowed are:
+The direction is a light interface that takes its principles from three public
+design systems: the GOV.UK Design System, BBC GEL and Kraken. Only the ideas are
+used, and the dashboard has no dark theme in release 1. The principles borrowed
+are:
 
 * **From GOV.UK:** error summaries, step-by-step flows, plain-language
   guidance, form patterns and the accessibility standard.
 * **From BBC GEL:** a typographic scale, cards and a responsive grid.
 * **From Kraken:** the feel of the light palette.
+
+The owner approves the palette once the first tokens exist, through a preview
+page in the dashboard that shows every token pair with its contrast ratio.
 
 Names, logos and typefaces of those systems are never used.
 
@@ -87,7 +94,8 @@ properties, for color, spacing, type, radius, elevation, motion and focus.
   body text. Text can grow to 200 percent with no loss.
 * **Color:** a light palette. Text and interactive element pairs have
   contrast of at least 4.5 to 1 for text and 3 to 1 for large text and for
-  interface components, and a build check computes every pair. Color is never
+  interface components, and a build check computes every pair. The check runs in Tier 2 as part of the
+  token build, and the Tier 4 audit repeats it. Color is never
   the only carrier of meaning: status uses an icon and a label as well.
 * **Spacing and grid:** an 8 px base, a 12-column responsive grid, and
   breakpoints at mobile, tablet and desktop widths.
@@ -106,9 +114,10 @@ properties, for color, spacing, type, radius, elevation, motion and focus.
   at the top with links to each field, and messages that say what to do.
 * Storybook stories with the accessibility add-on and axe-core checks run in
   component tests (Tier 2). Lighthouse CI and end-to-end axe runs happen in
-  Tier 4. An automated audit (Lighthouse CI, axe end to end, keyboard and focus-order
-  tests and a contrast check) runs before each release, and the accessibility
-  statement that the dashboard publishes is generated from its results.
+  Tier 4. The automated audit before each release is that Tier 4 run on the
+  release candidate commit: Lighthouse CI, axe end to end, keyboard and
+  focus-order tests and a contrast check. The accessibility statement that the
+  dashboard publishes is generated from its results.
   Screen-reader testing is an optional owner check outside the gates.
 * The GOV.UK Service Standard is used as a product checklist: understand the
   user, make it simple, make it accessible, and measure success. A short
@@ -177,8 +186,8 @@ script box. A repair keeps running if the browser disconnects.
 
 Finished runs, incidents, approvals needed and large-change notices appear in a
 notification list. Browser notifications are optional and need the owner's
-permission. Email is optional and uses a mail server that the owner configures
-as a setting. Notices never contain private data.
+permission. Email is optional, off by default, and uses a mail server that the owner
+configures as a setting. Notices never contain private data.
 
 ### First-run wizard (gap 47)
 
@@ -186,7 +195,7 @@ Steps: set the site name and addresses (stored only in encrypted settings),
 choose the data drive and check free space, connect Google with the loopback
 steps of part 5, create a forum API key, pick and download models, set the
 backup target and test it, choose a profile and review limits. Each step checks
-its result, can be skipped to finish later, and shows what remains.
+its result, can be skipped to finish later, and shows what remains. This order is the wizard order.
 
 ### Data lineage (gap 59)
 
@@ -194,7 +203,10 @@ Every number on the dashboard has a "Where does this come from?" control. It
 shows the source, the query, the date range, the data freshness, whether the
 value is provisional, the model and settings version and the code version. The
 control is built into the number component, so a number without lineage fails a
-test.
+test. The values come from fixed sources: the settings version from the
+versioned settings history (part 11), the model version from the model registry
+(part 8) and vector versioning (part 4), and the code version from the build information
+that the release record of part 16 stores (version and commit).
 
 ### Maintenance page and banners
 
@@ -207,7 +219,7 @@ shows open P0 and P1 issues from Aegis. Both read from the Aegis API and show
 
 It works like a model manager. It shows size, memory fit (and GPU memory fit for
 a future worker), licence and role. Downloads are resumable and checksummed.
-Swapping the active model for a role is a dangerous change if it affects the
+Swapping the active model for a role is a dangerous change (owner approval, part 11) if it changes the
 embedding space, and it warns, then starts the pausable re-embedding job with
 vector versioning (part 4).
 
@@ -245,7 +257,4 @@ in the bundle (a check scans the build output).
 
 ## Open questions
 
-1. **Palette.** Do you want to approve the palette once the first tokens exist?
-   Recommendation: yes, through a preview page in the dashboard.
-2. **Email.** Do you want email notices? Recommendation: optional, off at first.
-3. **Wizard order.** Is the order of steps right? Recommendation: yes.
+Open questions: none. Resolved by ADR-0029.

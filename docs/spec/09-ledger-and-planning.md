@@ -35,7 +35,9 @@ the new thread through its sync.
    configurable inside limits.
 3. Tools that let the plugin ask for candidates, check duplicates, reserve work
    and record results, so two agents never pick the same work.
-4. A trial period in which both ledgers run (part 5).
+4. A trial period in which both ledgers run. Part 5 holds its length (a
+   setting, default two weeks) and the switch-over test, which passes when the
+   dashboard comparison of the two ledgers lists no differences.
 
 ### Non-goals
 
@@ -91,11 +93,19 @@ The real topic group names are settings and never enter the repository
 ### Canonical URLs
 
 Every URL is normalized before comparison, counting or storage, with the five
-steps of the plugin (autopilot section 3): drop query and fragment, drop
-`latest`, `unread`, `post-n`, `page-n` and `reply` segments, decode
-percent-encoding for comparison, ensure one trailing slash, and use the
-numeric id at the end of a thread or resource slug as the identity. Page
-variants are summed with an impression-weighted average position. This runs in
+steps of the plugin (autopilot section 3), in this order:
+
+1. Drop the query string and the fragment.
+2. Drop a trailing `latest`, `unread`, `post-n`, `page-n` or `reply` segment.
+   For example `/threads/slug.76365/post-90940` becomes `/threads/slug.76365/`.
+3. Decode percent-encoding for comparison only. The stored URL is the one
+   from the source after steps 1 and 2.
+4. Ensure one trailing slash.
+5. Use the numeric id at the end of a thread or resource slug as the page
+   identity. Two URLs with the same id are the same page, even if the slug
+   differs.
+
+Page variants are summed with an impression-weighted average position. This runs in
 the `xenforo` module's `CanonicalUrl` class and is tested with a table of
 cases from the plugin.
 
@@ -108,7 +118,7 @@ Every number below is a default with limits in the settings module.
 |---|---|---|
 | Articles per run | up to 4 | `ledger.run.max_articles` |
 | Data end offset | 3 days before today | `guard.fresh.gsc_lag_days` (M1.9) |
-| Date range | 90 days, or 28 if history is limited | `ledger.pull.days` (Meanders has full history, so 90) |
+| Date range | 90 days, or 28 if history is limited | `ledger.pull.days`, default 90. Meanders has full history, so the 28-day case never occurs and is not ported |
 | Impression floor for candidates | 20 | `ledger.candidate.min_impressions` |
 | Links per page per run | 1 | `ledger.link.max_per_run` |
 | Links per page per 7 days | 1 | `ledger.link.min_gap_days` |
@@ -124,7 +134,7 @@ Every number below is a default with limits in the settings module.
 | Ranking check cap, age | 10 pages, 14 days | `ledger.check.rank_max`, `ledger.check.rank_age_days` |
 | Index check | 28 days, 10 rows | `ledger.check.index_days`, `ledger.check.index_max` |
 | Group demotion | 5 articles, under 20 percent | `ledger.group.demote_min`, `ledger.group.demote_ratio` |
-| Tier sweet spots | 8, 31, poor match, 1 | `ledger.tier.t1_pos`, `t2_pos`, `t4_pos` |
+| Tier sweet spots | Position 8 (tier 1), position 31 (tier 2), most impressions at a poor match (tier 3), position 1 (tier 4) | `ledger.tier.t1_pos` (8), `t2_pos` (31), `t4_pos` (1). Tier 3 has no position setting, because it picks by impressions at a poor match |
 | Sibling link | at most 1 | `ledger.link.sibling_max` |
 | Total internal links per article | 1 or 2 | `ledger.link.total_min`, `total_max` |
 | Close-style anchors per page per 30 days | 1 | `ledger.anchor.close_max_30` |
@@ -134,8 +144,8 @@ tested against the plugin's text. The exclusions list (autopilot section 9.2:
 index and category pages, junk searches, short-lived topics, real-person and
 sensitive topics, adult content, gambling promotion, and existing
 cannibalization) is a declarative policy for the policy engine (gap 55, part
-11), owned by C17 and C13. Patterns that contain site details are settings, not
-repository content.
+11), owned by C17 and C13. Patterns that contain site details, such as brand lists, are settings entered in
+the first-run wizard, not repository content.
 
 ### State machine of a linked page
 
@@ -175,15 +185,33 @@ The shapes of these tools (inputs, outputs and error codes) are generated
 from the module's declarations (part 3). Part 11 holds the tiers and limits.
 `ledger.start_run` writes (it expires plans and updates states),
 `ledger.get_candidates`, `ledger.get_targets` and `ledger.check_duplicate`
-only read, and `ledger.approve_plan` and `ledger.record_article` write. A call
-is idempotent by a client-provided key.
+only read, and `ledger.approve_plan` and `ledger.record_article` write. Write
+tools require a client-provided key and are idempotent by it. Read tools
+accept the key and ignore it, so that all tools share one call shape.
 
-Plugin rules not in the table above (the throttle on Not indexed articles, the
-42-day Not found rule, the 24-hour late-approval recheck, the 120-day ledger
-read, the three-tries drop rule, the linked-page health check and anchor-style
-rotation) are ported the same way, each as a setting with limits. The plugin's
-postponement during core updates is overridden by ADR-0020: update windows only
-flag data and never pause planning.
+Plugin rules outside the table above are ported the same way, each as a setting
+with limits in the settings module. This part holds their values, so they can
+be tested from the part alone:
+
+| Rule | Plugin value | Setting |
+|---|---|---|
+| Not indexed throttle | More than 30 percent of the articles checked over the last 60 days are Not indexed: at most 2 articles per run | `ledger.throttle.ratio`, `ledger.throttle.window_days`, `ledger.throttle.max_articles` |
+| Not found | A Written row still unmatched after 42 days | `ledger.publish.not_found_days` |
+| Forum search for a Written row | Only rows older than 3 days, oldest first | `ledger.publish.min_age_days` |
+| Late approval recheck | More than 24 hours between plan and approval: re-read the ledger and recheck link limits and duplicates | `ledger.plan.late_approval_hours` |
+| Ledger read window | The last 120 days of the Ledger sheet | `ledger.read.days` |
+| Duplicate drop rule | Three failed tries on one page, then drop the page | `ledger.dup.max_tries` |
+| Linked-page health check | The page loads, is not deleted, moved, locked or redirected, is visible to logged-out visitors and does not contradict the new article | none (a rule) |
+| Anchor style rotation | Three styles, close, partial and descriptive. Never repeat an anchor for the same page | none (a rule, with `ledger.anchor.close_max_30`) |
+
+The plugin's postponement during core updates is overridden by ADR-0020: update
+windows only flag data and never pause planning.
+
+The plugin reference files are copied into the repository under
+`reference/plugin/`, and the section numbers used in this part (3, 6, 8, 9.2)
+refer to those copies. A Tier 2 check compares their hashes with a list kept
+beside the tests, so a change to a reference file fails the check until this
+part is changed to match.
 
 ### Information gain, natural keywords, ranking craft and the checker
 
@@ -204,8 +232,9 @@ runs the script (rule 4).
 
 Part 5 describes the export, import, parallel run and switch-over. This part
 adds the mapping: each Ledger, Pages and Groups column maps to the tables above
-by the table of columns. A row that cannot map is reported and left out, never
-guessed.
+by the table of columns, which is the full set of sheet columns. A row that
+cannot map is reported and left out, never guessed. The owner exports a sample
+row set so the migration is tested on real shapes.
 
 ### Publishing path (gap 5)
 
@@ -213,8 +242,10 @@ Meanders never publishes (ADR-0006). The owner pastes the article. The sync
 finds the thread within minutes, and the ledger sets Published with the plugin's logic (autopilot section 6):
 it matches recent thread titles against Written rows, then searches the forum
 for the title, then for the target search in column H in case the owner
-retitled it. A Written row still unmatched after 42 days becomes Not found. The
-limits stay in force for 30 days after Not found. A content-similarity check is
+retitled it. A Written row still unmatched after 42 days becomes Not found. A Not found
+article frees its target search to be written again, but it still counts
+toward its linked page's link limits (links per page per 7 days and per 30
+days) for 30 days. The Support spacing and round limits do not carry over. A content-similarity check is
 a possible Meanders addition and is not part of the plugin's logic.
 
 ## Alternatives considered
@@ -241,11 +272,8 @@ a possible Meanders addition and is not part of the plugin's logic.
 
 ## Open questions
 
-1. **Sheet columns.** Are the sheet columns above the full set that you use?
-   Recommendation: yes. Export a sample row set so the migration is tested on
-   real shapes.
-2. **Reservation expiry.** Is 48 hours right for reservations? Recommendation:
-   yes, the same as the plugin's plan expiry.
-3. **Exclusion patterns.** Which exclusion patterns need your own words (for
-   example brand lists)? Recommendation: enter them as settings in the
-   first-run wizard, never in the repository.
+Open questions: none. Resolved by ADR-0029. The accepted recommendations are in
+the design: the table of columns is the full set (Migration), reservations
+expire after 48 hours like plans (Ledger tables), and exclusion patterns that
+need the owner's own words are entered as settings in the first-run wizard,
+never in the repository (Rules as settings and policy).

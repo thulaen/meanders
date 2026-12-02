@@ -58,24 +58,31 @@ role is a setting that points at a model in the hub.
 in a target of 2 seconds at p95 for one item. **Overnight** means it runs as a
 batch when the scheduler has room. **GPU worker** means it waits (part 3).
 
+Each technique has exactly one lane in the table. Techniques 1 and 16 have
+an online mode that runs the same code for one new item, and the 2-second
+target applies to that online mode only. Their lane is Overnight, because the
+backlog and the whole forum run there. Technique 14 has the lane GPU worker and
+stays off until the gain rule below is met. Technique 10 is the classifier step
+of family C15 (question and answer detection).
+
 | # | Technique | Lane | Notes |
 |---|---|---|---|
-| 1 | Zero-shot entity recognition | Overnight for the backlog, online for one new post | GLiNER through `onnx` |
+| 1 | Zero-shot entity recognition | Overnight | Online mode for one new post. GLiNER through `onnx` |
 | 2 | Zero-shot relation extraction | Overnight | Batches of posts |
 | 3 | Entity linking to Wikidata | Overnight | Filtered local subset plus cached lookups, never the full dump |
 | 4 | Neural coreference resolution | Overnight | Only for posts that pass a length threshold, a setting |
 | 5 | Embedding-based keyphrase extraction | Online | Uses stored chunk vectors |
 | 6 | Embedding-based topic modeling | Overnight | Clustering over vectors, then labels |
 | 7 | Semantic segmentation | Overnight | Splits long posts at topic shifts |
-| 8 | Late chunking | Overnight | The model must accept the 8k-token window. Short posts embed whole |
+| 8 | Late chunking | Overnight | The model must accept the 8k-token window (8,192 tokens). Short posts embed whole |
 | 9 | Claim and fact extraction | Overnight | Feeds the information gain audit (C1) |
 | 10 | Question and answer-post detection | Online | Small classifier |
 | 11 | Language identification | Online | Runs first on every post |
 | 12 | Binary-quantized first pass with full-dimension rescoring | Online | OpenSearch binary quantization, then rescoring |
 | 13 | Query and term expansion | Online | From the knowledge graph and embeddings |
-| 14 | Late-interaction rescoring | GPU worker, or not scheduled until evaluation shows a gain (flag off) | Brief: only if evaluation shows a gain |
+| 14 | Late-interaction rescoring | GPU worker | Flag off. Brief: only if evaluation shows a gain (see the gain rule) |
 | 15 | Multilingual and cross-lingual matching | Online | Same embedding space |
-| 16 | Near-duplicate detection (MinHash, SimHash) | Online for one item, overnight for the whole forum | SIMD through the Java Vector API where hot |
+| 16 | Near-duplicate detection (MinHash, SimHash) | Overnight | Online mode for one item, overnight for the whole forum. SIMD through the Java Vector API where hot |
 | 17 | Query intent classification | Overnight | Search Console queries in batches |
 | 18 | Best-sentence selection | Online | Rerank candidate sentences |
 | 19 | Anchor selection | Online | From words in that sentence only |
@@ -85,9 +92,16 @@ batch when the scheduler has room. **GPU worker** means it waits (part 3).
 | 23 | Personal-data detection | Online at ingestion | Result decides what is stored (part 13) |
 | 24 | Text quality scoring | Overnight | C8 |
 | 25 | Score calibration | Overnight | Fitted weekly, applied online |
-| 26 | Contrastive fine-tuning | GPU worker | Not before |
-| 27 | Distillation from 4B to 0.6B | GPU worker | Not before |
+| 26 | Contrastive fine-tuning | GPU worker | Not before a GPU worker is present and passes its compatibility check (part 3) |
+| 27 | Distillation from 4B to 0.6B | GPU worker | Not before a GPU worker is present and passes its compatibility check (part 3) |
 | 28 | Continual learning with drift checks | Overnight | Drift checks daily, retraining weekly |
+
+**Gain rule for technique 14.** Late-interaction rescoring turns on only when
+the evaluation set (part 8) shows an nDCG gain of at least 0.01 over the
+current ranking, with the lower bound of the paired bootstrap interval above
+zero. The setting is `retrieval.late_interaction.min_gain`, default 0.01
+(proposed, owner to confirm). With the flag off, no late-interaction score is
+produced.
 
 A technique that is deferred or on the GPU lane has a CPU fallback that is
 either "skip and say so" or a reduced version, and the dashboard shows the
@@ -102,7 +116,13 @@ state. No method silently uses a weaker technique.
    detection and content safety run before anything is stored for a post. A
    post that fails safety is kept with a flag and is never used as a link source
    or a snippet.
-3. **Chunk.** Posts split into chunks of up to 8,000 tokens at topic shifts.
+3. **Chunk.** Posts split into chunks at topic shifts. A chunk has at most
+   8,000 tokens, a target of 1,000 tokens (default, proposed, owner to confirm)
+   and a minimum of 100 tokens (default, proposed, owner to confirm). A piece
+   below the minimum merges into its neighbor, and a whole post below the
+   minimum is one chunk. The chunk size rule in part 2 owns the settings. The
+   model window is 8,192 tokens, so a full chunk fits with room for special
+   tokens.
 4. **Embed.** Chunks are embedded in batches at 1024 dimensions, never
    truncated. The vector version and the settings digest are stored (part 22
    item 1).
@@ -148,8 +168,9 @@ OpenSearch is the single store for vectors, keyword search and hybrid search.
   the fallback is Postgres tables with JGraphT, which the module's interface
   already allows, because callers use the graph API and not Cypher.
 * **Entity linking.** A filtered local subset of Wikidata, sized by a setting,
-  plus a cache of lookups. Lookups run overnight, and the cache has a
-  time-to-live.
+  plus a cache of lookups. The subset holds the Wikidata classes that match
+  the forum's topic groups, chosen in settings after the first import.
+  Lookups run overnight, and the cache has a time-to-live.
 
 ### Link graph
 
@@ -185,10 +206,7 @@ fit a browser (part 12).
 
 ## Open questions
 
-1. **Entity subset.** Which Wikidata subset do you accept?
-   Recommendation: classes that match the forum's topic groups, chosen in
-   settings after the first import.
-2. **Coreference threshold.** Is running coreference only on posts above a
-   length threshold acceptable? Recommendation: yes, to save time on the CPU.
-3. **Late interaction.** Should it stay deferred until evaluation shows a gain?
-   Recommendation: yes, as the brief says.
+Open questions: none. Resolved by ADR-0029. The accepted recommendations are in the design:
+the entity subset (Knowledge graph), coreference only above a length threshold
+(technique 4) and late interaction deferred until evaluation shows a gain
+(technique 14 and its gain rule).

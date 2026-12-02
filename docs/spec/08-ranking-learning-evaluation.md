@@ -45,14 +45,14 @@ covers gaps 3, 4, 14, 57 to 65 and the evaluation side of 41.
 
 1. **Candidate generation.** Dense and keyword retrieval, knowledge-graph
    entity overlap, link-graph neighbors and co-visitation (part 6, L1 to L4).
-2. **Rescoring.** The 0.6B reranker scores the top candidates. The 4B reranker
+2. **Rescoring (L12).** The 0.6B reranker scores the top candidates. The 4B reranker
    runs in overnight batches and its scores are stored as features.
 3. **Final ranking.** LambdaMART through XGBoost4J ranks candidates using the
    features below. XGBoost runs in the worker process (part 3).
 4. **Business rules.** Diversity (maximal marginal relevance, L14), link limits
    and pacing (L11), cooldowns, cannibalization safety (L15), placement safety
-   (L10) and the content policy. A rule veto removes a candidate and never
-   changes a score.
+   (L10) and the content policy. They run after final ranking, as in the brief
+   and part 7. A rule veto removes a candidate and never changes a score.
 5. **Explanation.** L20 builds the "why this?" text (gap 57).
 
 The pipeline is a pure function of its inputs, the model version and the
@@ -79,7 +79,8 @@ settings version, so a result can be reproduced (gap 58).
 ### Learning on the CPU
 
 * LambdaMART retraining on decisions and outcomes, weekly and when enough new
-  labels arrive.
+  labels arrive. The label threshold is `ranking.retrain.min_new_labels`,
+  default 200 (proposed, owner to confirm).
 * Small models over fixed embeddings, through Tribuo where it fits.
 * Unbiased learning to rank with position-bias correction (L18). The position
   where a suggestion was shown is recorded for every suggestion.
@@ -110,9 +111,9 @@ new label that supersedes the old.
 * Labels never train the model they grade. The registry records which labels a
   model trained on, and the evaluation excludes them.
 * A random audit sample goes to the owner. The sample size is a setting (default
-  20 labels a week) and the dashboard shows agreement. Audit labels from the
+  20 labels a week, accepted by the owner) and the dashboard shows agreement. Audit labels from the
   owner enter as owner labels.
-* If agent and owner agree less than a threshold (a setting) over the last
+* If agent and owner agree less than a threshold (`ranking.audit.min_agreement`, default 80 percent) over the last
   audit window, the dashboard warns, and agent labels are down-weighted in
   training until the agreement recovers.
 * The rubric is versioned and stored. A new rubric version starts a new label
@@ -124,10 +125,16 @@ The set is frozen per evaluation version. A new version supersedes it, and
 older versions stay for comparison. A held-out portion is never used for
 training or tuning, and every look at it is counted (part 22 item 11).
 
-**Gate behavior.** Until the set reaches its minimum size (a setting), a
+**Gate behavior.** Until the set reaches its minimum size, a
 candidate must score no worse than the champion on nDCG@10 and Precision@6, and
 each metric stays above a floor from the first measured baseline (ADR-0003).
 The 0.95 target for nDCG@10 applies once the set reaches its size.
+The minimum size is `ranking.eval.min_set_size`, default 500 labeled pairs
+(proposed, owner to confirm). The size that applies is the larger of the
+setting and the size that the power check needs to detect the tolerance at 80
+percent power (M2.1), and the dashboard shows it. This interim
+gate is a release gate and stays hard: the report-only cases of the autotuner
+check (Statistics for "no worse" below) never soften it.
 
 ### Statistics for "no worse" (part 22 item 11)
 
@@ -136,8 +143,13 @@ The 0.95 target for nDCG@10 applies once the set reaches its size.
   use the 99th percentile of the paired difference as the floor for that
   metric.
 * If the set is too small to detect the tolerance with 80 percent power, the
-  autotuner's no-worse check reports but does not block. The release gates stay
-  hard, and the shortfall is recorded.
+  autotuner's no-worse check reports but does not block. Apart from the
+  first-baseline case below, this is the only case where it does not block. The release gates stay hard in every case, so a
+  weight set that fails one is never published (part 21). The shortfall is
+  recorded. The 30-seed champion run is made on the
+  first baseline before any challenger is judged, and power is computed from
+  its spread. Until that run exists, the check reports only, so a first
+  baseline does not depend on a floor.
 * Confidence intervals come from a paired bootstrap stratified by topic group.
   Holm correction applies across the protected metrics.
 * "Same quality" needs an equivalence test, where the interval sits inside the
@@ -152,8 +164,8 @@ The 0.95 target for nDCG@10 applies once the set reaches its size.
 
 * A challenger scores the same live inputs as the champion and its results are
   logged but never shown.
-* A challenger needs a minimum number of days (M4.6) and a minimum number of decisions (a setting)
-  and stays inside the extra CPU limit.
+* A challenger needs a minimum number of days (M4.6) and a minimum number of decisions (`ranking.shadow.min_decisions`,
+  default 50, proposed, owner to confirm) and stays inside the extra CPU limit.
 * The comparison uses the statistics above on the logged scores and on
   eventual decisions where the owner acts on a champion suggestion that the
   challenger also scored.
@@ -173,6 +185,13 @@ shadow mode when the owner decisions are enough.
   registry: identity, type, training data snapshot, feature versions, settings
   version, seed, metrics with intervals, status (candidate, shadow, champion,
   retired) and artifact path with checksum.
+* Every model record for an embedding or reranking model also declares its
+  embedding space (an identifier of the vector space and its dimension count).
+  The policy of part 11 compares the old and the new value when
+  `models.set_active` swaps a model, and a record without one counts as
+  changing the space. The vector version of part 4 refers to the model record
+  and its embedding space, and the dashboard reads both from the registry
+  (part 4, read path).
 * Every experiment is a row: hypothesis, groups, page assignment (M4.3, M4.4),
   start and end, window, metrics, result and the update windows excluded
   (M1.4).
@@ -191,13 +210,15 @@ shadow mode when the owner decisions are enough.
   placements, with a minimum share for every option (M4.1).
 * **Guardrails.** M1 sets hard bounds and a step limit. Minimum sample sizes and
   significance gate any promotion. Update windows flag data and never pause
-  tuning (ADR-0020). Spiking pages are ignored (M1.5). Automatic rollback fires
+  tuning (ADR-0020). Spiking pages are ignored (M1.5). In one window both apply: the data stays in the measurement with its update-window flag, and a page that spikes inside the window is excluded from that window by the spike filter. Automatic rollback fires
   when key measures drop (M1.3), and large changes are announced after the fact
   with a one-click rollback (M1.6).
-* **Data lag.** Search Console ranges end 3 days back and GA4 ranges 1 to 2 days
-  back (M1.9).
-* **Noisy data.** Tuning requires a minimum number of pages per group and a
-  minimum window length. Under these, the tuner records "insufficient data" and
+* **Data lag.** Search Console ranges end about 3 days back and GA4 ranges 1 to 2
+  days back. The lag window is a setting per source (M1.9), default 3 days for
+  Search Console and 2 days for GA4 (proposed, owner to confirm).
+* **Noisy data.** Tuning requires a minimum number of pages per group
+  (`evidence.sample.min_pages`, default 30, M2.1) and a minimum window length
+  (`evidence.did.window_weeks`, default 6, limits 4 to 8, M2). Under these, the tuner records "insufficient data" and
   changes nothing.
 
 ### Drift detection (gap 63)
@@ -241,17 +262,14 @@ highest rank. A reject reason code list is fixed in the add-on (part 10).
   a deterministic replay of a tuning run.
 * **Observability.** Metrics for each stage latency, candidate counts per
   source, model version in use and drift scores (part 14).
-* **Rollout.** Phase 3 (part 1). Phase 1 records Search Console, GA4 and crawl history
+* **Rollout.** Phase 3 (part 1). The whole autotuner, including the weekly TPE search, builds in phase 3. "Fully automatic" describes how it works once built. Phase 1 records Search Console, GA4 and crawl history
   (ADR-0020). Phase 2 starts recording owner decisions and shown positions, with
   suggestions ranked by the method scores alone. Phase 3 trains the ranker on
   those labels.
 
 ## Open questions
 
-1. **Minimum labeled set size.** Which size starts the 0.95 target?
-   Recommendation: set it from the first measured baseline and the power check,
-   and show it in the dashboard.
-2. **Audit sample.** Is 20 owner-audited labels a week acceptable?
-   Recommendation: yes, and lower it if it is too much.
-3. **Agreement threshold.** Which agreement between agent and owner is
-   acceptable? Recommendation: 80 percent, a setting.
+Open questions: none. Resolved by ADR-0029. The accepted recommendations are in
+the design: the minimum set size comes from the first baseline and the power
+check and is shown in the dashboard, the audit sample is 20 labels a week, and
+the agreement threshold is 80 percent, a setting.

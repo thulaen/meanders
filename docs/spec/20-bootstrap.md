@@ -5,17 +5,19 @@ Part: 20 of the Meanders specification
 Related: [part 15](15-quality-gates.md), [part 17](17-process-and-documentation.md),
 [ADR-0015](../adr/0015-bootstrap-skills-and-hooks-before-spec-approval.md),
 [ADR-0016](../adr/0016-part-17-process-decisions.md),
+[ADR-0039](../adr/0039-path-aware-review-hook-enforcement.md),
+[ADR-0040](../adr/0040-ganitevolve-mandatory-coding-workflow.md),
 [handoff brief](../handoff-brief.md)
 
 ## Context
 
-Ground rule 1 forbids code before the owner approves the specification. Ground
+Ground rule 1 forbade code before the owner approved the specification. Ground
 rule 5 requires nine reviews before every commit, and the skills and hooks that
-enforce them did not exist. ADR-0015 made one exception: build the review
+enforce them did not exist then. ADR-0015 made one exception: build the review
 skills, the adversarial subagent definition, `AGENTS.md`, the Claude Code
 blocking hook and the Lefthook configuration first. This part documents what
 was built, so the specification describes every file that the repository
-holds. It covers the bootstrap files only. No project code is covered.
+holds. The exception ended when the owner approved the specification (ADR-0029), and ADR-0031 allows no exceptions now. This part covers the bootstrap files only, as they stand today. No project code is covered.
 
 ## Goals and non-goals
 
@@ -38,25 +40,29 @@ holds. It covers the bootstrap files only. No project code is covered.
 | Path | Purpose |
 |---|---|
 | `AGENTS.md` | Rules for every agent, the review record format and privacy rules. Antigravity reads it |
-| `.claude/skills/<name>/SKILL.md` | The nine review skills: code, performance, architecture, security, tdd, observability, qa, documentation and adversarial |
+| `.claude/skills/<name>/SKILL.md` | The nine core review skills (code, performance, architecture, security, tdd, observability, qa, documentation and adversarial), the 19 domain review skills (ADR-0037) and `ganitevolve` (ADR-0038). 29 skill directories in all |
 | `.claude/agents/adversarial-reviewer.md` | The subagent definition for the adversarial review. It is instructed not to edit and has no Edit or Write tool. It keeps Bash, which `git diff --cached` needs, so the control is the blocking hook and tier 3, not the tool list |
 | `.claude/settings.json` | Registers the blocking hook for Bash calls |
 | `.claude/hooks/block-unsafe-git.sh` | Blocks `--no-verify`, force and `-f` pushes, history rewrites of pushed commits, Python and WSL commands |
 | `lefthook.yml` | Entry points for the pre-commit, commit-msg and pre-push hooks |
 | `tools/hooks/check-staged.sh` | Tier 1 built-in checks on the staged change: no Python files, code file and line limits, cache and temp paths off the OS drive, obvious secret patterns |
-| `tools/hooks/check-commit-msg.sh` | Conventional commit subject, the `Reviews:` line and the `Gates-Passed` trailer |
+| `tools/hooks/check-commit-msg.sh` | Conventional commit subject, the `Reviews:` line, the path-aware `Domain-Reviews:` line (ADR-0039), the `GanitEvolve:` line for code commits (ADR-0040) and the `Gates-Passed` trailer |
 | `tools/hooks/check-push.sh` | Every outgoing commit has a valid `Gates-Passed` trailer with a version from the accepted list |
 | `tools/hooks/GATE_VERSION` | The accepted gate versions, one per line. The last line is the version that new trailers carry |
 | `tools/hooks/PIPELINE_AUTHORS` | Author emails of the pipeline account that may write `Revert` and `Merge` subjects. Empty until the pipeline exists |
-| `tools/hooks/tests/` | Shell tests of the blocking hook |
+| `tools/hooks/tests/` | Shell tests of the blocking hook (`test-block-hook.sh`). The other hook scripts have no tests yet |
 
 ### How the hooks work
 
 * **Pre-commit.** Lefthook runs `check-staged.sh` on the staged content (the
   index, not the working tree) and the hook tests when hook files change.
 * **Commit message.** `check-commit-msg.sh` requires a conventional-commit
-  subject of at most 72 characters, the `Reviews:` line with all nine review
-  names, and adds the `Gates-Passed: commit@<version>` trailer.
+  subject of at most 72 characters, the `Reviews:` line with all nine core
+  review names, a `Domain-Reviews:` line that names `privacy-redaction`,
+  `aegis-lessons` and every domain review the staged paths require
+  (ADR-0039), and a `GanitEvolve:` line when the commit stages `*.java`,
+  `*.ts`, `*.tsx` or `*.php` (ADR-0040). It adds the
+  `Gates-Passed: commit@<version>` trailer.
 * **Pre-push.** `check-push.sh` checks every outgoing commit. It fails closed if
   the range cannot be computed.
 * **Claude Code.** `block-unsafe-git.sh` runs before every Bash call and blocks
@@ -81,7 +87,7 @@ diff and the paths of the brief and the ADRs.
   owner's spot checks are the backstop, and no agent edits `.claude/`,
   `lefthook.yml` or `tools/hooks/` without approval.
 * Antigravity has no blocking hook. It follows `AGENTS.md` and runs the same
-  nine reviews through its own subagent.
+  applicable reviews through its own subagent.
 * Tier 1 tools such as Vale, markdownlint, lychee and gitleaks are not yet
   installed. Until they are, the documentation review checks style and links by
   hand.
@@ -94,7 +100,7 @@ diff and the paths of the brief and the ADRs.
    email in `PIPELINE_AUTHORS`.
 3. The gate version in `GATE_VERSION` rises with each change that the owner
    approves.
-4. When the specification is approved, the exception of ADR-0015 ends (ADR-0031 allows no exceptions from then on), and the
+4. Done: the owner approved the specification (ADR-0029), the exception of ADR-0015 ended (ADR-0031 allows no exceptions), and the
    same hooks guard the project code.
 
 ### Shell only
@@ -117,16 +123,29 @@ staged-checks script skips `reference/` for that reason.
   commands. The adversarial reviewer has no Edit or Write tool and is instructed not to edit. Bash remains a known gap, covered by the hook and tier 3.
 * **Privacy.** The hooks check for obvious secret patterns. The blocklist scan
   of part 13 joins them when it exists.
-* **Known gap.** Tier 1 of part 15 also lists a function-length rule and gitleaks. `check-staged.sh` enforces neither yet, only file and line length and simple secret patterns.
-* **Testing.** `tools/hooks/tests/` tests the blocking hook, and Lefthook runs
-  those tests when hook files change.
+* **Known gap.** Tier 1 of part 15 also lists a function-length rule and
+  gitleaks. `check-staged.sh` enforces neither yet, only file and line length
+  and simple secret patterns. Installing both is the first step of the path to
+  the full gates (REQ-20-017), and the documentation review checks by hand
+  until then.
+* **Testing.** `tools/hooks/tests/test-block-hook.sh` tests the blocking hook,
+  and Lefthook runs those tests when hook files change. Tests for
+  `check-staged.sh`, `check-commit-msg.sh` and `check-push.sh` do not exist
+  yet. Part 17 requires them before release, and part 15 places them in the
+  tiers. This part owns the list of tests that exist today. Part 15 owns the
+  tier placement.
 * **Observability.** Hook failures print the reason on standard error.
-* **Rollout.** Done. This part records it.
+* **Rollout.** The files and hooks in the Files table are done. The three
+  steps of the path to the full gates (tools, pipeline account, gate version)
+  are future work and are tracked as REQ-20-017 to REQ-20-019.
 
 ## Open questions
 
-1. **Hook approvals.** Do you want each future hook change to need your written
-   approval in an ADR? Recommendation: yes, as in ADR-0016 and ADR-0020.
-2. **Pipeline account.** Which account email goes into `PIPELINE_AUTHORS`?
-   Recommendation: a dedicated automation identity, set when the CI runner
-   exists.
+Open questions: none. Resolved by ADR-0029.
+
+* **Hook approvals.** Every hook change needs the owner's written approval in
+  an ADR, with its tests and edge cases, as in ADR-0016, ADR-0020, ADR-0031,
+  ADR-0039 and ADR-0040.
+* **Pipeline account.** A dedicated automation identity goes into
+  `PIPELINE_AUTHORS` when the CI runner exists (REQ-20-018). The file stays
+  empty until then, so no agent can use the exemption.

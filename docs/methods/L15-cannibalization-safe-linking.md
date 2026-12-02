@@ -228,8 +228,10 @@ weights are proposals until outcome data exists.
   flags the destination as competing with the source page's own main search,
   or with another page that already links in the same article. It also rejects
   a destination whose C6 competition score is at or above the limit. The gate
-  check comes first and the score never softens it. It applies before any
-  scoring.
+  check comes first and the score never softens it. It is a rule in the business rules stage of part 7, which runs after
+  final ranking (L13). The nine scoring methods feed L13 as a feature; this
+  veto removes a candidate from the ranked list and never changes another
+  candidate's score.
 * **Sources:** `autopilot.md` section 11; C6.7 and C6.8.
 * **Clean-room note:** Not applicable. This is the owner's own design.
 * **Settings:** `canni.veto.competition_min` (default 0.7, limits 0.5 to 0.95,

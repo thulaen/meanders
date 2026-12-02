@@ -36,3 +36,9 @@ the L16 sibling-link question. The owner answered all three.
   (default 0, limits 0 to 1), and open question 4 of L16 is closed.
 * Signing by the pipeline is attested by the key, not by the person who
   started the run, so the owner's release approval stays the control.
+
+Clarification: the phrase "after the release gates pass and the owner has
+approved the release" does not set an order between the two. The owner approves
+the release first, once, for a named commit and version, before the pipeline
+starts. Then the pipeline signs inside the release job, after the pre-sign gates
+pass (part 16, Release pipeline).

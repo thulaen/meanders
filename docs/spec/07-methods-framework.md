@@ -69,9 +69,10 @@ passes in a seeded random source and a clock.
   or a draft.
 * The **linking engine** (module 13) runs L methods for a source post and its
   candidate destinations, in the pipeline order of the brief: candidate
-  generation (L1 to L4 and L2), then rescoring, then final ranking (L13), then
-  business rules (L14, L10, L11), then learning (L18, L19) and explanation
-  (L20).
+  generation (L1 to L4), then rescoring (L12), then final ranking (L13), then
+  business rules (L14, L11, L15, L10 and the content policy, as in part 8),
+  then explanation (L20). Learning (L18, L19) runs beside the pipeline on
+  decisions and outcomes and feeds the next ranker version.
 * The **meta engine** (module 14) runs M methods on schedules and on events,
   in the order that M5.1 sets and under M1's veto.
 
@@ -91,8 +92,12 @@ the site, runs methods in parallel where they are independent (bounded
   ran so they sum to 1. A method that could not run because data was missing
   contributes nothing, and the result lists it as "not run", so a missing input
   does not look like a score of zero.
-* **Rules.** Any failing rule vetoes a candidate before scores matter. Rules run
-  first because they are cheap and decisive. Flags go to the explanation.
+* **Rules.** In the linking engine, rules run in the business rules stage, after
+  final ranking (part 8 and the brief). A failing rule vetoes a candidate,
+  removes it from the list and never changes the score of any other
+  candidate. Flags go to the explanation. In the content engine, rules run
+  beside the scoring methods of an article plan, page or draft, and a failing
+  rule blocks the plan item the same way.
 * **Reason codes.** Every result carries a code from a published list, so
   explanations (L20) and the dashboard use the same words.
 
@@ -106,8 +111,9 @@ the site, runs methods in parallel where they are independent (bounded
 * **States.** Planned (flag off, hidden), built (no flag, in use), and
   switched off by the owner (shown on the dashboard).
 * **Order of building.** Phase 1 builds the foundation methods that the ledger
-  and duplicate checks need (C6 and its inputs), run by the content engine in a
-  reduced form. Phase 2 builds the link methods that do not depend on a learned
+  and duplicate checks need (C6 and its inputs: the ledger of part 9, Search Console data of
+  part 5, and hybrid retrieval with near-duplicate hashes of part 6), run by
+  the content engine in a reduced form. Phase 2 builds the link methods that do not depend on a learned
   ranker, and the linking engine ranks suggestions with their weighted sum
   alone. Phase 3 builds the rest and the learned ranker (part 1).
 
@@ -145,10 +151,18 @@ A Tier 2 test reads the weight table of every family that has scoring methods
 and checks ADR-0017: starting weights sum to 1.00, every floor is above zero,
 every starting weight is inside its floor and ceiling, and every share cap is
 at least its ceiling. A family with no scoring methods (rules, checks,
-measurements and the meta-algorithms M1 to M5) must say "no weights" in its
-file and is checked for that statement instead. Renormalization never lifts a
-weight past its ceiling or share cap: M1.1 clamps it again and records the
-clamp.
+measurements and the meta-algorithms M1 to M5) passes a different check. Its
+file must either say "no weights" (or "no weight applies") in its
+introduction, or every method record in it must say `Weight: none (rule)`. The
+test accepts either form and fails on a family with neither.
+
+Bounds win over the sum. Renormalization never lifts a weight past its
+ceiling or share cap: M1.1 clamps it again and records the clamp. The excess
+goes to the methods that still have room, and this repeats until no weight
+exceeds its bound. If every method sits at its bound and the weights still
+sum to less than 1, the engine keeps the clamped weights, records "weight sum
+below 1", and divides the weighted sum by the weight sum so that the score
+stays between 0 and 1.
 
 ### Catalog as source
 
@@ -177,9 +191,8 @@ fails Tier 2.
 
 ## Open questions
 
-1. **Not-run handling.** Is "not run" with renormalized weights the right
-   treatment of missing data? Recommendation: yes, shown clearly in the
-   explanation.
-2. **Generated registry.** Is generating the registry from the family files
-   acceptable? Recommendation: yes, because it prevents drift between the
-   catalog and the code.
+Open questions: none. Resolved by ADR-0029. The accepted recommendations are in
+the design: a method that could not run is shown as "not run" with
+renormalized weights and appears in the explanation (Combining scores and
+weights), and the registry is generated from the family files (Catalog as
+source).

@@ -103,7 +103,9 @@ overlapping. Add class shares so live work can't starve slow work.
 * Classes and starting shares of worker time: live sync and invalidation 35
   percent, interactive dashboard and MCP computation 25 percent, history
   backfill 15 percent, search-model training and evaluation 15 percent,
-  maintenance and reconciliation 10 percent.
+  maintenance and reconciliation 10 percent. The owner accepted these five
+  shares as starting values (ADR-0029). Measurement changes them inside their
+  floors and ceilings.
 * Deficit round-robin over eligible classes. Unused share is lent to others
   and returned at the next cycle. Every share has a positive floor, so no
   class is ever at zero.
@@ -204,8 +206,8 @@ A signed suggestion batch to the XenForo add-on carries the post revision and
 a SHA-256 of the exact text the link was chosen for. The add-on re-reads the
 post before placing the link. A changed hash means the suggestion is stale and
 is refused with a stable code, never applied. Any edit to the anchor, the
-target page or the post invalidates the old approval. Signing uses a Java
-HMAC or Ed25519 key from encrypted settings, with a short expiry and a nonce
+target page or the post invalidates the old approval. Signing uses an Ed25519 key
+(part 18 row R, ADR-0029) from encrypted settings, with a short expiry and a nonce
 to stop replay.
 
 Tests: a one-character edit, a swapped target, a changed anchor, an expired
@@ -221,7 +223,11 @@ approval gate.
   least 30 seeds and use the 99th percentile of the paired difference as the
   floor for that metric.
 * If a labeled set is too small to detect the tolerance with 80 percent power,
-  the autotuner's no-worse check reports but can't block. The brief's release gates stay hard. The shortfall is recorded.
+  the autotuner's no-worse check reports the result and records the
+  shortfall, but does not block. This and the first-baseline case in part 8 are the only cases where it does not
+  block. The release gates (part 15, part 16, ADR-0003) stay hard in every
+  case, so a weight set that fails a release gate is never published
+  (part 21). Part 8 uses the same wording.
 * Confidence intervals use a paired bootstrap, stratified by topic group so
   pages from one topic aren't treated as independent. Use Holm correction
   across the protected metrics.
@@ -252,15 +258,19 @@ Seed part 13 with these threats and negative tests:
 | Resource exhaustion | Bounded sizes, fair queues, deadlines | Huge input and retry storm stay bounded |
 | Container escape through the CI runner | Never mount the Docker socket into a container that runs untrusted code | Runner has no socket |
 
-The last row feeds the open CI-runner question in ADR-0023. The proposed
-answer for part 4: run tests in a rootless or isolated Docker daemon, not by
-mounting the host socket.
+The last row answers the CI-runner question in ADR-0023, and the owner accepted
+the answer (ADR-0029). It is binding for part 4: tests run in a separate
+rootless or isolated Docker daemon, never by mounting the host socket into a
+container that runs untrusted code.
 
 Also for part 13: password and multi-factor recovery for the single owner
 account use time-limited single-use reset links, answers that don't reveal
 whether an account exists, rate limits and audit. A reset never removes
 multi-factor authentication. A recovery path must still work when the main
-application is down, and it never grants unauthenticated administration.
+application is down, and it never grants unauthenticated administration. The
+independent route is a set of recovery codes that the owner stores offline
+(accepted in ADR-0029). Part 13 specifies the codes next to its command on the Dell
+that needs SSH access and the age key (see the cross-part list). Each code works once.
 
 ## Ideas left out
 
@@ -299,12 +309,12 @@ application is down, and it never grants unauthenticated administration.
 
 ## Open questions
 
-1. **Share values.** Are the five starting shares acceptable? Proposed
-   answer: yes, as starting values that measurement will change.
-2. **Recovery path.** What independent route should recover the owner's
-   account when the application is down? Proposed answer: a recovery code set
-   stored by the owner offline, decided in part 13. Question for the owner:
-   do you accept offline recovery codes?
-3. **Rootless daemon.** Is a separate rootless Docker daemon acceptable for
-   tests on the Dell? Proposed answer: yes. Question for the owner: do you
-   approve it as the answer to ADR-0023's CI-runner question?
+Open questions: none. Resolved by ADR-0029, which accepted the proposed answers
+of this part:
+
+1. **Share values.** The five starting shares are accepted as starting values
+   that measurement will change (idea 4).
+2. **Recovery path.** Offline recovery codes, stored by the owner, are the
+   independent recovery route (idea 12, part 13).
+3. **Rootless daemon.** A separate rootless Docker daemon for tests answers
+   ADR-0023's CI-runner question (idea 12, part 4).

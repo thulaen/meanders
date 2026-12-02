@@ -22,7 +22,7 @@ whether a release may be tagged and published. The owner chose gate 6 as
 performance and gate 7 as security (ADR-0002) and set an interim ranking gate
 (ADR-0003). This part specifies the release pipeline, signing, SBOMs,
 provenance, versioning, the vendor build of Java 25 and the first release. It
-covers gaps 37 (release side), 38, 41, 77, 79, 82 and 92.
+covers gaps 37 (release side), 38, 41, 77 to 79, 82 and 92.
 
 ## Goals and non-goals
 
@@ -37,8 +37,10 @@ covers gaps 37 (release side), 38, 41, 77, 79, 82 and 92.
 
 * Publishing to a public package registry. Releases are GitHub release assets
   and pinned images for the owner's own use, and the source is public.
-* Manual sign-off. The owner approves the specification and settings, and the
-  pipeline approves releases.
+* Manual sign-off inside the pipeline. The owner approves the specification and
+  settings, and approves each release once, before the pipeline starts. After
+  that the pipeline needs no manual step: the gates decide, and the pipeline
+  signs and publishes.
 
 ## Design
 
@@ -53,7 +55,8 @@ calls the same functions as the commit, push and trunk tiers.
 * **Versions** apply to the application, the add-on and the bridge (if built).
   Settings, API and event schemas have their own compatibility rules (part 3).
 * **Release phases** follow ADR-0001: release 1 is phase 1, then phases 2 and 3.
-  Pre-release tags mark release candidates.
+  Pre-release tags mark release candidates. Releases are tied to phases, with
+  patch releases as needed (ADR-0029).
 
 ### The seven gates
 
@@ -63,9 +66,9 @@ calls the same functions as the commit, push and trunk tiers.
 | 2 | Ranking quality | nDCG@10 of at least 0.95 on top-10 order, once the labeled set has its minimum size. Before that, no worse than the champion and above the baseline floor (ADR-0003) | Tier 4, evaluation on the Dell runner |
 | 3 | Precision@6 | Matches or beats the champion, with the floor from the first baseline | Tier 4 |
 | 4 | Safety rules intact | The rule suites for placement safety (L10), content safety (C17), cannibalization (C6) and M1 guardrails pass | Tier 4 |
-| 5 | Digital signatures | Artifacts and images are signed, and the signatures verify | Release pipeline |
-| 6 | Performance | No p50 or p95 regression beyond the limits, and the 13 GB cap holds under load | Tier 3 and 4 |
-| 7 | Security | No known vulnerability above the set severity, an SBOM exists, and signed provenance verifies | Tier 4 |
+| 5 | Digital signatures | Artifacts and images are signed, and the signatures verify | Release job, after signing and before the tag is published |
+| 6 | Performance | No p50 or p95 regression beyond the limits, and the 13 GB cap holds under load | Tier 4 result counts for the release. Tier 3 runs the same checks earlier |
+| 7 | Security | No known vulnerability above the set severity, an SBOM exists, and signed provenance verifies | Vulnerabilities and SBOM in Tier 4. Provenance in the release job, after signing and before the tag is published |
 
 Gates 2 and 3 do not apply to a release that contains no ranking model
 (release 1, part 1). The pipeline records "not applicable" with the reason and
@@ -76,20 +79,47 @@ GPU checks run after a GPU worker exists (gap 41).
 
 ### Release pipeline
 
-1. A tag is requested only from a green `main`. Tags are protected, and the
-   pipeline refuses to tag, sign or publish unless every Tier 4 gate passes.
+Order of events: the owner approves the release, then the pipeline starts, then
+the pre-sign gates pass, then the release job builds, signs, writes provenance
+and verifies, and only then the tag and the release are published.
+
+0. **Owner approval.** The owner approves the release once, for a named
+   commit and version, before the pipeline starts. An agent then starts the
+   pipeline (ADR-0035). The pipeline refuses to start without that approval.
+   There is no manual step after it.
+1. **Request and pre-sign gates.** A release is requested only from a green
+   `main`. Tags are protected. The pipeline refuses to sign or publish unless
+   gates 1 to 4 and 6, and the vulnerability and SBOM checks of gate 7, pass in
+   Tier 4. No tag exists yet.
 2. The pipeline builds from a clean checkout on the self-hosted runner with
    caches and workspace on the second SSD (part 4).
 3. It builds the application image with buildpacks (ADR-0026), the add-on archive
-   with Composer, and the front-end bundle inside the Gradle build.
+   with Composer, and the front-end bundle inside the Gradle build. It then
+   builds the application jar, the add-on archive and the front-end bundle a
+   second time from the same commit and pinned inputs, and the checksums must
+   match (see Reproducible builds below).
 4. It produces CycloneDX SBOMs for each artifact.
-5. It signs artifacts and images with Sigstore tooling and the stored key (ADR-0035), and writes signed SLSA provenance
-   that records the commit, the builder, the inputs and the digests.
-6. It verifies its own signatures and provenance, runs the update drill on a
-   scratch copy (part 4), and then publishes the release assets, the changelog
-   and the image digests.
-7. It writes the release record: version, commit, image digests, SBOM hashes,
+5. It signs artifacts and images with Sigstore tooling and the stored key
+   (ADR-0035), and writes signed SLSA provenance that records the commit, the
+   builder, the inputs and the digests. The signature and the provenance are
+   produced by the pipeline as part of the release job. No person signs.
+6. It verifies its own signatures and provenance. This produces the results of
+   gate 5 and of the provenance part of gate 7. It then runs the update drill
+   on a scratch copy (part 4). All seven gates must now pass.
+7. Only then does it publish the tag, the release assets, the changelog and the
+   image digests. If any step from 2 to 6 fails, no tag is published.
+8. It writes the release record: version, commit, image digests, SBOM hashes,
    gate results and the settings schema version.
+
+### Reproducible builds
+
+Reproducible means that two builds of the same commit with the same pinned
+inputs give byte-identical outputs. The build uses fixed timestamps and sorted
+archive entries. The release job compares the checksums of the application
+jar, the add-on archive and the front-end bundle from its two builds, and
+refuses to sign if they differ. Image digests are recorded in the release
+record. The comparison covers the three files by default (proposed, owner to
+confirm).
 
 The GitHub repository settings allow direct pushes to `main`, block force pushes
 and deletion, and protect tags (brief).
@@ -100,8 +130,10 @@ and deletion, and protect tags (brief).
   CI identity and a transparency log. Because the runner is self-hosted on a
   home network, keyless identity needs an OpenID Connect provider, which it
   lacks, so keyless signing is not used now (ADR-0035). The release is signed with a
-  key held in the encrypted settings with a documented rotation: the release pipeline signs with it after the owner approves
-  a release, and agents never read it.
+  key held in the encrypted settings with a documented rotation: the release pipeline signs with it as part of the release job, after the
+  pre-sign gates pass and before the tag is published. The owner's approval
+  comes earlier, before the pipeline starts, so signing needs no further
+  manual step. Agents start the pipeline and never read the key.
 * **Verification at update.** The update procedure (part 4) verifies the image
   signature and provenance against the expected identity before it starts any
   new container. An unverified artifact is refused.
@@ -120,11 +152,13 @@ project (ADR-0019). Locked dependencies are verified against the lock files.
 
 ### Java 25 vendor build (ADR-0022)
 
-ADR-0022 left the vendor build open. ADR-0035 chooses Amazon Corretto 25, a free
+ADR-0035 chooses Amazon Corretto 25, a free
 OpenJDK build with long-term updates, delivered inside the
 application image by the buildpack and as a Gradle toolchain on the runner. The
 toolchain is stored under `{DATA_ROOT}` (ADR-0013). The build verifies the
-vendor's checksum. The exact version is pinned when the build starts and ADR-0035 records the vendor.
+vendor's checksum. The exact version is pinned in the repository's toolchain declaration by the
+commit that creates the build in phase 1. Later changes to the pinned version
+are reviewed commits, and the release record names the version.
 
 ### Start-up and size (gap 82)
 
@@ -151,7 +185,8 @@ the other five apply. The release record names this.
 
 ## Alternatives considered
 
-* **Manual sign-off.** Contradicts the brief.
+* **Manual sign-off inside the pipeline.** Contradicts the brief. The owner's
+  single approval comes before the pipeline starts.
 * **Publishing images to a public registry.** Not needed for one owner and adds
   an attack surface.
 * **Keyless signing.** Gives short-lived identities but needs an identity provider the runner lacks. A later ADR may add it.
@@ -168,5 +203,4 @@ the other five apply. The release record names this.
 
 ## Open questions
 
-1. **Release cadence.** Do you want releases tied to phases only?
-   Recommendation: yes, with patch releases as needed.
+Open questions: none. Resolved by ADR-0029.

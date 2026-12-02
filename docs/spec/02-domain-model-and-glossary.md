@@ -45,7 +45,7 @@ and how a site identifier keeps the model ready for more than one site
 | Post | One message inside a page, the place where a link sits | Ingestion: XenForo |
 | External page | An owned page outside the forum path. It counts for duplicate checks and is never a link target | Ingestion: XenForo |
 | Query | A Search Console query string, with its history | Ingestion: Google |
-| Chunk | A slice of a post of up to 8,000 tokens, with a 1024-dimension embedding | Embedding and indexing |
+| Chunk | A slice of a post, cut at topic shifts, with a 1024-dimension embedding. Size limits are in the Chunk size rule below | Embedding and indexing |
 | Entity | A person, product, place or concept found in text | Knowledge graph |
 | Topic group | A set of related pages that the owner names. The real names are settings | Ledger and planning |
 | Ledger entry | A record of an article, a linked page or a decision, used to prevent repeats | Ledger and planning |
@@ -71,6 +71,8 @@ and how a site identifier keeps the model ready for more than one site
   link.
 * A ledger entry points to zero or more pages and to one topic group.
 * An experiment points to settings versions and to the pages in each group.
+  Within one experiment a page sits in exactly one group, so a page is never
+  both treated and control.
 
 The knowledge graph (part 6) and the link graph (part 6) are built over these relations, and the graph store is Apache AGE inside PostgreSQL (ADR-0010).
 
@@ -84,10 +86,22 @@ The knowledge graph (part 6) and the link graph (part 6) are built over these re
   a URL and keeps the internal key, so history, links and ledger entries stay
   attached (gap 18).
 * **Deletion.** A deleted forum page is marked deleted, not removed. Its text
-  is removed under the privacy rules of part 13 (gap 71), and its numbers stay
-  as history.
+  is removed at once, when the sync finds the deletion, under the privacy rules
+  of part 13 (gap 71), which state the rule once for every part. Derived text
+  (chunks, embeddings, entities, snippets) goes with it. Only the numbers stay
+  as history (ADR-0029).
 * **Time.** Every timestamp is stored in UTC as `timestamptz`. The
-  site's time zone is a setting used only for display and for scheduling.
+  site's time zone is a setting used only for display and for scheduling. Its
+  default is the owner's local zone, chosen in the setup wizard (ADR-0029).
+
+### Chunk size rule
+
+Chunking splits a post at topic shifts (part 6). Three settings bound the
+result. Maximum chunk: 8,000 tokens, the window of the embedding model. Target
+chunk: default 1,000 tokens (proposed, owner to confirm). Minimum chunk:
+default 100 tokens (proposed, owner to confirm). A piece below the minimum
+merges into its neighbor, and a whole post below the minimum is one chunk. Part
+6 owns the splitting method (C20).
 
 ### Multi-site readiness (gap 67)
 
@@ -150,7 +164,4 @@ specification.
 
 ## Open questions
 
-1. **Deleted text.** Is removing deleted pages' text at once, and keeping only
-   numbers, acceptable? Recommendation: yes, to mirror XenForo deletions.
-2. **Time zone.** Is the site time zone a setting with the owner's local zone
-   as default? Recommendation: yes.
+Open questions: none. Resolved by ADR-0029.

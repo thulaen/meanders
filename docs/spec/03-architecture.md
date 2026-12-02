@@ -91,8 +91,11 @@ are visible to others.
 | 23 | Security and secrets | `security` | `security` |
 | 24 | Search model | `searchmodel` | `search_model` |
 
-The module list stays open to refinement in this part only. The brief marks it
-"open: refine in the specification", and a change after approval needs an ADR.
+The module count of 24 is accepted (ADR-0029). The brief marked the list
+"open: refine in the specification", and any change after approval needs an
+ADR. A module with schema "none" owns no tables (the web module serves a built
+frontend, and retrieval keeps its data in OpenSearch). The "data owned" item of
+the contract template then reads "none" for that module.
 
 ### Dependency rules
 
@@ -108,7 +111,10 @@ The module list stays open to refinement in this part only. The brief marks it
   its events. A direct call is allowed only toward a lower layer.
 * **No shared tables.** A module never reads another module's schema. It
   calls the public API or reads a published read model. An RLS test and a
-  database role per schema enforce this.
+  database role per schema enforce this. The role per module is required
+  (ADR-0029). The application keeps one connection pool and switches to the
+  module's role with `SET LOCAL ROLE` at the start of each transaction, so
+  the roles add no connections to the budget of part 4.
 * **Documentation.** Spring Modulith generates the module diagrams. They are
   committed as generated docs and checked in Tier 2 (gap 29).
 
@@ -124,10 +130,13 @@ Neither reads the other's tables.
 
 ### Per-module contract template
 
-Each module's own spec section (parts 5 to 12) lists these seven items:
+Each module's own spec section lists these seven items:
 purpose, public contract (Java interfaces and events), data owned, events
 published and consumed, settings (keys, defaults, limits), MCP tools, and
-tests. A module without all seven fails the documentation gate.
+tests. A module without all seven fails the documentation gate. The section is in
+the part that covers the module's area: parts 4 to 14, 16, 21 and 22 (for
+example storage in part 4, security in part 13, observability in part 14, jobs
+and operations in parts 4, 16 and 22).
 
 ### Migration order (gap 31)
 
@@ -191,7 +200,8 @@ interface per kind: a scoring method, a rule, or a meta-algorithm.
 
 OpenFeature is the API (ADR-0028). The provider reads flags from `settings`. A
 flag exists only while a feature is unfinished, is named `module.feature`
-(ADR-0016), and defaults to off. Method flags are `methods.<family>.<number>` (part 7).
+(ADR-0016), and defaults to off. Method flags are the one exception to that
+pattern: they are named `methods.<family>.<number>` (part 7).
 
 ### Process isolation (gap 32)
 
@@ -286,8 +296,8 @@ effect with a start-up benchmark in Tier 3.
 ## Cross-cutting concerns
 
 * **Security.** Each schema has its own database role. The application uses a
-  role per module where the connection pool allows, and RLS applies to all of
-  them (part 13).
+  role per module through `SET LOCAL ROLE` on one pool, and RLS applies to all
+  of them (part 13).
 * **Privacy.** Modules that hold personal data are named in the record of
   processing (part 13).
 * **Testing.** Modulith verification, ArchUnit, contract tests and replay
@@ -298,11 +308,5 @@ effect with a start-up benchmark in Tier 3.
 
 ## Open questions
 
-1. **Module count.** Do you accept 24 modules, with the search model as the
-   24th? Recommendation: yes, as ADR-0018 requires.
-2. **Per-module database roles.** Is one database role per module worth the
-   extra setup? Recommendation: yes, because it enforces "no shared tables" in
-   the database as well as in code.
-3. **Vendor build of Java 25.** Which OpenJDK build do you want?
-   Recommendation: a widely used open build with long-term updates, chosen in
-   part 16 together with its license and signing details.
+Open questions: none. Resolved by ADR-0029. The Java 25 vendor build is Amazon
+Corretto 25, with key signing by the pipeline (ADR-0035, part 16).

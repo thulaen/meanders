@@ -8,17 +8,17 @@ Related: [handoff brief](../handoff-brief.md), [ADR index](../adr/README.md),
 ## Context
 
 The brief ends with 14 open questions. The owner answered most of them in
-ADRs. The parts of the specification raise more questions. This part lists
-the open items of every part with a proposed answer, so the owner can approve the
-specification in one pass.
+ADRs. The parts of the specification raised more questions. This part lists
+every item of every part with its recommendation and its status. The owner
+approved the specification in one pass (ADR-0029), so the rows now serve as history, and the list of items to close before code is current.
 
 ## Goals and non-goals
 
 ### Goals
 
-* One list of everything that still needs the owner, with a recommendation for
+* One list of every owner decision and action, with a recommendation for
   each.
-* A clear line between decisions already made and decisions still open.
+* A clear status for every row: accepted, resolved, owner action or to close before code.
 
 ### Non-goals
 
@@ -45,12 +45,12 @@ specification in one pass.
 | 13 | Open font | Source Sans 3 | ADR-0012, part 12 |
 | 14 | Runtime data and backups across the SSDs | Data on the second SSD, backups on an external target | ADR-0013, part 4 |
 
-### Decisions waiting for the owner
+### Owner decisions A to AI (accepted)
 
-Each row is a proposal. The recommendation is what the agents will do if the
-owner approves the part without comment.
+Each row was a proposal. The owner accepted every recommendation in ADR-0029, so
+the recommendation is what the agents do. Rows Y, Z and AA changed later and say so. No row waits for the owner.
 
-| # | Item | Part | Recommendation |
+| # | Item | Part | Recommendation (accepted by ADR-0029) |
 |---|---|---|---|
 | A | Measurement window default | 1 | Six weeks, a setting |
 | B | Holdout share | 1, M4.10 | 5 percent of pages |
@@ -76,9 +76,9 @@ owner approves the part without comment.
 | V | Certificate authority | 13 | Private |
 | W | Multi-factor method | 13 | Authenticator codes, hardware key later |
 | X | Recovery objectives | 14 | 15 minutes and 4 hours |
-| Y | The backup target | 14, ADR-0013, ADR-0034 | Resolved: the second machine `{BACKUP_HOST}`, no network-attached storage |
-| Z | Java vendor build | 16, ADR-0035 | Resolved: Amazon Corretto 25 |
-| AA | Keyless or key signing | 16, ADR-0035 | Resolved: pipeline signs with a key in the encrypted settings |
+| Y | The backup target | 14, ADR-0013, ADR-0034 | Resolved by ADR-0034: the second machine `{BACKUP_HOST}`, no network-attached storage |
+| Z | Java vendor build | 16, ADR-0035 | Resolved by ADR-0035: Amazon Corretto 25 |
+| AA | Keyless or key signing | 16, ADR-0035 | Resolved by ADR-0035: the pipeline signs with a key in the encrypted settings |
 | AB | Function length limit | 15 | 40 lines |
 | AC | Coverage and mutation thresholds | 15 | 100 percent line, branch and mutation on core logic. Elsewhere 80 percent line, 70 percent branch and 70 percent mutation |
 | AD | Wizard step order | 12 | As listed |
@@ -90,36 +90,43 @@ owner approves the part without comment.
 
 ### Method catalog items
 
-| Item | Where | Recommendation |
-|---|---|---|
-| Approve agent-proposed methods C1.10, C6.10, L14.10, L18.10, L19.10, L20.10 and M2.10 | Method catalog | Review each record, then approve or reject |
-| Approve the starting weights | Method catalog | Approve as proposals. The autotuner moves them inside the bands |
-| Sibling-link mesh question in L16 | L16 open question 4 | Decide with L10 |
+| Item | Where | Recommendation | Status |
+|---|---|---|---|
+| Approve agent-proposed methods C1.10, C6.10, L14.10, L18.10, L19.10, L20.10 and M2.10 | Method catalog | Review each record, then approve or reject | Approved by ADR-0029 |
+| Approve the starting weights | Method catalog | Approve as proposals. The autotuner moves them inside the bands | Approved by ADR-0029 |
+| Sibling-link mesh question in L16 | L16 open question 4 | Decide with L10 | Resolved by ADR-0035 (the setting `cluster.sibling.required_links`) |
 
 ### Items from earlier ADRs
 
-| Item | Where | Recommendation |
+| Item | Where | Recommendation | Status |
+|---|---|---|---|
+| Which ideas from the retired design pack to keep, and its open questions | ADR-0024, part 22 | Approve the twelve ideas as written | Approved by ADR-0029 (part 22 answers accepted) |
+| Docker Desktop licensing | ADR-0023 | Check the terms only if you choose a Windows host | Owner action, only if a Windows host is chosen |
+| Java 25 install | ADR-0022, ADR-0035 | Install Amazon Corretto 25 now that the specification is approved | Owner action, pending. It is an action, not a decision |
+| Specification approval | AGENTS.md rule 1 | Approve part by part or all at once | Done: ADR-0029 |
+
+### Status after ADR-0029 to ADR-0040
+
+All rows A to AI above were accepted by ADR-0029. The backup target (row Y) is
+resolved: the second machine, `{BACKUP_HOST}`, holds backups, the cold tier and a git
+mirror (ADR-0034, no network-attached storage). The rows for the Java vendor
+(Z), the signing method (AA) and the L16 sibling-link question are resolved by
+ADR-0035. ADR-0036 amends ADR-0025 (13 GB, the math library split and Java 25
+preview). ADR-0037 to ADR-0040 add the 28 review skills, `ganitevolve`, the
+`Domain-Reviews:` hook check and the `GanitEvolve:` hook check. The
+performance-review skill already says 13 GB, so that edit is done.
+
+Under ADR-0031 no code starts until these three items are closed:
+
+| # | Item | Where |
 |---|---|---|
-| Which ideas from the retired design pack to keep, and its open questions | ADR-0024, part 22 | Approve the twelve ideas as written |
-| Docker Desktop licensing | ADR-0023 | Check the terms only if you choose a Windows host |
-| Java 25 install | ADR-0022 | Install after the specification is approved |
-| Specification approval | AGENTS.md rule 1 | Approve part by part or all at once |
+| 1 | Requirement identifiers and traceability files for parts 1 to 23 and Appendix A | Part 23, `docs/traceability/` |
+| 2 | Close the findings of the traceability files (open questions inside approved parts, missing defaults, contradictions between parts), and the owner's batch of proposed defaults in `docs/traceability/OWNER-DECISIONS.md` | `docs/traceability/` |
+| 3 | Specify and approve the readiness check, and the hook changes for it and for Aegis | Part 23, ADR-0031 |
 
-### Status after ADR-0029 to ADR-0034
-
-All "Decisions waiting for the owner" rows above were accepted by ADR-0029. The
-backup target (row Y) is resolved: the second machine, `{BACKUP_HOST}`, holds backups, the
-cold tier and a git mirror (ADR-0034, no network-attached storage). The rows for
-the Java vendor (Z), the signing method (AA) and the L16 sibling-link question are resolved by ADR-0035.
-
-Under ADR-0031 no code starts until these are closed:
-
-| Item | Where |
-|---|---|
-| Add requirement identifiers and traceability files for parts 1 to 23 | Part 23 |
-| Specify and approve the readiness check, and the hook changes for it and for Aegis | Part 23, ADR-0031 |
-| Close the findings of the traceability files (open questions inside approved parts, missing defaults, contradictions between parts) | docs/traceability/ |
-| Approve the edit of the performance-review skill from 12 GB to 13 GB, and the Dagger rootless-sandbox acceptance test | Part 23, ADR-0033 |
+One more item must close before the Dagger pipeline is built, not before code:
+the acceptance test that Dagger runs inside a rootless sandbox (part 23,
+ADR-0033).
 
 ## Alternatives considered
 
@@ -135,4 +142,5 @@ Under ADR-0031 no code starts until these are closed:
 
 ## Open questions
 
-None of its own.
+Open questions: none. Resolved by ADR-0029. This part holds no questions of its
+own. It keeps rows A to AI and the other tables as history.

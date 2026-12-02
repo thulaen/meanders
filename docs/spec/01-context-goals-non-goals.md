@@ -109,8 +109,12 @@ that Meanders supported, compared with similar pages that it did not touch.
 
 * **Primary measure.** The lift in clicks and impressions of treated pages
   against matched control pages, estimated with the methods of C18 and M2
-  after the measurement window (4 to 8 weeks, from the brief). The estimate says
-  "provisional" while any data sits inside the reporting lag (M1.9).
+  after the measurement window. The window is a setting with a default of six
+  weeks, inside the 4 to 8 weeks that the brief allows (ADR-0029). The estimate
+  says "provisional" while any data sits inside the reporting lag (M1.9).
+  Release 1 records the data and shows this measure on the dashboard with the
+  status "waiting for the window" until treated pages exist and their window
+  has passed. The lift is not a release 1 acceptance condition.
 * **Supporting measures.** GA4 engagement rate and clicks on placed links,
   accept rate of suggestions, and rejections by reason.
 * **Release 1 acceptance.** Release 1 does not yet move rankings. It is
@@ -118,7 +122,8 @@ that Meanders supported, compared with similar pages that it did not touch.
   without the Claude Sheet, the dashboard shows data with lineage, and all
   tier 4 gates that apply to release 1 pass.
 * **Holdout.** M4.10 keeps a fixed share of pages untouched, so lift always
-  has a control.
+  has a control. The share is a setting with a default of 5 percent of pages.
+  Those pages get no new placements from tuned options (ADR-0029).
 
 ### Constraints that shape every part
 
@@ -170,12 +175,4 @@ that Meanders supported, compared with similar pages that it did not touch.
 
 ## Open questions
 
-1. **Measurement window.** Is six weeks the right default inside the 4 to 8
-   weeks that the brief allows? Recommendation: yes, and let you change it in
-   settings.
-2. **Holdout share.** Is a holdout of 5 percent of pages acceptable? Those
-   pages get no new placements from tuned options. Recommendation: yes, so
-   the lift estimate always has a control.
-3. **Release 1 acceptance.** Is "the plugin runs without the Claude Sheet and
-   browser search" the right acceptance test for release 1? Recommendation:
-   yes, because it is the capability that release 1 promises.
+Open questions: none. Resolved by ADR-0029.

@@ -27,6 +27,17 @@ it, so a reader can check that none is missing. Two gaps are withdrawn.
 Status values: **Covered** means a part specifies the gap. **Withdrawn** means
 an accepted ADR removed it. **Open** means a decision waits for the owner.
 
+The table has 96 rows: 94 Covered, 2 Withdrawn (gaps 20 and 54) and 0 Open.
+No row carries a note, so a check can match each status exactly.
+
+Four pairs of gaps look alike because the brief lists a need and then the tool
+that meets it. They are not duplicates. The first gap of each pair states the
+need and the second names the tool, and each row points to the other: 68 and 90
+(policy engine and OPA), 69 and 89 (feature flags and OpenFeature), 53 and 91
+(secrets and traffic protection, and encrypted settings), and 79 and 92 (signed
+provenance and the release tool chain). A change to one row updates its partner
+in the same commit.
+
 | Gap | Topic | Part | How it is covered | Status |
 |---|---|---|---|---|
 | 1 | First release scope | 1 | Phase 1 is release 1 (ADR-0001) | Covered |
@@ -55,7 +66,7 @@ an accepted ADR removed it. **Open** means a decision waits for the owner.
 | 24 | Drive identity | 4 | Filesystem UUID checks | Covered |
 | 25 | Drive failure or full disk | 4 | Levels, checkpoints, temp-and-rename | Covered |
 | 26 | Resumable move wizard | 4 | Copy, verify, switch, verify | Covered |
-| 27 | Encryption at rest | 4, 13 | Encrypted backups and settings, drive encryption question | Covered (note: drive encryption is open) |
+| 27 | Encryption at rest | 4, 13 | Encrypted backups and settings, and drive encryption as accepted in row G of part 18 (ADR-0029) | Covered |
 | 28 | Free-space alerts, backups off the data drive | 4 | Alerts, UUID refusal | Covered |
 | 29 | Module boundaries enforced | 3 | Modulith verification, ArchUnit | Covered |
 | 30 | Method plug-in format | 3, 7 | Interface, build-time discovery, flags | Covered |
@@ -81,7 +92,7 @@ an accepted ADR removed it. **Open** means a decision waits for the owner.
 | 50 | Backup schedule with test restores | 14 | Weekly and monthly | Covered |
 | 51 | Observability within the budget | 14 | Retention, sampling, targets | Covered |
 | 52 | Realistic anonymized test data | 10, 14 | Anonymized copy, generators, staleness check | Covered |
-| 53 | Secrets, tokens, encrypted traffic | 13 | SOPS, hashed keys, TLS and mutual TLS | Covered |
+| 53 | Secrets, tokens, encrypted traffic (the need) | 13 | Hashed keys, TLS and mutual TLS, and the secret store of gap 91 | Covered |
 | 54 | DataForSEO spending caps | none | Removed (ADR-0005) | Withdrawn |
 | 55 | One content policy | 9, 11 | Declarative policy in OPA | Covered |
 | 56 | Coordination between build agents | 17 | Trunk rules, ownership, board | Covered |
@@ -96,8 +107,8 @@ an accepted ADR removed it. **Open** means a decision waits for the owner.
 | 65 | Owner feedback as labels | 8, 10 | Highest-rank labels | Covered |
 | 66 | Domain model and glossary | 2 | Entities, relations, glossary | Covered |
 | 67 | Multi-site readiness | 2 | `site_id`, RLS, per-site indexes | Covered |
-| 68 | Declarative policy engine | 11 | OPA policies | Covered |
-| 69 | Feature flags | 3, 7 | OpenFeature (ADR-0028) | Covered |
+| 68 | Declarative policy engine (the need) | 11 | One content policy as data, with the engine of gap 90 | Covered |
+| 69 | Feature flags (the need) | 3, 7 | Flag rules and method flags, with the API of gap 89 | Covered |
 | 70 | Open import and export | 5 | Parquet, CSV, JSON | Covered |
 | 71 | Privacy and deletions | 5, 13 | Mirror deletions, requests, tombstones | Covered |
 | 72 | RPO and RTO | 14 | Objectives table | Covered |
@@ -107,7 +118,7 @@ an accepted ADR removed it. **Open** means a decision waits for the owner.
 | 76 | Threat model per module | 13 | Shared table, per-module tables | Covered |
 | 77 | SBOM per release | 13, 16 | CycloneDX | Covered |
 | 78 | Locked dependencies | 13, 16 | Lock files, checks | Covered |
-| 79 | Signed provenance | 16 | SLSA with Sigstore | Covered |
+| 79 | Signed provenance (the need) | 16 | Provenance attestation with Sigstore, built by the pipeline of gap 92 | Covered |
 | 80 | CodeQL and secret scanning | 13, 15 | Tiers 1 and 3 | Covered |
 | 81 | Fuzz testing | 13, 15 | Jazzer targets | Covered |
 | 82 | AOT cache and class-data sharing | 3, 4, 16 | In the image, benchmark | Covered |
@@ -117,10 +128,10 @@ an accepted ADR removed it. **Open** means a decision waits for the owner.
 | 86 | Outbox through the registry | 3 | Modulith publication registry | Covered |
 | 87 | Point-in-time recovery | 14 | pgBackRest | Covered |
 | 88 | Slow-query detection | 14 | `pg_stat_statements`, `auto_explain` | Covered |
-| 89 | OpenFeature | 3 | ADR-0028 | Covered |
-| 90 | Open Policy Agent | 11 | Container, Rego | Covered |
-| 91 | Encrypted settings | 13 | SOPS with age | Covered |
-| 92 | JReleaser, conventional commits, SLSA | 16 | Release pipeline | Covered |
+| 89 | OpenFeature (the tool for gap 69) | 3 | OpenFeature API with a provider that reads `settings` (ADR-0028) | Covered |
+| 90 | Open Policy Agent (the tool for gap 68) | 11 | OPA in a small container, policies in Rego | Covered |
+| 91 | Encrypted settings (the tool for gap 53) | 13 | SOPS with age | Covered |
+| 92 | JReleaser, conventional commits, SLSA (the tool chain for gap 79) | 16 | Release pipeline | Covered |
 | 93 | Frontend performance budgets | 12 | Core Web Vitals, size-limit | Covered |
 | 94 | WCAG 2.2 AA audit and statement | 12 | Audit, statement | Covered |
 | 95 | GOV.UK Service Standard checklist | 12 | Checklist per release | Covered |
@@ -130,7 +141,7 @@ an accepted ADR removed it. **Open** means a decision waits for the owner.
 
 The owner added Aegis, the readiness rule, the 100 percent pass bar, the Dagger
 pipeline and the maintenance program after the brief. They are specified in
-[part 23](23-aegis-and-quality-loop.md) and ADR-0030 to ADR-0034, with no gap
+[part 23](23-aegis-and-quality-loop.md) and ADR-0030 to ADR-0040, with no gap
 numbers. Part 4 (memory and the second machine), part 14 (host care and the
 observability stack), part 15 (pass bar and gates), part 17 (process) and part
 12 (maintenance page) carry the matching amendments.
@@ -151,5 +162,6 @@ observability stack), part 15 (pass bar and gates), part 17 (process) and part
 
 ## Open questions
 
-None of its own. The open items that gaps depend on are in
-[part 18](18-open-questions.md).
+Open questions: none. Resolved by ADR-0029. This part holds no questions of its
+own. The rows no longer depend on an open item: drive encryption for gap 27 is
+row G of [part 18](18-open-questions.md), accepted by ADR-0029.

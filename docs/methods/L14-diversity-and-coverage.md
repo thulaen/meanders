@@ -12,7 +12,8 @@ only one candidate at a time. Without it, the top candidates for a source
 post tend to point at near-copies of each other. It spreads links across
 different destinations and topics, avoids redundant links, and measures how
 well a set of suggestions covers the ideas a reader may want next. It runs at step 4 of
-the brief pipeline, after L13 final ranking and before the L10 and L11 limits.
+the brief pipeline, in the business rules stage of part 7: after L13 final
+ranking, and first in that stage, before the L11, L15 and L10 rules.
 
 Nine methods are paper-inspired. One (L14.10) is a rule that no
 source or the brief fully defines, proposed by an agent and approved in ADR-0029 (README, "Origins"). Every researched method is implemented clean-room

@@ -66,8 +66,8 @@ Three constraints shape the design:
 | Source | What it gives | Notes |
 |---|---|---|
 | Search Console API | Daily clicks, impressions, average position per query and per page | Backfill 16 months on first run. Keep forever. Data ends 3 days back. |
-| Bing Webmaster API | The same kind of data for Bing | New source (ADR-0018). Scope and history limits to confirm. |
-| GA4 Data API | Engagement, engaged time, pages per session, clicks on placed links | Data ends 1 to 2 days back. |
+| Bing Webmaster API | The same kind of data for Bing | New source (ADR-0018). The first run backfills as far as the API returns and keeps it forever. The module records the history limit that the API reports and never assumes one. |
+| GA4 Data API | Engagement, engaged time, pages per session, clicks on placed links | Data ends 1 to 2 days back. The lag window is a setting, default 2 days (proposed, owner to confirm). |
 | Own forum crawl | Rendered page text, structure, links, canonicals, schema markup | Crawl as a logged-out visitor. Rendering only for pages that need it. |
 | XenForo link events | When links were placed, edited, moved or removed | From the add-on and the sync. |
 | PageSpeed Insights and CrUX | Speed and real-user experience metrics | Quotas apply. |
@@ -86,9 +86,9 @@ open "December 2026 core update" incident began on 2026-11-24 and said
 "Preannounced the December 2026 core update", so it was announced but not yet
 released. The November 2026 incident, by contrast, began with "Released the
 November 2026 core update" and ended with "The rollout was complete". The
-module therefore keeps three states for an update. **Pre-announced** means
-Google has said it is coming. **Rolling out** starts at release, and
-**complete** is the incident's `end`. The before-window ends at the rollout
+module therefore keeps four states for an update. **Pre-announced** means
+Google has said it is coming. **Rolling out** starts at release. **Complete** is
+the incident's `end`. **Unconfirmed** means the module could not read the state from the text (rule 3 below). The before-window ends at the rollout
 start, never at the pre-announcement. Update windows flag data. They never
 pause link placement or tuning (ADR-0020).
 
@@ -131,9 +131,9 @@ row-level security.
 * **Feature store.** Features are stored at the page-day level and at the
   page-query-day level, grouped into families. Granularity and retention are
   settings, because storing every page for every day is large (the limits
-  are decided in the table under Open questions). The brief's ranking and
-  learning module also owns a shared feature store. Part 3 decides whether
-  the search-model features live there or in the `search_model` schema.
+  are decided in the table under Open questions). The ranking module owns
+  its own feature store for ranking and link features. Part 3 decides that
+  the search-model features stay in the `search_model` schema, and the two stores meet only through public APIs.
 * **Update timeline.** One row per core or spam update, with start and end
   dates, plus the windows used for before and after comparison.
 * **Provenance.** Every training run records its input columns, update
@@ -215,7 +215,7 @@ through a Java binding (challenger), Tribuo (provenance), Hipparchus and
 Tablesaw (statistics and data frames), JGraphT (link graph and PageRank),
 ONNX Runtime
 Java (embeddings) and Smile.
-Verification tasks before first use: the LightGBM binding and its maintenance
+The checks before first use are listed under Open questions: the LightGBM binding and its maintenance
 status, and the licence of every library (ADR-0019).
 
 ### Guarding against overfitting
@@ -240,7 +240,11 @@ Temporal runs these schedules (all settings):
 * **Daily:** ingest from every source, take snapshots, update the update
   timeline, compute features.
 * **Weekly:** retrain the models.
-* **After each update ends, plus 14 days:** run the update analysis.
+* **After each update ends, plus 14 days:** run the preliminary update
+  analysis.
+* **After each update ends, plus the final-run delay (31 days by default):**
+  run the final update analysis, which trains the per-update models. The delay
+  is the after-window span plus the data lag, and both are settings.
 * **Monthly:** produce the trend forecasts.
 
 Core and spam updates never pause link placement or tuning (ADR-0020). The
@@ -254,9 +258,9 @@ still excluded afterwards.
 ### Forecasting
 
 The module forecasts monthly trends of clicks, impressions and position per
-topic group from Search Console, GA4 and Bing history. The method is chosen
-during research. The baseline is a seasonal naive forecast, and any other
-method must beat it on forward-in-time tests. Forecasts carry intervals, and
+topic group from Search Console, GA4 and Bing history. The baseline is a
+seasonal naive forecast, and any other
+method is used only if it beats the baseline on forward-in-time tests. Forecasts carry intervals, and
 the module reports when data is too thin to forecast.
 
 ### Output and guardrails
@@ -298,8 +302,26 @@ The quality gates that stop regressions run in every tier (part 15):
 * Contract tests cover the `signal-weights.updated` event schema.
 * Ranking regression tests compare candidate weights against the current
   champion on held-out data (nDCG@10 and Precision@6, with the ADR-0003
-  floor). A candidate that scores worse is never published.
+  floor). This test is a release gate and stays hard: a candidate that fails
+  it is never published (part 22 idea 11 does not soften it).
 * Performance and memory gates keep training inside the 13 GB budget.
+
+**Which rule governs a weight publication.** Two checks apply, and they do not
+conflict:
+
+1. The release gates above (part 15, part 16, and the ADR-0003 floor) are
+   always hard. A weight set that fails one is never published.
+2. The autotuner's own no-worse check (part 22 idea 11, part 8) compares a
+   weight change against the champion within the tolerance. It blocks, with two
+   exceptions. One is the first baseline: until the 30-seed champion run exists it
+   only reports (part 8). The other is a labeled set too small to detect the
+   tolerance with 80 percent power: the check reports the result and records
+   the shortfall but does not block. The release gates still apply in both
+   cases, so a failing candidate never gets through them.
+
+A candidate that scores worse than the champion is therefore never published
+when the set is large enough, and it still has to pass the hard gates when the
+set is not.
 
 ### Phasing
 
@@ -359,8 +381,7 @@ ADR-0001's Phase 1 scope for that.
 
 ## Open questions
 
-All questions are decided (ADR-0019 and ADR-0020). Only the verification
-tasks below remain.
+Open questions: none. Resolved by ADR-0019, ADR-0020, ADR-0021 and ADR-0029.
 
 | Question | Decision |
 |---|---|
@@ -371,15 +392,26 @@ tasks below remain.
 | 5. Phasing | Steps A to D are approved, so history starts recording in release 1. This widens ADR-0001's Phase 1 (ADR-0020 supersedes it). |
 | 6. How automatic | Fully automatic. No owner approval gate for the whole autotuner (ADR-0020). |
 | 7. Forecast method | A seasonal naive baseline. Other methods are used only if they beat it on forward-in-time tests. |
-| 8. Library check | Done on 2026-12-02 (ADR-0021). Java version support and ONNX Runtime remain to verify before first use. |
+| 8. Library check | Done on 2026-12-02 (ADR-0021). The checks below remain as build-time checks. |
 | 9. Timing of the update analysis | A preliminary run 14 days after an update ends, and a final run once the full after-window has settled. Only the final run trains models. |
 | 10. Freeze point | Placement and tuning never freeze for updates. Update windows only flag data (ADR-0020). |
 | 11. GPL version | GPL-3.0-or-later. |
+| 12. Bing scope and history | Backfill as far as the API returns, keep it forever, and record the limit that the API reports. |
+| 13. Feature store location | The `search_model` schema, decided in part 3. |
 
-Remaining verification tasks:
+### Checks before first use
 
-1. Confirm each library supports Java SE 25 (ADR-0022) and its native-library needs
-   (LightGBM and XGBoost use native code, so they run in an isolated process,
-   gap 32).
-2. Verify the ONNX Runtime licence and release from its primary source.
-3. Re-run the licence check when versions are pinned (tier 4 licence scan).
+These are build-time checks with a pass or fail result, not open questions.
+Each one has a test case and a stated outcome, and none changes the design:
+
+1. **Java SE 25 support.** Each library (XGBoost4J, LightGBM binding, Tribuo,
+   Hipparchus, Tablesaw, JGraphT, ONNX Runtime Java, Smile) loads and passes
+   its smoke test on Amazon Corretto 25 (ADR-0035). A library that fails is
+   replaced through a new ADR, not skipped. Native libraries (LightGBM,
+   XGBoost) run in an isolated process (gap 32).
+2. **ONNX Runtime licence and release.** Verify the licence and the release
+   number from the primary source and record both in the dependency
+   inventory.
+3. **Licence re-check.** Re-run the licence scan when versions are pinned
+   (tier 4 licence scan). A licence that conflicts with GPL-3.0-or-later fails
+   the gate.

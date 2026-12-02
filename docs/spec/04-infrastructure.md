@@ -54,14 +54,24 @@ decisions in ADR-0026.
 | `onnx` | ONNX Runtime service for GLiNER and classifiers | yes |
 | `opa` | Pinned official Open Policy Agent image | yes |
 | `worker` | Same image as `app` with the worker role | yes |
+| `grafana` | Pinned official image | yes |
+| `prometheus` | Pinned official image | yes |
+| `otel-collector` | Pinned official OpenTelemetry Collector image | yes |
+| `aegis` | Built from the repository (part 23) | yes |
 | `rerank-4b` | llama.cpp server, 4B reranker | profile `overnight` |
 | `xenforo-test` | PHP, MariaDB and nginx for the test forum | profile `testing` |
 | `ci-runner` | Self-hosted GitHub Actions runner that calls the Dagger pipeline (ADR-0033) | profile `ci` |
 | `gpu-worker` | Worker with GPU access | profile `gpu` (later) |
 | `crawl` | Headless browser for pages that need rendering (part 5), 1.0 GB estimate | job, admitted by the scheduler |
+| `backup` | pgBackRest and archive tools (see Backups below), 0.5 GB estimate | job, admitted by the scheduler |
 
-All image references are pinned by digest. Renovate runs in report-only mode (no pull requests, AGENTS.md rule 2). It
-lists digest updates, and an agent makes the small commit after the gates pass.
+Fourteen services are always on, and they match the memory table below. The
+`crawl` and `backup` containers are jobs that the scheduler admits against
+measured use, and they are not in the always-on total.
+
+All image references are pinned by digest. Renovate runs in report-only mode.
+The project works on `main` with no pull requests (part 17), so Renovate opens
+none. It lists digest updates, and an agent makes the small commit after the gates pass.
 
 ### Memory budget (13 GB cap)
 
@@ -72,7 +82,7 @@ the sum of the always-on limits is safe even if every always-on service reaches 
 
 | Service | Container limit | Inside the limit |
 |---|---|---|
-| `postgres` | 2.0 GB | `shared_buffers` 512 MB, `work_mem` 16 MB, `maintenance_work_mem` 256 MB, 20 connections |
+| `postgres` | 2.0 GB | `shared_buffers` 512 MB, `work_mem` 16 MB, `maintenance_work_mem` 256 MB, 20 connections, split as in the connection budget below |
 | `opensearch` | 2.4 GB | heap 1.2 GB, off-heap and page cache for the rest |
 | `kafka` | 1.1 GB | heap 512 MB |
 | `app` | 1.6 GB | heap 1.0 GB, metaspace and native memory 0.4 GB |
@@ -83,7 +93,7 @@ the sum of the always-on limits is safe even if every always-on service reaches 
 | `onnx` | 0.7 GB | GLiNER and classifiers |
 | `opa` | 0.2 GB | Policy decisions (part 11) |
 | `grafana` | 0.3 GB | Dashboards and alert rules |
-| `prometheus` | 0.3 GB | Metrics store, short retention |
+| `prometheus` | 0.3 GB | Metrics store. Retention is the setting `metrics.retention_days`, default 15 days, with a size limit `metrics.retention_size_gb`, default 2 on disk (proposed, owner to confirm) |
 | `otel-collector` | 0.15 GB | Receives traces, metrics and logs, writes logs and traces to OpenSearch |
 | `aegis` | 0.5 GB | Defect and lessons service (part 23), uses the shared Kafka and OpenSearch |
 | **Always-on total** | **12.75 GB** | |
@@ -92,10 +102,31 @@ the sum of the always-on limits is safe even if every always-on service reaches 
 The always-on limits total 12.75 GB, which leaves 0.25 GB of the 13 GB cap as
 headroom. The Dell has 16 GB, so 3 GB stay with the operating system and the
 file cache. Real use sits well below the limits, because they are ceilings. The model limits add up to 2.7 GB against the brief's 1.5 to 2 GB estimate for the same models, because a limit has to cover the peak. The 10 percent headroom setting of the scheduler applies to measured use, not to these limits. The
+headroom is a setting (default 10 percent). If the measured use of the
+always-on services alone sits above the admission ceiling (the cap minus the
+headroom, 11.7 GB by default), the scheduler admits no heavy job, the
+dashboard says "always-on memory above the ceiling", and a warning incident
+asks the owner to lower a limit or the headroom setting. A Tier 3 test fails if
+the measured always-on use under load exceeds the ceiling, so the limits are
+lowered before release. The
 overnight 4B reranker has a 3.0 GB limit, so the scheduler (below) starts it
 only when the measured use of the parent cgroup leaves room for its estimate,
 and it pauses heavy batch work first. A builds-and-tests window needs
 1 to 3 GB and follows the same rule.
+
+The 20 Postgres connections are shared as the connection budget below states.
+
+| Client | Connections |
+|---|---|
+| `app` | 8 |
+| `worker` | 4 |
+| `temporal` (default and visibility databases) | 4 |
+| `aegis` | 2 |
+| `backup` and administration | 2 |
+
+The split is a default (proposed, owner to confirm). Each client has a pool
+maximum that equals its row, and a Tier 3 test checks that the sum does not
+exceed the Postgres limit.
 
 These figures are starting values. A Tier 3 memory test measures real use
 under load, and the owner can change the limits in host settings within
@@ -112,7 +143,9 @@ the page cache.
   positive floor.
 * **Exclusion groups.** The 4B reranker, a build, a full test run and a
   backup restore drill never run together. A group is a setting.
-* **Windows.** Heavy classes run in quiet hours that the owner sets. A job
+* **Windows.** Heavy classes run in quiet hours that the owner sets. The quiet
+  hours are a host setting with the default 01:00 to 06:00 in the site time
+  zone, local night (proposed, owner to confirm). A window may cross midnight. A job
   that does not fit waits and the dashboard says why.
 * **OOM safety.** Containers have `oom_kill_disable` off, so the kernel ends the
   one container that exceeds its limit and not the host. The scheduler marks
@@ -164,9 +197,11 @@ confirms. Each step is recorded, and a failed step can restart.
 
 **Encryption (gap 27).** Backups are encrypted before they leave the Dell
 (pgBackRest encryption, and encrypted archives for other data). The settings
-file is encrypted with SOPS and age. Drive-level encryption is the owner's
-choice for the second SSD. This part makes no assumption about it, and the
-open question below asks.
+file is encrypted with SOPS and age. The second SSD is encrypted at rest if the Dell
+can unlock it at boot without the owner (ADR-0029). If it cannot, the drive
+stays unencrypted and the encrypted backups and settings file remain the
+protection. The question whether to encrypt the second SSD is closed (part 18, row G).
+The dashboard records which case applies.
 
 **Free-space alerts and backup separation (gap 28).** The storage module
 refuses a backup target whose filesystem UUID equals the data drive's. The
@@ -206,8 +241,8 @@ with the same command and the pinned base images, or loads an image archive
 exported from the old host. There is no public registry (ADR-0027). The
 ahead-of-time cache and class-data archive are created in the same build step as
 the image, and a Tier 3 start-up benchmark checks that they are used. If the
-buildpack cannot create them, the build falls back to a Dockerfile step, and the
-choice is recorded in ADR-0026.
+buildpack cannot create them, the build falls back to Jib, the fallback that
+ADR-0026 names.
 
 ### Capacity forecasts
 
@@ -228,7 +263,7 @@ based on weighted work units and measured service times.
 
 ### Network layout
 
-* One internal Compose network holds all services. Only `app` publishes a port,
+* One internal Compose network holds all services. In production only `app` publishes a port,
   bound to the Dell's home-network address and to 127.0.0.1 (the Google
   connection of part 5 redirects to localhost), with TLS (part 13). The only
   other published port is the password-protected test forum in the `testing`
@@ -270,6 +305,14 @@ based on weighted work units and measured service times.
    restores the data only if a migration cannot be reversed, and raises an
    incident.
 
+This update job runs on the Dell after a release is published. The release
+order is in part 16: owner approval, pipeline start, pre-sign gates, build, sign
+and provenance, verification (including the update drill on a scratch copy),
+then tag and publication. No step here runs before the tag exists.
+Read path. The dashboard reads the active model version and vector version from
+the model registry (part 8) and the vector version record of this section, and
+the settings version from part 11. It never reads them from the search index.
+
 ### Vector versioning and re-embedding (gap 40)
 
 Each embedding carries a vector version, the model and the settings digest.
@@ -301,7 +344,8 @@ Windows PC without a smaller memory budget.
 
 ## Cross-cutting concerns
 
-* **Security.** Only one published port, TLS, no host socket in services,
+* **Security.** One published port in production (a second only for the test
+  forum, in the `testing` profile), TLS, no host socket in services,
   digests pinned, images scanned in Tier 4 (part 13).
 * **Privacy.** Backups are encrypted before leaving the host (part 13).
 * **Testing.** A scratch-machine restore drill and an update-rollback drill run
@@ -313,12 +357,6 @@ Windows PC without a smaller memory budget.
 
 ## Open questions
 
-1. **Drive encryption.** Do you want the second SSD encrypted at rest?
-   Recommendation: yes if the Dell can unlock it at boot without you; the
-   backups are encrypted either way.
-2. **Image build tool.** Do you accept buildpacks through `bootBuildImage`?
-   Recommendation: yes, with Jib as a fallback.
-3. **Quiet hours.** Which hours may heavy jobs run? Recommendation: local
-   night, one setting you can change.
-4. **Memory limits.** Do you accept the table of limits as starting values?
-   Recommendation: yes, and measure in Tier 3.
+Open questions: none. Resolved by ADR-0029: buildpacks through
+`bootBuildImage` with Jib as the fallback, quiet hours as one setting, and the
+memory table as starting values that a Tier 3 test measures.

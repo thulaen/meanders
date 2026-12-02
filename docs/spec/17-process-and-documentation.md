@@ -3,6 +3,9 @@
 Status: Approved by the owner on 2026-12-02 (amended parts reviewed and approved 2026-12-02)
 Part: 17 of the Meanders specification
 Related: [ADR-0019](../adr/0019-license-and-site-privacy.md),
+[ADR-0029](../adr/0029-owner-approval-of-the-specification.md),
+[ADR-0039](../adr/0039-path-aware-review-hook-enforcement.md),
+[ADR-0040](../adr/0040-ganitevolve-mandatory-coding-workflow.md),
 [ADR-0016](../adr/0016-part-17-process-decisions.md),
 [ADR-0015](../adr/0015-bootstrap-skills-and-hooks-before-spec-approval.md),
 [handoff brief](../handoff-brief.md), [AGENTS.md](../../AGENTS.md)
@@ -93,7 +96,8 @@ themselves. Part 15 does.
      `AGENTS.md` and on tier 3.
 
 A commit message has a conventional-commit subject of 72 characters or fewer,
-a body that says why, and a `Reviews:` line (see
+a body that says why, a `Reviews:` line and a `Domain-Reviews:` line, and a
+`GanitEvolve:` line when it stages code (see
 [Mandatory reviews](#mandatory-reviews)). The hook adds the
 `Gates-Passed: commit@<version>` trailer.
 
@@ -104,7 +108,7 @@ overdue, agents tell the owner in chat what is due and what failed (part 23).
 
 ### Mandatory reviews
 
-Before every commit, an agent runs the nine reviews in `.claude/skills/`:
+Before every commit, an agent runs the nine core reviews in `.claude/skills/`:
 
 | Review | Skill | Token in `Reviews:` |
 |---|---|---|
@@ -139,6 +143,28 @@ Rules:
   own subagent, which didn't write the change and receives the staged diff
   and the paths of the brief and ADRs. The review doesn't use a separate
   provider or session (ADR-0016).
+
+#### Domain reviews and GanitEvolve (ADR-0037 to ADR-0040)
+
+Beyond the nine reviews, `.claude/skills/` holds 19 domain review skills
+(ADR-0037) and the `ganitevolve` skill (ADR-0038). Agents run every
+applicable skill on their own, without waiting for the owner to ask.
+
+* **`Domain-Reviews:` line.** Every commit carries a
+  `Domain-Reviews: <names>` line. The commit-message hook requires
+  `privacy-redaction` and `aegis-lessons` on every commit, and adds the
+  other domain reviews that the staged paths call for (ADR-0039). Extra names
+  are accepted. The path-to-skill matrix is in ADR-0039, and
+  `tools/hooks/check-commit-msg.sh` implements it.
+* **`GanitEvolve:` line.** A commit that stages `*.java`, `*.ts`, `*.tsx` or
+  `*.php` carries `GanitEvolve: <run-id>` for algorithmic or performance
+  sensitive code, or `GanitEvolve: skipped (plumbing)` for DTOs, configuration
+  beans, SQL migrations, layout and simple CRUD controllers (ADR-0040).
+  Documentation-only commits need no `GanitEvolve:` line.
+* The hook checks only that the lines exist and name the required reviews.
+  The same limits apply as for `Reviews:`: tier 3 and the owner's spot checks
+  are the proof. Mirroring the matrix in tier 3 is a task for part 15
+  (ADR-0039, ADR-0040).
 
 The hook checks that the line exists. It can't check that the reviews ran.
 The push hook checks the `Gates-Passed` version against the accepted list in
@@ -208,16 +234,20 @@ Never resolve a conflict by deleting the other agent's text.
 Tier 3 runs after every push (part 15). If a commit reaches `main` without
 its trailer or fails tier 3:
 
-1. The pipeline marks `main` red and opens an automatic revert commit.
+1. The pipeline marks `main` red and opens an automatic revert commit. The
+   Tier 3 pipeline's own service identity (ADR-0033, part 15) is the only pusher
+   of that automatic revert, and no agent pushes it. The agent `revert:` path
+   in step 3 and in Trunk-based development, rule 6, is separate and stays as it
+   is.
 2. No agent pushes other work until `main` is green again. The only push
    allowed while `main` is red is the fix or revert for the failure, from the
    author of the failing commit or the agent the owner names. Agents learn
    that `main` is red from the last tier 3 run, which they check before every
    push once tier 3 exists.
 3. Commits pushed on top of the bad commit during the tier 3 window (up to 45
-   minutes) can make the automatic revert conflict. Proposal for parts 15 and
-   16: the pipeline then stops
-   and hands the conflict back. The author of the failing commit resolves it
+   minutes) can make the automatic revert conflict. The pipeline then stops
+   and hands the conflict back. This rule is binding, and part 15 carries it
+   as part of the tier 3 behavior. The author of the failing commit resolves it
    with a hand-written `revert:` commit (see
    [Trunk-based development](#trunk-based-development), rule 6) that passes
    all nine reviews. If a later commit depends on the bad one, the author
@@ -324,7 +354,7 @@ agent could reasonably choose differently.
 
 ### Interim state of the process
 
-The nine skills, the Claude Code hook and the Lefthook hooks exist (ADR-0015).
+The 28 review skills (nine core and 19 domain), `ganitevolve`, the Claude Code hook and the Lefthook hooks exist (ADR-0015).
 Some tier 1 tools aren't installed yet: Vale, markdownlint, lychee and
 gitleaks. Until they are, the documentation review checks style and links by
 hand, and the hook checks only obvious secret patterns. Installing them is a
@@ -337,8 +367,9 @@ backstop described in this part starts working only when part 15 delivers it.
 The hooks can't stop an agent from editing the hook files, so tier 3 and the
 owner's spot checks are the backstop. No agent edits `.claude/`,
 `lefthook.yml` or `tools/hooks/` without the owner's approval. The owner
-approved five hook fixes in ADR-0016 and a second set in ADR-0020. Each
-approval covers its one change only. The gate version is now 0.3.0.
+approved five hook fixes in ADR-0016, a second set in ADR-0020, the
+`Domain-Reviews:` check in ADR-0039 and the `GanitEvolve:` check in ADR-0040.
+Each approval covers its one change only. The gate version is now 0.3.0.
 
 ## Alternatives considered
 
@@ -360,7 +391,9 @@ approval covers its one change only. The gate version is now 0.3.0.
 * **Privacy.** Commit bodies and ADRs never include the owner's email, private
   details or live ledger data.
 * **Testing.** Hook scripts need tests before they become part of the
-  release. Part 15 defines them.
+  release. Tests of the blocking hook already exist in `tools/hooks/tests/`
+  (part 20 lists them). Tests for the other hook scripts are required before
+  release, and part 15 places them in the tiers.
 * **Observability.** Tier 3 reports to the owner when `main` turns red. The
   channel is part 14's problem.
 * **Rollout.** This process applies from the commit that adds it. Existing
@@ -368,22 +401,24 @@ approval covers its one change only. The gate version is now 0.3.0.
 
 ## Open questions
 
-The owner answered all eight questions in ADR-0016. Two items remain for
-later parts:
+Open questions: none. Resolved by ADR-0029.
 
-1. **Feature flag ADR.** Write it when part 3 defines the first module.
-   Flags are named `module.feature`, have an owner and a removal date, and
-   default to off.
-2. **Red `main` notification mechanism.** The owner chose a browser
-   notification, an optional email and a dashboard banner. Part 14 specifies
-   how they work.
+The owner answered the eight process questions in ADR-0016, and ADR-0029
+accepted every remaining recommendation. The two items that were left for
+later parts are decided and specified elsewhere:
+
+* **Feature flags.** Flags are named `module.feature`, have an owner and a
+  removal date, and default to off. Part 3 specifies them (gap 69, ADR-0028).
+* **Red `main` notification.** The owner chose a browser notification, an
+  optional email and a dashboard banner. Part 14 specifies them (red trunk
+  notice).
 
 The other decisions are:
 
 | Question | Decision |
 |---|---|
 | Task board | GitHub Issues without pull requests. |
-| Review cost | All nine reviews on every commit. |
+| Review cost | All nine reviews on every commit, plus the domain reviews that the staged paths require (ADR-0039). |
 | Meaning of "blocking" | The definition in [Mandatory reviews](#mandatory-reviews), added to each skill. |
 | Hook fixes | Approved and applied (gate version 0.2.0). |
 | Adversarial review | A subagent of the working agent, for every agent. |

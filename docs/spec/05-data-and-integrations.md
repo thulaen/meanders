@@ -54,7 +54,10 @@ hardcoded).
   shares the quota fairly between live and backfill work (part 22 item 4).
 * Each pull is a Temporal schedule that runs a workflow. The workflow calls
   activities that write rows in one transaction with a watermark. Watermarks
-  advance only over a contiguous, acknowledged range (part 22 item 9).
+  advance only over a contiguous, acknowledged range (part 22 item 9). A range is
+  acknowledged when the transaction that wrote it has committed and the stored
+  row count and source revisions match what the source returned for that range.
+  A gap, a failed commit or a mismatch leaves the watermark where it was.
 * Every raw response is validated against a schema. A response that fails
   validation is stored as a rejected record with the reason, and raises an
   incident. It never enters the feature tables.
@@ -77,7 +80,7 @@ hardcoded).
   The wizard explains the steps. The project is set to production status, as a
   project left in test status issues refresh tokens that expire after a short
   time, which would break unattended runs. For one owner, the unverified-app
-  warning is acceptable.
+  warning is acceptable (ADR-0029).
 * **Storage.** Refresh tokens are stored encrypted in the `security` schema,
   with the key held in the encrypted settings (part 13). Access tokens live only
   in memory.
@@ -88,7 +91,10 @@ hardcoded).
   dashboard and sends a notification. Pulls resume from the last watermark
   after reconnection. The lag window and the Search Console 16-month limit make
   a long outage costly, so the incident shows how many days of history are at
-  risk.
+  risk. Search Console serves only 16 months, so history older than that
+  can never be restored by a backfill, and a pull outage longer than the lag
+  window plus the provider's history limit loses data for good. Meanders keeps
+  everything it has pulled (see Retention).
 * **Multiple properties.** One connection can hold several Search Console
   properties and GA4 properties. Each belongs to a site (part 2).
 
@@ -98,7 +104,7 @@ hardcoded).
   Console allows (16 months) in date slices, newest first, at a rate that
   leaves room for live pulls.
 * **Daily pull.** A daily schedule pulls the data that is outside the lag
-  window (3 days back, M1.9). Data inside the window is stored with a
+  window (a setting, default 3 days back, M1.9). Data inside the window is stored with a
   `provisional` flag and replaced when final.
 * **Dimensions.** Date, page, query, country, device and search type, as the
   settings select. Each combination is a separate query set so that row caps
@@ -126,7 +132,7 @@ hardcoded).
 * It pulls engagement rate, engaged time, pages per session and the custom event
   for clicks on placed links (the tagging convention is defined in phase 1,
   part 10).
-* Data inside the 1 to 2 day lag window is provisional.
+* Data inside the lag window (a setting per source, default 3 days for Search Console and 2 days for GA4, M1.9, proposed, owner to confirm) is provisional.
 * Sampling and thresholding can hide rows. The module records the response's
   metadata about both and shows a warning on affected numbers.
 
@@ -140,7 +146,8 @@ hardcoded).
   stored with the date and the form factor.
 * **Google Search Status feed.** Polled daily. The three-state rule and the
   text patterns for pre-announced, rolling out and complete updates are in
-  part 21. Manual entry is the fallback (M1.4).
+  part 21. The tests here use recorded feed fixtures, one for each of the three
+  states and one with no match, and check each against the part 21 patterns. Manual entry is the fallback (M1.4).
 
 ### XenForo sync (gaps 18 and 19)
 
@@ -168,7 +175,8 @@ new ADR that approves a safe relay.
   take them into account.
 * **Deletions.** The API does not announce deletions, so reconciliation finds
   items that no longer exist. A deleted page is marked deleted, its text and
-  derived text data are removed under the retention rule (below), and links
+  derived text data are removed at once, when the sync or the catch-up finds the deletion, under the
+  deletion rule of part 13 (gap 71), which the retention rules below repeat, and links
   pointing to it appear in the dashboard as broken.
 * **Permissions.** Meanders treats only content visible to a logged-out visitor
   as indexable and linkable. Content with restricted permissions is stored with
@@ -177,7 +185,8 @@ new ADR that approves a safe relay.
   sync backs off with its retry class and the dashboard shows the last
   successful sync. Stored data stays usable.
 * **Authenticity.** Responses are checked against the expected host with normal
-  certificate validation. Pinning a certificate is an optional setting. The forum host name is a setting and is
+  certificate validation. Pinning a certificate is an optional setting, off by default, because
+  renewals would break the sync (ADR-0029). The forum host name is a setting and is
   never written to the repository (ADR-0019).
 
 ### Wikidata lookups
@@ -201,7 +210,8 @@ a hash and diffs (ADR-0020).
    sheets Ledger, Pages and Groups) as files. Agents never edit the live ledger
    (rule 6).
 2. **Import.** A migration job reads the files, maps columns to the ledger
-   schema (part 9), validates each row, and writes a report of rows that fail.
+   schema (part 9). Each row of the Groups sheet becomes one topic group of part
+   2, and part 9 holds the column mapping, validates each row, and writes a report of rows that fail.
    It is repeatable and keyed by the sheet row identity, so a second run does
    not duplicate.
 3. **Parallel run.** For a trial period (a setting, default two weeks) the plugin
@@ -224,6 +234,7 @@ The retention rules come from ADR-0020 item 5 and apply to every table:
 | Decisions, ledger entries, audit events | Forever (audit has a setting for archive tier, never deletion) |
 | Rejected raw records | 30 days, a setting |
 | Logs and traces | 14 days in OpenSearch, a setting |
+| Text and derived text data of deleted forum content | Removed at once when the sync finds the deletion. Aggregate numbers stay (part 13, gap 71) |
 | Test resources | Seven days, labeled only (ADR-0011) |
 
 A pruning job runs weekly. It reports what it removed and never removes more
@@ -284,13 +295,6 @@ alias, as part 22 item 9 specifies. Vectors exist only in OpenSearch
 
 ## Open questions
 
-1. **Google Cloud project.** Do you accept creating a Google Cloud project and
-   OAuth client in production status, with the unverified-app warning?
-   Recommendation: yes.
-2. **Parallel run length.** Is two weeks of parallel ledgers right?
-   Recommendation: yes.
-3. **Crawl scope.** Should the crawl run only when the API lacks rendered text?
-   Recommendation: yes, to keep load on the forum server low.
-4. **Certificate pinning.** Should the forum's certificate be pinned?
-   Recommendation: no by default, because renewals would break the sync. Use
-   normal validation and a host-name check.
+Open questions: none. Resolved by ADR-0029: the production-status Google Cloud
+project, a two-week parallel run, a crawl only where the API lacks rendered
+text, and no certificate pinning by default.

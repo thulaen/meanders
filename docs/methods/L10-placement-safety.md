@@ -9,6 +9,9 @@ Rules read: 2026-12-02
 
 This family enforces where internal links may and may not be placed, both in
 new articles and in existing forum posts edited by the XenForo add-on.
+In the linking engine these checks are rules in the business rules stage of
+part 7, which runs after final ranking (L13), and they veto a candidate without
+changing any score.
 
 Following the approved research order (Appendix A steps 1 and 4), this file
 holds all ten methods of family L10: six owner-designed safety rules

@@ -29,7 +29,8 @@ choice (ADR-0011).
    pass rule.
 2. Tiers meet their time targets: 60 seconds, 10 minutes, 45 minutes, hours.
 3. Agents cannot bypass the gates (part 17, ADR-0015).
-4. A realistic path to 100 percent coverage on core logic.
+4. A realistic path to 100 percent coverage everywhere (ADR-0032) and MC/DC
+   on core logic.
 
 ### Non-goals
 
@@ -55,12 +56,52 @@ Antigravity the same rules (ADR-0015). The commit hook adds the
 outgoing commit has it. Tier 3 is the server-side backstop: if a commit reaches
 `main` without its trailer or fails Tier 3, the pipeline turns `main` red and
 opens an automatic revert commit, and no other work lands until `main` is
-green. Releases run only from the release pipeline on a green `main`.
+green. The revert is a new commit on top of `main`, never a rewrite of pushed
+history. It is pushed by the Tier 3 pipeline's own service identity
+(ADR-0033), which uses a scoped token held in the encrypted settings, and
+no agent pushes it (default: this identity, proposed, owner to confirm). Releases run only from the release pipeline on a green `main`.
+
+Tier 3 behavior beyond the revert:
+
+* **Conflicting revert.** If the automatic revert conflicts because later
+  commits landed on top of the bad one (the window is up to 45 minutes), the
+  pipeline stops and hands the conflict back to the author of the failing
+  commit. This is binding (part 17, A red `main`).
+* **Review lines.** Tier 3 mirrors the `Domain-Reviews:` path-to-skill matrix
+  (ADR-0039) and the `GanitEvolve:` rule (ADR-0040) against every commit on
+  `main`. A commit that stages code with `GanitEvolve: skipped (plumbing)` on
+  a diff that contains `// EVOLVE-BLOCK-START` fails the check, and so does a
+  commit whose `Domain-Reviews:` line misses a name that its staged paths
+  require.
+* **Hook script tests.** The hook scripts `check-staged.sh`,
+  `check-commit-msg.sh` and `check-push.sh` each need tests, as the blocking
+  hook already has (part 20). The tests run in Tier 2 when a hook file changes
+  and again in Tier 3.
+
+
+### Tier 1 tools installed today
+
+Installed and enforced by `tools/hooks/check-staged.sh`: the no-Python check,
+the code file and line length limits, the cache and temp path check, and simple
+secret patterns. Pending, not installed yet: Vale, markdownlint, lychee,
+gitleaks and the function-length rule. Until they are installed, the
+documentation review and the code review check those items by hand (part 20,
+REQ-20-025). Every Tier 1 row below that names a pending tool is a target, and
+the path to the full gates in part 20 installs them.
 
 ### Gate placement for the owner's list
 
 Each row names the earliest tier that checks the item reliably. Later tiers
 repeat or deepen it where noted.
+
+**Overlapping items.** The owner's list overlaps itself. Every item keeps its
+own row so that each can be traced, and the overlapping rows share one tool run
+and one result. A failure is reported under every row it matches. The overlap
+groups are: 28 and 29 (duplication); 21 and 31 (backward compatibility); 9, 16,
+51 and 54 (architecture and coupling); 8 and 58 (coverage); 46 and 52 (secrets
+and sensitive data in logs); 26 and 55 (accessibility); 25 and 41 (caches); 32
+and 57 (mutation). A weekly job counts toward a Tier 4 row only through the
+result that the row reads (item 38).
 
 | # | Item | Tier | Tool or test | Pass rule |
 |---|---|---|---|---|
@@ -78,7 +119,7 @@ repeat or deepen it where noted.
 | 12 | Broken contracts | 2 | Contract tests, OpenAPI and schema compatibility | Compatible |
 | 13 | Hardcoded things | 1 | Custom rules: no literals that duplicate settings, no URLs, hosts or paths in code | Zero findings |
 | 14 | Undefined behavior | 2 | Error Prone, NullAway, strict TypeScript, PHPStan max level, fuzzing (3) | Zero findings |
-| 15 | Network calls timeout | 2 | Tier 1 lint rule for clients without a timeout; ArchUnit check at Tier 2 | Zero findings, plus tests in 3 |
+| 15 | Network calls timeout | 1 | Lint rule for clients without a timeout; ArchUnit check deepens it at Tier 2 | Zero findings, plus tests in 3 |
 | 16 | Separation of concerns | 2 | ArchUnit, Modulith, dependency-cruiser, Deptrac | Rules pass |
 | 17 | Unclear handoff state | 2 | Contract tests for job and workflow states, documentation review | Every state is named and tested |
 | 18 | Security vulnerabilities | 2 | FindSecBugs, Psalm taint, OWASP Dependency-Check; CodeQL (3) | No finding above the set severity |
@@ -92,7 +133,7 @@ repeat or deepen it where noted.
 | 26 | Localization and accessibility (i18n/a11y) | 2 | axe-core in component tests, i18n lint; full audit (4) | Zero violations |
 | 27 | Admin, operator and support workflow gaps | 4 | Journey tests with browser controls only (part 22 item 7) | All journeys pass |
 | 28 | Code that lacks DRY and KISS | 2 | Duplication detector, complexity limits | Within limits |
-| 29 | Code duplication and maintainability smells | 2 | Same | Within limits |
+| 29 | Code duplication and maintainability smells | 2 | Duplication detector, complexity limits | Within limits |
 | 30 | Modified Condition/Decision Coverage of 100% | 2 | Approach below | 100 percent on core logic |
 | 31 | API versioning and backward compatibility breaks | 2 | OpenAPI diff and versioning rules; suite (4) | Compatible |
 | 32 | Tests that execute code without proving behavior | 3 | Mutation testing (PIT, Stryker, Infection), assertion rules | 100 percent mutation score, or an owner waiver |
@@ -101,7 +142,7 @@ repeat or deepen it where noted.
 | 35 | Does the system stay consistent when things get messy | 4 | Fault injection suite (part 14) | Consistent |
 | 36 | Unbounded queues, buffer overflows, task starvation | 3 | Bound rules, fair-scheduler tests, queue tests | Bounded and fair |
 | 37 | XSS, CSRF, CORS, SSRF, SQL injection, command injection | 2 | FindSecBugs, Psalm taint, negative tests (part 13); CodeQL (3) | Negative tests pass |
-| 38 | Backup, restore, rollback and disaster recovery assumptions | 4 | Weekly test restore (part 14), drill | Drill passes |
+| 38 | Backup, restore, rollback and disaster recovery assumptions | 4 | Latest weekly test restore result (part 14), read by Tier 4, and the drill | Latest weekly result is a pass and fresh, and the drill passes |
 | 39 | Transaction safety, partial writes, idempotency failures | 3 | Kill-and-replay tests | Single correct result |
 | 40 | Loading, empty, error, retry, offline and unsaved-change states | 3 | Playwright and component tests | All states covered |
 | 41 | Cache invalidation, stale data, permission-aware caching | 3 | Tests with permission scopes | No cross-scope hits |
@@ -121,7 +162,7 @@ repeat or deepen it where noted.
 | 55 | Responsive layout, browser compatibility, keyboard, focus, ARIA, contrast, screen reader | 2 | Component tests with axe, keyboard and focus tests; Playwright across browsers (3); automated audit (4) | Zero violations |
 | 56 | Platform and environment incompatibilities | 3 | Clean-room CI rerun, path-handling rules | Pass |
 | 57 | Flaky tests, weak assertions, missing mutation, contract, integration and end-to-end tests | 4 | Repeat runs, mutation coverage, contract and e2e inventory | No flaky test, inventory complete |
-| 58 | Coverage 100%, meaningful assertions, branch, mutation and contract coverage | 2 | JaCoCo, Vitest coverage, PCOV; mutation (3, 4) | 100 percent on core logic, thresholds elsewhere |
+| 58 | Coverage 100%, meaningful assertions, branch, mutation and contract coverage | 2 | JaCoCo, Vitest coverage, PCOV; mutation (3, 4) | 100 percent everywhere, or an owner waiver (ADR-0032) |
 
 ### Further required gates
 
@@ -133,7 +174,6 @@ repeat or deepen it where noted.
   P0 and P1 issues block (part 23, ADR-0030).
 * **Readiness.** A change to code needs a complete specification first
   (ADR-0031, part 23).
-
 * **Fuzzing** of every parser of outside data: short runs in Tier 3, full in
   Tier 4 (part 13).
 * **Commit message** in conventional-commit format with the review record
@@ -175,8 +215,9 @@ As far as known, no mature MC/DC coverage tool exists for Java. The approach:
 4. **Mutation as a cross-check.** PIT with conditional-boundary, negate and
    remove-conditional mutators on core logic must kill every mutant. A surviving
    mutant on a condition means the independence test is weak.
-5. **Elsewhere.** Outside core logic, MC/DC is not claimed. Branch coverage and
-   mutation thresholds apply. For TypeScript and PHP, the same truth-table
+5. **Elsewhere.** Outside core logic, MC/DC is not claimed. Line and branch
+   coverage and the mutation score still must reach 100 percent (ADR-0032), or
+   carry an owner waiver. For TypeScript and PHP, the same truth-table
    helper pattern applies to core logic of the add-on (placement checks).
 6. **Review.** The build re-checks the market for a mature tool at each major
    upgrade, and an ADR records any change.
@@ -191,7 +232,7 @@ enforced by a tool:
 | 1 | Simple control flow. No recursion, except bounded recursion with a documented depth, and no hidden jumps | PMD and ESLint rules, a recursion check in ArchUnit |
 | 2 | Every loop has a bound that is clear from the code. No unbounded `while(true)` except in a named, supervised loop with a stop condition | PMD and ESLint rules |
 | 3 | No unbounded growth. Collections, queues, caches, buffers and thread pools have limits from settings | Custom rule, queue tests, memory tests |
-| 4 | Functions of at most 40 lines and files of at most 400 lines, lines of at most 80 characters (code only) | Tier 1 checks |
+| 4 | Functions of at most 40 lines and files of at most 400 lines, lines of at most 80 characters (code only). This rule is gate items 4 and 10 and the line-length check, not a separate check | Tier 1 checks of those items |
 | 5 | Preconditions and invariants are checked at module boundaries and in core logic, with at least one assertion or validation per public method that takes input | Error Prone rule, review |
 | 6 | Data has the smallest scope. No mutable statics or globals, final by default, records for data | ArchUnit, Error Prone |
 | 7 | Return values and errors are always checked. No swallowed exceptions, no ignored results | Error Prone, PMD, ESLint |
@@ -235,11 +276,11 @@ events. WireMock stands in for outside services in tests only.
 * **Rollout.** The gates are built first (part 20, ADR-0015) and tightened as
   code arrives.
 
-## Decided questions
+## Open questions
 
-All questions here are closed (ADR-0029, ADR-0032).
+Open questions: none. Resolved by ADR-0029 and ADR-0032.
 
-1. **Function length.** Is 40 lines the right limit? Recommendation: yes, and
-   record exceptions in a register.
-2. **Thresholds.** Decided by ADR-0032: 100 percent everywhere, with owner waivers.
-3. **Mutation score.** Decided by ADR-0032: 100 percent everywhere, with owner waivers.
+* **Function length.** The limit is 40 lines, and exceptions are recorded in
+  the register of the Power of Ten section (ADR-0029).
+* **Thresholds.** 100 percent everywhere, with owner waivers (ADR-0032).
+* **Mutation score.** 100 percent everywhere, with owner waivers (ADR-0032).
