@@ -42,6 +42,7 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0033 | Dagger pipeline in TypeScript |
 | 0034 | Dell memory cap, observability stack and the role of the second machine |
 | 0035 | Java vendor, release signing and sibling-link rule |
+| 0036 | Amend ADR-0025 for 13 GB cap, math library split, and Java 25 preview |
 
 ## Where these decisions supersede the brief
 

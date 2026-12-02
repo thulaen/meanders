@@ -205,7 +205,9 @@ Starting weights are proposals until outcome data exists.
 * **What it does:** Verifies that a candidate article's target search has a
   single primary intent that differs from its linked page's intent. Rejects
   any candidate that is a beginner overview or synonym rewording of the
-  linked page's own intent (FAIL), preventing cannibalization.
+  linked page's own intent (FAIL), preventing cannibalization. This is the
+  single intent-comparison check consumed by C6.6 alongside C6.6's
+  query-variant checks.
 * **Sources:** `autopilot.md` section 9.5; `v3-prompt.md` section 4.2.
 * **Clean-room note:** Not applicable. The method is the owner's own design.
 * **Settings:** none. Single distinct intent is fixed by the plugin.

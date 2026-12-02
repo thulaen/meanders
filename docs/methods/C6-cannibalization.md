@@ -421,10 +421,10 @@ exists yet):
 * **Origin:** owner-designed (port of section 9.5 and the check-block line).
 * **What it does:** Keeps an article's target search away from the linked
   page's own searches. The linked page's best search and every close variant
-  (C6.5) belong to the linked page, and an article never targets them. A
-  target search also has a single intent that differs from the linked
-  page's intent, because a beginner overview of the same subject competes
-  with the linked page. The plugin also keeps the linked page's own searches out
+  (C6.5) belong to the linked page, and an article never targets them. For
+  intent separation, C6.6 calls C5.9 to verify that the target search has a
+  single intent that differs from the linked page's intent (a beginner
+  overview of the same subject competes with the linked page). The plugin also keeps the linked page's own searches out
   of the keyword pool (section 13). Meanders returns the linked page's own
   searches through an MCP tool, so Claude can exclude them when it plans
   keywords. In cluster-planning mode, no query that the pillar page already
