@@ -67,6 +67,7 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0058 | World model and Monte Carlo tree search planning |
 | 0059 | Self-improving method synthesis loop |
 | 0060 | GraphRAG over the knowledge graph |
+| 0061 | Budgeted test-time reasoning cascade |
 
 ## Where these decisions supersede the brief
 

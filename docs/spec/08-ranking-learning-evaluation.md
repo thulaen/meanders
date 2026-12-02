@@ -301,6 +301,18 @@ highest rank. A reject reason code list is fixed in the add-on (part 10).
 * Gated by OpenFeature flag `ranking.interleaving_eval` (ADR-0028), off by
   default until phase 3.
 
+### Budgeted test-time reasoning cascade (ADR-0061)
+
+* Owned by `ranking` in the overnight or GPU worker lane (<= 3.0 GB ephemeral
+  RAM, zero always-on RAM): confidence routing sends only hard-tail items
+  (ambiguous duplicates, borderline cannibalization, contested links, or
+  ADR-0046 multi-label conformal sets) to a small local Apache-2.0/MIT
+  reasoning model.
+* Bounded by `ranking.cascade.max_tokens_per_item` (default `512`) and
+  `ranking.cascade.max_items_per_run` (default `100`), with full routing logs
+  retained 90 days; gated during rollout by `ranking.reasoning_cascade`
+  (ADR-0028, off by default) with permanent kill switch in dashboard M1.10.
+
 ## Alternatives considered
 
 * **Champion comparison only.** A weak first champion would let quality drift
