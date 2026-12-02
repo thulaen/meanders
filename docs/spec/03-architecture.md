@@ -100,7 +100,7 @@ the contract template then reads "none" for that module.
 ### Dependency rules
 
 * **Direction.** The graph has layers. Foundation modules (settings,
-  security, observability, storage, jobs) may be used by every module. Data
+  security, observability, storage, jobs) may be used by every module that lists them in its row of part 25. Data
   modules (xenforo, google, nlp, embedding) feed the knowledge modules
   (knowledge, linkgraph, retrieval). Those feed the methods engines, and the
   engines feed ranking, meta, ledger and bridge. The MCP and web modules sit
@@ -108,7 +108,7 @@ the contract template then reads "none" for that module.
 * **No cycles.** Spring Modulith verification and ArchUnit fail the build on a
   cycle.
 * **Events over calls.** A module that reacts to another's data listens to
-  its events. A direct call is allowed only toward a lower layer.
+  its events. A direct call is allowed only along the dependency table of part 25.
 * **No shared tables.** A module never reads another module's schema. It
   calls the public API or reads a published read model. An RLS test and a
   database role per schema enforce this. The role per module is required
@@ -151,7 +151,7 @@ fresh database in that order.
 
 ### Events and schemas (gaps 85 and 86)
 
-* Event types are records in the module's `api` package. Each has a version.
+* Event types are records in the module's `events` package (part 25). Each has a version.
 * Kafka topics carry JSON with a schema stored in `contracts/events/`. A
   compatibility check in Tier 2 allows only backward-compatible changes within
   a major version.

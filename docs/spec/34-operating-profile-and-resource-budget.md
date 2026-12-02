@@ -1,6 +1,6 @@
 # Operating profile and resource budget
 
-Status: Draft for owner review (ADR-0076, ADR-0078)
+Status: Approved by the owner on 2026-12-02 (ADR-0076, ADR-0078, ADR-0079)
 Part: 34 of the Meanders specification
 Related: [part 4](04-infrastructure.md), [part 14](14-reliability-and-operations.md),
 [part 22](22-operations-and-reliability.md), [part 23](23-aegis-and-quality-loop.md),

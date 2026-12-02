@@ -1,6 +1,6 @@
 # Traceability: part 34, Operating profile and resource budget
 
-Status: Draft for owner review (ADR-0076, ADR-0078) (format: [README](README.md))
+Status: Approved with its part (ADR-0076, ADR-0078, ADR-0079) (format: [README](README.md))
 Part: [34](../spec/34-operating-profile-and-resource-budget.md)
 
 ## Requirements

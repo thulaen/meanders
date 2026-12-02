@@ -41,7 +41,8 @@ to them.
 | 22 | [Operations and reliability additions](22-operations-and-reliability.md) | Twelve selected ideas from the owner's retired design pack, specified for Java (ADR-0024). | Approved 2026-12-02 |
 | 23 | [Aegis and the quality loop](23-aegis-and-quality-loop.md) | Defect and lessons system, readiness gate, 100 percent bar, weekend run, maintenance program (ADR-0030 to ADR-0034). | Approved 2026-12-02 |
 | 24 | [Foresight workflow](24-foresight-workflow.md) | Evidence-bound GanitEvolve runs: tests, zero surviving mutants and reviews proven before the commit (ADR-0070). | Approved 2026-12-02 |
-| 34 | [Operating profile and resource budget](34-operating-profile-and-resource-budget.md) | One balanced profile, per-service limits, the proof that the stack fits 13 GB, and the heavy-window transition (ADR-0076, ADR-0078). | Draft for owner review |
+| 25 | [Module topology and drift control](25-module-topology-and-drift-control.md) | Base package, module map and allowed dependencies, shared kernel, data ownership, event rules and the checks that stop architecture drift (ADR-0074, ADR-0075). | Draft |
+| 34 | [Operating profile and resource budget](34-operating-profile-and-resource-budget.md) | One balanced profile, per-service limits, the proof that the stack fits 13 GB, and the heavy-window transition (ADR-0076, ADR-0078). | Approved 2026-12-02 |
 | A | [Patent research](appendix-a-patent-research.md) | Family list, then verified patents (ADR-0014). | Family list approved (ADR-0017) |
 
 Each part is added in its own reviewed commit.
