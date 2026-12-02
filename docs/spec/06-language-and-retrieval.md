@@ -235,6 +235,18 @@ fit a browser (part 12).
   by default), with permanent kill switch in dashboard M1.10; latest 3
   community snapshots retained for instant rollback.
 
+### LoRA adapter continual learning (ADR-0064)
+
+* Replaces wholesale retraining in techniques 26 to 28: owned by `retrieval` in
+  the GPU/overnight ephemeral worker lane (<= 3.5 GB ephemeral RAM, zero
+  always-on RAM; pure `llama.cpp` MIT tooling, zero Python).
+* Base model weights stay immutable; incremental LoRA adapters
+  (`retrieval.lora.rank`, default `16`) combine via TIES or soup merging,
+  require paired bootstrap gain before activation, and support instant pointer
+  rollback across the latest 5 validated adapters.
+* Gated during rollout by OpenFeature flag `retrieval.lora_continual_learning`
+  (ADR-0028, off by default), with permanent kill switch in dashboard M1.10.
+
 ## Alternatives considered
 
 * **pgvector next to OpenSearch.** Rejected by ADR-0009: two vector stores
