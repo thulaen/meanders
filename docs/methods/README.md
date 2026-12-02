@@ -98,6 +98,7 @@ Feature flags apply only while a method is not built (ADR-0017).
 | M1 Guardrails | [M1-guardrails.md](M1-guardrails.md) | Draft: 9 design records and 1 researched method (M1.5) |
 | M2 Evidence | [M2-evidence.md](M2-evidence.md) | Draft: 9 researched methods and 1 proposed rule (M2.10) |
 | M3 Search | [M3-search.md](M3-search.md) | Draft: 8 researched methods and 2 design records |
-| M4, M5 | | Not started |
+| M4 Allocation | [M4-allocation.md](M4-allocation.md) | Draft: 4 researched methods, 1 mixed record and 5 design records |
+| M5 | | Not started |
 
-The pilot checked the record format. The remaining families (M4 and M5) follow it.
+The pilot checked the record format. The remaining families (M5) follow it.
