@@ -25,8 +25,10 @@ reviewed commit. The files are specifications, not code.
   showed on the recorded date. It is not a legal opinion (Appendix A).
 * **Never off, never zero.** Every scoring method has a starting weight, a
   floor, a ceiling and a share cap, each with a reason (ADR-0017). A method
-  that is a rule or a check has no weight. Starting values are proposals until
-  outcome data exists, and the autotuner moves them only inside the band.
+  that is a rule or a check has no weight. A rule that also feeds a soft score
+  has a weight for the score only, and the rule itself stays fixed. Starting
+  values are proposals until outcome data exists, and the autotuner moves them
+  only inside the band.
 * **Privacy.** No record names the owner's sites or identifying details
   (ADR-0019). Examples use neutral topics.
 
@@ -54,7 +56,8 @@ Feature flags apply only while a method is not built (ADR-0017).
 | Family | File | Status |
 |---|---|---|
 | C1 Information gain and novelty | [C1-information-gain.md](C1-information-gain.md) | Pilot drafted: 7 design records and 2 researched methods. A tenth method is proposed and does not count until the owner approves it |
-| C2 to C20, L1 to L20, M1 to M5 | | Not started |
+| C6 Cannibalization and duplication | [C6-cannibalization.md](C6-cannibalization.md) | Draft: 9 design records ported from the plugin. A tenth method (C6.10) is proposed, defined in plain words only, and does not count until the owner approves it |
+| C2 to C5, C7 to C20, L1 to L20, M1 to M5 | | Not started |
 
-The pilot checks the record format before the remaining families (C2 to C20,
+The pilot checked the record format. The remaining families (C2 to C5, C7 to C20,
 L1 to L20 and M1 to M5) follow it.
