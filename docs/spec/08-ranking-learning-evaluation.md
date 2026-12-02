@@ -1,0 +1,257 @@
+# Ranking, learning and evaluation
+
+Status: Draft for owner review
+Part: 8 of the Meanders specification
+Related: [part 7](07-methods-framework.md), [part 21](21-search-model.md),
+[part 22](22-operations-and-reliability.md),
+[ADR-0002](../adr/0002-release-gates-six-and-seven.md),
+[ADR-0003](../adr/0003-interim-ranking-gate-and-agent-labeling.md),
+[ADR-0017](../adr/0017-method-catalog-approval-and-balance.md),
+[ADR-0020](../adr/0020-search-model-decisions.md),
+[ADR-0021](../adr/0021-library-licences-and-versions.md),
+[handoff brief](../handoff-brief.md)
+
+## Context
+
+Internal link suggestions are ranked by a pipeline that learns from the owner's
+decisions and from outcomes in Search Console and GA4. The brief fixes the
+pipeline, the autotuner and the evaluation gates, and leaves open the labeled
+set, the shadow mode and the audit workflow. This part specifies them. It
+covers gaps 3, 4, 14, 57 to 65 and the evaluation side of 41.
+
+## Goals and non-goals
+
+### Goals
+
+1. A ranking pipeline with clear stages, where each stage is bounded and
+   explained.
+2. An autotuner that works fully automatically (ADR-0020), inside hard bounds
+   and with automatic rollback.
+3. A labeled set that exists from the start, built by agents with safeguards,
+   and a way to judge new models against the champion.
+4. A model registry, feature store, experiment tracking, drift detection and
+   interleaving, all in PostgreSQL and the existing stack.
+5. Every recommendation explainable, and every result reproducible.
+
+### Non-goals
+
+* Neural fine-tuning and two-tower training. They wait for a GPU worker.
+* Serving live traffic. Meanders ranks suggestions for one owner, so there is no
+  traffic canary. Shadow mode takes its place.
+
+## Design
+
+### Ranking pipeline
+
+1. **Candidate generation.** Dense and keyword retrieval, knowledge-graph
+   entity overlap, link-graph neighbors and co-visitation (part 6, L1 to L4).
+2. **Rescoring.** The 0.6B reranker scores the top candidates. The 4B reranker
+   runs in overnight batches and its scores are stored as features.
+3. **Final ranking.** LambdaMART through XGBoost4J ranks candidates using the
+   features below. XGBoost runs in the worker process (part 3).
+4. **Business rules.** Diversity (maximal marginal relevance, L14), link limits
+   and pacing (L11), cooldowns, cannibalization safety (L15), placement safety
+   (L10) and the content policy. A rule veto removes a candidate and never
+   changes a score.
+5. **Explanation.** L20 builds the "why this?" text (gap 57).
+
+The pipeline is a pure function of its inputs, the model version and the
+settings version, so a result can be reproduced (gap 58).
+
+### Features and the feature store (gap 61)
+
+* **Features.** Relevance scores from retrieval and rerankers, the
+  destination's need for links, graph position, anchor fit, Search Console
+  signals, entity coverage, the signal weights that the search model
+  publishes (part 21), and method scores from the families.
+* **One definition, two uses.** A feature is defined once, in a Java class that
+  computes it from stored inputs. Training reads the stored values at the
+  decision time, and serving computes the same class on current inputs. A test
+  runs both paths on a sample and fails on any difference. This gives training
+  and serving parity.
+* **Storage.** Feature values are stored by entity and time in the `ranking`
+  schema, with the feature version. Snapshots for training are written as
+  Parquet (ADR-0025).
+* **Leakage guard.** Training rows use only data known at decision time. A
+  feature that reads outcome data is marked, and only the tuner and evaluation
+  use it.
+
+### Learning on the CPU
+
+* LambdaMART retraining on decisions and outcomes, weekly and when enough new
+  labels arrive.
+* Small models over fixed embeddings, through Tribuo where it fits.
+* Unbiased learning to rank with position-bias correction (L18). The position
+  where a suggestion was shown is recorded for every suggestion.
+* Exploration through contextual bandits (L19) and active learning for labels.
+* Continual learning with drift checks (below).
+* Neural work waits for a GPU worker.
+
+### Labels and the labeled set (gaps 3, 65 and ADR-0003)
+
+**Sources of labels.**
+
+| Source | Meaning | Rank |
+|---|---|---|
+| Owner decisions in the add-on | Accept, reject with reason, edit | Highest. Always outrank agent labels |
+| Outcome signals | Clicks on placed links, engagement, lift | Medium, used with care for noise |
+| Agent labels | An agent judges whether a pair is a good link | Lowest, with safeguards below |
+
+**Label schema** (`ranking.label`): label id, site, source post, destination
+page, anchor text, label value (graded 0 to 3), label source (owner, outcome,
+agent), labeler identity and model, rubric version, evidence text, timestamp,
+batch id, and a flag for audited. Labels are append-only, and a correction is a
+new label that supersedes the old.
+
+**Agent labeling safeguards** (ADR-0003).
+
+* The labeling agent is a different model from the one being graded, and the
+  model identity is stored.
+* Labels never train the model they grade. The registry records which labels a
+  model trained on, and the evaluation excludes them.
+* A random audit sample goes to the owner. The sample size is a setting (default
+  20 labels a week) and the dashboard shows agreement. Audit labels from the
+  owner enter as owner labels.
+* If agent and owner agree less than a threshold (a setting) over the last
+  audit window, the dashboard warns, and agent labels are down-weighted in
+  training until the agreement recovers.
+* The rubric is versioned and stored. A new rubric version starts a new label
+  family, so old and new labels are never mixed silently.
+
+**The labeled set.** The evaluation set is built from labels with the highest
+rank available per pair, stratified by topic group, so no topic dominates.
+The set is frozen per evaluation version. A new version supersedes it, and
+older versions stay for comparison. A held-out portion is never used for
+training or tuning, and every look at it is counted (part 22 item 11).
+
+**Gate behavior.** Until the set reaches its minimum size (a setting), a
+candidate must score no worse than the champion on nDCG@10 and Precision@6, and
+each metric stays above a floor from the first measured baseline (ADR-0003).
+The 0.95 target for nDCG@10 applies once the set reaches its size.
+
+### Statistics for "no worse" (part 22 item 11)
+
+* The tolerance for "no worse" must exceed the champion's variability against
+  itself: run the current champion against itself over at least 30 seeds, and
+  use the 99th percentile of the paired difference as the floor for that
+  metric.
+* If the set is too small to detect the tolerance with 80 percent power, the
+  autotuner's no-worse check reports but does not block. The release gates stay
+  hard, and the shortfall is recorded.
+* Confidence intervals come from a paired bootstrap stratified by topic group.
+  Holm correction applies across the protected metrics.
+* "Same quality" needs an equivalence test, where the interval sits inside the
+  tolerance.
+* Pareto selection among candidates uses a fixed, versioned tie-break order.
+* A holdout counter in PostgreSQL counts every look.
+* Promotions are limited to one a day. A safety rollback is exempt.
+* The library is Hipparchus (ADR-0018, ADR-0021) and Apache Commons Statistics (ADR-0025), with a
+  small `StatsKit` class.
+
+### Shadow mode (gap 4)
+
+* A challenger scores the same live inputs as the champion and its results are
+  logged but never shown.
+* A challenger needs a minimum number of days (M4.6) and a minimum number of decisions (a setting)
+  and stays inside the extra CPU limit.
+* The comparison uses the statistics above on the logged scores and on
+  eventual decisions where the owner acts on a champion suggestion that the
+  challenger also scored.
+* Promotion happens automatically after the release gates and shadow mode pass
+  (M4.7, ADR-0020). M1 can reverse it, and the previous champion stays
+  available.
+
+### Interleaving (gap 64)
+
+M4.5 compares two whole rankers by mixing their lists and crediting the
+owner's accepts. It needs far less data than a split test and runs alongside
+shadow mode when the owner decisions are enough.
+
+### Model registry (gap 60) and experiments (gap 62)
+
+* Every model version, tuned configuration and feature set is a row in the
+  registry: identity, type, training data snapshot, feature versions, settings
+  version, seed, metrics with intervals, status (candidate, shadow, champion,
+  retired) and artifact path with checksum.
+* Every experiment is a row: hypothesis, groups, page assignment (M4.3, M4.4),
+  start and end, window, metrics, result and the update windows excluded
+  (M1.4).
+* The dashboard shows each tuned version with its result, the "why this
+  changed" note (M5.5) and a one-click rollback (M1.3).
+
+### Autotuner (gap 14 and ADR-0020)
+
+* **Offline.** A weekly TPE search over ranking weights and model settings on
+  held-out data (nDCG@10 and Precision@6), from the "Ultra" profile. The TPE is
+  a clean-room Java implementation of the published idea.
+* **Online.** Pages, not visitors, are split into test and control groups.
+  Lift comes from difference-in-differences or a clean-room Bayesian
+  time-series model after 4 to 8 weeks.
+* **Allocation.** Thompson sampling gives winning configurations more
+  placements, with a minimum share for every option (M4.1).
+* **Guardrails.** M1 sets hard bounds and a step limit. Minimum sample sizes and
+  significance gate any promotion. Update windows flag data and never pause
+  tuning (ADR-0020). Spiking pages are ignored (M1.5). Automatic rollback fires
+  when key measures drop (M1.3), and large changes are announced after the fact
+  with a one-click rollback (M1.6).
+* **Data lag.** Search Console ranges end 3 days back and GA4 ranges 1 to 2 days
+  back (M1.9).
+* **Noisy data.** Tuning requires a minimum number of pages per group and a
+  minimum window length. Under these, the tuner records "insufficient data" and
+  changes nothing.
+
+### Drift detection (gap 63)
+
+* Input drift: population stability index on key feature distributions,
+  computed daily against the training window.
+* Output drift: changes in the score distribution and in the accept rate by
+  position.
+* A drift past its limit raises an incident, triggers a retrain candidate and
+  never changes the champion by itself. The candidate then runs the normal gates.
+
+### Reproducibility and lineage (gaps 58 and 59)
+
+A result is reproducible from the model version, the feature versions, the
+settings version, the seed and the data snapshot. M5.7 stores these. Every
+dashboard number links to its sources: the query, the data range, the
+provisional flag and the version (part 12).
+
+### Owner feedback as labels (gap 65)
+
+Every accept, reject (with reason) and edit is stored with the suggestion's
+context, the position shown and the model version. These become labels of the
+highest rank. A reject reason code list is fixed in the add-on (part 10).
+
+## Alternatives considered
+
+* **Champion comparison only.** A weak first champion would let quality drift
+  (ADR-0003).
+* **Owner-labeled seed set.** Costs owner time, and small sets give noisy
+  scores (ADR-0003).
+* **A traffic canary.** Not applicable, since Meanders serves no live traffic.
+* **A separate experiment tracking tool.** Rejected: memory, and PostgreSQL does
+  the job.
+
+## Cross-cutting concerns
+
+* **Security.** Registry artifacts are checksummed and signed (part 16). Labels
+  contain no personal data.
+* **Privacy.** Anchor text and snippets come from public posts only (part 13).
+* **Testing.** Parity tests, golden ranking tests, property tests for stats, and
+  a deterministic replay of a tuning run.
+* **Observability.** Metrics for each stage latency, candidate counts per
+  source, model version in use and drift scores (part 14).
+* **Rollout.** Phase 3 (part 1). Phase 1 records Search Console, GA4 and crawl history
+  (ADR-0020). Phase 2 starts recording owner decisions and shown positions, with
+  suggestions ranked by the method scores alone. Phase 3 trains the ranker on
+  those labels.
+
+## Open questions
+
+1. **Minimum labeled set size.** Which size starts the 0.95 target?
+   Recommendation: set it from the first measured baseline and the power check,
+   and show it in the dashboard.
+2. **Audit sample.** Is 20 owner-audited labels a week acceptable?
+   Recommendation: yes, and lower it if it is too much.
+3. **Agreement threshold.** Which agreement between agent and owner is
+   acceptable? Recommendation: 80 percent, a setting.
