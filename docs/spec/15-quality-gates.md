@@ -1,0 +1,234 @@
+# Quality gates
+
+Status: Draft for owner review
+Part: 15 of the Meanders specification
+Related: [part 3](03-architecture.md), [part 7](07-methods-framework.md),
+[part 17](17-process-and-documentation.md), [part 16](16-release.md),
+[ADR-0011](../adr/0011-testcontainers-and-seven-day-pruning.md),
+[ADR-0015](../adr/0015-bootstrap-skills-and-hooks-before-spec-approval.md),
+[ADR-0016](../adr/0016-part-17-process-decisions.md),
+[ADR-0021](../adr/0021-library-licences-and-versions.md),
+[ADR-0025](../adr/0025-enterprise-spring-apache-and-java-additions.md),
+[handoff brief](../handoff-brief.md)
+
+## Context
+
+Every gate hard-blocks. The brief sorts them into four tiers by speed and
+scope: commit, push, trunk and release, and each tier also runs everything in
+the tiers before it. The brief gives the owner's full list of checks and asks
+this part to place each item in the earliest tier that can check it reliably,
+to adapt the NASA coding rules to Java and TypeScript, and to propose an
+approach to 100 percent MC/DC coverage. It also covers the test databases
+choice (ADR-0011).
+
+## Goals and non-goals
+
+### Goals
+
+1. Every item of the owner's list appears in a table with a tier, a tool and a
+   pass rule.
+2. Tiers meet their time targets: 60 seconds, 10 minutes, 45 minutes, hours.
+3. Agents cannot bypass the gates (part 17, ADR-0015).
+4. A realistic path to 100 percent coverage on core logic.
+
+### Non-goals
+
+* Naming exact tool versions. They are pinned at build time (ADR-0021).
+* Gates that need a person, such as manual quality assurance. Releases ship with
+  no manual QA (brief).
+
+## Design
+
+### Tiers and enforcement
+
+| Tier | When | Target | Scope |
+|---|---|---|---|
+| 1 Commit | Every commit | Under 60 seconds | Changed files |
+| 2 Push | Every push | Under 10 minutes | Whole repository |
+| 3 Trunk | After every push to `main` | Under 45 minutes | Clean-room rerun on the CI runner |
+| 4 Release | Before tagging and publishing | Hours allowed | Everything, on a scratch copy |
+
+Lefthook runs the commit, commit-message and push hooks. Claude Code hooks block
+`--no-verify`, force pushes and history rewrites, and `AGENTS.md` gives
+Antigravity the same rules (ADR-0015). The commit hook adds the
+`Gates-Passed: commit@<version>` trailer and the push hook checks that every
+outgoing commit has it. Tier 3 is the server-side backstop: if a commit reaches
+`main` without its trailer or fails Tier 3, the pipeline turns `main` red and
+opens an automatic revert commit, and no other work lands until `main` is
+green. Releases run only from the release pipeline on a green `main`.
+
+### Gate placement for the owner's list
+
+Each row names the earliest tier that checks the item reliably. Later tiers
+repeat or deepen it where noted.
+
+| # | Item | Tier | Tool or test | Pass rule |
+|---|---|---|---|---|
+| 1 | Bugs | 2 | Error Prone, NullAway, SpotBugs with FindSecBugs, PMD, ESLint, PHPStan | Zero findings |
+| 2 | Defects | 2 | Same as bugs, plus unit and integration tests | Zero findings, tests pass |
+| 3 | Bad paths | 2 | Branch coverage, error-path tests, fault injection (3, 4) | Every error path has a test |
+| 4 | Long files | 1 | Line count check (400) | No file over 400 lines |
+| 5 | Messy code | 1 | Spotless, Prettier, PHP-CS-Fixer, Checkstyle | Formatted and clean |
+| 6 | Data safety | 2 | RLS tests, transaction tests, backup drill (4) | All pass |
+| 7 | Code smells | 2 | PMD, SpotBugs, ESLint rules, PHPMD | Zero findings |
+| 8 | Missing tests | 2 | Coverage thresholds, TDD review | Thresholds met |
+| 9 | Spaghetti code | 2 | ArchUnit, Modulith verification, dependency-cruiser, Deptrac, complexity limits | No cycles, within limits |
+| 10 | Long functions | 1 | Function-length rule (40 lines) | None over the limit |
+| 11 | Inefficient code | 3 | JMH benchmarks, query checks (2), profiling | No regression beyond limits |
+| 12 | Broken contracts | 2 | Contract tests, OpenAPI and schema compatibility | Compatible |
+| 13 | Hardcoded things | 1 | Custom rules: no literals that duplicate settings, no URLs, hosts or paths in code | Zero findings |
+| 14 | Undefined behavior | 2 | Error Prone, NullAway, strict TypeScript, PHPStan max level, fuzzing (3) | Zero findings |
+| 15 | Network calls timeout | 2 | Tier 1 lint rule for clients without a timeout; ArchUnit check at Tier 2 | Zero findings, plus tests in 3 |
+| 16 | Separation of concerns | 2 | ArchUnit, Modulith, dependency-cruiser, Deptrac | Rules pass |
+| 17 | Unclear handoff state | 2 | Contract tests for job and workflow states, documentation review | Every state is named and tested |
+| 18 | Security vulnerabilities | 2 | FindSecBugs, Psalm taint, OWASP Dependency-Check; CodeQL (3) | No finding above the set severity |
+| 19 | Performance regressions | 3 | JMH against baseline, p50 and p95 limits | Within limits (release gate 6) |
+| 20 | Memory issues plus OOM risks | 3 | Memory tests under the 12 GB budget, leak detectors | Within budget |
+| 21 | Backward compatibility breaks | 2 | OpenAPI diff, schema diff, settings migration tests; upgrade suite (4) | Compatible |
+| 22 | Schema or data integrity risks | 2 | Flyway on a fresh database, constraint and RLS tests | Pass |
+| 23 | Concurrency and race conditions | 3 | Concurrency tests, jqwik, thread-safety rules, virtual-thread pinning checks | Pass |
+| 24 | Dead code and cruft accumulation | 2 | knip, PMD unused rules, unused dependency check | Zero findings |
+| 25 | Caching correctness and stale data risks | 3 | Cache tests with invalidation events | Pass |
+| 26 | Localization and accessibility (i18n/a11y) | 2 | axe-core in component tests, i18n lint; full audit (4) | Zero violations |
+| 27 | Admin, operator and support workflow gaps | 4 | Journey tests with browser controls only (part 22 item 7) | All journeys pass |
+| 28 | Code that lacks DRY and KISS | 2 | Duplication detector, complexity limits | Within limits |
+| 29 | Code duplication and maintainability smells | 2 | Same | Within limits |
+| 30 | Modified Condition/Decision Coverage of 100% | 2 | Approach below | 100 percent on core logic |
+| 31 | API versioning and backward compatibility breaks | 2 | OpenAPI diff and versioning rules; suite (4) | Compatible |
+| 32 | Tests that execute code without proving behavior | 3 | Mutation testing (PIT, Stryker, Infection), assertion rules | Mutation score threshold |
+| 33 | Generated or vendored code accidentally edited | 1 | Path and checksum rule | No edits to generated paths |
+| 34 | Database tables must have Row-Level Security | 2 | Catalog test over all tables | Every table has RLS |
+| 35 | Does the system stay consistent when things get messy | 4 | Fault injection suite (part 14) | Consistent |
+| 36 | Unbounded queues, buffer overflows, task starvation | 3 | Bound rules, fair-scheduler tests, queue tests | Bounded and fair |
+| 37 | XSS, CSRF, CORS, SSRF, SQL injection, command injection | 2 | FindSecBugs, Psalm taint, negative tests (part 13); CodeQL (3) | Negative tests pass |
+| 38 | Backup, restore, rollback and disaster recovery assumptions | 4 | Weekly test restore (part 14), drill | Drill passes |
+| 39 | Transaction safety, partial writes, idempotency failures | 3 | Kill-and-replay tests | Single correct result |
+| 40 | Loading, empty, error, retry, offline and unsaved-change states | 3 | Playwright and component tests | All states covered |
+| 41 | Cache invalidation, stale data, permission-aware caching | 3 | Tests with permission scopes | No cross-scope hits |
+| 42 | Test data that is unrealistic, stale or unable to catch production bugs | 4 | Data freshness and shape checks (part 14) | Within limits |
+| 43 | Queue, worker, webhook, retry, timeout, dead-letter problems | 3 | Queue and retry tests, replay tests | Pass |
+| 44 | Timezone, DST, date, currency, number format, Unicode, casing, locale | 3 | Locale and time tests with fixed clocks | Pass |
+| 45 | Missing indexes, N+1 queries, bad and slow queries, pagination | 2 | datasource-proxy, query plan tests, pg_stat_statements checks | No N+1, plans use indexes |
+| 46 | Secrets leakage in source, logs, tests, docs, build output, bundles | 1 | gitleaks on the diff; canary leak tests (3); history scan (3) | Zero findings |
+| 47 | Error swallowing | 1 | Error Prone and PMD rules for empty catch, ESLint rules | Zero findings |
+| 48 | Deployment dependencies | 4 | Staging copy check of variables, secrets and migrations | Pass |
+| 49 | Inconsistent naming, misleading comments, stale docs, unclear ownership | 1 | Naming rules, Vale, lychee, ownership file check; docs freshness (4) | Zero findings |
+| 50 | Observability gaps | 3 | Required logs, metrics, traces and audit events checks | Pass |
+| 51 | Good architecture principles, patterns and modular monolith principles | 2 | Modulith, ArchUnit, architecture review | Rules pass |
+| 52 | Logging of sensitive data, missing audit trails, weak alerts, alert fatigue, SLO coverage | 3 | Log scanners with canaries; alert and SLO coverage checks | Pass |
+| 53 | Frontend state bugs, memory leaks, dangling listeners, timers | 2 | ESLint rules, component tests with cleanup checks; memory profile (3) | Zero findings |
+| 54 | Hidden coupling through globals, settings, singletons, circular imports | 2 | ArchUnit, dependency-cruiser, Deptrac, rule against mutable statics | Zero findings |
+| 55 | Responsive layout, browser compatibility, keyboard, focus, ARIA, contrast, screen reader | 2 | Component tests with axe, keyboard and focus tests; Playwright across browsers (3); automated audit (4) | Zero violations |
+| 56 | Platform and environment incompatibilities | 3 | Clean-room CI rerun, path-handling rules | Pass |
+| 57 | Flaky tests, weak assertions, missing mutation, contract, integration and end-to-end tests | 4 | Repeat runs, mutation coverage, contract and e2e inventory | No flaky test, inventory complete |
+| 58 | Coverage 100%, meaningful assertions, branch, mutation and contract coverage | 2 | JaCoCo, Vitest coverage, PCOV; mutation (3, 4) | 100 percent on core logic, thresholds elsewhere |
+
+### Further required gates
+
+* **Fuzzing** of every parser of outside data: short runs in Tier 3, full in
+  Tier 4 (part 13).
+* **Commit message** in conventional-commit format with the review record
+  `Reviews:` line (part 17).
+* **Documentation:** Vale with the Google style package, markdownlint and lychee
+  in Tier 1.
+* **Build paths:** a check that no cache, output or temp path resolves to the OS
+  drive (Tier 1).
+* **Supply chain:** SBOM, provenance and licence checks (Tier 4, part 16).
+* **Flaky-test detection:** repeated runs of the suite in Tier 4.
+
+### Core logic
+
+The "core logic" that must reach 100 percent line, branch, MC/DC and mutation
+coverage is: ranking and scoring, the methods engines and every method, the
+ledger and its state machine, the settings module and its limits, the policy
+rules, data safety (RLS binding, deletion mirroring, idempotency and fencing),
+and the XenForo bridge's signing and placement checks. A file `core-logic.yml`
+lists the packages. Other code has thresholds (80 percent line, 70 percent
+branch at the start) that only rise.
+
+### MC/DC approach
+
+As far as known, no mature MC/DC coverage tool exists for Java. The approach:
+
+1. **Make decisions testable.** In core logic a compound decision lives in a
+   small pure method of a rule class, with at most four conditions. An ArchUnit
+   and PMD rule rejects a decision with more than four conditions, and rejects
+   side effects inside a decision.
+2. **Truth-table tests.** Each such decision has a test that uses a small helper
+   to evaluate the decision on a set of input vectors and to prove, for each
+   condition, a pair of vectors in which only that condition changes and the
+   outcome changes. The helper fails the test if any condition lacks a pair.
+   This is MC/DC by construction for the decision.
+3. **Inventory.** A build step lists all decisions in core logic using
+   bytecode analysis and fails if a decision has no truth-table test. JaCoCo
+   proves line and branch coverage, and the helper proves independence.
+4. **Mutation as a cross-check.** PIT with conditional-boundary, negate and
+   remove-conditional mutators on core logic must kill every mutant. A surviving
+   mutant on a condition means the independence test is weak.
+5. **Elsewhere.** Outside core logic, MC/DC is not claimed. Branch coverage and
+   mutation thresholds apply. For TypeScript and PHP, the same truth-table
+   helper pattern applies to core logic of the add-on (placement checks).
+6. **Review.** The build re-checks the market for a mature tool at each major
+   upgrade, and an ADR records any change.
+
+### Adapted NASA coding rules (Power of Ten)
+
+The NASA rules were written for C. The adapted set for Java and TypeScript, each
+enforced by a tool:
+
+| # | Rule | Enforcement |
+|---|---|---|
+| 1 | Simple control flow. No recursion, except bounded recursion with a documented depth, and no hidden jumps | PMD and ESLint rules, a recursion check in ArchUnit |
+| 2 | Every loop has a bound that is clear from the code. No unbounded `while(true)` except in a named, supervised loop with a stop condition | PMD and ESLint rules |
+| 3 | No unbounded growth. Collections, queues, caches, buffers and thread pools have limits from settings | Custom rule, queue tests, memory tests |
+| 4 | Functions of at most 40 lines and files of at most 400 lines, lines of at most 80 characters (code only) | Tier 1 checks |
+| 5 | Preconditions and invariants are checked at module boundaries and in core logic, with at least one assertion or validation per public method that takes input | Error Prone rule, review |
+| 6 | Data has the smallest scope. No mutable statics or globals, final by default, records for data | ArchUnit, Error Prone |
+| 7 | Return values and errors are always checked. No swallowed exceptions, no ignored results | Error Prone, PMD, ESLint |
+| 8 | No reflection or runtime code generation tricks in core logic, no dynamic evaluation in TypeScript | ArchUnit, ESLint |
+| 9 | Restricted indirection. Nullness is explicit (JSpecify, NullAway, strict TypeScript), and no `any` | NullAway, TypeScript strict |
+| 10 | Everything compiles with all warnings on and zero warnings, and static analysis runs on every push | Compiler flags, Tier 2 |
+
+An exception needs a written reason in the code and a listing in a register that
+the documentation review checks.
+
+### Test databases (ADR-0011)
+
+Testcontainers with a Docker Engine on the Dell uses real PostgreSQL, OpenSearch
+and Kafka in Tier 2 through Spring Boot's service connections. Containers carry
+labels that seven-day pruning uses. Embedded Postgres is not used, because it
+does not match RLS, AGE and extensions.
+
+### Test strategy
+
+Test-driven development: a behavior change starts with a failing test and a
+specification change (part 17). The test pyramid is unit, integration (with
+real services), contract, end-to-end and visual. Property tests (jqwik) cover
+invariants. Contract tests (Spring Cloud Contract or Pact) cover APIs and
+events. WireMock stands in for outside services in tests only.
+
+## Alternatives considered
+
+* **SonarQube self-hosted.** Rejected: memory (brief).
+* **Embedded Postgres for tests.** Rejected: fidelity.
+* **MC/DC claimed for all code.** Not realistic, and it would slow every change.
+* **A commercial MC/DC tool.** Not known to exist for Java at the needed
+  quality, and its licence would conflict with the project's open licence.
+
+## Cross-cutting concerns
+
+* **Security.** Gates include secret scanning and taint analysis.
+* **Privacy.** The blocklist check for private details (part 13).
+* **Observability.** Gate results and durations are metrics, and a dashboard shows
+  tier times against targets.
+* **Rollout.** The gates are built first (part 20, ADR-0015) and tightened as
+  code arrives.
+
+## Open questions
+
+1. **Function length.** Is 40 lines the right limit? Recommendation: yes, and
+   record exceptions in a register.
+2. **Thresholds outside core logic.** Are 80 percent line and 70 percent branch
+   good starting values? Recommendation: yes, they only rise.
+3. **Mutation score.** Is 100 percent on core logic and 70 percent elsewhere
+   right? Recommendation: yes.
