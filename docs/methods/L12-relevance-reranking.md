@@ -38,7 +38,7 @@ weights are proposals until outcome data exists.
 | L12.7 | Kernel soft-match scoring | Paper-inspired (Xiong et al. 2017) | 0.09 | 0.03 | 0.16 | 0.20 |
 | L12.8 | Query-term histogram matching | Paper-inspired (Guo et al. 2016) | 0.09 | 0.03 | 0.16 | 0.20 |
 | L12.9 | Listwise language-model reranking | Paper-inspired (Sun et al. 2023) | 0.10 | 0.03 | 0.18 | 0.22 |
-| L12.10 | Rerank budget and fallback guard | Owner-designed (brief: overnight reranker) | none (rule) | — | — | — |
+| L12.10 | Rerank budget and fallback guard | Owner-designed (brief: resource scheduler) | none (rule) | — | — | — |
 
 ## Methods
 
@@ -218,7 +218,7 @@ weights are proposals until outcome data exists.
   14918 to 14937, DOI 10.18653/v1/2023.emnlp-main.923
   ([ACL Anthology](https://aclanthology.org/2023.emnlp-main.923)).
 * **Clean-room note:** The published idea is listwise ranking with a sliding
-  window. Meanders uses only its own local llama.cpp model (never a hosted
+  window. Meanders uses only the local reasoning model of ADR-0061 (never a hosted
   model, so no text leaves the machine) and its own prompt and parser.
 * **Settings:** `rerank.list.window` (default 8, limits 4 to 20),
   `rerank.list.stride` (default 4, limits 2 to 10).
@@ -230,12 +230,12 @@ weights are proposals until outcome data exists.
 
 ### L12.10 Rerank budget and fallback guard
 
-* **Origin:** owner-designed (brief: overnight 4B reranker, 13 GB cap).
+* **Origin:** owner-designed (brief: resource scheduler, ADR-0034 cap).
 * **What it does:** Gives every rerank run a time and memory budget. When a
   model is missing, too slow or over budget, it skips that model and uses
   the others, and it writes down which models ran. It never drops a
   candidate because a model was skipped.
-* **Sources:** the handoff brief (resource scheduler, overnight reranker);
+* **Sources:** the handoff brief (resource scheduler);
   M1.8 (resource guard).
 * **Clean-room note:** Not applicable. This is the owner's own design.
 * **Settings:** `rerank.budget_ms` (default 4,000 per source sentence, limits
@@ -273,4 +273,5 @@ below. Items marked as closed keep their earlier ADR.
    in ADR-0021.
 3. **Listwise model.** Is a local 4B model acceptable for L12.9 overnight?
    Recommendation: yes, because the brief already plans an overnight 4B
-   reranker.
+   reranker. Superseded by ADR-0078: the 4B reranker was removed (ADR-0076),
+   and L12.9 runs on the local reasoning model of ADR-0061 in the heavy window.

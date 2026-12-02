@@ -192,7 +192,7 @@ M1 holds the guardrails.
 | M3.1 | Tree-structured Parzen search | Clean-room TPE over weights and settings, run weekly, with random search as the baseline to compare against. |
 | M3.2 | Held-out evaluation | Splits held-out data and scores nDCG@10 and Precision@6 for every candidate. It reports the scores against the ADR-0003 floor and the champion. The 0.95 nDCG@10 target applies once the labeled set reaches its minimum size. M4.7 and the release gates decide pass or fail. |
 | M3.3 | Successive halving | Stops weak trials early. |
-| M3.4 | Warm start | Starts from the Ultra profile and past results. |
+| M3.4 | Warm start | Starts from the max search budget preset and past results. |
 | M3.5 | Coordinate search | Changes one setting family at a time. |
 | M3.6 | Multi-objective search | Balances clicks, impressions, engagement and accept rate. |
 | M3.7 | Constraint-aware search | Searches only inside the bounds from M1. |

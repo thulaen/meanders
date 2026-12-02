@@ -1,6 +1,6 @@
 # ADR-0026: Infrastructure decisions left open by ADR-0023
 
-Status: Accepted
+Status: Accepted (memory cap superseded in part by ADR-0034, 13 GB)
 Date: 2026-12-02
 Decided by: Owner (approved all on 2026-12-02). Drafted by an agent.
 

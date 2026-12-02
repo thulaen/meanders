@@ -43,7 +43,6 @@ retrieval stack, the knowledge graph and the link graph.
 |---|---|---|
 | Embedding | Qwen3-Embedding-0.6B, 1024 dimensions, instruction-aware queries | `llm-embed` container, CPU |
 | Daily reranker | Qwen3-Reranker-0.6B | `llm-rerank` container, CPU |
-| 4B reranker | Qwen3-Reranker-4B, quantized | `rerank-4b` container, overnight, CPU |
 | Entities and relations | A GLiNER-family zero-shot model | `onnx` container |
 | Classifiers | Small ONNX models for toxicity, adult content, personal data, quality | `onnx` container |
 | Classic NLP | Apache OpenNLP, Lucene analyzers with ICU | In the application and worker JVMs (no native code) |
@@ -93,7 +92,7 @@ of family C15 (question and answer detection).
 | 24 | Text quality scoring | Overnight | C8 |
 | 25 | Score calibration | Overnight | Fitted weekly, applied online |
 | 26 | Contrastive fine-tuning | GPU worker | Not before a GPU worker is present and passes its compatibility check (part 3) |
-| 27 | Distillation from 4B to 0.6B | GPU worker | Not before a GPU worker is present and passes its compatibility check (part 3) |
+| 27 | Distillation from 4B to 0.6B | Removed | The 4B reranker was removed (ADR-0076), so there is nothing to distill |
 | 28 | Continual learning with drift checks | Overnight | Drift checks daily, retraining weekly |
 
 **Gain rule for technique 14.** Late-interaction rescoring turns on only when
@@ -144,8 +143,7 @@ OpenSearch is the single store for vectors, keyword search and hybrid search.
   (ADR-0052).
 * **Two passes.** A binary-quantized first pass retrieves a bounded number of
   candidates (default 200), then full 1024-dimension vectors rescore them.
-* **Rerank.** The daily reranker scores the top candidates (default 50). The 4B
-  reranker scores them in overnight batches.
+* **Rerank.** The 0.6B reranker scores the top candidates (default 50).
 * **Bounded work.** Candidate generation is bounded per item, so the cost does
   not grow with the square of the forum size. The report states the coverage
   reached (part 22 item 8).

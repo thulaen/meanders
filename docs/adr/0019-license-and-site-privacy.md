@@ -1,6 +1,6 @@
 # ADR-0019: License under the GPL and keep the owner's sites out of the repository
 
-Status: Accepted (GPL version pending, see part 21 open question 11)
+Status: Accepted (licence resolved: GPL-3.0-or-later, confirmed by the owner on 2026-12-02)
 Date: 2026-12-02
 Decided by: Owner (thulaen)
 

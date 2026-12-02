@@ -1,6 +1,6 @@
 # ADR-0060: GraphRAG over the knowledge graph
 
-Status: Accepted
+Status: Accepted (online serving placement superseded in part by ADR-0076)
 Date: 2026-12-02
 Decided by: Owner (thulaen), confirmed on 2026-12-02.
 

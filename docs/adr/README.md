@@ -84,6 +84,7 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0075 | One Compose project, no on-demand agents, and queue scope rules |
 | 0076 | One balanced profile, the 0.6B reranker only, and the app heap rule |
 | 0077 | Evolution and compatibility policy |
+| 0078 | Balanced profile states and the L12.9 model |
 
 ## Where these decisions supersede the brief
 

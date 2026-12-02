@@ -1,6 +1,6 @@
 # ADR-0018: Add the search-model module and new data sources
 
-Status: Accepted. Amended by ADR-0019 (licence question resolved, competitor tracking removed). Part 21 was approved on 2026-12-02 (ADR-0029).
+Status: Accepted (memory cap superseded in part by ADR-0034). Amended by ADR-0019 (licence question resolved, competitor tracking removed). Part 21 was approved on 2026-12-02 (ADR-0029).
 Date: 2026-12-01
 Decided by: Owner (thulaen). Details in part 21 were drafted by an agent.
 

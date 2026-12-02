@@ -107,13 +107,13 @@ fail.
 ### M3.4 Warm start
 
 * **Origin:** design record (Appendix A, brief profiles).
-* **What it does:** Starts the search from the Ultra profile and from the best
+* **What it does:** Starts the search from the max search budget preset and from the best
   results of earlier cycles, not from random points, so early cycles do not
   waste trials.
 * **Sources:** Appendix A (M3.4 scope row); the handoff brief (profiles).
 * **Clean-room note:** Not applicable. This is the owner's own design.
 * **Settings:** `search.warm.history_cycles` (default 12, limits 0 to 104),
-  `search.warm.profile` (default "ultra", values "ultra" and "none").
+  `search.warm.profile` (default "max_search_budget", values "max_search_budget" and "none").
 * **Weight:** none (rule).
 * **Tests:** the first trials of a cycle include the profile and the best past
   settings; with `history_cycles` 0 only the profile is used.

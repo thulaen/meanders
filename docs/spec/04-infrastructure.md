@@ -58,7 +58,6 @@ decisions in ADR-0026.
 | `prometheus` | Pinned official image | yes |
 | `otel-collector` | Pinned official OpenTelemetry Collector image | yes |
 | `aegis` | Built from the repository (part 23) | yes |
-| `rerank-4b` | llama.cpp server, 4B reranker | profile `overnight` |
 | `xenforo-test` | PHP, MariaDB and nginx for the test forum | profile `testing` |
 | `ci-runner` | Self-hosted GitHub Actions runner that calls the Dagger pipeline (ADR-0033) | profile `ci` |
 | `gpu-worker` | Worker with GPU access | profile `gpu` (later) |
@@ -78,7 +77,7 @@ none. It lists digest updates, and an agent makes the small commit after the gat
 The cap is a parent cgroup for the whole stack, set through the Compose
 `cgroup_parent` option and a systemd slice that the host creates once. Each
 service also has its own limit. The limits below add up to less than 13 GB, so
-the sum of the always-on limits is safe even if every always-on service reaches its own limit. Jobs and profiles added on top (the 4B reranker, crawl and backup) are admitted by the scheduler against measured use.
+the sum of the always-on limits is safe even if every always-on service reaches its own limit. Jobs and profiles added on top (builds and tests, crawl and backup) are admitted by the scheduler against measured use.
 
 | Service | Container limit | Inside the limit |
 |---|---|---|
@@ -97,7 +96,6 @@ the sum of the always-on limits is safe even if every always-on service reaches 
 | `otel-collector` | 0.15 GB | Receives traces, metrics and logs, writes logs and traces to OpenSearch |
 | `aegis` | 0.5 GB | Defect and lessons service (part 23), uses the shared Kafka and OpenSearch |
 | **Always-on total** | **12.75 GB** | |
-| `rerank-4b` | 3.0 GB | only in the overnight profile |
 
 The always-on limits total 12.75 GB, which leaves 0.25 GB of the 13 GB cap as
 headroom. The Dell has 16 GB, so 3 GB stay with the operating system and the
@@ -109,10 +107,9 @@ dashboard says "always-on memory above the ceiling", and a warning incident
 asks the owner to lower a limit or the headroom setting. A Tier 3 test fails if
 the measured always-on use under load exceeds the ceiling, so the limits are
 lowered before release. The
-overnight 4B reranker has a 3.0 GB limit, so the scheduler (below) starts it
-only when the measured use of the parent cgroup leaves room for its estimate,
-and it pauses heavy batch work first. A builds-and-tests window needs
-1 to 3 GB and follows the same rule.
+builds-and-tests window needs 1 to 3 GB. The scheduler (below) starts it only
+when the measured use of the parent cgroup leaves room for its estimate, and
+it pauses heavy batch work first. The 4B reranker was removed (ADR-0076).
 
 The 20 Postgres connections are shared as the connection budget below states.
 
@@ -141,8 +138,8 @@ the page cache.
   percent). It reads container memory, not process memory (ADR-0023).
 * **Classes.** The five classes and shares of part 22 item 4 apply, each with a
   positive floor.
-* **Exclusion groups.** The 4B reranker, a build, a full test run and a
-  backup restore drill never run together. A group is a setting.
+* **Exclusion groups.** A build, a full test run and a backup restore
+  drill never run together. A group is a setting.
 * **Windows.** Heavy classes run in quiet hours that the owner sets. The quiet
   hours are a host setting with the default 01:00 to 06:00 in the site time
   zone, local night (confirmed by the owner in ADR-0041). A window may cross midnight. A job
@@ -289,8 +286,7 @@ based on weighted work units and measured service times.
   path resolves to the OS drive (brief).
 * Test containers carry the labels that ADR-0011 uses, and seven-day pruning
   removes only those.
-* A pipeline run holds an exclusion group slot, so builds and the 4B reranker
-  do not run together.
+* A pipeline run holds an exclusion group slot, so two builds do not run together.
 
 ### Updates and rollback (gaps 37 and 39)
 

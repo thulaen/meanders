@@ -351,8 +351,8 @@ list their waivers.
 * **Isolation.** Test jobs run in their own parent cgroup, with a low CPU weight
   and low disk priority, and their own Compose project and network. They never
   touch production data, ports or volumes.
-* **Reduced product mode.** From the start of the window the scheduler pauses the
-  4B reranker, backfills, the crawl, training jobs and the heaviest batch work.
+* **Reduced product mode.** From the start of the window the scheduler pauses
+  backfills, the crawl, training jobs and the heaviest batch work.
   The product keeps serving. Its essential services have a budget of 8.0 GB.
 * **Test budget.** The tests have a budget of 5.0 GB, so the two stay within the
   13 GB cap (ADR-0034). Suites run in stages (for example PostgreSQL and

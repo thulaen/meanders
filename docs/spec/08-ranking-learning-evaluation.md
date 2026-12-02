@@ -45,8 +45,7 @@ covers gaps 3, 4, 14, 57 to 65 and the evaluation side of 41.
 
 1. **Candidate generation.** Dense and keyword retrieval, knowledge-graph
    entity overlap, link-graph neighbors and co-visitation (part 6, L1 to L4).
-2. **Rescoring (L12).** The 0.6B reranker scores the top candidates. The 4B reranker
-   runs in overnight batches and its scores are stored as features.
+2. **Rescoring (L12).** The 0.6B reranker scores the top candidates.
 3. **Final ranking.** LambdaMART through XGBoost4J ranks candidates using the
    features below. XGBoost runs in the worker process (part 3).
 4. **Business rules.** Diversity (maximal marginal relevance, L14), link limits
@@ -201,7 +200,7 @@ shadow mode when the owner decisions are enough.
 ### Autotuner (gap 14 and ADR-0020)
 
 * **Offline.** A weekly TPE search over ranking weights and model settings on
-  held-out data (nDCG@10 and Precision@6), from the "Ultra" profile. The TPE is
+  held-out data (nDCG@10 and Precision@6), from the "max search budget" preset. The TPE is
   a clean-room Java implementation of the published idea.
 * **Online.** Pages, not visitors, are split into test and control groups.
   Lift comes from difference-in-differences or a clean-room Bayesian

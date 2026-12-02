@@ -1,6 +1,6 @@
 # ADR-0025: Enterprise Spring Boot, Apache, and Java 25 stack additions
 
-Status: Accepted
+Status: Accepted (memory cap superseded in part by ADR-0034 and ADR-0036)
 Date: 2026-12-02
 Decided by: Owner
 

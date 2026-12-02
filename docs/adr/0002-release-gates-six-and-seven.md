@@ -1,6 +1,6 @@
 # ADR-0002: Release gates six and seven
 
-Status: Accepted
+Status: Accepted (memory cap superseded in part by ADR-0034, 13 GB)
 Date: 2026-12-01
 Decided by: Owner (thulaen)
 

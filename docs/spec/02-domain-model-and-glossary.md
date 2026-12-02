@@ -133,7 +133,7 @@ specification.
 * **Lag window:** the recent days for which Search Console or GA4 data is not
   final (M1.9).
 * **Placed link:** see above.
-* **Profile:** a named group of settings, such as "Ultra".
+* **Profile:** a named group of settings, such as "balanced".
 * **Provisional:** a number that sits inside the lag window and may change.
 * **Reservation:** a lock on a topic or page so that two agents do not pick
   the same work (part 11).

@@ -24,10 +24,11 @@ in the app.
    budget` there. GanitEvolve's "Ultra" (ADR-0038) is a different term.
 2. **Strict arithmetic.** The sum of always-on limits, the largest allowed job
    and the headroom is at most 13 GB, proven in part 34. Always-on limits are
-   cut by about 1.25 GB. Part 34 proposes which services give it up, and the
+   cut by about 1.5 GB (the day job ceiling of 1.5 GB and a headroom of 0.25 GB,
+   see ADR-0078). Part 34 proposes which services give it up, and the
    owner approves the table.
 3. **The 4B reranker is removed.** `rerank-4b`, the `overnight` profile, the
-   brief's 4B item and gap 27 (distillation, GPU only) are removed.
+   brief's 4B item and technique 27 of part 6 (distillation, GPU only) are removed.
    Qwen3-Reranker-0.6B is the reranker. A future GPU worker would need a new
    ADR.
 4. **App heap rule.** The app heap stays 1.0 GB for web, MCP, scheduling and

@@ -1,6 +1,6 @@
 # ADR-0023: Deploy with Docker Compose so the stack can move between PCs
 
-Status: Accepted (details to be specified in part 4, infrastructure)
+Status: Accepted (optional profiles superseded in part by ADR-0076; the 12 GB cap by ADR-0034)
 Date: 2026-12-02
 Decided by: Owner (thulaen). The design details below were drafted by an agent.
 

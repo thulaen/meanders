@@ -135,7 +135,7 @@ engine that removes those limits.
 | XenForo add-on | PHP, the only non-Java, non-TypeScript component. |
 | Forbidden | Python, WSL, Docker Desktop, and build caches on any OS drive. |
 | Compute | CPU only for now. Every heavy job sits behind a compute-backend interface so a GPU worker can be plugged in later. |
-| RAM | Dell: 12 GB maximum for everything Meanders runs, enforced as a hard cap. Windows PC: negligible. |
+| RAM | Dell: the memory cap in ADR-0034 (13 GB) for everything Meanders runs, enforced as a hard cap. Windows PC: negligible. |
 | Scale-out | Designed so more PCs can join as workers. |
 | Design | BBC GEL × GOV.UK Design System × Kraken (light palette). Light theme only. No cyberpunk styling. |
 | Accessibility | WCAG 2.2 AA. |
@@ -171,7 +171,7 @@ engine that removes those limits.
 
 * Any machine with an NVIDIA GPU (including the Windows PC) can later run a
   Meanders GPU worker that registers with the Dell, advertises capabilities,
-  and leases GPU jobs (neural fine-tuning, the 4B reranker in daily use,
+  and leases GPU jobs (neural fine-tuning,
   two-tower and graph neural network training). Until then those jobs are
   deferred or run in reduced CPU form.
 
@@ -233,14 +233,13 @@ engine that removes those limits.
 * **Embedding:** Qwen3-Embedding-0.6B. 1024 dimensions natively, never
   truncated. Instruction-aware queries. CPU through llama.cpp.
 * **Daily reranker:** Qwen3-Reranker-0.6B on CPU.
-* **4B reranker:** Qwen3-Reranker-4B (quantized) only in overnight batches on
-  CPU, and in daily use once a GPU worker exists. Overnight runs must stay
-  inside the 12 GB cap, so schedule them when other heavy jobs are idle.
+* **4B reranker:** removed (ADR-0076). Overnight runs must stay inside the cap
+  of ADR-0034, so schedule them when other heavy jobs are idle.
 * **NER:** GLiNER-family zero-shot model through ONNX Runtime.
 * **Sparse model (SPARSEUP v2) and late interaction (LateOn):** later, only if
   evaluation shows they beat OpenSearch BM25 plus the reranker.
 
-### RAM budget on the Dell (decided: 12 GB cap)
+### RAM budget on the Dell (the cap is set by ADR-0034; this table is the original estimate)
 
 | Part | Estimate |
 |---|---|
@@ -251,7 +250,6 @@ engine that removes those limits.
 | Temporal | 0.3 to 0.5 GB |
 | Models (0.6B embedding, 0.6B reranker, GLiNER) | 1.5 to 2 GB |
 | **Total** | **about 6.8 to 11 GB** |
-| Overnight 4B reranker | +2.5 to 3.5 GB, scheduled |
 | XenForo test forum, only while testing | +0.5 to 1 GB |
 | Builds, only while building | +1 to 3 GB (Gradle, Node) |
 
@@ -348,7 +346,7 @@ Based on published industry methods, implemented clean-room:
    knowledge-graph entity overlap, link-graph neighbors, and GA4
    co-visitation (item-to-item relatedness). Two-tower retrieval models are
    deferred until a GPU worker exists.
-2. **Rescoring:** Qwen3-Reranker-0.6B; the 4B reranker overnight.
+2. **Rescoring:** Qwen3-Reranker-0.6B.
 3. **Final ranking:** LambdaMART (XGBoost4J) over features such as relevance,
    the destination's need for links, graph position, anchor fit, Search
    Console signals, and entity coverage.
@@ -359,7 +357,7 @@ Based on published industry methods, implemented clean-room:
    exploration (contextual bandits), active learning, and continual learning
    with drift checks.
 6. **Deferred to a GPU worker:** contrastive fine-tuning of embeddings,
-   reranker fine-tuning, distillation (4B to 0.6B), two-tower training, and
+   reranker fine-tuning, two-tower training, and
    graph neural networks.
 7. **Champion and challenger:** new models run in shadow mode and replace the
    champion only after passing the release gates.
@@ -382,8 +380,8 @@ layers.
 ### How it tunes
 
 * **Offline:** weekly TPE search over ranking weights and model settings
-  against held-out data (nDCG@10 and Precision@6), starting from the "Ultra"
-  profile.
+  against held-out data (nDCG@10 and Precision@6), starting from the "max search
+  budget" preset.
 * **Online:** split **pages, not visitors**, into test and control groups.
   Estimate lift with difference-in-differences or a clean-room Bayesian
   time-series model after 4 to 8 weeks.
@@ -452,7 +450,7 @@ Safety and quality:
 Learning:
 
 26. Contrastive fine-tuning on accept and reject pairs (GPU worker).
-27. Distillation from 4B to 0.6B reranker (GPU worker).
+27. Distillation from 4B to 0.6B reranker (removed with the 4B reranker, ADR-0076).
 28. Continual learning with drift checks.
 
 Some of these models run slowly on CPU. The specification must state which
@@ -563,7 +561,7 @@ run online, which run in overnight batches, and which wait for a GPU worker.
 * **Checkpoint, pause, and resume** for every long job.
 * **Performance targets:** p50 and p95 latency targets per operation, tracked
   with OpenTelemetry. Benchmarks in CI fail on regressions.
-* **Memory:** 12 GB hard cap on the Dell through service limits (systemd and
+* **Memory:** hard cap on the Dell (ADR-0034) through service limits (systemd and
   cgroups), with per-service limits and a resource scheduler.
 
 ## Release gates (decided, with open points)
@@ -760,7 +758,7 @@ release. Each tier also runs everything in the tiers before it.
   retry, offline, and unsaved-change states.
 * Performance benchmarks (JMH) against the stored baseline; p50 and p95
   regression limits.
-* Memory and OOM checks under the 12 GB budget.
+* Memory and OOM checks under the memory cap of ADR-0034.
 * CodeQL, short fuzzing runs, secret scanning of the whole history delta.
 * Queue, worker, retry, timeout, and dead-letter tests; concurrency and race
   tests; transaction, partial-write, and idempotency tests.
@@ -1027,5 +1025,5 @@ The commit gate checks for the review record (see
 * **Meta-algorithm:** an algorithm that tunes methods or other algorithms.
 * **Method:** a single scoring, checking, or selection technique with its own
   settings and tests.
-* **Ultra profile:** the highest-quality settings profile, the tuner's
-  starting point.
+* **Max search budget preset:** the highest-quality settings preset (renamed from
+  "Ultra profile", ADR-0076), the tuner's starting point.
