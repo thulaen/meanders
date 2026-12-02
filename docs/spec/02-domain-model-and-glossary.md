@@ -1,0 +1,156 @@
+# Domain model, glossary and multi-site readiness
+
+Status: Draft for owner review
+Part: 2 of the Meanders specification
+Related: [part 1](01-context-goals-non-goals.md),
+[part 3](03-architecture.md), [part 21](21-search-model.md),
+[ADR-0018](../adr/0018-search-model-module.md),
+[ADR-0025](../adr/0025-enterprise-spring-apache-and-java-additions.md),
+[handoff brief](../handoff-brief.md)
+
+## Context
+
+Every other part uses the same nouns: page, link, suggestion, ledger entry,
+site. Without one model, modules would each invent their own, and
+the data would drift. This part defines the core entities, how they relate,
+and how a site identifier keeps the model ready for more than one site
+(gaps 66 and 67).
+
+## Goals and non-goals
+
+### Goals
+
+1. One shared vocabulary, with a glossary that agents and the dashboard use.
+2. A core domain model that each module can own a part of, with no table
+   shared between modules.
+3. A `site_id` on every record that belongs to a site, enforced by row-level
+   security (RLS).
+4. Stable identifiers that survive XenForo edits, moves and deletions.
+
+### Non-goals
+
+* Column-level schemas. Each module part gives its own tables. This part
+  fixes names, keys and relations.
+* Running more than one site in release 1. The model is ready, but release 1
+  has one site (part 1).
+
+## Design
+
+### Core entities
+
+| Entity | Meaning | Owning module |
+|---|---|---|
+| Site | One forum and its settings, with a `site_id` | Settings and profiles |
+| Page | A forum thread, resource or other URL that can receive links | Ingestion: XenForo |
+| Post | One message inside a page, the place where a link sits | Ingestion: XenForo |
+| External page | An owned page outside the forum path. It counts for duplicate checks and is never a link target | Ingestion: XenForo |
+| Query | A Search Console query string, with its history | Ingestion: Google |
+| Chunk | A slice of a post of up to 8,000 tokens, with a 1024-dimension embedding | Embedding and indexing |
+| Entity | A person, product, place or concept found in text | Knowledge graph |
+| Topic group | A set of related pages that the owner names. The real names are settings | Ledger and planning |
+| Ledger entry | A record of an article, a linked page or a decision, used to prevent repeats | Ledger and planning |
+| Suggestion | A proposed link from a source post to a destination page, with an anchor | Link graph and methods |
+| Decision | The owner's accept, reject (with a reason code) or edit of a suggestion | XenForo bridge |
+| Placed link | An accepted link that the add-on inserted, with its GA4 tag | XenForo bridge |
+| Method | One scoring, checking or selection technique with settings, tests and a flag | Methods engines |
+| Setting | One configurable value with default, limits, tooltip and versions | Settings and profiles |
+| Experiment | A test of a configuration, with groups, window and result | Ranking and learning |
+| Model version | One trained or downloaded model in the registry | Ranking and learning, Model hub |
+| Job | One unit of leased work with a checkpoint | Jobs and workflows |
+| Audit event | One recorded change or access, never edited | Observability and audit |
+
+### Relations
+
+* A site has many pages, queries, topic groups, settings and ledger entries.
+* A page has many posts. A post has many chunks.
+* A page mentions many entities, and an entity appears on many pages.
+* A query lands on pages. The lands-on edge carries daily clicks, impressions
+  and position.
+* A suggestion links one source post to one destination page. It has one
+  anchor and zero or one decision. An accepted suggestion becomes one placed
+  link.
+* A ledger entry points to zero or more pages and to one topic group.
+* An experiment points to settings versions and to the pages in each group.
+
+The knowledge graph (part 6) and the link graph (part 6) are built over these relations, and the graph store is Apache AGE inside PostgreSQL (ADR-0010).
+
+### Identifiers
+
+* **Internal key.** Every row has a `uuid` primary key that Meanders assigns
+  and never reuses.
+* **Source key.** A page keeps its XenForo identifier and the `site_id`. The
+  pair is unique.
+* **URL history.** A page keeps every URL it has had. A move or a rename adds
+  a URL and keeps the internal key, so history, links and ledger entries stay
+  attached (gap 18).
+* **Deletion.** A deleted forum page is marked deleted, not removed. Its text
+  is removed under the privacy rules of part 13 (gap 71), and its numbers stay
+  as history.
+* **Time.** Every timestamp is stored in UTC as `timestamptz`. The
+  site's time zone is a setting used only for display and for scheduling.
+
+### Multi-site readiness (gap 67)
+
+* Every table that holds site data has a non-null `site_id`.
+* Every query runs inside a `ScopedValue` that carries `site_id` and the trace
+  identifier (ADR-0025). The connection pool sets the value with
+  `SET LOCAL` at the start of each transaction, and an RLS policy on every
+  table compares `site_id` with that value.
+* A job, an event and an MCP call carry `site_id`. A call without one is
+  rejected, except for host-level tools such as health checks.
+* Indexes in OpenSearch are named per site, so a site can be removed or
+  re-indexed alone.
+* Settings have a host level and a site level. Host settings (memory limits,
+  drive paths) apply to all sites. Site settings can differ.
+* Release 1 creates one site. Adding a second site is a settings action, and
+  it needs no schema change.
+
+### Glossary
+
+The brief's glossary stays valid. This part adds terms used in the
+specification.
+
+* **Accepted link:** a suggestion that the owner accepted. It becomes a placed
+  link when the add-on inserts it.
+* **Anchor:** the words of the link, taken from the source sentence.
+* **Champion and challenger:** the current production model and a candidate
+  that competes to replace it.
+* **Holdout:** pages kept untouched as controls (M4.10).
+* **Lag window:** the recent days for which Search Console or GA4 data is not
+  final (M1.9).
+* **Placed link:** see above.
+* **Profile:** a named group of settings, such as "Ultra".
+* **Provisional:** a number that sits inside the lag window and may change.
+* **Reservation:** a lock on a topic or page so that two agents do not pick
+  the same work (part 11).
+* **Site:** one forum and its data.
+* **Source post and destination page:** the post that gets a link, and the
+  page that the link points to.
+* **Suggestion:** a proposed link that waits for a decision.
+* **Topic group:** see the entity table.
+
+## Alternatives considered
+
+* **One database per site.** Strong isolation, but it multiplies memory use on
+  a 12 GB machine. Rejected in favor of RLS on one database.
+* **Natural keys from XenForo only.** Simple, but a second site could collide,
+  and a moved page would lose its history. Rejected.
+* **A separate graph database.** Rejected by ADR-0010. The graph uses Apache
+  AGE inside PostgreSQL.
+
+## Cross-cutting concerns
+
+* **Security.** RLS is on for every table (part 13). A missing `site_id` fails
+  a Tier 2 test.
+* **Privacy.** Deleted forum content is mirrored (part 13).
+* **Testing.** Property tests check that two sites never see each other's
+  rows.
+* **Observability.** Every log line and trace carries `site_id`.
+* **Rollout.** Release 1 ships with one site and the multi-site path tested.
+
+## Open questions
+
+1. **Deleted text.** Is removing deleted pages' text at once, and keeping only
+   numbers, acceptable? Recommendation: yes, to mirror XenForo deletions.
+2. **Time zone.** Is the site time zone a setting with the owner's local zone
+   as default? Recommendation: yes.
