@@ -30,7 +30,66 @@ want="${want},observability,qa,docs,adversarial"
 if ! tr -d '\r' < "$msg_file" | grep -Eq "^Reviews: ${want}[[:space:]]*\$"
 then
   echo "commit-msg: missing line 'Reviews: ${want}'" >&2
-  echo "(no trailing spaces). Run all nine reviews first." >&2
+  echo "(no trailing spaces). Run all nine core reviews first." >&2
+  exit 1
+fi
+req="privacy-redaction aegis-lessons"
+add_req() {
+  case " $req " in *" $1 "*) ;; *) req="$req $1" ;; esac
+}
+while IFS= read -r f; do
+  [ -z "$f" ] && continue
+  case "$f" in
+    .claude/skills/*|tools/hooks/*|lefthook.yml|src/*|backend/*|\
+    frontend/*|xenforo/*)
+      add_req spec-compliance ;;&
+    docs/methods/*)
+      add_req clean-room-ip; add_req policy-guardrail ;;&
+    *.sql|*migration*|*flyway*|*jooq*)
+      add_req database-rls ;;&
+    *.java)
+      add_req concurrency-idempotency
+      add_req resilience-fault
+      add_req caching-consistency ;;&
+    *controller*|*openapi*|*kafka*|*mcp*)
+      add_req api-contract ;;&
+    *build.gradle*|*settings.gradle*|*gradle/*|*package.json|\
+    *pnpm-lock.yaml|*composer.json|*composer.lock)
+      add_req supply-chain-license ;;&
+    frontend/*|*.tsx|*.css)
+      add_req frontend-state
+      add_req accessibility-i18n
+      add_req operator-ux ;;&
+    xenforo/*|*.php)
+      add_req xenforo-addon ;;&
+    *rank*|*feature*|*eval*)
+      add_req ml-ranking-eval ;;&
+    *.rego|*opa*|*policy*)
+      add_req policy-guardrail ;;&
+    *storage*|*backup*|*pgbackrest*)
+      add_req storage-backup ;;&
+    *docker-compose*|*Dockerfile*|*dagger/*|.github/*)
+      add_req container-deploy ;;&
+    *parser*|*bbcode*|*tika*|*fuzz*)
+      add_req fuzz-parser ;;
+  esac
+done < <(git diff --cached --name-only || true)
+dline=$(tr -d '\r' < "$msg_file" | sed -n 's/^Domain-Reviews:[[:space:]]*//p' \
+  | head -1 | tr -d '[:blank:]')
+if [ -z "$dline" ]; then
+  echo "commit-msg: missing 'Domain-Reviews:' line (ADR-0039)." >&2
+  echo "Required for this diff: $(echo "$req" | tr ' ' ',')" >&2
+  exit 1
+fi
+missing=""
+for r in $req; do
+  case ",${dline}," in
+    *",${r},"*) ;;
+    *) missing="${missing}${missing:+,}${r}" ;;
+  esac
+done
+if [ -n "$missing" ]; then
+  echo "commit-msg: Domain-Reviews missing: ${missing}" >&2
   exit 1
 fi
 ver=$(grep -vE '^[[:space:]]*(#|$)' "${here}/GATE_VERSION" | tail -1)

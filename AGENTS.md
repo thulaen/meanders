@@ -59,9 +59,11 @@ Record the result in the commit message body:
 
 ```
 Reviews: code,performance,architecture,security,tdd,observability,qa,docs,adversarial
+Domain-Reviews: privacy-redaction,aegis-lessons[,<applicable domain skills>]
 ```
 
-The commit-message hook rejects a commit without this line.
+The commit-message hook rejects a commit without `Reviews:` and every
+path-required skill in `Domain-Reviews:` (ADR-0039).
 
 ## More rules from the brief
 
