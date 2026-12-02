@@ -1,6 +1,6 @@
 # Family C15: question and answer detection
 
-Status: Draft for owner review
+Status: Approved by the owner on 2026-12-02 (ADR-0029, ADR-0073)
 Part of: [method catalog](README.md),
 [Appendix A](../spec/appendix-a-patent-research.md)
 Verified: 2026-12-02
@@ -246,7 +246,10 @@ methods in the family, so they are stated once here.
   and p95), detected question counts, answered vs. unanswered thread ratios,
   and follow-up extraction counts.
 
-## Open questions
+## Decisions on the open questions
+
+Closed by ADR-0073 on 2026-12-02: the owner accepted every recommendation
+below. Items marked as closed keep their earlier ADR.
 
 1. **Starting weights.** Do you approve the proposed starting weights,
    floors, ceilings, and share caps for C15.1 to C15.10? Recommendation:

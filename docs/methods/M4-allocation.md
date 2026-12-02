@@ -1,6 +1,6 @@
 # Family M4: allocation
 
-Status: Draft for owner review
+Status: Approved by the owner on 2026-12-02 (ADR-0029, ADR-0073)
 Part of: [method catalog](README.md),
 [Appendix A](../spec/appendix-a-patent-research.md)
 Verified: 2026-12-02
@@ -224,7 +224,10 @@ methods in the family, so they are stated once here.
   (p50 and p95), the share per option, the number of minimum-share
   interventions, and the number of promotions and rollbacks.
 
-## Open questions
+## Decisions on the open questions
+
+Closed by ADR-0073 on 2026-12-02: the owner accepted every recommendation
+below. Items marked as closed keep their earlier ADR.
 
 1. **Minimum share.** Is 10 percent per option the right floor? Recommendation:
    yes for up to four options, and lower it for more, never below 2 percent.

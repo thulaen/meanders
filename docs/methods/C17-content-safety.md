@@ -1,6 +1,6 @@
 # Family C17: content safety and policy
 
-Status: Draft for owner review
+Status: Approved by the owner on 2026-12-02 (ADR-0029, ADR-0073)
 Part of: [method catalog](README.md),
 [Appendix A](../spec/appendix-a-patent-research.md)
 Rules read: 2026-12-02
@@ -232,7 +232,10 @@ methods in the family, so they are stated once here.
   and p95), and the number of PASS and FAIL (policy veto) results by
   exclusion category.
 
-## Open questions
+## Decisions on the open questions
+
+Closed by ADR-0073 on 2026-12-02: the owner accepted every recommendation
+below. Items marked as closed keep their earlier ADR.
 
 1. **Method list.** Do you approve the seven ported policy methods (C17.1 to
    C17.7) and the three researched classifiers (C17.8 to C17.10) with their

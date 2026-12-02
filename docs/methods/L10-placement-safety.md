@@ -1,6 +1,6 @@
 # Family L10: placement safety
 
-Status: Draft for owner review
+Status: Approved by the owner on 2026-12-02 (ADR-0029, ADR-0073)
 Part of: [method catalog](README.md),
 [Appendix A](../spec/appendix-a-patent-research.md)
 Rules read: 2026-12-02
@@ -238,7 +238,10 @@ methods in the family, so they are stated once here.
 * **Telemetry:** each method reports the number of calls, the duration (p50
   and p95), and the number of PASS and FAIL results by safety rule.
 
-## Open questions
+## Decisions on the open questions
+
+Closed by ADR-0073 on 2026-12-02: the owner accepted every recommendation
+below. Items marked as closed keep their earlier ADR.
 
 1. **Method list.** Do you approve all ten safety methods (L10.1 to L10.10)?
    Recommendation: approve them.

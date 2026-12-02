@@ -1,6 +1,6 @@
 # Family C19: topic planning and rotation
 
-Status: Draft for owner review
+Status: Approved by the owner on 2026-12-02 (ADR-0029, ADR-0073)
 Part of: [method catalog](README.md),
 [Appendix A](../spec/appendix-a-patent-research.md)
 Rules read: 2026-12-02
@@ -272,7 +272,10 @@ methods in the family, so they are stated once here.
   and p95), state transitions by type, throttle activations, and concurrency
   conflicts.
 
-## Open questions
+## Decisions on the open questions
+
+Closed by ADR-0073 on 2026-12-02: the owner accepted every recommendation
+below. Items marked as closed keep their earlier ADR.
 
 1. **Method list.** Do you approve the ten ported methods (C19.1 to C19.10)?
    Recommendation: approve them.

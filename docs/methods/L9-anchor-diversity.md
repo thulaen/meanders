@@ -1,6 +1,6 @@
 # Family L9: anchor diversity
 
-Status: Draft for owner review
+Status: Approved by the owner on 2026-12-02 (ADR-0029, ADR-0073)
 Part of: [method catalog](README.md),
 [Appendix A](../spec/appendix-a-patent-research.md)
 Rules read: 2026-12-02
@@ -219,7 +219,10 @@ methods in the family, so they are stated once here.
   and p95), the distribution of anchor styles (`close`, `partial`,
   `descriptive`), and rejection counts by rule.
 
-## Open questions
+## Decisions on the open questions
+
+Closed by ADR-0073 on 2026-12-02: the owner accepted every recommendation
+below. Items marked as closed keep their earlier ADR.
 
 1. **Method list.** Do you approve the four ported methods (L9.1 to L9.4)
    and the six researched methods (L9.5 to L9.10) with their starting weights?

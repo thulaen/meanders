@@ -1,6 +1,6 @@
 # Family M3: search
 
-Status: Draft for owner review
+Status: Approved by the owner on 2026-12-02 (ADR-0029, ADR-0073)
 Part of: [method catalog](README.md),
 [Appendix A](../spec/appendix-a-patent-research.md)
 Verified: 2026-12-02
@@ -243,7 +243,10 @@ methods in the family, so they are stated once here.
   and p95), the best held-out nDCG@10 and Precision@6, and the number of
   proposals clamped by M1.
 
-## Open questions
+## Decisions on the open questions
+
+Closed by ADR-0073 on 2026-12-02: the owner accepted every recommendation
+below. Items marked as closed keep their earlier ADR.
 
 1. **Search cadence.** Is weekly the right default for offline tuning?
    Recommendation: yes, with M5.4 allowed to skip busy weeks.

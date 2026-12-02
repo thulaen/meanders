@@ -1,6 +1,6 @@
 # Family C5: query intent classification
 
-Status: Draft for owner review
+Status: Approved by the owner on 2026-12-02 (ADR-0029, ADR-0073)
 Part of: [method catalog](README.md),
 [Appendix A](../spec/appendix-a-patent-research.md)
 Verified: 2026-12-02
@@ -249,7 +249,10 @@ methods in the family, so they are stated once here.
   and p95), intent-class distributions, ambiguity rates, and C5.9 separation
   rejections.
 
-## Open questions
+## Decisions on the open questions
+
+Closed by ADR-0073 on 2026-12-02: the owner accepted every recommendation
+below. Items marked as closed keep their earlier ADR.
 
 1. **Starting weights.** Do you approve the proposed starting weights,
    floors, ceilings, and share caps for C5.1–C5.8 and C5.10? Recommendation:

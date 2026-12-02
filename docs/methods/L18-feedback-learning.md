@@ -1,6 +1,6 @@
 # Family L18: feedback learning
 
-Status: Draft for owner review
+Status: Approved by the owner on 2026-12-02 (ADR-0029, ADR-0073)
 Part of: [method catalog](README.md),
 [Appendix A](../spec/appendix-a-patent-research.md)
 Verified: 2026-12-02
@@ -256,7 +256,10 @@ methods in the family, so they are stated once here.
   probability by position, and the share of decisions marked "not enough
   data".
 
-## Open questions
+## Decisions on the open questions
+
+Closed by ADR-0073 on 2026-12-02: the owner accepted every recommendation
+below. Items marked as closed keep their earlier ADR.
 
 1. **Starting weights.** Do you approve the proposed starting weights, floors,
    ceilings and share caps for L18.1 to L18.9? Recommendation: approve them as

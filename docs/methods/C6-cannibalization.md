@@ -1,6 +1,6 @@
 # Family C6: cannibalization and duplication detection
 
-Status: Draft for owner review
+Status: Approved by the owner on 2026-12-02 (ADR-0029, ADR-0073)
 Part of: [method catalog](README.md),
 [Appendix A](../spec/appendix-a-patent-research.md)
 Rules read: 2026-12-02
@@ -615,7 +615,10 @@ methods in the family, so they are stated once here.
   and p95), the distribution of its outputs, its current weight at each
   tuning cycle, and how many targets it refused.
 
-## Open questions
+## Decisions on the open questions
+
+Closed by ADR-0073 on 2026-12-02: the owner accepted every recommendation
+below. Items marked as closed keep their earlier ADR.
 
 1. **Expired plans.** The plugin's step 0 says a ledger search with any status
    other than "Not found" is taken, but section 6 says an "Expired plan" row

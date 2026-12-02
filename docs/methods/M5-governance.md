@@ -1,6 +1,6 @@
 # Family M5: governance
 
-Status: Draft for owner review
+Status: Approved by the owner on 2026-12-02 (ADR-0029, ADR-0073)
 Part of: [method catalog](README.md),
 [Appendix A](../spec/appendix-a-patent-research.md)
 Verified: 2026-12-02
@@ -199,7 +199,10 @@ methods in the family, so they are stated once here.
   p95), the number of delayed actions, conflicts and reports, and the age of
   the last report.
 
-## Open questions
+## Decisions on the open questions
+
+Closed by ADR-0073 on 2026-12-02: the owner accepted every recommendation
+below. Items marked as closed keep their earlier ADR.
 
 1. **Cooldowns.** Are seven days per setting and 24 hours per meta-algorithm
    the right defaults? Recommendation: start there, because a weekly search

@@ -1,6 +1,6 @@
 # Family L8: anchor selection
 
-Status: Draft for owner review
+Status: Approved by the owner on 2026-12-02 (ADR-0029, ADR-0073)
 Part of: [method catalog](README.md),
 [Appendix A](../spec/appendix-a-patent-research.md)
 Verified: 2026-12-02
@@ -241,7 +241,10 @@ methods in the family, so they are stated once here.
 * **Telemetry:** each method reports the number of calls, the duration (p50
   and p95), owner edit-rate on suggested anchors, and L8.10 rejection counts.
 
-## Open questions
+## Decisions on the open questions
+
+Closed by ADR-0073 on 2026-12-02: the owner accepted every recommendation
+below. Items marked as closed keep their earlier ADR.
 
 1. **Starting weights.** Do you approve the proposed starting weights,
    floors, ceilings, and share caps for L8.1 to L8.9? Recommendation:

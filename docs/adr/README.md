@@ -79,6 +79,7 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0070 | Evidence-bound GanitEvolve foresight workflow |
 | 0071 | Hardening plan for agent-written code |
 | 0072 | Part 23 readiness amendments from the build reviews |
+| 0073 | Accept the method catalog recommendations |
 
 ## Where these decisions supersede the brief
 

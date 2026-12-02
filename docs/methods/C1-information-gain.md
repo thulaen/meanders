@@ -1,6 +1,6 @@
 # Family C1: information gain and novelty
 
-Status: Pilot, draft for owner review
+Status: Approved by the owner on 2026-12-02 (ADR-0029, ADR-0073)
 Part of: [method catalog](README.md),
 [Appendix A](../spec/appendix-a-patent-research.md)
 Sources checked: 2026-12-02
@@ -399,7 +399,10 @@ read, to confirm title and authors.
 | Overview of the TREC 2004 Novelty Track | Ian Soboroff | TREC 2004, NIST | https://trec.nist.gov/pubs/trec13/papers/NOVELTY.OVERVIEW.pdf |
 | Novelty Detection: The TREC Experience | Ian Soboroff, Donna Harman | NIST paper (venue not confirmed) | https://www-nlpir.nist.gov/works/papers/soboroff/hlt-novelty.pdf |
 
-## Open questions
+## Decisions on the open questions
+
+Closed by ADR-0073 on 2026-12-02: the owner accepted every recommendation
+below. Items marked as closed keep their earlier ADR.
 
 1. **Method list.** Do you approve the nine established methods, and do you
    approve C1.10 (approved in ADR-0029)? Recommendation: approve C1.10, because pages

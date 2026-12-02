@@ -1,6 +1,6 @@
 # Family C10: natural keyword handling
 
-Status: Draft for owner review
+Status: Approved by the owner on 2026-12-02 (ADR-0029, ADR-0073)
 Part of: [method catalog](README.md),
 [Appendix A](../spec/appendix-a-patent-research.md)
 Rules read: 2026-12-02
@@ -285,7 +285,10 @@ methods in the family, so they are stated once here.
   and p95), the number of PASS, WARN, and FAIL results, and which rule failed
   most often.
 
-## Open questions
+## Decisions on the open questions
+
+Closed by ADR-0073 on 2026-12-02: the owner accepted every recommendation
+below. Items marked as closed keep their earlier ADR.
 
 1. **Tenth method (C10.10).** Nine methods port the plugin's natural keyword
    rules. The tenth method (C10.10) is a researched, paper-inspired naturalness score.
