@@ -378,7 +378,7 @@ tasks below remain.
 
 Remaining verification tasks:
 
-1. Confirm each library's minimum Java version and its native-library needs
+1. Confirm each library supports Java SE 25 (ADR-0022) and its native-library needs
    (LightGBM and XGBoost use native code, so they run in an isolated process,
    gap 32).
 2. Verify the ONNX Runtime licence and release from its primary source.

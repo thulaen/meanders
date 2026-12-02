@@ -28,6 +28,7 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0019 | License under the GPL and keep the owner's sites out of the repository |
 | 0020 | Search-model decisions: phasing, full automation and no freezes |
 | 0021 | Library licences and versions checked on 2026-12-02 |
+| 0022 | Use Java SE 25 LTS |
 
 ## Where these decisions supersede the brief
 
@@ -56,3 +57,4 @@ Where an ADR changes it, the ADR wins.
 | Autotuner: "Freeze during Google core updates" | ADR-0020 (no freezes; windows only flag data) |
 | ADR-0001 Phase 1 scope | ADR-0020 supersedes it for search-model Steps A and B |
 | Brief's "Smile 3+ (licence)" rejection | ADR-0021 (core libraries only, GPLv3) |
+| Backend and technology table: "Java (current LTS ...)" | ADR-0022 (Java SE 25 LTS) |

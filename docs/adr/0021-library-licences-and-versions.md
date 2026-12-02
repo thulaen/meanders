@@ -37,6 +37,6 @@ agent saw and are not pinned yet.
 * **Smile and the GPL.** Meanders is GPL-3.0-or-later (ADR-0019). Smile's
   core is GPLv3, which a GPL-3.0-or-later project can use. The commercial
   licence matters only if Meanders is ever distributed without GPL terms.
-* **Not checked:** each library's minimum Java version and native-library
+* **Not checked:** each library's support for Java SE 25 (ADR-0022) and native-library
   needs, and ONNX Runtime's licence. These stay tasks in part 21.
 * The licence scan in tier 4 must re-check the pinned versions.
