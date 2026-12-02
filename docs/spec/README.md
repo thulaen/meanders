@@ -38,6 +38,7 @@ to them.
 | 19 | Gap traceability | Table mapping all 96 gaps to the part that covers them. | Not started |
 | 20 | Bootstrap | The review skills and hooks built under ADR-0015. | Not started |
 | 21 | [Search model](21-search-model.md) | Learns how Google ranks the forum from recorded history, and publishes signal weights (ADR-0018). | Draft for owner review |
+| 22 | [Operations and reliability additions](22-operations-and-reliability.md) | Twelve selected ideas from the owner's retired design pack, specified for Java (ADR-0024). | Draft for owner review |
 | A | [Patent research](appendix-a-patent-research.md) | Family list, then verified patents (ADR-0014). | Family list approved (ADR-0017) |
 
 Each part is added in its own reviewed commit.

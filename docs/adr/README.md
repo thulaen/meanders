@@ -30,6 +30,7 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0021 | Library licences and versions checked on 2026-12-02 |
 | 0022 | Use Java SE 25 LTS |
 | 0023 | Deploy with Docker Compose so the stack can move between PCs |
+| 0024 | Take selected ideas from the retired design pack |
 
 ## Where these decisions supersede the brief
 
