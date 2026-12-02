@@ -55,23 +55,23 @@ Feature flags apply only while a method is not built (ADR-0017).
 
 | Family | File | Status |
 |---|---|---|
-| C1 Information gain and novelty | [C1-information-gain.md](C1-information-gain.md) | Pilot drafted: 7 design records and 2 researched methods. A tenth method is proposed and does not count until the owner approves it |
+| C1 Information gain and novelty | [C1-information-gain.md](C1-information-gain.md) | Pilot drafted: 7 design records and 2 researched methods. A tenth method (C1.10) is proposed, now with a source, and does not count until the owner approves it |
 | C2 Claim and fact extraction | [C2-claim-extraction.md](C2-claim-extraction.md) | Draft: 10 researched methods (patent- and paper-inspired, clean-room) |
 | C3 Entity extraction and coverage | [C3-entity-extraction.md](C3-entity-extraction.md) | Draft: 9 researched methods and 1 ported method (C3.8) |
 | C4 Topic modeling and clustering | [C4-topic-modeling.md](C4-topic-modeling.md) | Draft: 10 researched methods (paper-inspired, clean-room) |
 | C5 Query intent classification | [C5-query-intent.md](C5-query-intent.md) | Draft: 9 researched methods and 1 ported rule (C5.9) |
-| C6 Cannibalization and duplication | [C6-cannibalization.md](C6-cannibalization.md) | Draft: 9 design records ported from the plugin. A tenth method (C6.10) is proposed, defined in plain words only, and does not count until the owner approves it |
+| C6 Cannibalization and duplication | [C6-cannibalization.md](C6-cannibalization.md) | Draft: 9 design records ported from the plugin. A tenth method (C6.10) is proposed, now with a source, and does not count until the owner approves it |
 | C7 Near-duplicate and similarity | [C7-near-duplicate-similarity.md](C7-near-duplicate-similarity.md) | Draft: 10 researched methods (patent- and paper-inspired, clean-room) |
-| C8 Content quality scoring | [C8-content-quality.md](C8-content-quality.md) | Draft: 5 design records ported from the plugin (C8.6 to C8.10 scheduled in Appendix A step 6) |
+| C8 Content quality scoring | [C8-content-quality.md](C8-content-quality.md) | Draft: 5 design records ported from the plugin and 5 researched methods (C8.6 to C8.10) |
 | C9 Rule checking and readability | [C9-rule-checking.md](C9-rule-checking.md) | Draft: 10 design records ported from the plugin |
-| C10 Natural keyword handling | [C10-natural-keywords.md](C10-natural-keywords.md) | Draft: 9 design records ported from the plugin (C10.10 scheduled in Appendix A step 6) |
-| C11 Answer format and snippet fit | [C11-answer-format.md](C11-answer-format.md) | Draft: 6 design records ported from the plugin (C11.7 to C11.10 scheduled in Appendix A step 6) |
-| C12 Freshness and decay | [C12-freshness-and-decay.md](C12-freshness-and-decay.md) | Draft: 3 design records ported from the plugin (C12.4 to C12.10 scheduled in Appendix A step 6) |
-| C13 Opportunity discovery | [C13-opportunity-discovery.md](C13-opportunity-discovery.md) | Draft: 8 design records ported from the plugin (C13.9 and C13.10 scheduled in Appendix A step 6) |
-| C14 Query and page matching | [C14-query-and-page-matching.md](C14-query-and-page-matching.md) | Draft: 3 design records ported from the plugin (C14.4 to C14.10 scheduled in Appendix A step 6) |
+| C10 Natural keyword handling | [C10-natural-keywords.md](C10-natural-keywords.md) | Draft: 9 design records ported from the plugin and 1 researched method (C10.10) |
+| C11 Answer format and snippet fit | [C11-answer-format.md](C11-answer-format.md) | Draft: 6 design records ported from the plugin and 4 researched methods (C11.7 to C11.10) |
+| C12 Freshness and decay | [C12-freshness-and-decay.md](C12-freshness-and-decay.md) | Draft: 3 design records ported from the plugin and 7 researched methods (C12.4 to C12.10) |
+| C13 Opportunity discovery | [C13-opportunity-discovery.md](C13-opportunity-discovery.md) | Draft: 8 design records ported from the plugin and 2 researched methods (C13.9 and C13.10) |
+| C14 Query and page matching | [C14-query-and-page-matching.md](C14-query-and-page-matching.md) | Draft: 3 design records ported from the plugin and 7 researched methods (C14.4 to C14.10) |
 | C15 Question and answer detection | [C15-question-and-answer.md](C15-question-and-answer.md) | Draft: 10 researched methods (paper-inspired, clean-room) |
 | C16 Language and locale handling | [C16-language-and-locale.md](C16-language-and-locale.md) | Draft: 8 researched methods and 2 ported rules (C16.4, C16.9) |
-| C17 Content safety and policy | [C17-content-safety.md](C17-content-safety.md) | Draft: 7 design records ported from the plugin (C17.8 to C17.10 scheduled in Appendix A step 6) |
+| C17 Content safety and policy | [C17-content-safety.md](C17-content-safety.md) | Draft: 7 design records ported from the plugin and 3 researched methods (C17.8 to C17.10) |
 | C18 Outcome measurement and attribution | [C18-outcome-measurement.md](C18-outcome-measurement.md) | Draft: 8 researched measurement methods and 2 design records (no weights; each is a measurement) |
 | C19 Topic planning and rotation | [C19-topic-planning.md](C19-topic-planning.md) | Draft: 10 design records ported from the plugin |
 | C20 Structure and segmentation | [C20-structure-and-segmentation.md](C20-structure-and-segmentation.md) | Draft: 10 researched methods (paper-inspired, clean-room) |
@@ -83,10 +83,10 @@ Feature flags apply only while a method is not built (ADR-0017).
 | L6 Source suitability | [L6-source-suitability.md](L6-source-suitability.md) | Draft: 10 researched methods (paper-inspired, clean-room) |
 | L7 Sentence selection | [L7-sentence-selection.md](L7-sentence-selection.md) | Draft: 9 researched methods and 1 ported rule (L7.10) |
 | L8 Anchor selection | [L8-anchor-selection.md](L8-anchor-selection.md) | Draft: 8 researched methods, 1 bridge (L8.7), and 1 ported rule (L8.10) |
-| L9 Anchor diversity | [L9-anchor-diversity.md](L9-anchor-diversity.md) | Draft: 4 design records ported from the plugin (L9.5 to L9.10 scheduled in Appendix A step 6) |
+| L9 Anchor diversity | [L9-anchor-diversity.md](L9-anchor-diversity.md) | Draft: 4 design records ported from the plugin and 6 researched methods (L9.5 to L9.10) |
 | L10 Placement safety | [L10-placement-safety.md](L10-placement-safety.md) | Draft: 10 safety rules (6 owner-designed, 4 paper-inspired) |
-| L11 Pacing and limits | [L11-pacing-and-limits.md](L11-pacing-and-limits.md) | Draft: 3 design records ported from the plugin (L11.4 to L11.10 scheduled in Appendix A step 6) |
-| L17 Link health and decay | [L17-link-health.md](L17-link-health.md) | Draft: 5 design records ported from the plugin and brief (L17.6 to L17.10 scheduled in Appendix A step 6) |
+| L11 Pacing and limits | [L11-pacing-and-limits.md](L11-pacing-and-limits.md) | Draft: 3 design records ported from the plugin and 7 researched methods (L11.4 to L11.10) |
+| L17 Link health and decay | [L17-link-health.md](L17-link-health.md) | Draft: 5 design records ported from the plugin and brief and 5 researched methods (L17.6 to L17.10) |
 | L12 Relevance reranking | [L12-relevance-reranking.md](L12-relevance-reranking.md) | Draft: 9 researched methods and 1 design record |
 | L13 Learning to rank | [L13-learning-to-rank.md](L13-learning-to-rank.md) | Draft: 9 researched methods and 1 design record |
 | L14 Diversity and coverage | [L14-diversity-and-coverage.md](L14-diversity-and-coverage.md) | Draft: 9 researched methods and 1 proposed rule (L14.10) |
@@ -100,6 +100,10 @@ Feature flags apply only while a method is not built (ADR-0017).
 | M3 Search | [M3-search.md](M3-search.md) | Draft: 8 researched methods and 2 design records |
 | M4 Allocation | [M4-allocation.md](M4-allocation.md) | Draft: 4 researched methods, 1 mixed record and 5 design records |
 | M5 Governance | [M5-governance.md](M5-governance.md) | Draft: 10 design records |
-| none | | Not started |
 
-The pilot checked the record format. The remaining families (none) follow it.
+All 45 family files now exist. The 49 method slots in the partly ported
+families (C1, C6, C8, C10, C11, C12, C13, C14, C17, L9, L11 and L17) were
+researched in Appendix A step 6. Two of them (C1.10 and C6.10) are agent
+proposals with a source and need your approval before they count. L16 has no
+method yet for the optional sibling-link mesh that L10 assigns to it. That gap
+is open question 4 of L16.

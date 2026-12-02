@@ -15,10 +15,10 @@ for the five ported owner-designed methods from the plugin's variety rules:
 * [ranking-craft.md](../../reference/plugin/skills/seo-cluster/references/ranking-craft.md)
   (section 10, "Variety: no template footprint").
 
-The remaining five method slots (C8.6 to C8.10, covering structural quality,
-completeness, depth, engagement, and score calibration) are scheduled for
-research in Appendix A step 6. No method here is proposed, and no composite
-score or weight applies to these five rule checks.
+The remaining five methods (C8.6 to C8.10, covering template footprint and
+variety across articles) were researched in Appendix A step 6. They are
+paper-inspired and implemented clean-room in Java. No method here is
+proposed, and no weight applies to the five rule checks.
 
 ## Related plugin rules owned by other families
 
@@ -63,6 +63,22 @@ window or a tighter limit on repeated patterns.
   and returns PASS or WARN results with the conflicting recent articles so
   Claude can adjust the draft.
 * **Privacy (ADR-0019).** Examples use neutral topics.
+
+## Weight balance (ADR-0017)
+
+C8.1 to C8.5 are rules (`Weight: none (rule)`). The five researched methods C8.6 to C8.10 measure template footprint and variety across articles. The researched methods have proposed starting weights
+that sum to 1.00, each with a floor above zero, a ceiling and a share cap. No
+method can be set to zero or switched off by an agent or meta-algorithm; only
+the owner can, for safety (M1.10). Starting weights are proposals until
+outcome data exists.
+
+| ID | Method | Origin | Start | Floor | Ceiling | Share cap |
+|---|---|---|---|---|---|---|
+| C8.6 | Shingle resemblance | Paper-inspired (Broder 1997) | 0.20 | 0.06 | 0.30 | 0.35 |
+| C8.7 | Fingerprint near-duplicates | Paper-inspired (Manku et al. 2007) | 0.20 | 0.06 | 0.30 | 0.35 |
+| C8.8 | Readability spread | Paper-inspired (Flesch 1948) | 0.20 | 0.06 | 0.30 | 0.35 |
+| C8.9 | Lexical diversity | Paper-inspired (McCarthy & Jarvis 2010) | 0.20 | 0.06 | 0.30 | 0.35 |
+| C8.10 | Style distance | Paper-inspired (Burrows 2002) | 0.20 | 0.06 | 0.30 | 0.35 |
 
 ## Methods
 
@@ -161,6 +177,62 @@ window or a tighter limit on repeated patterns.
 * **Tests:** three consecutive drafts with identical section-length profiles
   and identical final-paragraph sentence counts warn. Varied profiles pass.
 
+### C8.6 Shingle resemblance
+
+* **Origin:** paper-inspired.
+* **What it does:** Compares articles by the sets of short word sequences they share, so articles built from one template resemble each other.
+* **Sources:** Andrei Z. Broder, "On the resemblance and containment of documents", *Proceedings of Compression and Complexity of SEQUENCES 1997*, pages 21 to 29.
+* **Clean-room note:** The published idea is resemblance from overlapping word sequences (shingles). Meanders uses its own shingle length and compares only articles written under the plan.
+* **Settings:** `variety.shingle.size` (default 5 words, limits 3 to 10), `variety.shingle.max_resemblance` (default 0.3, limits 0.05 to 0.7).
+* **Weight:** start 0.20, floor 0.06, ceiling 0.30, share cap 0.35.
+* **Tests:** two articles from one template have a high resemblance; unrelated articles have a low one.
+* **Verified:** 2026-12-02.
+
+### C8.7 Fingerprint near-duplicates
+
+* **Origin:** paper-inspired.
+* **What it does:** Compresses each article into a short fingerprint and finds articles whose fingerprints differ in only a few bits, which is a cheap check across many articles.
+* **Sources:** Gurmeet Singh Manku, Arvind Jain and Anish Das Sarma, "Detecting near-duplicates for web crawling", *Proceedings of WWW 2007*, pages 141 to 150 ([DOI](https://doi.org/10.1145/1242572.1242592)).
+* **Clean-room note:** The published idea is a similarity-preserving fingerprint with a bit-distance test. Meanders writes its own fingerprint in Java and uses it only as a fast filter before C8.6 (C7 owns general near-duplicate detection).
+* **Settings:** `variety.fp.bits` (default 64, limits 32 to 128), `variety.fp.max_distance` (default 3, limits 1 to 10).
+* **Weight:** start 0.20, floor 0.06, ceiling 0.30, share cap 0.35.
+* **Tests:** a copy with a small edit is within the distance; a different article is not.
+* **Verified:** 2026-12-02.
+
+### C8.8 Readability spread
+
+* **Origin:** paper-inspired.
+* **What it does:** Measures how reading difficulty varies across articles, so every article does not sit at the same level.
+* **Sources:** Rudolf Flesch, "A new readability yardstick", *Journal of Applied Psychology* 32(3), 1948, pages 221 to 233 ([DOI](https://doi.org/10.1037/h0057532)).
+* **Clean-room note:** The published idea is a score from sentence length and word length. Meanders uses its own syllable counting and only for English; other languages use their own settings from C16.
+* **Settings:** `variety.read.min_spread` (default 5 points, limits 1 to 30).
+* **Weight:** start 0.20, floor 0.06, ceiling 0.30, share cap 0.35.
+* **Tests:** ten articles all at one level have a spread near zero; mixed levels have a larger spread.
+* **Verified:** 2026-12-02.
+
+### C8.9 Lexical diversity
+
+* **Origin:** paper-inspired.
+* **What it does:** Measures how varied an article's vocabulary is, in a way that does not depend on its length, so very repetitive writing is noticed.
+* **Sources:** Philip M. McCarthy and Scott Jarvis, "MTLD, vocd-D, and HD-D: a validation study of sophisticated approaches to lexical diversity assessment", *Behavior Research Methods* 42(2), 2010, pages 381 to 392 ([DOI](https://doi.org/10.3758/BRM.42.2.381)).
+* **Clean-room note:** The published idea is a length-independent diversity measure. Meanders writes its own version of the sequential measure and its own threshold.
+* **Settings:** `variety.lex.min` (default 60, limits 20 to 120).
+* **Weight:** start 0.20, floor 0.06, ceiling 0.30, share cap 0.35.
+* **Tests:** a text that repeats one sentence scores low; a varied text scores high; scores of long and short texts of similar style agree.
+* **Verified:** 2026-12-02.
+
+### C8.10 Style distance
+
+* **Origin:** paper-inspired.
+* **What it does:** Measures how far an article's style is from the average style of the other articles, from the frequencies of its most common words, so a house style that is too uniform is visible.
+* **Sources:** John Burrows, "'Delta': a measure of stylistic difference and a guide to likely authorship", *Literary and Linguistic Computing* 17(3), 2002, pages 267 to 287 ([DOI](https://doi.org/10.1093/llc/17.3.267)).
+* **Clean-room note:** The published idea is a distance on standardized frequencies of common words. Meanders uses its own word list per language and uses the distance only for variety, not to identify authors.
+* **Settings:** `variety.style.words` (default 150, limits 50 to 500).
+* **Weight:** start 0.20, floor 0.06, ceiling 0.30, share cap 0.35.
+* **Tests:** two articles by the same template have a small distance; mixed articles have a larger one.
+* **Verified:** 2026-12-02.
+
+
 ## Feature flags and telemetry
 
 Every method has a feature flag and telemetry. They are the same for all
@@ -184,5 +256,5 @@ methods in the family, so they are stated once here.
    treats variety as a reviewable editorial check rather than a hard script
    failure.
 2. **Method list.** Do you approve the five ported variety methods (C8.1 to
-   C8.5), with C8.6 to C8.10 scheduled for research in Appendix A step 6?
-   Recommendation: approve them.
+   C8.5) and the five researched methods (C8.6 to C8.10) with their starting
+   weights? Recommendation: approve them.

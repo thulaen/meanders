@@ -19,13 +19,12 @@ The family has nine methods that port rules from the owner's plugin:
 [v3-prompt.md](../../reference/plugin/skills/seo-cluster/references/v3-prompt.md)
 (sections 1 to 4: the plan steps, the cannibalization test and the keyword
 filter). A tenth method, C6.10, is proposed by an agent. It
-is defined here in plain words, has no source yet, and doesn't count as an
-approved method until the owner approves it. The family is therefore complete
-at nine methods. Research for C6.10 is scheduled in Appendix A step 6, with the
-other families that step covers.
+is researched (source: Friedman 2001) but doesn't count as an approved
+method until the owner approves it. The family is therefore complete at nine
+approved methods.
 
 Following the approved order (Appendix A), the design records here are for the
-ported members. C6.10 gets a plain-words definition only.
+ported members. C6.10 has a researched record, marked proposed.
 
 ## Related plugin rules owned by other families
 
@@ -219,8 +218,8 @@ overlap guard (C6.8) and the proposed C6.10. Recalibrating
 `variants.min_similarity` for the gate also shifts the soft score, and the
 score is recomputed when that happens.
 
-**The table is provisional.** C6.10 is proposed. It is not approved,
-researched or built. An unbuilt method contributes nothing, so until C6.10 is
+**The table is provisional.** C6.10 is proposed. It has a source (Friedman 2001) but is not approved
+or built. An unbuilt method contributes nothing, so until C6.10 is
 built the composite uses the other two weights scaled to sum to 1 (0.59 and
 0.41, rounded). When C6.10 is built, it enters at its starting weight and the
 other two scale down to make room. If the owner rejects C6.10, its row is
@@ -245,7 +244,7 @@ exists yet):
   evidence of competition, and the plugin already relies on it.
 * **C6.5 follows.** It catches overlap between searches that are variants of
   each other, which exact matching misses, but it can be wrong about intent.
-* **C6.10 starts smallest.** It is unresearched and has no training data.
+* **C6.10 starts smallest.** It is proposed and has no training data.
 * **Floors above zero.** No method is switched off or set to zero (ADR-0017).
 
 ## Methods
@@ -574,24 +573,35 @@ exists yet):
   A swapped-in target whose search is taken is refused and is not accepted into
   the plan.
 
-### C6.10 Learned competition score (proposed, to be researched)
+### C6.10 Learned competition score (proposed)
 
-* **Origin:** proposed by an agent. It needs the owner's approval. If
-  approved, research decides whether it is patent-inspired, paper-inspired or
-  owner-designed. It has no source yet.
+* **Origin:** proposed by an agent, with a published idea behind its
+  learning step (researched in Appendix A step 6). The use for competition
+  scoring is the agent's design and needs the owner's approval. If approved, it
+  becomes paper-inspired.
 * **What it does (in plain words):** Predicts from 0 to 1 how strongly two
   pages compete for the same readers, even before either has earned
   impressions. Inputs would include the similarity of the
   pages' meaning, shared entities and shared Search Console queries. It
   would complement the Search Console evidence in C6.7 and the similarity in
   C6.5.
-* **Sources:** none yet. Research is scheduled under Appendix A step 6, in the
-  step (2 to 5) that fits the phase in which this family is needed.
-* **Clean-room note:** to be written when research is done.
-* **Settings:** to be defined with the method.
+* **Sources:** Jerome H. Friedman, "Greedy function approximation: a gradient
+  boosting machine", *The Annals of Statistics* 29(5), 2001, pages 1189 to 1232
+  ([DOI](https://doi.org/10.1214/aos/1013203451)).
+* **Clean-room note:** The published idea is to fit a model in stages, each
+  stage correcting the errors of the last. Meanders uses its own features
+  (meaning similarity, shared entities, shared queries), its own labels (the
+  owner's decisions and C6.7 cases) and the XGBoost4J library (ADR-0018), and
+  copies no code.
+* **Settings:** `canni.learned.trees` (default 200, limits 50 to 1,000),
+  `canni.learned.min_labels` (default 300 labeled page pairs, limits 100 to
+  10,000).
 * **Weight:** starting 0.15, floor 0.05, ceiling and share cap 0.30.
-* **Tests:** to be defined with the method.
-* **Verified:** not applicable.
+* **Tests:** with fewer labeled pairs than the minimum the method returns "not
+  trained" and has no effect; on the held-out pairs it scores competing pairs
+  above non-competing pairs; a pair that C6.1 to C6.8 flag as taken stays
+  refused whatever its score.
+* **Verified:** 2026-12-02.
 
 ## Feature flags and telemetry
 
@@ -621,9 +631,9 @@ methods in the family, so they are stated once here.
    an unverified check is a Meanders adaptation, looser than the plugin, whose
    `site:` search always ran. Do you approve that path? Recommendation: yes,
    because the approval is explicit and the warning stays in the plan.
-3. **Method list.** Do you approve the nine ported methods, and the plain-words
-   definition of C6.10 as a proposal? Recommendation: approve the nine, and
-   decide on C6.10 when its research is done.
+3. **Method list.** Do you approve the nine ported methods, and the
+   researched C6.10 as a proposal? Recommendation: approve the nine, and
+   approve C6.10 once you have read its record.
 4. **Weights.** Do you approve the composite weights above as proposals?
    Recommendation: approve them, and revisit after the first forward-in-time
    tests.

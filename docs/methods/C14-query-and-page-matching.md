@@ -16,10 +16,10 @@ owner-designed methods from the plugin:
 * [autopilot.md](../../reference/plugin/skills/seo-cluster/references/autopilot.md)
   (sections 3 and 9.1).
 
-The remaining seven method slots (C14.4 to C14.10, covering semantic query-to-
-page matching and unmatched-query discovery across the index) are scheduled
-for research in Appendix A step 6. No method here is proposed, and no
-composite score or weight applies to these three rule methods.
+The remaining seven methods (C14.4 to C14.10, covering query-to-page matching
+and query relations across the index) were researched in Appendix A step 6.
+They are paper-inspired and implemented clean-room in Java. No method here is
+proposed, and no weight applies to the three rule methods.
 
 ## Related plugin rules owned by other families
 
@@ -45,6 +45,24 @@ value needs a new owner decision.
   title in the browser or Search Console slug. Meanders checks the page's
   stored title and first post from its XenForo index.
 * **Privacy (ADR-0019).** Examples use neutral thread slugs and `{FORUM_ROOT}`.
+
+## Weight balance (ADR-0017)
+
+C14.1 to C14.3 are rules (`Weight: none (rule)`). The seven researched methods C14.4 to C14.10 score how well a query matches a page. The researched methods have proposed starting weights
+that sum to 1.00, each with a floor above zero, a ceiling and a share cap. No
+method can be set to zero or switched off by an agent or meta-algorithm; only
+the owner can, for safety (M1.10). Starting weights are proposals until
+outcome data exists.
+
+| ID | Method | Origin | Start | Floor | Ceiling | Share cap |
+|---|---|---|---|---|---|---|
+| C14.4 | Probabilistic term matching | Paper-inspired (Robertson & Zaragoza 2009) | 0.16 | 0.05 | 0.26 | 0.30 |
+| C14.5 | Dense passage matching | Paper-inspired (Karpukhin et al. 2020) | 0.14 | 0.04 | 0.22 | 0.26 |
+| C14.6 | Query-flow reformulation links | Paper-inspired (Boldi et al. 2008) | 0.14 | 0.04 | 0.22 | 0.26 |
+| C14.7 | Query relation from logs | Paper-inspired (Baeza-Yates & Tiberi 2007) | 0.14 | 0.04 | 0.22 | 0.26 |
+| C14.8 | Suffix stripping | Paper-inspired (Porter 1980) | 0.14 | 0.04 | 0.22 | 0.26 |
+| C14.9 | Entity linking of queries | Paper-inspired (Mihalcea & Csomai 2007) | 0.14 | 0.04 | 0.22 | 0.26 |
+| C14.10 | Query segmentation | Paper-inspired (Hagen et al. 2011) | 0.14 | 0.04 | 0.22 | 0.26 |
 
 ## Methods
 
@@ -110,6 +128,84 @@ value needs a new owner decision.
   page whose top query is unrelated skips that query and selects the second
   query if it matches. A page with no matching queries is skipped.
 
+### C14.4 Probabilistic term matching
+
+* **Origin:** paper-inspired.
+* **What it does:** Scores how well the words of a query match the words of a page, with a term-frequency and length-aware formula, as a strong plain-text baseline.
+* **Sources:** Stephen Robertson and Hugo Zaragoza, "The probabilistic relevance framework: BM25 and beyond", *Foundations and Trends in Information Retrieval* 3(4), 2009, pages 333 to 389 ([DOI](https://doi.org/10.1561/1500000019)).
+* **Clean-room note:** The published idea is a saturating term-frequency weight with length normalization. Meanders uses OpenSearch scoring settings (ADR-0009) and its own field weights.
+* **Settings:** `match.bm25.k1` (default 1.2, limits 0.5 to 3.0), `match.bm25.b` (default 0.75, limits 0.0 to 1.0).
+* **Weight:** start 0.16, floor 0.05, ceiling 0.26, share cap 0.30.
+* **Tests:** a page with the query words scores above one without; a very long page is not favored only for its length.
+* **Verified:** 2026-12-02.
+
+### C14.5 Dense passage matching
+
+* **Origin:** paper-inspired.
+* **What it does:** Matches the meaning of a query with the meaning of a page passage using embeddings, so a page can match a query that shares no words with it.
+* **Sources:** Vladimir Karpukhin, Barlas Oguz, Sewon Min, Patrick Lewis, Ledell Wu, Sergey Edunov, Danqi Chen and Wen-tau Yih, "Dense passage retrieval for open-domain question answering", *Proceedings of EMNLP 2020*, pages 6769 to 6781 ([DOI](https://doi.org/10.18653/v1/2020.emnlp-main.550)).
+* **Clean-room note:** The published idea is a two-encoder dot product over passages. Meanders uses its own embedding models (part 21) and OpenSearch vectors only (ADR-0009).
+* **Settings:** `match.dense.top_k` (default 20, limits 5 to 200).
+* **Weight:** start 0.14, floor 0.04, ceiling 0.22, share cap 0.26.
+* **Tests:** a paraphrase of a page title matches that page above an unrelated page.
+* **Verified:** 2026-12-02.
+
+### C14.6 Query-flow reformulation links
+
+* **Origin:** paper-inspired.
+* **What it does:** Uses the way searchers rewrite one query into another in the same session to connect queries that mean nearly the same, so their metrics can be combined for one page.
+* **Sources:** Paolo Boldi, Francesco Bonchi, Carlos Castillo, Debora Donato, Aristides Gionis and Sebastiano Vigna, "The query-flow graph: model and applications", *Proceedings of CIKM 2008*, pages 609 to 618 ([DOI](https://doi.org/10.1145/1458082.1458163)).
+* **Clean-room note:** The published idea is a graph of queries linked by session order. Meanders builds its own graph from Search Console data, which has no sessions, so it uses co-occurrence on the same page and day instead.
+* **Settings:** `match.flow.min_cooccur` (default 5 days, limits 2 to 60).
+* **Weight:** start 0.14, floor 0.04, ceiling 0.22, share cap 0.26.
+* **Tests:** two queries seen on the same page on five days are linked; a single co-occurrence is not.
+* **Verified:** 2026-12-02.
+
+### C14.7 Query relation from logs
+
+* **Origin:** paper-inspired.
+* **What it does:** Finds queries that are related because they lead to the same pages, which helps C14.2 combine variants of one search.
+* **Sources:** Ricardo Baeza-Yates and Alessandro Tiberi, "Extracting semantic relations from query logs", *Proceedings of KDD 2007*, pages 76 to 85 ([DOI](https://doi.org/10.1145/1281192.1281204)).
+* **Clean-room note:** The published idea is a relation from shared clicked pages. Meanders uses its own Search Console page-query pairs and its own overlap level.
+* **Settings:** `match.rel.min_overlap` (default 0.5, limits 0.2 to 0.95).
+* **Weight:** start 0.14, floor 0.04, ceiling 0.22, share cap 0.26.
+* **Tests:** two queries with the same top pages are related; queries with disjoint pages are not.
+* **Verified:** 2026-12-02.
+
+### C14.8 Suffix stripping
+
+* **Origin:** paper-inspired.
+* **What it does:** Reduces words to a common stem so "link", "links" and "linking" match, for English text only.
+* **Sources:** M. F. Porter, "An algorithm for suffix stripping", *Program* 14(3), 1980, pages 130 to 137 ([DOI](https://doi.org/10.1108/eb046814)).
+* **Clean-room note:** The published idea is a set of ordered suffix rules. Meanders writes its own rule set in Java for English and uses other languages' analyzers from OpenSearch for other languages (C16).
+* **Settings:** `match.stem.languages` (default "en", values: a list of language codes).
+* **Weight:** start 0.14, floor 0.04, ceiling 0.22, share cap 0.26.
+* **Tests:** "links" and "linking" share a stem; a word without a rule is unchanged.
+* **Verified:** 2026-12-02.
+
+### C14.9 Entity linking of queries
+
+* **Origin:** paper-inspired.
+* **What it does:** Links the words of a query to known entities, so a page about the entity matches a query that uses another name for it.
+* **Sources:** Rada Mihalcea and Andras Csomai, "Wikify! Linking documents to encyclopedic knowledge", *Proceedings of CIKM 2007*, pages 233 to 242 ([DOI](https://doi.org/10.1145/1321440.1321475)).
+* **Clean-room note:** The published idea is keyword detection followed by sense disambiguation. Meanders links to the entities of C3, not to an outside encyclopedia.
+* **Settings:** `match.entity.min_confidence` (default 0.6, limits 0.3 to 0.95).
+* **Weight:** start 0.14, floor 0.04, ceiling 0.22, share cap 0.26.
+* **Tests:** a query naming an entity by an alias links to the same entity; a low-confidence link is dropped.
+* **Verified:** 2026-12-02.
+
+### C14.10 Query segmentation
+
+* **Origin:** paper-inspired.
+* **What it does:** Splits a multi-word query into meaningful phrases, so "free email provider" is matched as one phrase and one word, not three separate words.
+* **Sources:** Matthias Hagen, Martin Potthast, Benno Stein and Christof Bräutigam, "Query segmentation revisited", *Proceedings of WWW 2011*, pages 97 to 106 ([DOI](https://doi.org/10.1145/1963405.1963423)).
+* **Clean-room note:** The published idea is to score splits with phrase counts. Meanders uses its own phrase counts from its own pages and queries, not web n-gram data.
+* **Settings:** `match.seg.min_count` (default 3, limits 1 to 100).
+* **Weight:** start 0.14, floor 0.04, ceiling 0.22, share cap 0.26.
+* **Tests:** a known phrase stays together; an unknown sequence is split into single words.
+* **Verified:** 2026-12-02.
+
+
 ## Feature flags and telemetry
 
 Every method has a feature flag and telemetry. They are the same for all
@@ -130,6 +226,6 @@ methods in the family, so they are stated once here.
    query matches the page title by eye without a numeric threshold. The 0.35
    floor is a Meanders default. Do you approve 0.35 as the starting floor?
    Recommendation: approve 0.35 and calibrate against real forum pages.
-2. **Method list.** Do you approve the three ported methods (C14.1 to C14.3),
-   with C14.4 to C14.10 scheduled for research in Appendix A step 6?
-   Recommendation: approve them.
+2. **Method list.** Do you approve the three ported methods (C14.1 to C14.3)
+   and the seven researched methods (C14.4 to C14.10) with their starting
+   weights? Recommendation: approve them.

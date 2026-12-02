@@ -22,9 +22,10 @@ Nine methods in this family port rules from the owner's plugin:
 
 Where `natural-keywords.md` and `v3-prompt.md` differ, `v3-prompt.md` wins.
 Following the approved research order (Appendix A step 1), this file writes
-design records for the nine ported owner-designed methods only. The tenth
-method slot (C10.10) is scheduled for research in Appendix A step 6. No method
-here is proposed, and no composite score or weight applies.
+design records for the nine ported owner-designed methods. The tenth method
+(C10.10) was researched in Appendix A step 6. It is paper-inspired and
+implemented clean-room in Java. No method here is proposed, and no weight
+applies to the nine rules.
 
 ## Related plugin rules owned by other families
 
@@ -61,6 +62,18 @@ every raw query, placement, or stacking violation the plugin rejects.
 * **Privacy (ADR-0019).** Examples use neutral topics. Any site-specific
   brand or competitor exclusion list lives in settings, never in the
   repository.
+
+## Weight balance (ADR-0017)
+
+C10.1 to C10.9 are rules (`Weight: none (rule)`). The one researched method C10.10 is the only scoring method in this family, so its starting weight is the whole share of 1.00. The researched methods have proposed starting weights
+that sum to 1.00, each with a floor above zero, a ceiling and a share cap. No
+method can be set to zero or switched off by an agent or meta-algorithm; only
+the owner can, for safety (M1.10). Starting weights are proposals until
+outcome data exists.
+
+| ID | Method | Origin | Start | Floor | Ceiling | Share cap |
+|---|---|---|---|---|---|---|
+| C10.10 | Probabilistic naturalness score | Paper-inspired (Lau et al. 2017) | 1.00 | 0.30 | 1.00 | 1.00 |
 
 ## Methods
 
@@ -246,6 +259,18 @@ every raw query, placement, or stacking violation the plugin rejects.
   role, as-written phrasing, and location. Dropped candidates include a
   reason code and are capped at 10.
 
+### C10.10 Probabilistic naturalness score
+
+* **Origin:** paper-inspired.
+* **What it does:** Scores how natural a keyword phrase sounds in a sentence from a language model's probability of the phrase, adjusted for its length and word rarity, so awkward stuffed phrases score low. It is a score, and the C10.8 gate stays a rule.
+* **Sources:** Jey Han Lau, Alexander Clark and Shalom Lappin, "Grammaticality, acceptability, and probability: a probabilistic view of linguistic knowledge", *Cognitive Science* 41(5), 2017, pages 1202 to 1241 ([DOI](https://doi.org/10.1111/cogs.12414)).
+* **Clean-room note:** The published idea is to turn language-model probability into an acceptability score with length and frequency corrections. Meanders uses its own model from part 21 and its own correction and cut-off.
+* **Settings:** `keywords.natural.min_score` (default 0.5, limits 0.2 to 0.9).
+* **Weight:** start 1.00 (the only scoring method), floor 0.30, ceiling 1.00, share cap 1.00.
+* **Tests:** a fluent phrase scores above an awkward one in the same sentence; the same phrase scores the same in two runs.
+* **Verified:** 2026-12-02.
+
+
 ## Feature flags and telemetry
 
 Every method has a feature flag and telemetry. They are the same for all
@@ -263,9 +288,7 @@ methods in the family, so they are stated once here.
 ## Open questions
 
 1. **Tenth method (C10.10).** Nine methods port the plugin's natural keyword
-   rules. The tenth slot is scheduled for research in Appendix A step 6. Do
-   you want C10.10 researched from published NLP/lexical-naturalness papers in
-   step 6, or left for a future plugin rule? Recommendation: research a
-   paper-inspired lexical naturalness method in step 6.
+   rules. The tenth method (C10.10) is a researched, paper-inspired naturalness score.
+   Do you approve it with its starting weight? Recommendation: approve it.
 2. **Method list.** Do you approve the nine ported methods (C10.1 to C10.9)?
    Recommendation: approve them.

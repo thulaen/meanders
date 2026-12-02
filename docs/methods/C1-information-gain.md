@@ -361,25 +361,32 @@ methods in the family, so they are stated once here.
 
 ### C1.10 Gain decay tracker (proposed)
 
-* **Origin:** proposed by an agent. It has no source and needs the owner's
-  approval. It doesn't count toward the family until approved. If approved, it
-  becomes owner-designed.
+* **Origin:** proposed by an agent, with a published idea behind its
+  redundancy measure (researched in Appendix A step 6). The decay application
+  is the agent's design and needs the owner's approval. It doesn't count toward
+  the family until approved. If approved, it becomes paper-inspired.
 * **What it does:** Re-checks published pages over time. As other pages repeat
   a gain claim, the claim slowly becomes consensus, so a page's novelty
   falls. The tracker re-runs C1.2 on the topic at set intervals and lowers the
   page's decay adjustment when its former gain claims have become consensus.
   It lets the link ranking and the search model prefer pages that still add
   something.
-* **Sources:** none. The TREC Novelty Track papers below describe a related
-  problem and are background only. C1.10 is not derived from them.
-* **Clean-room note:** Not applicable. The design is original and proposed.
+* **Sources:** Yi Zhang, Jamie Callan and Thomas Minka, "Novelty and
+  redundancy detection in adaptive filtering", *Proceedings of SIGIR 2002*,
+  pages 81 to 88 ([DOI](https://doi.org/10.1145/564376.564393)). The TREC Novelty
+  Track papers below are background only.
+* **Clean-room note:** The published idea is to score a document's
+  redundancy against documents already seen, with a threshold, using cosine
+  similarity or a language-model mixture. Meanders applies that idea over time
+  to its own claim map (C1.2), and writes its own recheck schedule and its own
+  drop rule.
 * **Settings:** `decay.recheck_days` (default 90, limits 30 to 365),
   `decay.min_drop` (default 0.1, limits 0.05 to 0.3).
 * **Weight:** starting 0.05, floor 0.02, ceiling and share cap 0.15 (see the
   provisional note above).
 * **Tests:** a page whose gain claims become consensus scores lower after a
   recheck. A page with unchanged claims keeps its score.
-* **Verified:** not applicable.
+* **Verified:** 2026-12-02.
 
 ## Background papers read for context
 

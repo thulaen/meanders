@@ -19,10 +19,10 @@ design records for the eight ported owner-designed methods from the plugin:
 * [autopilot.md](../../reference/plugin/skills/seo-cluster/references/autopilot.md)
   (sections 5, 7, 9.1, 9.4, 9.5, 14, and 15).
 
-The remaining two method slots (C13.9 and C13.10, covering GA4-assisted and
-research-backed opportunity scoring) are scheduled for research in Appendix A
-step 6. No method here is proposed, and no composite score or weight applies
-to these eight rule methods.
+The remaining two methods (C13.9 and C13.10, covering expected-gain and
+difficulty scoring) were researched in Appendix A step 6. They are
+paper-inspired and implemented clean-room in Java. No method here is
+proposed, and no weight applies to the eight rule methods.
 
 ## Related plugin rules owned by other families
 
@@ -63,6 +63,19 @@ impressions, skipping more spikes, or filling fewer slots.
   up).
 * **Privacy (ADR-0019).** Examples use neutral topics. Audience countries and
   `{FORUM_ROOT}` live in settings, never in the repository.
+
+## Weight balance (ADR-0017)
+
+C13.1 to C13.8 are rules (`Weight: none (rule)`). The two researched methods C13.9 and C13.10 score how much a candidate is worth. The researched methods have proposed starting weights
+that sum to 1.00, each with a floor above zero, a ceiling and a share cap. No
+method can be set to zero or switched off by an agent or meta-algorithm; only
+the owner can, for safety (M1.10). Starting weights are proposals until
+outcome data exists.
+
+| ID | Method | Origin | Start | Floor | Ceiling | Share cap |
+|---|---|---|---|---|---|---|
+| C13.9 | Expected clicks from click models | Paper-inspired (Chuklin et al. 2015) | 0.50 | 0.15 | 0.65 | 0.70 |
+| C13.10 | Query difficulty prediction | Paper-inspired (Cronen-Townsend et al. 2002) | 0.50 | 0.15 | 0.65 | 0.70 |
 
 ## Methods
 
@@ -235,6 +248,29 @@ impressions, skipping more spikes, or filling fewer slots.
   that country's locale hint. A 40%/35%/25% split falls back to the default
   locale.
 
+### C13.9 Expected clicks from click models
+
+* **Origin:** paper-inspired.
+* **What it does:** Estimates how many clicks a page would get at a better position, using a model of how searchers look at and click results. A candidate where the model expects a large gain is worth more.
+* **Sources:** Aleksandr Chuklin, Ilya Markov and Maarten de Rijke, *Click Models for Web Search*, Morgan & Claypool, Synthesis Lectures on Information Concepts, Retrieval, and Services, 2015 ([DOI](https://doi.org/10.2200/S00654ED1V01Y201507ICR043)).
+* **Clean-room note:** The published idea is a family of models of user browsing and clicking. Meanders uses its own position curve fitted to Search Console data (shared with C18.7) and does not use the book's code.
+* **Settings:** `opp.clicks.min_impressions` (default 100 over 28 days, limits 20 to 5,000).
+* **Weight:** start 0.50, floor 0.15, ceiling 0.65, share cap 0.70.
+* **Tests:** a query at position 8 with high impressions gets a larger expected gain than one at position 2; fewer impressions than the minimum returns "not enough data".
+* **Verified:** 2026-12-02.
+
+### C13.10 Query difficulty prediction
+
+* **Origin:** paper-inspired.
+* **What it does:** Predicts how hard a target search is to win before writing, from how focused the results language is, so very hard searches are tried later.
+* **Sources:** Steve Cronen-Townsend, Yun Zhou and W. Bruce Croft, "Predicting query performance", *Proceedings of SIGIR 2002*, pages 299 to 306 ([DOI](https://doi.org/10.1145/564376.564429)).
+* **Clean-room note:** The published idea is a clarity score from how far the results language differs from the collection language. Meanders computes it over its own index and Search Console data, with no live results (ADR-0005).
+* **Settings:** `opp.difficulty.hard_above` (default 0.7, limits 0.4 to 0.95).
+* **Weight:** start 0.50, floor 0.15, ceiling 0.65, share cap 0.70.
+* **Tests:** a vague query scores harder than a focused one; a query with no data is marked unknown.
+* **Verified:** 2026-12-02.
+
+
 ## Feature flags and telemetry
 
 Every method has a feature flag and telemetry. They are the same for all
@@ -251,6 +287,6 @@ methods in the family, so they are stated once here.
 
 ## Open questions
 
-1. **Method list.** Do you approve the eight ported methods (C13.1 to C13.8),
-   with C13.9 and C13.10 scheduled for research in Appendix A step 6?
-   Recommendation: approve them.
+1. **Method list.** Do you approve the eight ported methods (C13.1 to C13.8)
+   and the two researched methods (C13.9 and C13.10) with their starting
+   weights? Recommendation: approve them.

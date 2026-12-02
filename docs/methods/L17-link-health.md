@@ -21,10 +21,10 @@ handoff brief:
   moderators");
 * [handoff-brief.md](../handoff-brief.md) (XenForo add-on section).
 
-The remaining five method slots (L17.6 to L17.10, covering link-decay
-scoring and automated broken-link triage) are scheduled for research in
-Appendix A step 6. No method here is proposed, and no composite score or
-weight applies to these five health rules.
+The remaining five methods (L17.6 to L17.10, covering link-decay scoring and
+broken-link triage) were researched in Appendix A step 6. They are
+paper-inspired and implemented clean-room in Java. No method here is
+proposed, and no weight applies to the five health rules.
 
 ## Related plugin rules owned by other families
 
@@ -53,6 +53,22 @@ loosened to allow broken, private, or deleted link targets.
   direct unauthenticated HTTP check against `{FORUM_ROOT}`.
 * **Privacy (ADR-0019).** Examples use neutral thread paths and
   `{FORUM_ROOT}`.
+
+## Weight balance (ADR-0017)
+
+L17.1 to L17.5 are rules (`Weight: none (rule)`). The five researched methods L17.6 to L17.10 have proposed starting weights
+that sum to 1.00, each with a floor above zero, a ceiling and a share cap. No
+method can be set to zero or switched off by an agent or meta-algorithm; only
+the owner can, for safety (M1.10). Starting weights are proposals until
+outcome data exists.
+
+| ID | Method | Origin | Start | Floor | Ceiling | Share cap |
+|---|---|---|---|---|---|---|
+| L17.6 | Reference-rot risk | Paper-inspired (Klein et al. 2014) | 0.20 | 0.06 | 0.30 | 0.35 |
+| L17.7 | Page evolution profile | Paper-inspired (Fetterly et al. 2003) | 0.20 | 0.06 | 0.30 | 0.35 |
+| L17.8 | Soft-error page detection | Paper-inspired (Bar-Yossef et al. 2004) | 0.20 | 0.06 | 0.30 | 0.35 |
+| L17.9 | Recheck scheduling | Paper-inspired (Cho & Garcia-Molina 2003) | 0.20 | 0.06 | 0.30 | 0.35 |
+| L17.10 | URL-feature risk triage | Paper-inspired (Ma et al. 2009) | 0.20 | 0.06 | 0.30 | 0.35 |
 
 ## Methods
 
@@ -138,6 +154,62 @@ loosened to allow broken, private, or deleted link targets.
 * **Tests:** accepting a suggestion writes a reversible edit record; rolling
   it back restores the exact original post BBCode.
 
+### L17.6 Reference-rot risk
+
+* **Origin:** paper-inspired.
+* **What it does:** Estimates the chance that a link target has already died or will soon, from its age, its host type and the share of dead links seen for similar targets. A link to a high-risk target is flagged before it is placed.
+* **Sources:** Martin Klein, Herbert Van de Sompel, Robert Sanderson, Harihar Shankar, Lyudmila Balakireva, Ke Zhou and Richard Tobin, "Scholarly context not found: one in five articles suffers from reference rot", *PLOS ONE* 9(12), 2014, e115253 ([DOI](https://doi.org/10.1371/journal.pone.0115253)).
+* **Clean-room note:** The published idea is that dead-link rates grow with age. Meanders uses its own age buckets and its own forum link history, and counts only links to targets inside `{FORUM_ROOT}`.
+* **Settings:** `linkhealth.rot.min_samples` (default 100 links, limits 20 to 10,000), `linkhealth.rot.high_risk` (default 0.3, limits 0.1 to 0.8).
+* **Weight:** start 0.20, floor 0.06, ceiling 0.30, share cap 0.35.
+* **Tests:** older targets in a bucket with many dead links score higher; fewer samples than the minimum returns "not enough data".
+* **Verified:** 2026-12-02.
+
+### L17.7 Page evolution profile
+
+* **Origin:** paper-inspired.
+* **What it does:** Builds a profile of how much a target page changes between checks (small edits, large rewrites, or none), so a target that is rewritten often is checked for contradiction (L17.3) more often.
+* **Sources:** Dennis Fetterly, Mark Manasse, Marc Najork and Janet Wiener, "A large-scale study of the evolution of web pages", *Proceedings of WWW 2003*, pages 669 to 678 ([DOI](https://doi.org/10.1145/775152.775246)).
+* **Clean-room note:** The published idea is to measure the degree of change between page versions. Meanders uses its own text-difference measure on forum posts and its own bands.
+* **Settings:** `linkhealth.evo.big_change` (default 0.4 of text changed, limits 0.1 to 0.9).
+* **Weight:** start 0.20, floor 0.06, ceiling 0.30, share cap 0.35.
+* **Tests:** a page rewritten by 50 percent is in the large-change band; an unchanged page is in the stable band.
+* **Verified:** 2026-12-02.
+
+### L17.8 Soft-error page detection
+
+* **Origin:** paper-inspired.
+* **What it does:** Detects pages that answer with a success code but show an error or empty page, by comparing the answer with the answer for a made-up address on the same host. Such a target is treated as dead.
+* **Sources:** Ziv Bar-Yossef, Andrei Z. Broder, Ravi Kumar and Andrew Tomkins, "Sic transit gloria telae: towards an understanding of the web's decay", *Proceedings of WWW 2004*, pages 328 to 337 ([DOI](https://doi.org/10.1145/988672.988716)).
+* **Clean-room note:** The published idea is to find soft errors by probing a random address and comparing. Meanders probes only through the XenForo API path allowed for the add-on, and uses its own similarity cut-off.
+* **Settings:** `linkhealth.soft.similarity` (default 0.9, limits 0.6 to 0.99).
+* **Weight:** start 0.20, floor 0.06, ceiling 0.30, share cap 0.35.
+* **Tests:** a page equal to the probe result is flagged; a normal page is not.
+* **Verified:** 2026-12-02.
+
+### L17.9 Recheck scheduling
+
+* **Origin:** paper-inspired.
+* **What it does:** Chooses when to recheck each linked page: pages that change or die more often are checked sooner, within the polling limits of the XenForo API.
+* **Sources:** Junghoo Cho and Hector Garcia-Molina, "Effective page refresh policies for Web crawlers", *ACM Transactions on Database Systems* 28(4), 2003, pages 390 to 426 ([DOI](https://doi.org/10.1145/958942.958945)).
+* **Clean-room note:** The published idea is to set the revisit rate from the change rate under a fixed visit budget. Meanders uses its own budget (the fair-share limit of part 22) and its own rate estimate from C12.8.
+* **Settings:** `linkhealth.recheck.min_days` (default 7, limits 1 to 90), `linkhealth.recheck.max_days` (default 90, limits 7 to 365).
+* **Weight:** start 0.20, floor 0.06, ceiling 0.30, share cap 0.35.
+* **Tests:** a high-change page is rechecked sooner than a stable one; the total checks per day never exceed the budget.
+* **Verified:** 2026-12-02.
+
+### L17.10 URL-feature risk triage
+
+* **Origin:** paper-inspired.
+* **What it does:** Sorts failed or doubtful links into likely-permanent, likely-temporary and moved, from features of the address (host, path shape, redirect chain), so the owner sees the worst first.
+* **Sources:** Justin Ma, Lawrence K. Saul, Stefan Savage and Geoffrey M. Voelker, "Beyond blacklists: learning to detect malicious web sites from suspicious URLs", *Proceedings of KDD 2009*, pages 1245 to 1254.
+* **Clean-room note:** The published idea is a classifier over lexical and host features of an address. Meanders uses its own features and its own classes (permanent, temporary, moved) and does not look for malicious sites.
+* **Settings:** `linkhealth.triage.permanent_after` (default 3 failures in 14 days, limits 2 to 10).
+* **Weight:** start 0.20, floor 0.06, ceiling 0.30, share cap 0.35.
+* **Tests:** a target that fails three times in 14 days is likely-permanent; a one-off failure is likely-temporary.
+* **Verified:** 2026-12-02.
+
+
 ## Feature flags and telemetry
 
 Every method has a feature flag and telemetry. They are the same for all
@@ -155,5 +227,5 @@ methods in the family, so they are stated once here.
 ## Open questions
 
 1. **Method list.** Do you approve the five ported health methods (L17.1 to
-   L17.5), with L17.6 to L17.10 scheduled for research in Appendix A step 6?
-   Recommendation: approve them.
+   L17.5), and the five researched methods (L17.6 to L17.10) with their starting
+   weights? Recommendation: approve them.

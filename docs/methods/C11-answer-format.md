@@ -18,9 +18,9 @@ design records for the six ported owner-designed methods from the plugin:
   (section 6, items 6 and 7).
 
 Where `ranking-craft.md` and `v3-prompt.md` conflict, `v3-prompt.md` wins.
-The remaining four method slots (C11.7 to C11.10) are scheduled for research
-in Appendix A step 6. No method here is proposed, and no composite score or
-weight applies to these six rule checks.
+The remaining four methods (C11.7 to C11.10) were researched in Appendix A
+step 6. They are paper-inspired and implemented clean-room in Java. No method
+here is proposed, and no weight applies to the six rule checks.
 
 ## Related plugin rules owned by other families
 
@@ -56,6 +56,21 @@ value needs a new owner decision.
   suggests the matching forum section and thread tags from its XenForo index.
 * **Privacy (ADR-0019).** Examples use neutral topics. Real forum node names
   live in the XenForo index and settings, never in the repository.
+
+## Weight balance (ADR-0017)
+
+C11.1 to C11.6 are rules (`Weight: none (rule)`). The four researched methods C11.7 to C11.10 score how well an article answers a question. The researched methods have proposed starting weights
+that sum to 1.00, each with a floor above zero, a ceiling and a share cap. No
+method can be set to zero or switched off by an agent or meta-algorithm; only
+the owner can, for safety (M1.10). Starting weights are proposals until
+outcome data exists.
+
+| ID | Method | Origin | Start | Floor | Ceiling | Share cap |
+|---|---|---|---|---|---|---|
+| C11.7 | Answer span extraction | Paper-inspired (Rajpurkar et al. 2016) | 0.25 | 0.08 | 0.35 | 0.40 |
+| C11.8 | Retrieve-then-read answer check | Paper-inspired (Chen et al. 2017) | 0.25 | 0.08 | 0.35 | 0.40 |
+| C11.9 | Title-term weighting | Paper-inspired (Salton & Buckley 1988) | 0.25 | 0.08 | 0.35 | 0.40 |
+| C11.10 | Answer-format classification | Paper-inspired (Kim 2014) | 0.25 | 0.08 | 0.35 | 0.40 |
 
 ## Methods
 
@@ -167,6 +182,51 @@ value needs a new owner decision.
 * **Tests:** a matching forum node, four entity tags, and exact H1 pass.
   Two tags or a modified thread title fails.
 
+### C11.7 Answer span extraction
+
+* **Origin:** paper-inspired.
+* **What it does:** Finds the span of text in an article that best answers a question and scores how short and direct that span is, so the opening of the article can be checked against it.
+* **Sources:** Pranav Rajpurkar, Jian Zhang, Konstantin Lopyrev and Percy Liang, "SQuAD: 100,000+ questions for machine comprehension of text", *Proceedings of EMNLP 2016*, pages 2383 to 2392 ([DOI](https://doi.org/10.18653/v1/D16-1264)).
+* **Clean-room note:** The published idea is to find an answer as a start and end position in a passage. Meanders uses its own reader model (part 21) and its own scoring of span length.
+* **Settings:** `answer.span.max_words` (default 60, limits 15 to 200).
+* **Weight:** start 0.25, floor 0.08, ceiling 0.35, share cap 0.40.
+* **Tests:** a question answered in the first paragraph gets a short span near the top; a question not answered returns no span.
+* **Verified:** 2026-12-02.
+
+### C11.8 Retrieve-then-read answer check
+
+* **Origin:** paper-inspired.
+* **What it does:** Checks that the answer can be found inside the article by first finding the best passages and then reading them, the way a reader or a search feature would.
+* **Sources:** Danqi Chen, Adam Fisch, Jason Weston and Antoine Bordes, "Reading Wikipedia to answer open-domain questions", *Proceedings of ACL 2017*, pages 1870 to 1879 ([DOI](https://doi.org/10.18653/v1/P17-1171)).
+* **Clean-room note:** The published idea is a retriever followed by a reader. Meanders runs the pair on one article at a time, with its own models, and never calls a live search.
+* **Settings:** `answer.read.passages` (default 3, limits 1 to 10).
+* **Weight:** start 0.25, floor 0.08, ceiling 0.35, share cap 0.40.
+* **Tests:** an article with a clear answer passes; an article that only mentions the topic fails.
+* **Verified:** 2026-12-02.
+
+### C11.9 Title-term weighting
+
+* **Origin:** paper-inspired.
+* **What it does:** Weighs the words in a title by how well they tell this page from others, so a title can be checked for distinctness against the other titles in the topic group.
+* **Sources:** Gerard Salton and Christopher Buckley, "Term-weighting approaches in automatic text retrieval", *Information Processing & Management* 24(5), 1988, pages 513 to 523 ([DOI](https://doi.org/10.1016/0306-4573(88)90021-0)).
+* **Clean-room note:** The published idea is term frequency with an inverse document frequency weight. Meanders computes it over its own titles and applies it to C11.5.
+* **Settings:** `answer.title.min_distinct` (default 0.5, limits 0.1 to 0.9).
+* **Weight:** start 0.25, floor 0.08, ceiling 0.35, share cap 0.40.
+* **Tests:** two titles with the same key words have a low distinctness; a title with a unique key word has a high one.
+* **Verified:** 2026-12-02.
+
+### C11.10 Answer-format classification
+
+* **Origin:** paper-inspired.
+* **What it does:** Classifies the best format for an answer (short paragraph, list, steps, table, comparison) from the question text, so C11.1 can check the match.
+* **Sources:** Yoon Kim, "Convolutional neural networks for sentence classification", *Proceedings of EMNLP 2014*, pages 1746 to 1751 ([DOI](https://doi.org/10.3115/v1/D14-1181)).
+* **Clean-room note:** The published idea is a convolutional classifier over word vectors. Meanders trains its own small classifier on its own labels (C15, C5) and may use a simpler model if it scores as well.
+* **Settings:** `answer.format.min_confidence` (default 0.6, limits 0.3 to 0.95).
+* **Weight:** start 0.25, floor 0.08, ceiling 0.35, share cap 0.40.
+* **Tests:** a how-to question maps to steps; a comparison question maps to a table or list; low confidence returns "no format".
+* **Verified:** 2026-12-02.
+
+
 ## Feature flags and telemetry
 
 Every method has a feature flag and telemetry. They are the same for all
@@ -188,6 +248,6 @@ methods in the family, so they are stated once here.
    threshold. The 0.60 similarity ceiling is a Meanders default. Do you
    approve 0.60 as the starting ceiling? Recommendation: approve 0.60 and
    tune from real drafts if needed.
-2. **Method list.** Do you approve the six ported methods (C11.1 to C11.6),
-   with C11.7 to C11.10 scheduled for research in Appendix A step 6?
-   Recommendation: approve them.
+2. **Method list.** Do you approve the six ported methods (C11.1 to C11.6)
+   and the four researched methods (C11.7 to C11.10) with their starting
+   weights? Recommendation: approve them.

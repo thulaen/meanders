@@ -20,10 +20,11 @@ design records for the seven ported owner-designed methods from the plugin:
 * [ranking-craft.md](../../reference/plugin/skills/seo-cluster/references/ranking-craft.md)
   (section 11, "Content safeguards").
 
-The remaining three method slots (C17.8 to C17.10, covering ML toxicity,
-adult-content, and personal-data classification) are scheduled for research
-in Appendix A step 6. No method here is proposed, and no composite score or
-weight applies to these seven policy rules.
+The remaining three methods (C17.8 to C17.10, covering toxicity, adult-content
+and personal-data classification) were researched in Appendix A step 6. They
+are paper-inspired and implemented clean-room in Java. They only raise flags
+for review. No method here is proposed, and no weight applies to the seven
+policy rules.
 
 ## Related plugin rules owned by other families
 
@@ -52,6 +53,20 @@ or meta-algorithm may bypass a policy veto (M1.7).
 * **Privacy (ADR-0019).** `{OTHER_OWNED_DOMAINS}`, audience regional
   languages, and site-specific brand lists live in encrypted settings, never
   in the repository. Examples use neutral topics.
+
+## Weight balance (ADR-0017)
+
+C17.1 to C17.7 are rules (`Weight: none (rule)`). The three researched methods C17.8 to C17.10 are classifiers that raise a flag for review. They never block alone. The researched methods have proposed starting weights
+that sum to 1.00, each with a floor above zero, a ceiling and a share cap. No
+method can be set to zero or switched off by an agent or meta-algorithm; only
+the owner can, for safety (M1.10). Starting weights are proposals until
+outcome data exists.
+
+| ID | Method | Origin | Start | Floor | Ceiling | Share cap |
+|---|---|---|---|---|---|---|
+| C17.8 | Toxic-language classifier | Paper-inspired (Davidson et al. 2017) | 0.34 | 0.10 | 0.45 | 0.50 |
+| C17.9 | Adult-content text classifier | Paper-inspired (Joulin et al. 2017) | 0.33 | 0.10 | 0.45 | 0.50 |
+| C17.10 | Personal-data detection | Paper-inspired (Lison et al. 2021) | 0.33 | 0.10 | 0.45 | 0.50 |
 
 ## Methods
 
@@ -169,6 +184,40 @@ or meta-algorithm may bypass a policy veto (M1.7).
   personal advice fails. One backed by an official primary source with
   neutral framing passes.
 
+### C17.8 Toxic-language classifier
+
+* **Origin:** paper-inspired.
+* **What it does:** Scores how likely a text is hateful, abusive or only offensive, as a flag for the owner to review. The score never removes a page alone.
+* **Sources:** Thomas Davidson, Dana Warmsley, Michael Macy and Ingmar Weber, "Automated hate speech detection and the problem of offensive language", *Proceedings of the International AAAI Conference on Web and Social Media* 11(1), 2017, pages 512 to 515 ([DOI](https://doi.org/10.1609/icwsm.v11i1.14955)).
+* **Clean-room note:** The published idea is a three-way classification (hateful, offensive, neither). Meanders trains its own classifier on its own labeled posts and keeps the three classes so ordinary strong language is not treated as hate.
+* **Settings:** `safety.toxic.flag_threshold` (default 0.8, limits 0.5 to 0.99).
+* **Weight:** start 0.34, floor 0.10, ceiling 0.45, share cap 0.50.
+* **Tests:** a clearly hateful text is flagged; an offensive but harmless text is not; a flag goes to review and not to removal.
+* **Verified:** 2026-12-02.
+
+### C17.9 Adult-content text classifier
+
+* **Origin:** paper-inspired.
+* **What it does:** Scores how likely a text is adult content with a fast linear text classifier, as a second check beside the C17.4 word lists.
+* **Sources:** Armand Joulin, Edouard Grave, Piotr Bojanowski and Tomas Mikolov, "Bag of tricks for efficient text classification", *Proceedings of EACL 2017 (short papers)*, pages 427 to 431 ([preprint](https://arxiv.org/abs/1607.01759)).
+* **Clean-room note:** The published idea is a linear classifier over averaged word and n-gram vectors. Meanders trains its own model on its own labeled examples and writes its own code.
+* **Settings:** `safety.adult.flag_threshold` (default 0.8, limits 0.5 to 0.99).
+* **Weight:** start 0.33, floor 0.10, ceiling 0.45, share cap 0.50.
+* **Tests:** a text that C17.4 lists flag is also flagged; a medical text that uses a flagged word is not.
+* **Verified:** 2026-12-02.
+
+### C17.10 Personal-data detection
+
+* **Origin:** paper-inspired.
+* **What it does:** Finds personal data in text (names with contact details, addresses, identity numbers) and scores the disclosure risk, so a link to a page that exposes such data is flagged.
+* **Sources:** Pierre Lison, Ildikó Pilán, David Sánchez, Montserrat Batet and Lilja Øvrelid, "Anonymisation models for text data: state of the art, challenges and future directions", *Proceedings of ACL-IJCNLP 2021*, pages 4188 to 4203 ([DOI](https://doi.org/10.18653/v1/2021.acl-long.323)).
+* **Clean-room note:** The published idea is to treat anonymisation as a disclosure-risk problem, not only name tagging. Meanders uses its own patterns and a risk score, and keeps no found personal data (it stores a flag and a position).
+* **Settings:** `safety.pii.flag_threshold` (default 0.7, limits 0.4 to 0.95).
+* **Weight:** start 0.33, floor 0.10, ceiling 0.45, share cap 0.50.
+* **Tests:** a post with a name and a phone number is flagged; the stored result holds no personal data.
+* **Verified:** 2026-12-02.
+
+
 ## Feature flags and telemetry
 
 Every method has a feature flag and telemetry. They are the same for all
@@ -186,6 +235,5 @@ methods in the family, so they are stated once here.
 ## Open questions
 
 1. **Method list.** Do you approve the seven ported policy methods (C17.1 to
-   C17.7), with C17.8 to C17.10 (ML toxicity, adult, and personal-data
-   classifiers) scheduled for research in Appendix A step 6? Recommendation:
-   approve them.
+   C17.7) and the three researched classifiers (C17.8 to C17.10) with their
+   starting weights? Recommendation: approve them.

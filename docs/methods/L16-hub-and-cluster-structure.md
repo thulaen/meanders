@@ -263,3 +263,8 @@ methods in the family, so they are stated once here.
 3. **Run schedule.** How often should clusters be recomputed?
    Recommendation: weekly, with M5.4's schedule, and after any large batch of
    placements.
+4. **Sibling-link mesh.** L10 and Appendix A assign the optional plugin rule
+   "link a published article in the same topic group so none is left
+   unlinked" to L16, but L16 has no method for it. Should it be a method of
+   its own, or a setting of L16.10? Recommendation: a setting of L16.10, because
+   it is a rule about required links and not a score.
