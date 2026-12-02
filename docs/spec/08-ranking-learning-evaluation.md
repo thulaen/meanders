@@ -313,6 +313,20 @@ highest rank. A reject reason code list is fixed in the add-on (part 10).
   retained 90 days; gated during rollout by `ranking.reasoning_cascade`
   (ADR-0028, off by default) with permanent kill switch in dashboard M1.10.
 
+### RLAIF judge harness (ADR-0062)
+
+* Owned by `ranking` in the overnight or GPU worker lane (<= 3.5 GB ephemeral
+  RAM, zero always-on RAM): a local Apache-2.0/MIT judge model scores candidate
+  pairs against a versioned rubric and constitutional criteria.
+* Judge labels carry `label_source = RLAIF_JUDGE`, decay with half-life
+  `ranking.rlaif.decay_half_life_days` (default `60`), and never silently
+  replace owner labels; `ranking.rlaif.audit_sample_rate` (default `0.10`) is
+  spot-audited by the owner, and weekly A/B-swap and verbosity bias checks
+  quarantine judge labels if agreement drops below 80%.
+* Gated during rollout by OpenFeature flag `ranking.rlaif_judge` (ADR-0028, off
+  by default), with permanent kill switch in dashboard M1.10; judge artifacts
+  retained 180 days.
+
 ## Alternatives considered
 
 * **Champion comparison only.** A weak first champion would let quality drift
