@@ -20,7 +20,7 @@ to them.
 | 1 | [Context, goals, non-goals](01-context-goals-non-goals.md) | Design-doc framing, first release scope, success measure. | Approved 2026-12-02 |
 | 2 | [Domain model and glossary](02-domain-model-and-glossary.md) | Core entities, site identifier, multi-site readiness. | Approved 2026-12-02 |
 | 3 | [Architecture](03-architecture.md) | Modules, boundaries, schemas, plug-in format, process isolation, compute backend, workers. | Approved 2026-12-02 |
-| 4 | [Infrastructure](04-infrastructure.md) | Topology, RAM budget and scheduler, storage and drives, caches, updates. | Amended, pending owner review |
+| 4 | [Infrastructure](04-infrastructure.md) | Topology, RAM budget and scheduler, storage and drives, caches, updates. | Approved 2026-12-02 |
 | 5 | [Data and integrations](05-data-and-integrations.md) | Google OAuth, quotas, XenForo sync, ledger migration, retention. | Approved 2026-12-02 |
 | 6 | [Language and retrieval](06-language-and-retrieval.md) | The 28 NLP techniques, retrieval, knowledge graph, link graph. | Approved 2026-12-02 |
 | 7 | [Methods framework](07-methods-framework.md) | Plug-in interface for the methods and meta-algorithms. | Approved 2026-12-02 |
@@ -28,18 +28,18 @@ to them.
 | 9 | [Ledger and planning](09-ledger-and-planning.md) | Port of the plugin rules as settings and policy. | Approved 2026-12-02 |
 | 10 | [XenForo add-on](10-xenforo-add-on.md) | Flow, signing, health panel, GA4 tagging, test forum. | Approved 2026-12-02 |
 | 11 | [MCP toolkit and policy](11-mcp-toolkit-and-policy.md) | Tool tiers, dry-run, versioning, audit, reservations. | Approved 2026-12-02 |
-| 12 | [Dashboard and design system](12-dashboard-and-design-system.md) | Frontend architecture, tokens, accessibility, pages. | Amended, pending owner review |
+| 12 | [Dashboard and design system](12-dashboard-and-design-system.md) | Frontend architecture, tokens, accessibility, pages. | Approved 2026-12-02 |
 | 13 | [Security and privacy](13-security-and-privacy.md) | Threat models, secrets, supply chain, record of processing. | Approved 2026-12-02 |
-| 14 | [Reliability and operations](14-reliability-and-operations.md) | Backups, RPO and RTO, SLOs, observability, fault injection. | Amended, pending owner review |
-| 15 | [Quality gates](15-quality-gates.md) | Tier table placing every item of the owner's list, adapted NASA rules, MC/DC. | Amended, pending owner review |
-| 16 | [Release](16-release.md) | The seven gates, signing, SBOM, provenance. | Amended, pending owner review |
-| 17 | [Process and documentation](17-process-and-documentation.md) | Trunk rules, reviews, agent coordination, documentation standard. | Amended, pending owner review |
-| 18 | [Open questions](18-open-questions.md) | Each open item with a proposed answer. | Amended, pending owner review |
+| 14 | [Reliability and operations](14-reliability-and-operations.md) | Backups, RPO and RTO, SLOs, observability, fault injection. | Approved 2026-12-02 |
+| 15 | [Quality gates](15-quality-gates.md) | Tier table placing every item of the owner's list, adapted NASA rules, MC/DC. | Approved 2026-12-02 |
+| 16 | [Release](16-release.md) | The seven gates, signing, SBOM, provenance. | Approved 2026-12-02 |
+| 17 | [Process and documentation](17-process-and-documentation.md) | Trunk rules, reviews, agent coordination, documentation standard. | Approved 2026-12-02 |
+| 18 | [Open questions](18-open-questions.md) | Each open item with a proposed answer. | Approved 2026-12-02 |
 | 19 | [Gap traceability](19-gap-traceability.md) | Table mapping all 96 gaps to the part that covers them. | Approved 2026-12-02 |
 | 20 | [Bootstrap](20-bootstrap.md) | The review skills and hooks built under ADR-0015. | Approved 2026-12-02 |
 | 21 | [Search model](21-search-model.md) | Learns how Google ranks the forum from recorded history, and publishes signal weights (ADR-0018). | Approved 2026-12-02 |
 | 22 | [Operations and reliability additions](22-operations-and-reliability.md) | Twelve selected ideas from the owner's retired design pack, specified for Java (ADR-0024). | Approved 2026-12-02 |
-| 23 | [Aegis and the quality loop](23-aegis-and-quality-loop.md) | Defect and lessons system, readiness gate, 100 percent bar, weekend run, maintenance program (ADR-0030 to ADR-0034). | Draft for owner review |
+| 23 | [Aegis and the quality loop](23-aegis-and-quality-loop.md) | Defect and lessons system, readiness gate, 100 percent bar, weekend run, maintenance program (ADR-0030 to ADR-0034). | Approved 2026-12-02 |
 | A | [Patent research](appendix-a-patent-research.md) | Family list, then verified patents (ADR-0014). | Family list approved (ADR-0017) |
 
 Each part is added in its own reviewed commit.

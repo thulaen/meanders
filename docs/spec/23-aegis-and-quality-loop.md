@@ -1,6 +1,6 @@
 # Aegis and the quality loop
 
-Status: Draft for owner review (plan approved in ADR-0030 to ADR-0034)
+Status: Approved by the owner on 2026-12-02
 Part: 23 of the Meanders specification
 Related: [part 4](04-infrastructure.md), [part 11](11-mcp-toolkit-and-policy.md),
 [part 14](14-reliability-and-operations.md), [part 15](15-quality-gates.md),

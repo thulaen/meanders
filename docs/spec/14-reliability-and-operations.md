@@ -1,6 +1,6 @@
 # Reliability and operations
 
-Status: Amended, pending owner review (approved 2026-12-02 before the Aegis amendments)
+Status: Approved by the owner on 2026-12-02 (amended parts reviewed and approved 2026-12-02)
 Part: 14 of the Meanders specification
 Related: [part 4](04-infrastructure.md), [part 12](12-dashboard-and-design-system.md),
 [part 13](13-security-and-privacy.md),

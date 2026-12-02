@@ -1,6 +1,6 @@
 # Open questions
 
-Status: Amended, pending owner review (approved 2026-12-02 before the Aegis amendments)
+Status: Approved by the owner on 2026-12-02 (amended parts reviewed and approved 2026-12-02)
 Part: 18 of the Meanders specification
 Related: [handoff brief](../handoff-brief.md), [ADR index](../adr/README.md),
 [specification index](README.md), [part 19](19-gap-traceability.md)
@@ -122,7 +122,6 @@ Under ADR-0031 no code starts until these are closed:
 | Add requirement identifiers and traceability files for parts 1 to 23 | Part 23 |
 | Specify and approve the readiness check, and the hook changes for it and for Aegis | Part 23, ADR-0031 |
 | Reword the method records that still say "proposed" | Method catalog |
-| Owner review of part 23 and of the amended parts 4, 12, 14, 15 and 17 | This list |
 
 ## Alternatives considered
 

@@ -1,6 +1,6 @@
 # Dashboard and design system
 
-Status: Amended, pending owner review (approved 2026-12-02 before the Aegis amendments)
+Status: Approved by the owner on 2026-12-02 (amended parts reviewed and approved 2026-12-02)
 Part: 12 of the Meanders specification
 Related: [part 3](03-architecture.md), [part 8](08-ranking-learning-evaluation.md),
 [part 14](14-reliability-and-operations.md),
