@@ -44,6 +44,7 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0035 | Java vendor, release signing and sibling-link rule |
 | 0036 | Amend ADR-0025 for 13 GB cap, math library split, and Java 25 preview |
 | 0037 | Expand mandatory and domain review skills to 28 non-overlapping skills |
+| 0038 | Add GanitEvolve evolutionary coding skill and require agents to run all skills autonomously |
 
 ## Where these decisions supersede the brief
 

@@ -41,14 +41,19 @@ Antigravity and others). The source of truth is `docs/handoff-brief.md`.
     application is running, and whenever a scan, gate run or waiver is overdue
     (part 23).
 
-## Mandatory reviews
+## Mandatory reviews and autonomous skills
+
+All skills under `.claude/skills/` (the 28 review skills in ADR-0037 and
+`ganitevolve` in ADR-0038) are run autonomously by **every agent** (Claude
+Code, Antigravity, and others) — never ask the owner to run them manually.
 
 Before every commit to `main`, including documentation commits, run all nine
-reviews in `.claude/skills/`: code-review, performance-review,
+core reviews in `.claude/skills/`: code-review, performance-review,
 architecture-review, security-review, tdd-review, observability-review,
-qa-review, documentation-review and adversarial-review. The adversarial
-review runs in a subagent that did not write the change. Antigravity reads
-the same files as skills.
+qa-review, documentation-review and adversarial-review, plus every
+applicable domain review skill from ADR-0037 for the files touched. The
+adversarial review runs in a subagent that did not write the change.
+Antigravity reads the same files as skills.
 
 Record the result in the commit message body:
 
