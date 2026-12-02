@@ -1,8 +1,8 @@
 # ADR-0056: Owner preference model for per-site policy defaults
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-02
-Decided by: Agent (needs owner approval)
+Decided by: Owner (thulaen), confirmed on 2026-12-02.
 
 ## Context
 
@@ -48,7 +48,5 @@ Add an **owner preference model** to the `policy` module in part 11
   accept/reject history while keeping all hard safety boundaries immutable.
 * Amends `docs/spec/11-mcp-toolkit-and-policy.md` and
   `docs/traceability/11-mcp-toolkit-and-policy.md`.
-* Open question: Should the minimum decision count before proposing a per-site
-  default update be `20` (`policy.preference.min_decisions = 20`) (proposed:
-  yes, `20` decisions to avoid reacting to small-sample noise; owner to confirm
-  on ADR acceptance)?
+* Minimum decision count is `policy.preference.min_decisions = 20` (confirmed
+  by owner on 2026-12-02). Open questions: none.

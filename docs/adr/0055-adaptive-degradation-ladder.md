@@ -1,8 +1,8 @@
 # ADR-0055: Adaptive degradation ladder under the 13 GB memory cap
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-02
-Decided by: Agent (needs owner approval)
+Decided by: Owner (thulaen), confirmed on 2026-12-02.
 
 ## Context
 
@@ -55,6 +55,5 @@ Add an **adaptive degradation ladder** to part 14
   checks responsive and giving the owner transparent status on the dashboard.
 * Amends `docs/spec/14-reliability-and-operations.md` and
   `docs/traceability/14-reliability-and-operations.md`.
-* Open question: Should the default step-up thresholds be `75 / 82 / 88 / 93`
-  percent of the 13 GB cap (proposed: yes, `reliability.degradation.thresholds_pct = [75, 82, 88, 93]`;
-  owner to confirm on ADR acceptance)?
+* Default step-up thresholds are `reliability.degradation.thresholds_pct = [75, 82, 88, 93]`
+  (confirmed by owner on 2026-12-02). Open questions: none.

@@ -1,8 +1,8 @@
 # ADR-0054: SMT-checked policy invariants in the policy engine
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-02
-Decided by: Agent (needs owner approval)
+Decided by: Owner (thulaen), confirmed on 2026-12-02.
 
 ## Context
 
@@ -51,7 +51,5 @@ Add **SMT-checked policy invariants** to the `policy` engine in part 11
   with human-readable unsat-core diagnostics on rejection.
 * Amends `docs/spec/11-mcp-toolkit-and-policy.md` and
   `docs/traceability/11-mcp-toolkit-and-policy.md`.
-* Open question: Should the default per-plan SMT verification timeout be
-  `2000` ms (`policy.smt.timeout_ms = 2000`) with fail-closed rejection on
-  timeout (proposed: yes, `2000` ms fail-closed; owner to confirm on ADR
-  acceptance)?
+* Default per-plan SMT timeout is `policy.smt.timeout_ms = 2000` fail-closed
+  (confirmed by owner on 2026-12-02). Open questions: none.

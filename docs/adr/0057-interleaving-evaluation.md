@@ -1,8 +1,8 @@
 # ADR-0057: Interleaving evaluation for live link suggestions through the add-on
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-02
-Decided by: Agent (needs owner approval)
+Decided by: Owner (thulaen), confirmed on 2026-12-02.
 
 ## Context
 
@@ -53,7 +53,5 @@ the XenForo add-on in parts 8 and 10 (`REQ-10-055` and `REQ-10-056`):
 * Amends `docs/spec/08-ranking-learning-evaluation.md`,
   `docs/spec/10-xenforo-add-on.md`, and
   `docs/traceability/10-xenforo-add-on.md`.
-* Open question: Should the minimum number of paired interleaving sessions
-  before declaring a challenger winner be `50` (`ranking.interleaving.min_sessions = 50`)
-  (proposed: yes, `50` sessions for reliable paired sign-test power; owner to
-  confirm on ADR acceptance)?
+* Minimum paired ACP sessions is `ranking.interleaving.min_sessions = 50`
+  (confirmed by owner on 2026-12-02). Open questions: none.

@@ -1,8 +1,8 @@
 # ADR-0053: Temporal knowledge graph with valid-time edges
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-02
-Decided by: Agent (needs owner approval)
+Decided by: Owner (thulaen), confirmed on 2026-12-02.
 
 ## Context
 
@@ -44,7 +44,5 @@ aligning with ADR-0044's bitemporal timestamp contract (`REQ-14-077`):
   trend/decay features in `search_model`.
 * Amends `docs/spec/06-language-and-retrieval.md`, `docs/spec/21-search-model.md`,
   and `docs/traceability/21-search-model.md`.
-* Open question: Should the default decay half-life for entity trend velocity
-  be `90` days (`knowledge.temporal.decay_half_life_days = 90`) (proposed: yes,
-  90 days to balance seasonal forum topics against stale threads; owner to
-  confirm on ADR acceptance)?
+* Default decay half-life is `knowledge.temporal.decay_half_life_days = 90`
+  (confirmed by owner on 2026-12-02). Open questions: none.

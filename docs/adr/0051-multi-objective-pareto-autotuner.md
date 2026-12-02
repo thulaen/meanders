@@ -1,8 +1,8 @@
 # ADR-0051: Multi-objective autotuner with Pareto frontier
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-02
-Decided by: Agent (needs owner approval)
+Decided by: Owner (thulaen), confirmed on 2026-12-02.
 
 ## Context
 
@@ -46,7 +46,5 @@ Extend the phase 3 autotuner in part 8
   effort transparent and versioned.
 * Amends `docs/spec/08-ranking-learning-evaluation.md` and
   `docs/traceability/08-ranking-learning-evaluation.md`.
-* Open question: Should the default operating point preset be `BALANCED` (equal
-  normalized weight across all four objectives) until the owner picks a custom
-  point (proposed: yes, `ranking.autotuner.pareto_point = BALANCED`; owner to
-  confirm on ADR acceptance)?
+* Default operating point preset is `ranking.autotuner.pareto_point = BALANCED`
+  (confirmed by owner on 2026-12-02). Open questions: none.
