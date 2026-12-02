@@ -136,10 +136,12 @@ state. No method silently uses a weaker technique.
 OpenSearch is the single store for vectors, keyword search and hybrid search.
 
 * **Candidate generation.** Four sources feed the link and duplicate methods:
-  dense vector search, BM25 keyword search, knowledge-graph entity overlap and
-  link-graph neighbors. GA4 co-visitation adds a fifth where data exists.
-* **Hybrid.** A hybrid query combines dense and keyword scores. The weights are
-  settings.
+  dense vector search, ONNX learned sparse retrieval with exact/phrase/fuzzy
+  filters (no BM25, ADR-0052), knowledge-graph entity overlap and link-graph
+  neighbors. GA4 co-visitation adds a fifth where data exists.
+* **Hybrid.** A hybrid query combines dense, learned sparse, and exact/phrase
+  candidates via Reciprocal Rank Fusion (RRF) into the downstream LTR ranker
+  (ADR-0052).
 * **Two passes.** A binary-quantized first pass retrieves a bounded number of
   candidates (default 200), then full 1024-dimension vectors rescore them.
 * **Rerank.** The daily reranker scores the top candidates (default 50). The 4B
@@ -193,6 +195,21 @@ fit a browser (part 12).
 * OpenFeature flags `knowledge.rotate_embeddings` and
   `knowledge.complex_embeddings` default to **off** (ADR-0028) and are enabled
   only when offline evaluation satisfies the technique 14 gain rule.
+
+### Learned sparse retrieval replacing BM25 (ADR-0052)
+
+* BM25 scoring is permanently removed from OpenSearch hybrid retrieval, L1, and
+  L7. Hybrid retrieval combines **Learned Sparse Retrieval (ONNX)** + **Dense
+  Vector Search** + **Exact/Phrase/Fuzzy filters** via **Reciprocal Rank Fusion
+  (RRF)** into the downstream LTR ranker (preserving ADR-0009).
+* Real-time hot paths (such as composer-time duplicate checks) default to
+  **doc-only inference-free mode** (e.g., OpenSearch Neural Sparse v3-gte /
+  SPLADE-v3 doc-only); offline batch link discovery supports optional
+  **asymmetric mode** (`retrieval.sparse.batch_mode`, gated off by default via
+  `retrieval.sparse_asymmetric` under ADR-0028 and the technique 14 gain rule).
+* All ONNX document encoding runs inside the ephemeral batch worker (never in
+  the core Spring Boot web JVM) and indexes natively into OpenSearch
+  `rank_features` / `neural_sparse` fields.
 
 ## Alternatives considered
 

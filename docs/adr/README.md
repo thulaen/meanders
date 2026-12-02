@@ -58,6 +58,7 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0049 | Mutation testing gate in Tier 2 |
 | 0050 | Spec-level traceability gate from gaps to code |
 | 0051 | Multi-objective autotuner with Pareto frontier |
+| 0052 | Learned sparse retrieval replacing BM25 across OpenSearch hybrid search |
 
 ## Where these decisions supersede the brief
 
@@ -103,3 +104,4 @@ Where an ADR changes it, the ADR wins.
 | Build section: "The Windows PC builds nothing" | ADR-0023 (pulled images are pinned; the application image build is decided in part 4) |
 | "Scale-out" and "Future GPU worker" (workers register with the Dell) | ADR-0023 (a worker may be a container, and it still registers with the primary host) |
 | Technology table: "Start-up and RAM" (AOT cache, native images) | ADR-0023 (not changed in principle; shipped inside the image) |
+| BM25 lexical scoring in OpenSearch hybrid search, L1, and L7 | ADR-0052 (replaced by ONNX Learned Sparse + Dense + exact/phrase filters via RRF) |
