@@ -1,0 +1,194 @@
+# Language and retrieval
+
+Status: Draft for owner review
+Part: 6 of the Meanders specification
+Related: [part 3](03-architecture.md), [part 4](04-infrastructure.md),
+[part 5](05-data-and-integrations.md),
+[ADR-0009](../adr/0009-opensearch-only-for-vectors.md),
+[ADR-0010](../adr/0010-apache-age-for-knowledge-graph.md),
+[ADR-0021](../adr/0021-library-licences-and-versions.md),
+[ADR-0025](../adr/0025-enterprise-spring-apache-and-java-additions.md),
+[handoff brief](../handoff-brief.md)
+
+## Context
+
+Meanders must understand 60,000 or more forum pages well enough to find
+duplicates, choose link sources and destinations, and plan content. The brief
+decides all 28 NLP techniques and requires this part to say which run online,
+which run overnight and which wait for a GPU worker. It also decides the
+retrieval stack, the knowledge graph and the link graph.
+
+## Goals and non-goals
+
+### Goals
+
+1. Place each of the 28 techniques in one of three lanes: online, overnight, or
+   GPU worker.
+2. Keep vectors in OpenSearch only (ADR-0009) with 1024 dimensions, never
+   truncated.
+3. Build the knowledge graph in Apache AGE inside PostgreSQL (ADR-0010) and run
+   graph algorithms with JGraphT.
+4. Keep every model behind process isolation (part 3).
+
+### Non-goals
+
+* Training models on the CPU that need a GPU. They wait for a GPU worker.
+* A separate graph database or a separate vector database.
+
+## Design
+
+### Models
+
+| Role | Model | Where it runs |
+|---|---|---|
+| Embedding | Qwen3-Embedding-0.6B, 1024 dimensions, instruction-aware queries | `llm-embed` container, CPU |
+| Daily reranker | Qwen3-Reranker-0.6B | `llm-rerank` container, CPU |
+| 4B reranker | Qwen3-Reranker-4B, quantized | `rerank-4b` container, overnight, CPU |
+| Entities and relations | A GLiNER-family zero-shot model | `onnx` container |
+| Classifiers | Small ONNX models for toxicity, adult content, personal data, quality | `onnx` container |
+| Classic NLP | Apache OpenNLP, Lucene analyzers with ICU | In the application and worker JVMs (no native code) |
+
+Model licenses are checked against ADR-0021 and ADR-0019 before a model enters
+the hub (part 12 specifies the hub page). Each
+role is a setting that points at a model in the hub.
+
+### The 28 techniques and their lanes
+
+**Online** means the technique can answer within the dashboard or an MCP call,
+in a target of 2 seconds at p95 for one item. **Overnight** means it runs as a
+batch when the scheduler has room. **GPU worker** means it waits (part 3).
+
+| # | Technique | Lane | Notes |
+|---|---|---|---|
+| 1 | Zero-shot entity recognition | Overnight for the backlog, online for one new post | GLiNER through `onnx` |
+| 2 | Zero-shot relation extraction | Overnight | Batches of posts |
+| 3 | Entity linking to Wikidata | Overnight | Filtered local subset plus cached lookups, never the full dump |
+| 4 | Neural coreference resolution | Overnight | Only for posts that pass a length threshold, a setting |
+| 5 | Embedding-based keyphrase extraction | Online | Uses stored chunk vectors |
+| 6 | Embedding-based topic modeling | Overnight | Clustering over vectors, then labels |
+| 7 | Semantic segmentation | Overnight | Splits long posts at topic shifts |
+| 8 | Late chunking | Overnight | The model must accept the 8k-token window. Short posts embed whole |
+| 9 | Claim and fact extraction | Overnight | Feeds the information gain audit (C1) |
+| 10 | Question and answer-post detection | Online | Small classifier |
+| 11 | Language identification | Online | Runs first on every post |
+| 12 | Binary-quantized first pass with full-dimension rescoring | Online | OpenSearch binary quantization, then rescoring |
+| 13 | Query and term expansion | Online | From the knowledge graph and embeddings |
+| 14 | Late-interaction rescoring | GPU worker, or not scheduled until evaluation shows a gain (flag off) | Brief: only if evaluation shows a gain |
+| 15 | Multilingual and cross-lingual matching | Online | Same embedding space |
+| 16 | Near-duplicate detection (MinHash, SimHash) | Online for one item, overnight for the whole forum | SIMD through the Java Vector API where hot |
+| 17 | Query intent classification | Overnight | Search Console queries in batches |
+| 18 | Best-sentence selection | Online | Rerank candidate sentences |
+| 19 | Anchor selection | Online | From words in that sentence only |
+| 20 | Site-wide anchor diversity scoring | Online | Reads the L9 counters |
+| 21 | Extractive snippets for the add-on | Online | |
+| 22 | Toxicity and adult-content classification | Online at ingestion | Part of C17 safety |
+| 23 | Personal-data detection | Online at ingestion | Result decides what is stored (part 13) |
+| 24 | Text quality scoring | Overnight | C8 |
+| 25 | Score calibration | Overnight | Fitted weekly, applied online |
+| 26 | Contrastive fine-tuning | GPU worker | Not before |
+| 27 | Distillation from 4B to 0.6B | GPU worker | Not before |
+| 28 | Continual learning with drift checks | Overnight | Drift checks daily, retraining weekly |
+
+A technique that is deferred or on the GPU lane has a CPU fallback that is
+either "skip and say so" or a reduced version, and the dashboard shows the
+state. No method silently uses a weaker technique.
+
+### Text pipeline
+
+1. **Fetch and clean.** Text comes from part 5. Tika with strict resource
+   limits extracts text from submitted pages (ADR-0025). Forum markup is
+   converted to plain text with quotes, code and signatures kept separate.
+2. **Language and safety first.** Language identification, personal-data
+   detection and content safety run before anything is stored for a post. A
+   post that fails safety is kept with a flag and is never used as a link source
+   or a snippet.
+3. **Chunk.** Posts split into chunks of up to 8,000 tokens at topic shifts.
+4. **Embed.** Chunks are embedded in batches at 1024 dimensions, never
+   truncated. The vector version and the settings digest are stored (part 22
+   item 1).
+5. **Index.** Chunk text, metadata and vectors go to OpenSearch through an
+   idempotent write with a generation (part 22 item 9).
+6. **Enrich.** Entities, claims, keyphrases and near-duplicate hashes go to
+   their module tables.
+
+### Retrieval
+
+OpenSearch is the single store for vectors, keyword search and hybrid search.
+
+* **Candidate generation.** Four sources feed the link and duplicate methods:
+  dense vector search, BM25 keyword search, knowledge-graph entity overlap and
+  link-graph neighbors. GA4 co-visitation adds a fifth where data exists.
+* **Hybrid.** A hybrid query combines dense and keyword scores. The weights are
+  settings.
+* **Two passes.** A binary-quantized first pass retrieves a bounded number of
+  candidates (default 200), then full 1024-dimension vectors rescore them.
+* **Rerank.** The daily reranker scores the top candidates (default 50). The 4B
+  reranker scores them in overnight batches.
+* **Bounded work.** Candidate generation is bounded per item, so the cost does
+  not grow with the square of the forum size. The report states the coverage
+  reached (part 22 item 8).
+* **Filters.** Every query filters by `site_id` and by permission class.
+  Restricted content is never a candidate.
+
+### Knowledge graph (ADR-0010)
+
+* **Store.** Apache AGE in PostgreSQL. Nodes are pages, posts, queries, topics,
+  entities, written articles and sources. Edges are mentions, lands-on,
+  relates-to, supports and links-to.
+* **Ownership.** The `knowledge` module owns the graph. Other modules read
+  through its public API (part 3).
+* **Algorithms.** JGraphT runs centrality, communities, shortest paths and
+  neighbor expansion over a bounded subgraph that the module loads into memory.
+  A memory estimate gates the load (M1.8).
+* **Uses.** Entity coverage and information gain, cannibalization by entity
+  overlap, link suggestions by shared entities, topic maps and next-question
+  prediction.
+* **AGE risk.** Apache AGE support for PostgreSQL 19 was beta at the time of
+  the brief. ADR-0010 chose it. The build verifies compatibility. If it fails,
+  the fallback is Postgres tables with JGraphT, which the module's interface
+  already allows, because callers use the graph API and not Cypher.
+* **Entity linking.** A filtered local subset of Wikidata, sized by a setting,
+  plus a cache of lookups. Lookups run overnight, and the cache has a
+  time-to-live.
+
+### Link graph
+
+The link graph holds page-to-page links as they exist on the forum, including
+links the add-on placed. It is rebuilt incrementally from the sync and
+verified by reconciliation. It supplies the in-link and out-link counts, depth,
+hub and cluster structure (L16), and link health (L17). The dashboard's link
+graph view reads a bounded sample, because a full view of 60,000 nodes does not
+fit a browser (part 12).
+
+## Alternatives considered
+
+* **pgvector next to OpenSearch.** Rejected by ADR-0009: two vector stores
+  double storage and complicate consistency.
+* **A dedicated graph database.** Rejected: memory.
+* **Running models inside the JVM.** Rejected: a native crash would end the
+  application (part 3).
+* **Skipping late chunking for all posts.** Possible, but long posts would
+  lose context. Short posts skip it already.
+
+## Cross-cutting concerns
+
+* **Security.** Models are checksummed on download. Inputs to the model
+  servers are size-limited. Post text is never sent outside the home
+  network. Only extracted entity strings go to Wikidata lookups (part 5).
+* **Privacy.** Personal-data detection runs before storage (part 13).
+* **Testing.** Golden tests for each technique on a fixed corpus, with a
+  quality threshold, and fuzz targets for the text parsers.
+* **Observability.** Each technique reports items per second, queue age and the
+  error rate (part 14).
+* **Rollout.** Online techniques build first (phase 1). Overnight techniques
+  follow, and the GPU techniques wait.
+
+## Open questions
+
+1. **Entity subset.** Which Wikidata subset do you accept?
+   Recommendation: classes that match the forum's topic groups, chosen in
+   settings after the first import.
+2. **Coreference threshold.** Is running coreference only on posts above a
+   length threshold acceptable? Recommendation: yes, to save time on the CPU.
+3. **Late interaction.** Should it stay deferred until evaluation shows a gain?
+   Recommendation: yes, as the brief says.
