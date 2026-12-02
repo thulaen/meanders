@@ -50,6 +50,7 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0041 | Owner confirms the proposed defaults of the closing pass |
 | 0042 | Readiness check and its hook changes |
 | 0043 | Pre-push hook handles SHA-256 object ids |
+| 0044 | Reliability engineering upgrade, checkpointing, recovery, and anti-OOM guardrails |
 
 ## Where these decisions supersede the brief
 

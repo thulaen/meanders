@@ -209,6 +209,45 @@ carry no identifying content.
 If a dedicated bridge is built later, it follows part 16 for signing. The
 `mcp-remote` bridge is verified by its published checksum and pinned (ADR-0008).
 
+### Reliability engineering upgrade (ADR-0044)
+
+* **Universal checkpoint contract:** Eligible long-running jobs persist a
+  schema-versioned checkpoint in PostgreSQL (`execution_id`, `attempt`,
+  `schema_version`, `last_completed_unit`, `source_revision`, `watermark`,
+  `pipeline_version`, `model_version`, `settings_version`, durable
+  `input_ref`/`output_ref`, and `checksum`). Checkpoints commit atomically with
+  or strictly after the durable output commit and never store large payloads in
+  Temporal history. Retention defaults to 30 days or the latest 3 successful
+  runs per job, whichever retains more.
+* **Pause, resume, and hysteresis:** Jobs distinguish `PAUSING` (requested) from
+  `PAUSED` (confirmed at a safe stopping boundary). Automatic resumption after
+  transient outages, memory pressure, or worker loss waits for a 10-minute
+  hysteresis window; incompatible version upgrades or corrupted checkpoints
+  require operator intervention.
+* **Startup recovery and reconciliation:** Startup and periodic reconciliation
+  scan for expired leases, partial writes, pending events, interrupted
+  OpenSearch bulk updates, and corrupted checkpoints, emitting a structured
+  recovery report and running post-recovery validation.
+* **Controlled step execution:** Operators can run eligible workflows in
+  single-step or bounded-batch mode from the dashboard or MCP, inspecting
+  checkpoint state between steps.
+* **Graceful shutdown, drills, alerts, and Aegis cache:** Core Compose services
+  use `stop_grace_period: 45s`; full crash-and-recovery drills run quarterly in
+  Tier 4. `SNOOZED` alerts are distinct from `QUIET` hours. The local Aegis
+  lessons cache uses a 15-minute TTL.
+* **Anti-OOM, cgroup v2, ArchUnit, and chaos gate:** Core JVMs set
+  `-XX:+ExitOnOutOfMemoryError` and bounded heap/metaspace; cgroup v2
+  `oom_score_adj` sacrifices ephemeral workers before PostgreSQL and core Spring
+  Boot. Tier 2 ArchUnit rules ban `OFFSET` pagination on large tables (keyset
+  pagination required), unclosed ONNX resources, and unbounded `findAll()`. Tier
+  4 runs a mid-batch worker-kill chaos test verifying zero duplicate outputs and
+  exact checkpoint resumption.
+* **DuckDB OLAP, bitemporal events, and lossless BBCode AST:** DuckDB is
+  permitted strictly for embedded read-only OLAP/backtesting over Parquet
+  snapshots (ADR-0025; SQLite remains forbidden). Domain events and graph edges
+  support bitemporal timestamps (`valid_from`, `valid_to`, `recorded_at`), and
+  XenForo BBCode edits use a lossless AST round-trip.
+
 ## Alternatives considered
 
 * **High availability with two hosts.** Too much for one owner.
