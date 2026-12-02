@@ -8,6 +8,10 @@ pre-commit:
   commands:
     staged-checks:
       run: tools/hooks/check-staged.sh
+    anti-cheating:
+      glob: "**/*.{java,ts,tsx,php}"
+      run: |
+        ! git diff --cached -- {staged_files} | grep -E '^\+.*(@Disabled|@Ignore|Thread\.sleep|// CHECKSTYLE:OFF|@SuppressWarnings|catch[[:space:]]*\([^)]*\)[[:space:]]*\{\s*\})'
     hook-tests:
       glob: "{.claude/hooks/*,tools/hooks/*,tools/hooks/tests/*}"
       run: tools/hooks/tests/test-block-hook.sh

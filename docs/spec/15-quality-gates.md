@@ -268,6 +268,32 @@ events. WireMock stands in for outside services in tests only.
 * **Waivers:** Surviving equivalent mutants require an explicit, time-bounded
   owner waiver under ADR-0032.
 
+### Ultra-quality engineering gates (ADR-0069)
+
+* **Method-level `@SpecTrace` & deletion guard:** Every `@Test` /
+  `@ParameterizedTest` declares `@SpecTrace` (no class-level fallback; unit = 1
+  ID; multi-ID only on integration/E2E; internal opt-out with `reason`); CI
+  blocks silent deletion or weakening of `@SpecTrace` tests.
+* **Anti-cheating & real-behavior testing:** `lefthook.yml` and CI fail on
+  `@Disabled`, `@Ignore`, empty `catch` blocks, `Thread.sleep` in tests,
+  `// CHECKSTYLE:OFF`, or unapproved `@SuppressWarnings`. Mocking PostgreSQL,
+  Flyway, or OpenSearch is banned (Testcontainers + WireMock required); PITest,
+  `jqwik`, and ApprovalTests golden snapshots are mandatory.
+* **Compile-time semantic & null safety:** `@NullMarked` (JSpecify) + Error
+  Prone + NullAway fail compilation on nullability bugs; validated Java 25
+  value records prevent primitive obsession; sealed interfaces + exhaustive
+  `switch` (no `default`) model lifecycles; schema-first jOOQ/DTO codegen
+  replaces hand-typed SQL column strings.
+* **Anti-bloat & supply-chain controls:** Spotless, Checkstyle/PMD (`<= 300`
+  lines/class, cyclomatic complexity `<= 10`, `<= 5` params), PMD CPD, unused
+  dependency/dead-code checks, locked dependencies (no unapproved bumps), plus
+  SpotBugs/FindSecBugs (or Semgrep), Gitleaks, and Trivy/OWASP scans.
+* **Cross-model adversarial review & blast-radius limits:** Agent changes are
+  capped to one focused vertical task (`> 400` non-test changed lines flagged
+  for splitting), require an isolated second-model adversarial review against
+  referenced spec clauses, and follow canonical exemplar files established in
+  `AGENTS.md` during the first vertical slice.
+
 ## Alternatives considered
 
 * **SonarQube self-hosted.** Rejected: memory (brief). SpotBugs with FindSecBugs,

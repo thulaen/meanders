@@ -22,8 +22,17 @@ Antigravity and others). The source of truth is `docs/handoff-brief.md`.
    `source ~/.bashrc` if the cache variables are missing.
 6. Never run the SEO autopilot, connect SEO connectors or edit the live
    ledger.
-7. Code files have at most 400 lines and 80 characters per line.
-   Documentation has no limit.
+7. Code files have at most 300 lines per class (400 lines for non-class scripts,
+   80 characters per line, cyclomatic complexity <= 10, <= 5 method params;
+   ADR-0069). Documentation has no limit. Agent changes stay focused on one
+   vertical task (`> 400` non-test changed lines flagged for splitting).
+   Anti-cheating gates ban `@Disabled`, `@Ignore`, empty `catch`, `Thread.sleep`
+   in tests, `// CHECKSTYLE:OFF`, unapproved `@SuppressWarnings`, and mocking
+   PostgreSQL/Flyway/OpenSearch (use Testcontainers + WireMock). Enforce
+   `@NullMarked` + NullAway, validated value records, sealed interfaces with
+   exhaustive `switch`, schema-first jOOQ/DTO codegen, locked dependencies
+   (owner approval for bumps), and canonical exemplar files (established in the
+   first vertical slice).
 8. Nothing is hardcoded. Record each significant decision as an ADR in
    `docs/adr/`.
 9. Fix failed quality gates (ADR-0032). Until Aegis exists, use the latest gate results and GitHub Issues. At the start of every session, before
