@@ -69,11 +69,12 @@ Feature flags apply only while a method is not built (ADR-0017).
 | C14 Query and page matching | [C14-query-and-page-matching.md](C14-query-and-page-matching.md) | Draft: 3 design records ported from the plugin (C14.4 to C14.10 scheduled in Appendix A step 6) |
 | C17 Content safety and policy | [C17-content-safety.md](C17-content-safety.md) | Draft: 7 design records ported from the plugin (C17.8 to C17.10 scheduled in Appendix A step 6) |
 | C19 Topic planning and rotation | [C19-topic-planning.md](C19-topic-planning.md) | Draft: 10 design records ported from the plugin |
+| L1 Candidate retrieval | [L1-candidate-retrieval.md](L1-candidate-retrieval.md) | Draft: 10 researched methods (patent- and paper-inspired, clean-room) |
 | L9 Anchor diversity | [L9-anchor-diversity.md](L9-anchor-diversity.md) | Draft: 4 design records ported from the plugin (L9.5 to L9.10 scheduled in Appendix A step 6) |
 | L10 Placement safety | [L10-placement-safety.md](L10-placement-safety.md) | Draft: 5 design records ported from the plugin and brief (L10.6 to L10.10 scheduled in Appendix A steps 4 and 6) |
 | L11 Pacing and limits | [L11-pacing-and-limits.md](L11-pacing-and-limits.md) | Draft: 3 design records ported from the plugin (L11.4 to L11.10 scheduled in Appendix A step 6) |
 | L17 Link health and decay | [L17-link-health.md](L17-link-health.md) | Draft: 5 design records ported from the plugin and brief (L17.6 to L17.10 scheduled in Appendix A step 6) |
-| C4, C5, C15, C16, C18, C20, L1 to L8, L12 to L16, L18 to L20, M1 to M5 | | Not started |
+| C4, C5, C15, C16, C18, C20, L2 to L8, L12 to L16, L18 to L20, M1 to M5 | | Not started |
 
 The pilot checked the record format. The remaining families (C4, C5,
-C15, C16, C18, C20, L1 to L8, L12 to L16, L18 to L20 and M1 to M5) follow it.
+C15, C16, C18, C20, L2 to L8, L12 to L16, L18 to L20 and M1 to M5) follow it.
