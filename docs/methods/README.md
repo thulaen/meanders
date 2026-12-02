@@ -1,0 +1,60 @@
+# Method catalog
+
+This directory holds the records for the 200 content methods, the 200
+internal-linking methods and the 50 meta-algorithms. It follows
+[Appendix A](../spec/appendix-a-patent-research.md), [ADR-0014](../adr/0014-patent-research-process.md)
+and [ADR-0017](../adr/0017-method-catalog-approval-and-balance.md).
+
+One file holds one family of 10 methods. Each family is added in its own
+reviewed commit. The files are specifications, not code.
+
+## Rules
+
+* **Clean room.** A record describes the published idea in the author's own
+  words. It never copies claims, formulas, code or wording. The record says
+  how the Meanders method differs and what was designed independently.
+* **Labels.** A method is "inspired by" its source. Never write that a search
+  engine uses a patent or a paper, and never call a method a ranking factor.
+* **Origins.** Each method is patent-inspired, paper-inspired, or
+  owner-designed. A method that an agent proposed without a source is marked
+  "proposed" and needs the owner's approval before it counts.
+* **Sources.** Patents are read from the patent office or Google Patents page
+  itself, including the claims. Papers are read from the publisher or the
+  hosting institute. A secondary article is never a source.
+* **Status is a label, not advice.** A patent's status is what the source page
+  showed on the recorded date. It is not a legal opinion (Appendix A).
+* **Never off, never zero.** Every scoring method has a starting weight, a
+  floor, a ceiling and a share cap, each with a reason (ADR-0017). A method
+  that is a rule or a check has no weight. Starting values are proposals until
+  outcome data exists, and the autotuner moves them only inside the band.
+* **Privacy.** No record names the owner's sites or identifying details
+  (ADR-0019). Examples use neutral topics.
+
+## Record fields
+
+Each method record has these fields:
+
+| Field | Meaning |
+|---|---|
+| ID and name | `C1.8` style identifier and a plain name |
+| Origin | Patent-inspired, paper-inspired, owner-designed, or proposed |
+| What it does | Plain-language description of inputs, steps and outputs |
+| Sources | For patents: number, title, assignee, filing and grant dates, status on the recorded date, and what the claims cover in the author's words. For papers: title, authors, venue, year, link. For owner-designed methods: the file it ports |
+| Clean-room note | The published idea, how this method differs, what was designed independently |
+| Settings | Setting names with defaults and limits |
+| Weight | Starting weight, floor, ceiling and share cap with reasons, or "none (rule)" |
+| Tests | What proves the method works |
+| Feature flag and telemetry | Stated once per family file, because they are the same for every method in it |
+| Verified | Date of the source check |
+
+Feature flags apply only while a method is not built (ADR-0017).
+
+## Status
+
+| Family | File | Status |
+|---|---|---|
+| C1 Information gain and novelty | [C1-information-gain.md](C1-information-gain.md) | Pilot drafted: 7 design records and 2 researched methods. A tenth method is proposed and does not count until the owner approves it |
+| C2 to C20, L1 to L20, M1 to M5 | | Not started |
+
+The pilot checks the record format before the remaining families (C2 to C20,
+L1 to L20 and M1 to M5) follow it.
