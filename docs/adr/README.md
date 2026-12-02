@@ -61,6 +61,7 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0052 | Learned sparse retrieval replacing BM25 across OpenSearch hybrid search |
 | 0053 | Temporal knowledge graph with valid-time edges |
 | 0054 | SMT-checked policy invariants in the policy engine |
+| 0055 | Adaptive degradation ladder under the 13 GB memory cap |
 
 ## Where these decisions supersede the brief
 

@@ -248,6 +248,17 @@ If a dedicated bridge is built later, it follows part 16 for signing. The
   support bitemporal timestamps (`valid_from`, `valid_to`, `recorded_at`), and
   XenForo BBCode edits use a lossless AST round-trip.
 
+### Adaptive degradation ladder (ADR-0055)
+
+* Under the 13 GB memory cap (ADR-0034), the scheduler enforces a five-step
+  degradation ladder (`L0_FULL`, `L1_DEFER_OVERNIGHT`, `L2_REDUCE_CANDIDATES`,
+  `L3_READ_ONLY_CORE`, `L4_EMERGENCY_SHED`) triggered by configurable cgroup
+  memory thresholds (`reliability.degradation.thresholds_pct`, default
+  `[75, 82, 88, 93]`) and stepping back down only after the 10-minute
+  hysteresis window (ADR-0044).
+* The active ladder step, triggering metric, and reason are shown in the
+  dashboard health banner and health MCP tool, with every transition audited.
+
 ## Alternatives considered
 
 * **High availability with two hosts.** Too much for one owner.
