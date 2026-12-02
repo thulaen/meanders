@@ -32,6 +32,9 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0023 | Deploy with Docker Compose so the stack can move between PCs |
 | 0024 | Take selected ideas from the retired design pack |
 | 0025 | Enterprise Spring Boot, Apache, and Java 25 stack additions |
+| 0026 | Infrastructure decisions left open by ADR-0023 |
+| 0027 | Release engineering decisions |
+| 0028 | Feature flags with OpenFeature |
 
 ## Where these decisions supersede the brief
 

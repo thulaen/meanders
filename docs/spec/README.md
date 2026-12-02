@@ -17,26 +17,26 @@ to them.
 | Part | Title | Purpose | Status |
 |---|---|---|---|
 | 0 | Index and reading guide | Map of the specification and the status of each part. | This file |
-| 1 | Context, goals, non-goals | Design-doc framing, first release scope, success measure. | Not started |
-| 2 | Domain model and glossary | Core entities, site identifier, multi-site readiness. | Not started |
-| 3 | Architecture | Modules, boundaries, schemas, plug-in format, process isolation, compute backend, workers. | Not started |
-| 4 | Infrastructure | Topology, RAM budget and scheduler, storage and drives, caches, updates. | Not started |
-| 5 | Data and integrations | Google OAuth, quotas, XenForo sync, ledger migration, retention. | Not started |
-| 6 | Language and retrieval | The 28 NLP techniques, retrieval, knowledge graph, link graph. | Not started |
-| 7 | Methods framework | Plug-in interface for the methods and meta-algorithms. | Not started |
-| 8 | Ranking, learning, evaluation | Pipeline, autotuner, labeled set, shadow mode, model registry. | Not started |
-| 9 | Ledger and planning | Port of the plugin rules as settings and policy. | Not started |
-| 10 | XenForo add-on | Flow, signing, health panel, GA4 tagging, test forum. | Not started |
-| 11 | MCP toolkit and policy | Tool tiers, dry-run, versioning, audit, reservations. | Not started |
-| 12 | Dashboard and design system | Frontend architecture, tokens, accessibility, pages. | Not started |
-| 13 | Security and privacy | Threat models, secrets, supply chain, record of processing. | Not started |
-| 14 | Reliability and operations | Backups, RPO and RTO, SLOs, observability, fault injection. | Not started |
-| 15 | Quality gates | Tier table placing every item of the owner's list, adapted NASA rules, MC/DC. | Not started |
-| 16 | Release | The seven gates, signing, SBOM, provenance. | Not started |
+| 1 | [Context, goals, non-goals](01-context-goals-non-goals.md) | Design-doc framing, first release scope, success measure. | Draft for owner review |
+| 2 | [Domain model and glossary](02-domain-model-and-glossary.md) | Core entities, site identifier, multi-site readiness. | Draft for owner review |
+| 3 | [Architecture](03-architecture.md) | Modules, boundaries, schemas, plug-in format, process isolation, compute backend, workers. | Draft for owner review |
+| 4 | [Infrastructure](04-infrastructure.md) | Topology, RAM budget and scheduler, storage and drives, caches, updates. | Draft for owner review |
+| 5 | [Data and integrations](05-data-and-integrations.md) | Google OAuth, quotas, XenForo sync, ledger migration, retention. | Draft for owner review |
+| 6 | [Language and retrieval](06-language-and-retrieval.md) | The 28 NLP techniques, retrieval, knowledge graph, link graph. | Draft for owner review |
+| 7 | [Methods framework](07-methods-framework.md) | Plug-in interface for the methods and meta-algorithms. | Draft for owner review |
+| 8 | [Ranking, learning, evaluation](08-ranking-learning-evaluation.md) | Pipeline, autotuner, labeled set, shadow mode, model registry. | Draft for owner review |
+| 9 | [Ledger and planning](09-ledger-and-planning.md) | Port of the plugin rules as settings and policy. | Draft for owner review |
+| 10 | [XenForo add-on](10-xenforo-add-on.md) | Flow, signing, health panel, GA4 tagging, test forum. | Draft for owner review |
+| 11 | [MCP toolkit and policy](11-mcp-toolkit-and-policy.md) | Tool tiers, dry-run, versioning, audit, reservations. | Draft for owner review |
+| 12 | [Dashboard and design system](12-dashboard-and-design-system.md) | Frontend architecture, tokens, accessibility, pages. | Draft for owner review |
+| 13 | [Security and privacy](13-security-and-privacy.md) | Threat models, secrets, supply chain, record of processing. | Draft for owner review |
+| 14 | [Reliability and operations](14-reliability-and-operations.md) | Backups, RPO and RTO, SLOs, observability, fault injection. | Draft for owner review |
+| 15 | [Quality gates](15-quality-gates.md) | Tier table placing every item of the owner's list, adapted NASA rules, MC/DC. | Draft for owner review |
+| 16 | [Release](16-release.md) | The seven gates, signing, SBOM, provenance. | Draft for owner review |
 | 17 | [Process and documentation](17-process-and-documentation.md) | Trunk rules, reviews, agent coordination, documentation standard. | Draft, questions resolved |
-| 18 | Open questions | Each open item with a proposed answer. | Not started |
-| 19 | Gap traceability | Table mapping all 96 gaps to the part that covers them. | Not started |
-| 20 | Bootstrap | The review skills and hooks built under ADR-0015. | Not started |
+| 18 | [Open questions](18-open-questions.md) | Each open item with a proposed answer. | Draft for owner review |
+| 19 | [Gap traceability](19-gap-traceability.md) | Table mapping all 96 gaps to the part that covers them. | Draft for owner review |
+| 20 | [Bootstrap](20-bootstrap.md) | The review skills and hooks built under ADR-0015. | Draft for owner review |
 | 21 | [Search model](21-search-model.md) | Learns how Google ranks the forum from recorded history, and publishes signal weights (ADR-0018). | Draft for owner review |
 | 22 | [Operations and reliability additions](22-operations-and-reliability.md) | Twelve selected ideas from the owner's retired design pack, specified for Java (ADR-0024). | Draft for owner review |
 | A | [Patent research](appendix-a-patent-research.md) | Family list, then verified patents (ADR-0014). | Family list approved (ADR-0017) |
