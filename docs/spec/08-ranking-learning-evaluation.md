@@ -243,6 +243,19 @@ Every accept, reject (with reason) and edit is stored with the suggestion's
 context, the position shown and the model version. These become labels of the
 highest rank. A reject reason code list is fixed in the add-on (part 10).
 
+### Conformal prediction layer (ADR-0046)
+
+* Built on technique 25 calibrated probabilities, the `ranking` module computes
+  a split conformal non-conformity score `s(x, y) = 1 - p_hat(y | x)` over a
+  rolling calibration window (`ranking.conformal.window_days`, default 90;
+  `ranking.conformal.min_samples`, default 200) at target miscoverage
+  `ranking.conformal.alpha` (default `0.10`).
+* Link suggestions and duplicate verdicts carry conformal prediction sets and
+  empirical coverage badges in the dashboard and MCP responses; multi-label
+  ambiguous sets are never auto-applied.
+* Gated by OpenFeature flag `ranking.conformal_prediction` (ADR-0028), off by
+  default until phase 3 calibration data reaches `min_samples`.
+
 ## Alternatives considered
 
 * **Champion comparison only.** A weak first champion would let quality drift
