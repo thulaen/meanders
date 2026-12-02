@@ -57,7 +57,8 @@ Feature flags apply only while a method is not built (ADR-0017).
 |---|---|---|
 | C1 Information gain and novelty | [C1-information-gain.md](C1-information-gain.md) | Pilot drafted: 7 design records and 2 researched methods. A tenth method is proposed and does not count until the owner approves it |
 | C6 Cannibalization and duplication | [C6-cannibalization.md](C6-cannibalization.md) | Draft: 9 design records ported from the plugin. A tenth method (C6.10) is proposed, defined in plain words only, and does not count until the owner approves it |
-| C2 to C5, C7 to C20, L1 to L20, M1 to M5 | | Not started |
+| C9 Rule checking and readability | [C9-rule-checking.md](C9-rule-checking.md) | Draft: 10 design records ported from the plugin |
+| C2 to C5, C7, C8, C10 to C20, L1 to L20, M1 to M5 | | Not started |
 
-The pilot checked the record format. The remaining families (C2 to C5, C7 to C20,
-L1 to L20 and M1 to M5) follow it.
+The pilot checked the record format. The remaining families (C2 to C5, C7, C8,
+C10 to C20, L1 to L20 and M1 to M5) follow it.
