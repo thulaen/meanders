@@ -201,6 +201,16 @@ rule 6), and never dangerous ones.
 * Gated by OpenFeature flag `policy.smt_invariants` (ADR-0028), off by default
   until phase 2.
 
+### Owner preference model (ADR-0056)
+
+* Accept, reject (with reason code), and edit history from the dashboard and
+  MCP feeds a per-site preference model in the `policy` module.
+* After reaching `policy.preference.min_decisions` (default `20`), the model
+  proposes updated per-site policy defaults for owner approval; it can never
+  weaken hard safety invariants, SMT checks (ADR-0054), or `Dangerous` gates.
+* Gated by OpenFeature flag `policy.owner_preference_model` (ADR-0028), off by
+  default until phase 3.
+
 ## Alternatives considered
 
 * **A REST API only.** Agents would need custom clients. MCP is what Claude
