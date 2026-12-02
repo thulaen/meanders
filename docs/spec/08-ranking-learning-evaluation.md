@@ -256,6 +256,18 @@ highest rank. A reject reason code list is fixed in the add-on (part 10).
 * Gated by OpenFeature flag `ranking.conformal_prediction` (ADR-0028), off by
   default until phase 3 calibration data reaches `min_samples`.
 
+### Active learning acquisition (ADR-0047)
+
+* The `ranking` module selects the next unlabeled items for the owner's weekly
+  labeling queue by combining calibrated uncertainty (or ADR-0046 conformal
+  ambiguity) with embedding-space diversity, while reserving a random control
+  slice (`ranking.active_learning.control_ratio`, default `0.20`) for unbiased
+  evaluation monitoring.
+* Every selected item persists its `acquisition_reason`, uncertainty score,
+  diversity distance, and model version for audit.
+* Gated by OpenFeature flag `ranking.active_learning` (ADR-0028), off by
+  default until phase 3.
+
 ## Alternatives considered
 
 * **Champion comparison only.** A weak first champion would let quality drift
