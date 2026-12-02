@@ -89,6 +89,7 @@ Feature flags apply only while a method is not built (ADR-0017).
 | L17 Link health and decay | [L17-link-health.md](L17-link-health.md) | Draft: 5 design records ported from the plugin and brief (L17.6 to L17.10 scheduled in Appendix A step 6) |
 | L12 Relevance reranking | [L12-relevance-reranking.md](L12-relevance-reranking.md) | Draft: 9 researched methods and 1 design record |
 | L13 Learning to rank | [L13-learning-to-rank.md](L13-learning-to-rank.md) | Draft: 9 researched methods and 1 design record |
-| L14 to L16, L18 to L20, M1 to M5 | | Not started |
+| L14 Diversity and coverage | [L14-diversity-and-coverage.md](L14-diversity-and-coverage.md) | Draft: 9 researched methods and 1 proposed rule (L14.10) |
+| L15, L16, L18 to L20, M1 to M5 | | Not started |
 
-The pilot checked the record format. The remaining families (L14 to L16, L18 to L20 and M1 to M5) follow it.
+The pilot checked the record format. The remaining families (L15, L16, L18 to L20 and M1 to M5) follow it.
