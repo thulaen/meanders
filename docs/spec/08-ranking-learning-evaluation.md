@@ -291,6 +291,16 @@ highest rank. A reject reason code list is fixed in the add-on (part 10).
 * Gated by OpenFeature flag `ranking.pareto_autotuner` (ADR-0028), off by
   default until phase 3.
 
+### Interleaving evaluation (ADR-0057)
+
+* When a challenger ranker passes offline gates, the `ranking` module can run
+  blind **team-draft interleaving** with the champion in ACP link suggestion
+  batches surfaced through the XenForo add-on (part 10), keeping team
+  assignments server-side and evaluating paired preference from polled feedback
+  (ADR-0004) over `ranking.interleaving.min_sessions` (default `50`).
+* Gated by OpenFeature flag `ranking.interleaving_eval` (ADR-0028), off by
+  default until phase 3.
+
 ## Alternatives considered
 
 * **Champion comparison only.** A weak first champion would let quality drift

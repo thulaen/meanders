@@ -63,6 +63,7 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0054 | SMT-checked policy invariants in the policy engine |
 | 0055 | Adaptive degradation ladder under the 13 GB memory cap |
 | 0056 | Owner preference model for per-site policy defaults |
+| 0057 | Interleaving evaluation for live link suggestions through the add-on |
 
 ## Where these decisions supersede the brief
 

@@ -199,6 +199,14 @@ The add-on builds with Composer and XenForo's add-on tooling into a signed
 archive. The owner installs it through the ACP. Part 16 covers signing and
 provenance.
 
+### Interleaving session pass-through (ADR-0057)
+
+* When `ranking.interleaving_eval` is enabled, the add-on renders interleaved
+  link suggestions identically to standard suggestions in the ACP review queue
+  (blind to team assignment), stores `interleaving_session_id` on each decision
+  record, and returns it in the polled feedback endpoint response (ADR-0004)
+  for server-side attribution in `ranking` (part 8).
+
 ## Alternatives considered
 
 * **Webhooks from the add-on to the Dell.** Needs an inbound path. Rejected by
