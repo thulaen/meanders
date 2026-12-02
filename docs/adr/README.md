@@ -59,6 +59,7 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0050 | Spec-level traceability gate from gaps to code |
 | 0051 | Multi-objective autotuner with Pareto frontier |
 | 0052 | Learned sparse retrieval replacing BM25 across OpenSearch hybrid search |
+| 0053 | Temporal knowledge graph with valid-time edges |
 
 ## Where these decisions supersede the brief
 

@@ -343,6 +343,13 @@ ADR-0001's Phase 1 scope for that.
 * **Step D (ADR-0001 Phase 3):** the ranking and update models, forecasts and
   the `signal-weights.updated` event.
 
+### Temporal knowledge graph signals (ADR-0053)
+
+* `search_model` consumes entity/edge velocity and half-life decay signals
+  (`knowledge.temporal.decay_half_life_days`, default `90`) from the
+  `knowledge` module's public API (preserving `REQ-21-069` schema isolation),
+  gated by `knowledge.temporal_graph` (ADR-0028).
+
 ## Alternatives considered
 
 * **A Python training pipeline.** Rejected: no Python anywhere (brief).

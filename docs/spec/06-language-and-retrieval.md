@@ -211,6 +211,17 @@ fit a browser (part 12).
   the core Spring Boot web JVM) and indexes natively into OpenSearch
   `rank_features` / `neural_sparse` fields.
 
+### Temporal knowledge graph (ADR-0053)
+
+* Every `mentions`, `links_to`, and `relates_to` edge in Apache AGE carries
+  bitemporal properties (`valid_from`, nullable `valid_to`, `recorded_at`),
+  closing `valid_to` on link removal or edit instead of deleting history
+  (aligned with ADR-0044 `REQ-14-077`).
+* The `knowledge` module serves point-in-time queries and entity/edge trend
+  and decay signals to `search_model` (part 21) via its public API, gated by
+  OpenFeature flag `knowledge.temporal_graph` (ADR-0028), off by default until
+  phase 2.
+
 ## Alternatives considered
 
 * **pgvector next to OpenSearch.** Rejected by ADR-0009: two vector stores
