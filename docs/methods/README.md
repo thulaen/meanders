@@ -81,11 +81,12 @@ Feature flags apply only while a method is not built (ADR-0017).
 | L5 Destination need | [L5-destination-need.md](L5-destination-need.md) | Draft: 10 researched methods (paper-inspired, clean-room) |
 | L6 Source suitability | [L6-source-suitability.md](L6-source-suitability.md) | Draft: 10 researched methods (paper-inspired, clean-room) |
 | L7 Sentence selection | [L7-sentence-selection.md](L7-sentence-selection.md) | Draft: 9 researched methods and 1 ported rule (L7.10) |
+| L8 Anchor selection | [L8-anchor-selection.md](L8-anchor-selection.md) | Draft: 8 researched methods, 1 bridge (L8.7), and 1 ported rule (L8.10) |
 | L9 Anchor diversity | [L9-anchor-diversity.md](L9-anchor-diversity.md) | Draft: 4 design records ported from the plugin (L9.5 to L9.10 scheduled in Appendix A step 6) |
 | L10 Placement safety | [L10-placement-safety.md](L10-placement-safety.md) | Draft: 5 design records ported from the plugin and brief (L10.6 to L10.10 scheduled in Appendix A steps 4 and 6) |
 | L11 Pacing and limits | [L11-pacing-and-limits.md](L11-pacing-and-limits.md) | Draft: 3 design records ported from the plugin (L11.4 to L11.10 scheduled in Appendix A step 6) |
 | L17 Link health and decay | [L17-link-health.md](L17-link-health.md) | Draft: 5 design records ported from the plugin and brief (L17.6 to L17.10 scheduled in Appendix A step 6) |
-| C18, L8, L12 to L16, L18 to L20, M1 to M5 | | Not started |
+| C18, L12 to L16, L18 to L20, M1 to M5 | | Not started |
 
 The pilot checked the record format. The remaining families (C18,
-L8, L12 to L16, L18 to L20 and M1 to M5) follow it.
+L12 to L16, L18 to L20 and M1 to M5) follow it.
