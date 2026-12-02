@@ -87,6 +87,7 @@ Feature flags apply only while a method is not built (ADR-0017).
 | L10 Placement safety | [L10-placement-safety.md](L10-placement-safety.md) | Draft: 10 safety rules (6 owner-designed, 4 paper-inspired) |
 | L11 Pacing and limits | [L11-pacing-and-limits.md](L11-pacing-and-limits.md) | Draft: 3 design records ported from the plugin (L11.4 to L11.10 scheduled in Appendix A step 6) |
 | L17 Link health and decay | [L17-link-health.md](L17-link-health.md) | Draft: 5 design records ported from the plugin and brief (L17.6 to L17.10 scheduled in Appendix A step 6) |
-| L12 to L16, L18 to L20, M1 to M5 | | Not started |
+| L12 Relevance reranking | [L12-relevance-reranking.md](L12-relevance-reranking.md) | Draft: 9 researched methods and 1 design record |
+| L13 to L16, L18 to L20, M1 to M5 | | Not started |
 
-The pilot checked the record format. The remaining families (L12 to L16, L18 to L20 and M1 to M5) follow it.
+The pilot checked the record format. The remaining families (L13 to L16, L18 to L20 and M1 to M5) follow it.
