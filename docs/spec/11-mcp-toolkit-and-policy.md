@@ -211,6 +211,18 @@ rule 6), and never dangerous ones.
 * Gated by OpenFeature flag `policy.owner_preference_model` (ADR-0028), off by
   default until phase 3.
 
+### Process reward verifier for plans (ADR-0063)
+
+* Owned by `policy`: trained overnight in the ephemeral worker (<= 1.0 GB RAM)
+  on accepted/rejected plan step history and scored online (<= 80 MB heap)
+  alongside Z3 SMT verification (ADR-0054).
+* The PRV never overrides an `UNSAT`/`UNKNOWN` SMT verdict; on symbolically valid
+  plans, any step scoring below `policy.prv.min_step_score` (default `0.40`)
+  halts admission and surfaces the flagged step to the owner.
+* Gated during rollout by OpenFeature flag `policy.process_reward_verifier`
+  (ADR-0028, off by default), with permanent kill switch in dashboard M1.10;
+  step scores retained 365 days.
+
 ## Alternatives considered
 
 * **A REST API only.** Agents would need custom clients. MCP is what Claude

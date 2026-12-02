@@ -69,6 +69,7 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0060 | GraphRAG over the knowledge graph |
 | 0061 | Budgeted test-time reasoning cascade |
 | 0062 | RLAIF judge harness with rubric, owner audits, and bias checks |
+| 0063 | Process reward verifier for multi-step plans |
 
 ## Where these decisions supersede the brief
 
