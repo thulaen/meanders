@@ -222,6 +222,19 @@ fit a browser (part 12).
   OpenFeature flag `knowledge.temporal_graph` (ADR-0028), off by default until
   phase 2.
 
+### GraphRAG over the knowledge graph (ADR-0060)
+
+* Owned by `knowledge`: overnight ephemeral worker builds hierarchical Leiden
+  community summaries (<= 2.5 GB ephemeral RAM), while online local and global
+  search (<= 150 MB incremental heap) serves the dashboard, MCP toolkit, and
+  coding agents via the `knowledge` public API.
+* Every answer carries explicit grounding citations (post, entity, or community
+  IDs); answers below `knowledge.graphrag.min_support_score` (default `0.60`)
+  abstain explicitly rather than hallucinating.
+* Gated during rollout by OpenFeature flag `knowledge.graphrag` (ADR-0028, off
+  by default), with permanent kill switch in dashboard M1.10; latest 3
+  community snapshots retained for instant rollback.
+
 ## Alternatives considered
 
 * **pgvector next to OpenSearch.** Rejected by ADR-0009: two vector stores
