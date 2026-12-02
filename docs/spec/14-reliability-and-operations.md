@@ -1,0 +1,201 @@
+# Reliability and operations
+
+Status: Draft for owner review
+Part: 14 of the Meanders specification
+Related: [part 4](04-infrastructure.md), [part 12](12-dashboard-and-design-system.md),
+[part 13](13-security-and-privacy.md),
+[part 22](22-operations-and-reliability.md),
+[ADR-0008](../adr/0008-mcp-remote-bridge.md),
+[ADR-0009](../adr/0009-opensearch-only-for-vectors.md),
+[ADR-0016](../adr/0016-part-17-process-decisions.md),
+[ADR-0011](../adr/0011-testcontainers-and-seven-day-pruning.md),
+[ADR-0013](../adr/0013-drive-layout-and-external-backups.md),
+[ADR-0023](../adr/0023-docker-compose-deployment.md),
+[handoff brief](../handoff-brief.md)
+
+## Context
+
+One owner depends on Meanders running on one machine. The system must survive
+restarts, full disks, a failing dependency, bad updates and a lost drive, and it
+must tell the owner honestly what is wrong. This part covers backups and
+recovery, objectives, observability inside the memory budget, incidents, fault
+injection and capacity. It covers gaps 42, 50, 51, 52, 72 to 75, 87 and 88.
+
+## Goals and non-goals
+
+### Goals
+
+1. Recovery objectives that are stated, measured and tested.
+2. Observability that fits in the memory budget and answers real questions.
+3. Incidents grouped so that one fault is one incident.
+4. Evidence that the system stays consistent under faults.
+
+### Non-goals
+
+* High availability across machines. One host is the design, and recovery is by
+  restore.
+* Paging a person at night. The owner decides which notices matter.
+
+## Design
+
+### Objectives (gaps 72 and 73)
+
+| Objective | Starting value | Notes |
+|---|---|---|
+| Recovery point (data loss at most) | 15 minutes for PostgreSQL, 24 hours for rebuildable projections | Write-ahead log archiving every few minutes |
+| Recovery time (back to service) | 4 hours on the same hardware, 24 hours on new hardware | Measured in the drill |
+| Dashboard availability | 99 percent a month | One owner, one host |
+| Sync freshness | 95 percent of forum changes visible in under 15 minutes | Part 5 |
+| Search latency | p95 under 1 second for hybrid search, p95 under 2 seconds per online technique | Part 6 |
+| Dashboard page load | p95 under 2 seconds for list pages | Part 12 |
+| Job success | 99 percent of scheduled runs finish within their window | |
+
+These are starting values and settings. Each has an error budget that the
+dashboard shows. When a budget is gone, new feature releases pause until
+reliability work restores it, and the dashboard says so.
+
+### Backups (gaps 50, 87)
+
+* **PostgreSQL.** pgBackRest with a full backup weekly, differential daily and
+  continuous write-ahead log archiving, encrypted, to the external target
+  (ADR-0013). Point-in-time recovery is supported.
+* **OpenSearch.** Snapshots to the target. Text and metadata can be rebuilt from
+  PostgreSQL, but vectors cannot be rebuilt cheaply (ADR-0009), so vector
+  snapshots run daily.
+* **Settings and keys.** The encrypted settings file, the registry artifacts and
+  the Compose files are backed up. The age key has an offline copy that the
+  owner keeps.
+* **Kafka.** Not a system of record. The outbox in PostgreSQL holds unsent
+  events, and consumers are idempotent, so topics are rebuilt.
+* **Temporal.** Its schema is in PostgreSQL and is backed up with it.
+* **Test restores.** Weekly, an automated job restores the latest backup into a
+  scratch database and checks row counts, RLS and a sample query. The monthly
+  drill adds a full restore of OpenSearch vectors and a start of the stack on
+  the scratch copy. A failed test restore is a high-severity incident.
+* **Backup health.** Last success, size, age and test result are on the
+  dashboard, with an alert when a backup is older than its interval plus slack.
+
+### Recovery
+
+A runbook for each failure lives in the repository and in the dashboard:
+container crash, full disk, corrupt index, lost data drive, lost host, bad
+update, expired token, revoked access, and a failing backup target. The
+restore-on-a-scratch-machine drill is a Tier 4 check (ADR-0023).
+
+### Observability within the budget (gap 51)
+
+* **Metrics.** Micrometer with an OpenTelemetry pipeline. Metrics are stored in
+  OpenSearch with a retention setting (part 5). High-cardinality labels such as
+  page ids, tokens and error text are forbidden.
+* **Logs.** Structured JSON logs with `site_id`, trace id, module and a stable
+  event code. Sensitive data is never logged. Logs go to OpenSearch, with a
+  14-day retention setting. A log sampling rule limits noisy events.
+* **Traces.** OpenTelemetry traces with a sampling rate setting (default 10
+  percent, always on for errors and slow requests). The web SDK joins browser
+  and server traces.
+* **Profiling.** Java Flight Recorder with event streaming at under one percent
+  overhead. A dump on demand attaches to an incident.
+* **Slow queries.** `pg_stat_statements` and `auto_explain` (gap 88) record slow
+  queries, and a Tier 2 check fails on N+1 patterns.
+* **Memory.** OpenSearch holds logs and traces inside the budget of part 4. A
+  size limit and retention keep it from growing past its share of disk, and the
+  indexes roll over.
+* **Dashboards and alerts.** Alerts are on symptoms (objectives and error
+  budgets), not on every cause. Each alert says what it means and what to do.
+  Alert fatigue is a tracked metric: alerts per week and the share that led to
+  an action.
+
+### Incidents (part 22 item 5)
+
+Failures are grouped into incidents by a stable key built from the failing
+component, the error class and the affected scope. One fault raises one
+incident that counts occurrences, shows the first and last time, the affected
+jobs and a suggested next step. An incident can be acknowledged, snoozed with a
+time limit or resolved by a check that the cause is gone. Severity follows the
+effect on objectives.
+
+### Retry classes and dead letters (part 22 item 3)
+
+Every outside call and job has a retry class: transient (back off and retry),
+rate limited (wait for the limit), permanent (fail with a reason, no retry) and
+poison (move to a dead letter after the limit). A dead-letter item is visible,
+shows its payload with redaction and can be replayed after a fix. A retry
+episode has a total time limit.
+
+### Fault injection and consistency (gap 75)
+
+* Resilience4j and test harnesses inject: slow and failing HTTP calls,
+  PostgreSQL restarts, OpenSearch red status, Kafka pauses, a model container
+  killed mid-call, a full disk, a clock jump and a worker lost mid-lease.
+* The checks assert that the system stays consistent: no duplicate output, no
+  lost event, no half-written file, correct state after recovery and honest
+  status on the dashboard.
+* A subset runs in Tier 3. The full set runs in Tier 4 on a scratch copy.
+
+### Load and capacity (gaps 74 and part 22 item 8)
+
+Gatling tests drive the application and the MCP endpoint with realistic mixes.
+Capacity uses weighted work units with p50, p95 and p99 service times, and the
+dashboard shows an honest drain estimate, or "No finite drain estimate at
+current capacity" with the limiting resource. A load test at twice the expected
+load must stay within the memory cap.
+
+### Test data (gap 52)
+
+Tests use realistic, anonymized data: an anonymized copy of the forum
+database for the test forum (part 10), and synthetic data generators for other
+modules that follow the distribution of real data (page counts, post lengths,
+link graph degrees, query patterns). A refresh job regenerates them on a
+schedule. A staleness check fails Tier 4 if the data is older than a setting.
+Anonymization removes personal data and real names, and it is verified by a
+test that scans the output for the blocklist (part 13).
+
+### Red trunk notice (ADR-0016)
+
+When the tier 3 run turns `main` red, the dashboard shows a banner on the
+health page, sends a browser notification and, if configured, an email. The
+state comes from the latest check run, read through the `gh` CLI by a small
+scheduled job on the Dell. The notice names the failing check and the
+commit, and clears when `main` is green again. No other work lands while it is
+red (part 17).
+
+### Updates and rollback (gap 37, 39)
+
+Part 4 specifies the update procedure. This part adds the checks: the update
+drill in Tier 4 on a scratch copy, with a deliberately failing new version to
+prove automatic rollback, and a check that migrations are expand-then-contract.
+
+### Telemetry stays home (gap 42)
+
+All telemetry goes to the local collector and OpenSearch. No vendor receives
+data. Version checks and advisory feeds are outbound pulls of public data that
+carry no identifying content.
+
+### Windows MCP bridge signing (gap 38)
+
+If a dedicated bridge is built later, it follows part 16 for signing. The
+`mcp-remote` bridge is verified by its published checksum and pinned (ADR-0008).
+
+## Alternatives considered
+
+* **High availability with two hosts.** Too much for one owner.
+* **Hosted monitoring.** Breaks the home-network rule for telemetry.
+* **Backups to the same drive.** Rejected by ADR-0013.
+
+## Cross-cutting concerns
+
+* **Security.** Backups are encrypted. Runbooks never contain secrets.
+* **Privacy.** Logs and diagnostics carry no personal data. Backups follow the
+  deletion tombstone list (part 13).
+* **Testing.** Drills in Tier 4, restores weekly, fault injection in Tiers 3 and
+  4.
+* **Rollout.** Phase 1, because every later phase depends on it.
+
+## Open questions
+
+1. **Recovery objectives.** Are 15 minutes and 4 hours acceptable?
+   Recommendation: yes for one owner.
+2. **Trace sampling.** Is 10 percent right? Recommendation: yes, a setting.
+3. **NAS name.** The backup target is not named yet (ADR-0013). Which NAS and
+   protocol? Recommendation: an NFS or SMB share mounted by the host, tested by
+   the acceptance test of part 4.
