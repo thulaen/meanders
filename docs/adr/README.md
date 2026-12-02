@@ -65,6 +65,7 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0056 | Owner preference model for per-site policy defaults |
 | 0057 | Interleaving evaluation for live link suggestions through the add-on |
 | 0058 | World model and Monte Carlo tree search planning |
+| 0059 | Self-improving method synthesis loop |
 
 ## Where these decisions supersede the brief
 

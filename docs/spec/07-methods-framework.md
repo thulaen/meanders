@@ -171,6 +171,20 @@ settings and tests. A build step reads them and generates the registry and the
 settings declarations, so the code and the catalog cannot drift. A mismatch
 fails Tier 2.
 
+### Self-improving method synthesis loop (ADR-0059)
+
+* Owned by `methods` (extending `GanitEvolve`, ADR-0038) in the overnight or
+  GPU worker lane (<= 3.5 GB ephemeral RAM, zero always-on RAM).
+* A local Apache-2.0/MIT LLM proposes candidate methods against the part 7
+  method interface using Aegis defect patterns and the clean-room patent
+  appendix; candidates are accepted only on statistically significant paired
+  bootstrap gain in simulation plus 100% Tier 2 gate compliance, and every
+  accepted method carries a version and migration note.
+* Gated during rollout by OpenFeature flag `methods.synthesis_loop` (ADR-0028,
+  off by default), with permanent kill switch in dashboard M1.10; rejected
+  candidates prune after `methods.synthesis.rejected_retention_days` (default
+  `90`).
+
 ## Alternatives considered
 
 * **Dynamic code loading.** Rejected (part 3).
