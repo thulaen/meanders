@@ -362,6 +362,18 @@ ADR-0001's Phase 1 scope for that.
   once shipped; promoted only on paired bootstrap gain in the simulation
   harness, with rollout traces retained 365 days.
 
+### Synthetic cold-start generation (ADR-0065)
+
+* Owned by `search_model` in the overnight/GPU ephemeral worker (<= 2.5 GB RAM,
+  zero always-on RAM): generates synthetic queries and clickstreams calibrated
+  against the first real Search Console data to bootstrap the world model
+  (ADR-0058) and RLAIF judge harness (ADR-0062).
+* Every row carries immutable `data_provenance = SYNTHETIC_COLD_START`, is
+  strictly excluded from real release-gate evaluation, and retires after
+  `search_model.synthetic.retire_after_real_days` (default `90`).
+* Gated during rollout by OpenFeature flag `search_model.synthetic_cold_start`
+  (ADR-0028, off by default), with permanent kill switch in dashboard M1.10.
+
 ## Alternatives considered
 
 * **A Python training pipeline.** Rejected: no Python anywhere (brief).
