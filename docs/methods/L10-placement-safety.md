@@ -10,19 +10,20 @@ Rules read: 2026-12-02
 This family enforces where internal links may and may not be placed, both in
 new articles and in existing forum posts edited by the XenForo add-on.
 
-Following the approved research order (Appendix A step 1), this file writes
-design records for the five ported owner-designed methods from the plugin and
-handoff brief:
+Following the approved research order (Appendix A steps 1 and 4), this file
+holds all ten methods of family L10: six owner-designed safety rules
+(L10.1 to L10.5 and L10.10) from the plugin and handoff brief:
 
 * [autopilot.md](../../reference/plugin/skills/seo-cluster/references/autopilot.md)
   (sections 2, 11, and 13);
 * [ranking-craft.md](../../reference/plugin/skills/seo-cluster/references/ranking-craft.md)
   (section 8);
-* [handoff-brief.md](../handoff-brief.md) (XenForo add-on section).
+* [handoff-brief.md](../handoff-brief.md) (Autotuner and XenForo add-on
+  sections);
 
-The remaining five method slots (L10.6 to L10.10) are scheduled for research
-in Appendix A steps 4 and 6. No method here is proposed, and no composite
-score or weight applies to these five safety rules.
+plus four paper-inspired researched placement-safety guards (L10.6 to L10.9)
+completing the family. All ten methods are hard safety rules, so no
+composite score or weight applies (`Weight: none (rule)`).
 
 ## Related plugin rules owned by other families
 
@@ -135,6 +136,92 @@ setting defaults to the owner's rule and may never be loosened.
 * **Tests:** a post already linking to `/threads/slug.100/` rejects a second
   suggestion targeting `/threads/other-slug.100/post-5` (same canonical ID).
 
+### L10.6 Self-link and circular-redirect guard
+
+* **Origin:** paper-inspired (RFC 3986 URI normalization).
+* **What it does:** Compares the source thread's canonical URL (C14.1)
+  against the candidate destination's canonical URL (and any known redirect
+  target from L17.1). Rejects any self-link or circular redirect (FAIL).
+* **Sources:** T. Berners-Lee, R. Fielding, and L. Masinter, *Uniform
+  Resource Identifier (URI): Generic Syntax (RFC 3986)*, IETF 2005
+  (https://www.rfc-editor.org/rfc/rfc3986).
+* **Clean-room note:** Standard canonical-identity equality check in Java
+  and PHP over C14.1 outputs.
+* **Settings:** none. Self-links are always forbidden.
+* **Weight:** none (rule).
+* **Tests:** a post in thread `76365` targeting `/threads/slug.76365/`
+  fails.
+* **Verified:** 2026-12-02.
+
+### L10.7 Nested-link and overlapping-span guard
+
+* **Origin:** paper-inspired (WHATWG HTML Standard interactive-content
+  nesting rule).
+* **What it does:** Verifies that the proposed anchor character span does
+  not overlap or nest inside any existing `[URL]`, `[MEDIA]`, `[IMG]`, or
+  bare autolinked URL in the source post BBCode. Any overlap is a FAIL.
+* **Sources:** WHATWG, *HTML Living Standard — The `a` element*
+  (https://html.spec.whatwg.org/multipage/text-level-semantics.html#the-a-element).
+* **Clean-room note:** Interval-overlap check over parsed BBCode token
+  offsets in Java and PHP (fuzz-tested with Jazzer per ADR-0025).
+* **Settings:** none. Nested or overlapping links are always forbidden.
+* **Weight:** none (rule).
+* **Tests:** a proposed span overlapping an existing `[URL]` or `[IMG]` tag
+  fails; a disjoint span passes.
+* **Verified:** 2026-12-02.
+
+### L10.8 Post-level link density cap
+
+* **Origin:** paper-inspired (Milne & Witten 2008).
+* **What it does:** Enforces a maximum internal link density per forum post
+  (links per 100 words and absolute cap per post) so existing threads never
+  become cluttered with excessive links. Exceeding either cap is a FAIL.
+* **Sources:** David Milne and Ian H. Witten, *Learning to Link with
+  Wikipedia*, ACM CIKM 2008 (https://doi.org/10.1145/1458082.1458150).
+* **Clean-room note:** Simple link-to-word ratio and per-post count gate in
+  Java and PHP.
+* **Settings:** `links.max_per_100_words` (default 2.0, limits 0.5 to 3.0),
+  `links.max_total_per_post` (default 6, limits 1 to 10).
+* **Weight:** none (rule).
+* **Tests:** a 100-word post with 2 existing links rejects a 3rd link.
+* **Verified:** 2026-12-02.
+
+### L10.9 Post-edit optimistic concurrency guard
+
+* **Origin:** paper-inspired (Kung & Robinson 1981).
+* **What it does:** Records the SHA-256 hash and `last_edit_date` of the
+  source post BBCode when generating a suggestion. Before the XenForo add-on
+  inserts the link, it verifies the live post still matches that hash and
+  timestamp; if a member edited the post in the meantime, insertion aborts
+  safely (FAIL) and requests a fresh suggestion.
+* **Sources:** H. T. Kung and John T. Robinson, *On Optimistic Methods for
+  Concurrency Control*, ACM TODS 1981
+  (https://doi.org/10.1145/319566.319567).
+* **Clean-room note:** Standard optimistic hash-check before BBCode write
+  in PHP and Java.
+* **Settings:** none. Safe concurrency verification is fixed.
+* **Weight:** none (rule).
+* **Tests:** editing the source post between suggestion generation and
+  acceptance aborts insertion without modifying the post.
+* **Verified:** 2026-12-02.
+
+### L10.10 GA4 tracking-tag integrity and escaping guard
+
+* **Origin:** owner-designed (port of `handoff-brief.md`, Autotuner
+  day-one prerequisite and XenForo add-on).
+* **What it does:** Verifies that every link placed by the XenForo add-on
+  carries the configured GA4 tracking tag (so clicks are recorded as a
+  custom event from day one) and escapes any special BBCode or URL
+  characters so insertion can never break markup or inject BBCode.
+* **Sources:** `handoff-brief.md` (Autotuner and XenForo add-on sections).
+* **Clean-room note:** Not applicable. The method is the owner's own design.
+* **Settings:** `links.ga4_tracking_attr` (configurable tag convention per
+  ADR-0001 Phase 1).
+* **Weight:** none (rule).
+* **Tests:** a placed link missing the GA4 tag fails; brackets inside an
+  anchor are safely escaped before insertion.
+* **Verified:** 2026-12-02.
+
 ## Feature flags and telemetry
 
 Every method has a feature flag and telemetry. They are the same for all
@@ -150,6 +237,5 @@ methods in the family, so they are stated once here.
 
 ## Open questions
 
-1. **Method list.** Do you approve the five ported safety methods (L10.1 to
-   L10.5), with L10.6 to L10.10 scheduled for research in Appendix A steps 4
-   and 6? Recommendation: approve them.
+1. **Method list.** Do you approve all ten safety methods (L10.1 to L10.10)?
+   Recommendation: approve them.
