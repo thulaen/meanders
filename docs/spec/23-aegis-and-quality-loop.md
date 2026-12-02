@@ -1,6 +1,6 @@
 # Aegis and the quality loop
 
-Status: Amended, pending owner review (readiness check specification added; part approved 2026-12-02)
+Status: Approved by the owner on 2026-12-02 (readiness check specification approved in ADR-0042)
 Part: 23 of the Meanders specification
 Related: [part 4](04-infrastructure.md), [part 11](11-mcp-toolkit-and-policy.md),
 [part 14](14-reliability-and-operations.md), [part 15](15-quality-gates.md),
@@ -185,7 +185,7 @@ cannot stop an agent from editing hook files, so Tier 3 (part 15) is the
 backstop: it runs the same script on the pushed commits from the pipeline.
 
 **Rollout.** The owner approves this section and the hook changes first, in an ADR
-(ADR-0042 is drafted as Proposed). Part 23 then becomes `Approved`. Only then
+(ADR-0042, accepted). Part 23 then becomes `Approved`. Only then
 does the first code commit cite REQ-23-063 to REQ-23-070 under R7 and R11, with
 its tests first. The script is not run on itself before that approval, and
 until the hooks are installed the spec-compliance review checks these rules by
@@ -366,10 +366,7 @@ approved and in place (ADR-0039, ADR-0040).
 Closed: requirement identifiers and traceability files for parts 1 to 23
 and Appendix A, and the closing of their findings with the owner's batch of defaults (ADR-0041).
 
-Open:
-
-1. The readiness check script's own specification and test cases, and the hook
-   changes that call it and Aegis, with the owner's approval.
+Also closed: the readiness check specification and its hook changes (ADR-0042). Nothing blocks the first code commit, which is the readiness script itself.
 
 One more item must close before the Dagger pipeline is built, not before code:
 the acceptance test that Dagger runs inside a rootless sandbox (ADR-0033). It

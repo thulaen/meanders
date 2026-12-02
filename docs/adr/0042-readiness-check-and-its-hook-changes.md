@@ -1,8 +1,8 @@
 # ADR-0042: Readiness check and its hook changes
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-02
-Decided by: Owner (pending). Drafted by an agent.
+Decided by: Owner (thulaen), who answered "yes" on 2026-12-02. Drafted by an agent.
 
 ## Context
 
@@ -12,7 +12,7 @@ the part must have zero open questions, conflicts, duplications and overlaps.
 Part 23 now specifies the check (rules R1 to R12, modes, exit codes, test cases,
 edge cases and the hook changes). Hook files need the owner's approval.
 
-## Decision (when accepted)
+## Decision
 
 1. Part 23, "Readiness check specification", is approved. Part 23 becomes
    `Approved`.

@@ -105,7 +105,7 @@ the recommendation is what the agents do. Rows Y, Z and AA changed later and say
 | Java 25 install | ADR-0022, ADR-0035 | Install Amazon Corretto 25 now that the specification is approved | Owner action, pending. It is an action, not a decision |
 | Specification approval | AGENTS.md rule 1 | Approve part by part or all at once | Done: ADR-0029 |
 
-### Status after ADR-0029 to ADR-0040
+### Status after ADR-0029 to ADR-0042
 
 All rows A to AI above were accepted by ADR-0029. The backup target (row Y) is
 resolved: the second machine, `{BACKUP_HOST}`, holds backups, the cold tier and a git
@@ -116,11 +116,7 @@ preview). ADR-0037 to ADR-0040 add the 28 review skills, `ganitevolve`, the
 `Domain-Reviews:` hook check and the `GanitEvolve:` hook check. The
 performance-review skill already says 13 GB, so that edit is done.
 
-Under ADR-0031 no code starts until this item is closed. Items 1 and 2 (the traceability files and the closing of their findings, with the owner's batch of defaults) are closed (ADR-0031, ADR-0041):
-
-| # | Item | Where |
-|---|---|---|
-| 3 | Specify and approve the readiness check, and the hook changes for it and for Aegis | Part 23, ADR-0031 |
+Under ADR-0031 every item that blocked code is closed: the traceability files and the closing of their findings (ADR-0041), and the readiness check with its hook changes (ADR-0042). The readiness script is the first code to write, test first, and the rest of phase 1 follows once its hooks are installed.
 
 One more item must close before the Dagger pipeline is built, not before code:
 the acceptance test that Dagger runs inside a rootless sandbox (part 23,

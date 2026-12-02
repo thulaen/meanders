@@ -1,6 +1,6 @@
 # Traceability: part 23, Aegis and the quality loop
 
-Status: Draft for owner review (format: [README](README.md))
+Status: Approved with its part (ADR-0029, ADR-0042) (format: [README](README.md))
 Part: [23](../spec/23-aegis-and-quality-loop.md)
 
 ## Requirements
