@@ -79,7 +79,7 @@ Test cases and edge cases marked (derived) are not stated by the part.
 | REQ-04-069 | Each Postgres client has a pool maximum equal to its share of the 20-connection budget, and the sum of the maxima does not exceed the Postgres limit. | Memory budget | A test reads every pool maximum and checks that the sum is at most 20 (derived). | A client that asks for more than its share waits for a free connection (derived). | none yet |
 | REQ-04-070 | Prometheus retention is the setting `metrics.retention_days` (default 15 days) with the size limit `metrics.retention_size_gb` (default 2, confirmed by the owner in ADR-0041). | Memory budget | A metrics store older than the retention is trimmed (derived). | Size limit reached before the age limit: oldest data goes first (derived). | none yet |
 | REQ-04-071 | The dashboard reads the model version and vector version from the model registry and the vector version record, and the settings version from part 11. | Vector versioning and re-embedding | The lineage control shows the three versions (derived). | A vector version change mid-view shows the new value on refresh (derived). | none yet |
-| REQ-04-072 | The update job runs after a release is published and does not run before the tag exists (order in part 16). | Updates and rollback | An update before the tag is refused (derived). | none | none yet |
+| REQ-04-072 | The update job runs after a release is published and does not run before the tag exists (order in part 16). | Updates and rollback | An update before the tag is refused (derived). | A manual update started during a release still waits for the tag (derived) | none yet |
 
 ## Findings
 

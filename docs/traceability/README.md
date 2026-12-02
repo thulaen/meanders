@@ -9,7 +9,7 @@ Each specification part has one file here, named like the part
 
 `REQ-<part>-<number>`, for example `REQ-04-012`. The part is two digits (use
 `A` for Appendix A: `REQ-A-001`). Numbers start at 001 in reading order and are
-never reused. A removed requirement keeps its row with the status `Withdrawn`.
+never reused. A removed requirement keeps its row, and its Requirement cell starts with `Withdrawn:`.
 
 ## Row format
 
@@ -44,4 +44,4 @@ Each file ends with a `Findings` section: contradictions, open questions
 inside approved parts, missing defaults and overlaps that the author met while
 writing the rows. Under ADR-0031 every finding is closed in the specification
 before code that depends on it. Part 18 tracks the closing work. A finding
-closes when the part is fixed and the row is updated or marked `Withdrawn`.
+closes when the part is fixed and the row is updated or its Requirement cell starts with `Withdrawn:`.

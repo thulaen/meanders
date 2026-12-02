@@ -39,7 +39,7 @@ to them.
 | 20 | [Bootstrap](20-bootstrap.md) | The review skills and hooks built under ADR-0015. | Approved 2026-12-02 |
 | 21 | [Search model](21-search-model.md) | Learns how Google ranks the forum from recorded history, and publishes signal weights (ADR-0018). | Approved 2026-12-02 |
 | 22 | [Operations and reliability additions](22-operations-and-reliability.md) | Twelve selected ideas from the owner's retired design pack, specified for Java (ADR-0024). | Approved 2026-12-02 |
-| 23 | [Aegis and the quality loop](23-aegis-and-quality-loop.md) | Defect and lessons system, readiness gate, 100 percent bar, weekend run, maintenance program (ADR-0030 to ADR-0034). | Approved 2026-12-02 |
+| 23 | [Aegis and the quality loop](23-aegis-and-quality-loop.md) | Defect and lessons system, readiness gate, 100 percent bar, weekend run, maintenance program (ADR-0030 to ADR-0034). | Amended, pending owner review |
 | A | [Patent research](appendix-a-patent-research.md) | Family list, then verified patents (ADR-0014). | Family list approved (ADR-0017) |
 
 Each part is added in its own reviewed commit.

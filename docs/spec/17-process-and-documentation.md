@@ -303,7 +303,7 @@ Each part in `docs/spec/` is a design document with these sections, in order:
 
 Part numbers come from the outline in [the specification index](README.md).
 
-Each part starts with a status line (Draft for owner review, Approved or
+Each part starts with a status line (Draft for owner review, Amended, pending owner review, Approved or
 Superseded), its part number and links to the ADRs it depends on. A part
 follows the brief for anything marked "decided" and proposes an answer, with
 reasons, for anything marked "open".

@@ -1,6 +1,6 @@
 # Aegis and the quality loop
 
-Status: Approved by the owner on 2026-12-02
+Status: Amended, pending owner review (readiness check specification added; part approved 2026-12-02)
 Part: 23 of the Meanders specification
 Related: [part 4](04-infrastructure.md), [part 11](11-mcp-toolkit-and-policy.md),
 [part 14](14-reliability-and-operations.md), [part 15](15-quality-gates.md),
@@ -57,7 +57,7 @@ readiness gate and the maintenance program.
   implements has a specification section, documentation, listed test cases, listed
   edge cases, and when the part has zero open questions, zero conflicts, zero
   duplications and zero overlaps.
-* **Checks.** A script reads the traceability files and fails on a requirement
+* **Checks.** The readiness check specification below defines the script. In short, it reads the traceability files and fails on a requirement
   without tests or edge cases, a duplicate requirement text, two requirements
   that contradict each other (flagged by similarity and reviewed), an open
   question in a part, or a code change without a `Spec:` trailer that names the
@@ -66,6 +66,131 @@ readiness gate and the maintenance program.
 * **Retrofit.** The identifiers and traceability files for parts 1 to 23 and
   Appendix A are written in `docs/traceability/`. Closing their findings is a
   documentation task that must finish before any code (below).
+
+### Readiness check specification (ADR-0031)
+
+The readiness check is one shell script, `tools/hooks/check-readiness.sh`, built
+with bash, awk, grep and sed only (no Python, rule 4). It follows the code
+limits (400 lines, 80 characters; split into `tools/hooks/readiness/*.sh` when
+needed). It reads `docs/traceability/`, the spec parts, the ADR files and the
+staged index, never the working tree.
+
+**Modes and exit codes.**
+
+| Mode | Used by | Reads | Target time |
+|---|---|---|---|
+| `--staged` | pre-commit, only when a spec or traceability file is staged | rules R1 to R6, reading the whole traceability tree and the spec headings from the index | under 10 seconds |
+| `--message <file>` | commit-msg | rules R7 to R11 on the staged diff and the message | under 10 seconds |
+| `--commit <sha>` | pre-push, Tier 3 | rules R7 to R11 on an outgoing commit | under 10 seconds per commit |
+| `--all` | Tier 3, Tier 4, weekly scan | rules R1 to R6 and R12 on the whole tree | under 30 seconds |
+
+Exit 0 means pass. Exit 1 means a rule failed. Exit 2 means the script could not
+run (missing directory, unreadable file, unparsable row) and it blocks like exit
+1: the check fails closed. Every violation prints one line:
+`readiness: <rule> <file>:<line> <message>`. Under Aegis (part 23) every failure
+is also sent as an `aegis.gate.result` event.
+
+**Rules.**
+
+| Rule | Check | Applies to |
+|---|---|---|
+| R1 Format | Every traceability row has six cells. IDs match `REQ-<NN or A>-<NNN>`, are unique in the whole tree and rise in each file. A withdrawn row keeps its ID and its Requirement cell starts with `Withdrawn:` | traceability files |
+| R2 Completeness | Test cases and Edge cases are not empty, `none`, `-` or `TBD` (a withdrawn row is exempt) | traceability files |
+| R3 No open questions | Each spec part contains an `## Open questions` section whose first line starts `Open questions: none` or `None`. Method files are exempt (their weights are approved by ADR-0029) | spec parts |
+| R4 Duplicates and overlaps | The Requirement cell is normalized (lowercase, letters and digits only, one space). Two rows with identical normalized text fail. Otherwise one pass builds an index from each word 5-gram to its rows, and two rows whose 5-gram sets have a Jaccard overlap of 0.9 or more fail (a row of fewer than 5 words compares exactly only) unless the pair is listed with a reason in `docs/traceability/overlaps-reviewed.md` | traceability files |
+| R5 Section link | Each item of the Section cell (split at `;` and `,`) is a case-insensitive substring of a heading of the part, so every requirement points at a real section | traceability files |
+| R6 Part status | The status line of every part starts with `Approved`, `Amended, pending owner review` or `Draft for owner review` (at pre-commit); in a commit that cites requirements (R7), the status of each cited part starts with `Approved`. An amendment to a part is approved by the owner, recorded in an ADR, before code cites it | spec parts |
+| R7 Spec trailer | A staged change to code, tests, hooks, skills or `lefthook.yml` (in commits after the baseline, below) has one `Spec: REQ-...` trailer (comma-separated IDs). Every ID exists, is not withdrawn and sits in an approved part (R6). Documentation-only commits need no trailer | commit |
+| R8 Annotation | Every staged file of a type in the comment table below contains at least one comment `REQ: REQ-xx-nnn` naming a cited ID, and every annotated ID is cited in the trailer. Other files (Markdown, skills, JSON) are exempt from R8 and are covered by R7 and R11 | commit |
+| R9 Tests exist | Every cited ID appears in an annotation in a test file (a path matching `src/test/*`, `*/tests/*`, `*.test.*`, `*Test.java` or `*.spec.*`, in the index or in HEAD). A change with no test for a cited ID fails | commit |
+| R10 Code column | For each cited ID, its traceability row is staged and its Code cell is no longer `none yet` | commit |
+| R11 Hooks and skills | A staged change to `.claude/skills/*`, `tools/hooks/*`, `lefthook.yml` or `.claude/hooks/*` has an `Owner-Approval: ADR-<NNNN>` trailer that names an existing ADR (found by the glob `docs/adr/NNNN-*.md`) with the line `Status: Accepted` and a line that starts `Decided by: Owner`. The check cannot prove who typed the ADR, so Tier 3 also compares it with the commit history of the ADR (known limit, see below) | commit |
+| R12 Conflicting defaults | A setting name in backticks followed, in the same cell or sentence, by the word `default` and a value is a default. The value is the next token made of letters, digits and `.` `_` `:` `/` `%` `-`, with a trailing `.` or `,` removed (so `default 0.5` is the value `0.5`). The same name with two different values anywhere in the spec or traceability files fails until one is fixed. Forms such as "off by default" are ignored | whole tree |
+
+**Test cases** (`tools/hooks/tests/test-readiness.sh`, one fixture repository per
+case, run by the `readiness-tests` hook and in Tier 2):
+
+1. A clean tree passes in every mode.
+2. R1: a row with five cells, a malformed ID, a duplicate ID and a descending
+   ID each fail with their own message.
+3. R2: an empty edge-case cell, `TBD` and `none` each fail; a withdrawn row passes.
+4. R3: a part with an open question fails; `Open questions: none` passes.
+5. R4: identical text fails; a near duplicate fails, then passes once listed in
+   `overlaps-reviewed.md` with a reason.
+6. R5: a Section cell with no matching heading fails.
+7. R6: a draft or amended part fails when cited and passes when approved.
+8. R7: a Java file without a `Spec:` trailer fails; a docs-only commit passes;
+   an unknown ID, a withdrawn ID and an ID in a draft part each fail.
+9. R8: a code file with no annotation fails; an annotation not in the trailer
+   fails; a file with both passes.
+10. R9: a cited ID with no test annotation fails; one in an existing test file
+    passes.
+11. R10: a cited ID whose Code cell says `none yet` fails; an updated row
+    passes, and the row must be staged in the same commit.
+12. R11: a hook edit without `Owner-Approval:` fails; one naming a missing,
+    proposed or agent-decided ADR fails; one naming an accepted owner ADR passes.
+13. R12: the same setting with two defaults fails.
+14. Fail closed: a missing `docs/traceability/` directory and an unreadable
+    file exit 2 and block.
+15. `--commit <sha>` gives the same verdict as `--message` for the same commit.
+16. Speed: the staged mode finishes under 10 seconds on the full tree.
+17. The script itself passes the Tier 1 rules (no Python, 400 lines, 80
+    characters) and contains no secret or private detail (ADR-0019).
+
+**Comment syntax for R8.** `// REQ: ...` in `.java`, `.ts`, `.tsx`, `.php` and `.gradle`; `/* REQ: ... */` in `.css`; `-- REQ: ...` in `.sql`; `# REQ: ...` in `.sh`, `.yml`, `.yaml`, `.rego`, `Dockerfile*` and `GATE_VERSION`. A file type that is not in this list has no annotation and is exempt from R8, but R7 still applies to it. A new annotated type needs a new row here (a hook-owned change under R11).
+
+**What counts as code for R7.** A staged path under `src/`, `backend/`, `frontend/`, `xenforo/`, `tools/`, `.claude/`, `.github/`, or named `lefthook.yml`, `Dockerfile*`, `docker-compose*`, `build.gradle*`, `settings.gradle*`, `package.json`, `composer.json`, or ending in `.java`, `.ts`, `.tsx`, `.php`, `.css`, `.sql`, `.sh`, `.rego`. It is a superset of the paths that `tools/hooks/check-commit-msg.sh` treats as code-bearing. Documentation (`docs/`, `reference/`, root Markdown) is not code. Build files with no comment syntax (`package.json`, `composer.json`) need R7 only; `.gradle` uses `//`, `.rego` and `Dockerfile*` use `#`.
+
+**Baseline and exemptions.** `tools/hooks/readiness/BASELINE` holds the commit that R7 to R11 start from. `--commit` and `--all` skip that commit and its ancestors, so old history is not judged. A merge or revert commit by a pipeline author is exempt, as in the existing hooks. A revert commit by anyone else takes its `Spec:` IDs from the commit named in `This reverts commit <sha>` (R7), is exempt from R8, R9 and R10 (a revert may put `none yet` back in a Code cell and may remove a test), and still needs `Owner-Approval:` when it touches hook or skill files (R11).
+
+**Edge cases.**
+
+* A change that spans several parts cites IDs from each part and each must pass.
+* A requirement withdrawn in the same commit that cites it fails (R7).
+* IDs inside code comments that are not annotations (for example in prose) do
+  not count: only the exact comment form `REQ: REQ-xx-nnn` does.
+* Windows line endings in a traceability file are stripped before parsing.
+* A table cell that holds a pipe inside backticks is escaped as `\|`, and a row
+  that splits into the wrong number of cells fails R1.
+* Renamed or moved traceability files keep their IDs; R1 checks uniqueness over
+  the whole tree.
+* Merge and revert commits follow the exemptions above, and a conflicting
+  automatic revert stops (part 15).
+* Generated files (lock files, build output) are not code for R7 and R8 and
+  are listed in `tools/hooks/readiness/ignore.txt`; the list is a hook file
+  and falls under R11.
+* The check never prints row text that could carry private details; it prints
+  IDs and file names only (ADR-0019).
+
+**Hook changes (need the owner's approval, R11 applies to them).**
+
+1. `lefthook.yml`: a `readiness-staged` command in `pre-commit` running
+   `tools/hooks/check-readiness.sh --staged`, and a `readiness-message` command
+   in `commit-msg` running `tools/hooks/check-readiness.sh --message {1}`.
+2. `tools/hooks/check-push.sh`: run `--commit <sha>` for each outgoing commit
+   and `--all` once per push.
+3. `tools/hooks/GATE_VERSION`: a new line `0.4.0`.
+4. `tools/hooks/check-commit-msg.sh`: no change (the readiness script reads the
+   message itself), so the existing trailers stay as they are.
+5. Tests in `tools/hooks/tests/test-readiness.sh`, run by a second `run` command
+   named `readiness-tests` in `lefthook.yml` with the same glob as `hook-tests`.
+6. When Aegis is down or does not exist yet, the script prints its failures
+   locally and still fails the check for the rule that failed; it never fails
+   because it could not report to Aegis.
+
+**Known limits.** The check proves that the paper trail exists and agrees with
+itself. It cannot prove that a test is a good test or that an ADR was typed by
+the owner. Reviews (part 17) and the adversarial review stay in force. Hooks
+cannot stop an agent from editing hook files, so Tier 3 (part 15) is the
+backstop: it runs the same script on the pushed commits from the pipeline.
+
+**Rollout.** The owner approves this section and the hook changes first, in an ADR
+(ADR-0042 is drafted as Proposed). Part 23 then becomes `Approved`. Only then
+does the first code commit cite REQ-23-063 to REQ-23-070 under R7 and R11, with
+its tests first. The script is not run on itself before that approval, and
+until the hooks are installed the spec-compliance review checks these rules by
+hand. The baseline is the commit that accepts ADR-0042, which exists before the
+installing commit, so the file records a commit that already exists.
 
 ### Aegis components
 

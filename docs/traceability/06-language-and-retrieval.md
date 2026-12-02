@@ -53,7 +53,7 @@ Format: [README](README.md)
 | REQ-06-045 | Each technique has a golden test on a fixed corpus with a quality threshold, and the text parsers have fuzz targets. | Cross-cutting concerns | Run each technique on the fixed corpus and check it meets its threshold. | Malformed input to a parser (fuzz). | none yet |
 | REQ-06-046 | Each technique reports items per second, queue age and error rate. | Cross-cutting concerns | (derived) Run a batch and check the three metrics are emitted per technique. | (derived) An idle technique reports zero, not missing. | none yet |
 | REQ-06-047 | Online techniques build first (phase 1), overnight techniques follow, and the GPU techniques wait. | Cross-cutting concerns | (derived) Check the build order of the flags matches the rollout. | (derived) A GPU technique is flagged off. | none yet |
-| REQ-06-048 | A chunk has at most 8,000 tokens, a target of 1,000 and a minimum of 100 (confirmed by the owner in ADR-0041); a piece below the minimum merges into its neighbor (part 2 chunk size rule). | Pipeline, step 3 | A 20,000-token post yields chunks at most 8,000 tokens (derived). | A whole post under 100 tokens is one chunk (derived). | none yet |
+| REQ-06-048 | A chunk has at most 8,000 tokens, a target of 1,000 and a minimum of 100 (confirmed by the owner in ADR-0041); a piece below the minimum merges into its neighbor (part 2 chunk size rule). | Text pipeline | A 20,000-token post yields chunks at most 8,000 tokens (derived). | A whole post under 100 tokens is one chunk (derived). | none yet |
 
 ## Findings
 
