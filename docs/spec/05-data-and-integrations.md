@@ -1,6 +1,6 @@
 # Data and integrations
 
-Status: Draft for owner review
+Status: Approved by the owner on 2026-12-02
 Part: 5 of the Meanders specification
 Related: [part 2](02-domain-model-and-glossary.md),
 [part 3](03-architecture.md), [part 21](21-search-model.md),

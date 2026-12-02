@@ -1,8 +1,8 @@
 # ADR-0028: Feature flags with OpenFeature
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-02
-Decided by: Agent (needs owner approval)
+Decided by: Owner (approved all on 2026-12-02). Drafted by an agent.
 
 ## Context
 

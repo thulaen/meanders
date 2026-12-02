@@ -1,6 +1,6 @@
 # Security and privacy
 
-Status: Draft for owner review
+Status: Approved by the owner on 2026-12-02
 Part: 13 of the Meanders specification
 Related: [part 3](03-architecture.md), [part 5](05-data-and-integrations.md),
 [part 10](10-xenforo-add-on.md), [part 11](11-mcp-toolkit-and-policy.md),

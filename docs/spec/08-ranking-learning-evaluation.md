@@ -1,6 +1,6 @@
 # Ranking, learning and evaluation
 
-Status: Draft for owner review
+Status: Approved by the owner on 2026-12-02
 Part: 8 of the Meanders specification
 Related: [part 7](07-methods-framework.md), [part 21](21-search-model.md),
 [part 22](22-operations-and-reliability.md),

@@ -1,6 +1,6 @@
 # Language and retrieval
 
-Status: Draft for owner review
+Status: Approved by the owner on 2026-12-02
 Part: 6 of the Meanders specification
 Related: [part 3](03-architecture.md), [part 4](04-infrastructure.md),
 [part 5](05-data-and-integrations.md),

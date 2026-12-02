@@ -1,6 +1,6 @@
 # Bootstrap: review skills and hooks
 
-Status: Draft for owner review
+Status: Approved by the owner on 2026-12-02
 Part: 20 of the Meanders specification
 Related: [part 15](15-quality-gates.md), [part 17](17-process-and-documentation.md),
 [ADR-0015](../adr/0015-bootstrap-skills-and-hooks-before-spec-approval.md),

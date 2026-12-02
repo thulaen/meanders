@@ -1,6 +1,6 @@
 # XenForo add-on
 
-Status: Draft for owner review
+Status: Approved by the owner on 2026-12-02
 Part: 10 of the Meanders specification
 Related: [part 5](05-data-and-integrations.md),
 [part 8](08-ranking-learning-evaluation.md), [part 13](13-security-and-privacy.md),

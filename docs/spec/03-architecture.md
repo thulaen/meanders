@@ -1,6 +1,6 @@
 # Architecture
 
-Status: Draft for owner review
+Status: Approved by the owner on 2026-12-02
 Part: 3 of the Meanders specification
 Related: [part 2](02-domain-model-and-glossary.md),
 [part 4](04-infrastructure.md), [part 22](22-operations-and-reliability.md),

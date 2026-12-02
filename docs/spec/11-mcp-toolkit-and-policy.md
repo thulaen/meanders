@@ -1,6 +1,6 @@
 # MCP toolkit and policy
 
-Status: Draft for owner review
+Status: Approved by the owner on 2026-12-02
 Part: 11 of the Meanders specification
 Related: [part 3](03-architecture.md), [part 9](09-ledger-and-planning.md),
 [part 13](13-security-and-privacy.md),

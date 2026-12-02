@@ -53,6 +53,9 @@ Feature flags apply only while a method is not built (ADR-0017).
 
 ## Status
 
+The owner approved the whole catalog on 2026-12-02 (ADR-0029). Records that say
+"proposed" are approved from that date.
+
 | Family | File | Status |
 |---|---|---|
 | C1 Information gain and novelty | [C1-information-gain.md](C1-information-gain.md) | Pilot drafted: 7 design records and 2 researched methods. A tenth method (C1.10) is proposed, now with a source, and does not count until the owner approves it |

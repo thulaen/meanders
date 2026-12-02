@@ -2,7 +2,7 @@
 
 Status: Accepted
 Date: 2026-12-01
-Decided by: Owner (thulaen); the scoping of pruning to labeled resources was proposed by an agent and is pending owner approval
+Decided by: Owner (thulaen); the scoping of pruning to labeled resources was proposed by an agent and is approved by the owner on 2026-12-02 (ADR-0029)
 
 ## Context
 

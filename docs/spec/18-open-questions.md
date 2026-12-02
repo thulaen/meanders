@@ -1,6 +1,6 @@
 # Open questions
 
-Status: Draft for owner review
+Status: Approved by the owner on 2026-12-02
 Part: 18 of the Meanders specification
 Related: [handoff brief](../handoff-brief.md), [ADR index](../adr/README.md),
 [specification index](README.md), [part 19](19-gap-traceability.md)

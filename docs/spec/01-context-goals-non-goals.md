@@ -1,6 +1,6 @@
 # Context, goals and non-goals
 
-Status: Draft for owner review
+Status: Approved by the owner on 2026-12-02
 Part: 1 of the Meanders specification
 Related: [ADR-0001](../adr/0001-first-release-scope.md),
 [ADR-0005](../adr/0005-no-dataforseo-in-meanders.md),

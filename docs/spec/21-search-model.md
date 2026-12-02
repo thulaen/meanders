@@ -1,6 +1,6 @@
 # Search model
 
-Status: Draft for owner review
+Status: Approved by the owner on 2026-12-02
 Part: 21 of the Meanders specification
 Related: [ADR-0018](../adr/0018-search-model-module.md),
 [ADR-0017](../adr/0017-method-catalog-approval-and-balance.md),

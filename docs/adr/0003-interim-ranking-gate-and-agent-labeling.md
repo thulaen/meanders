@@ -2,7 +2,7 @@
 
 Status: Accepted
 Date: 2026-12-01
-Decided by: Owner (thulaen); the labeling safeguards below were proposed by an agent and are pending owner approval
+Decided by: Owner (thulaen); the labeling safeguards below were proposed by an agent and were approved by the owner on 2026-12-02 (ADR-0029)
 
 ## Context
 

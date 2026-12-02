@@ -1,6 +1,6 @@
 # Appendix A: patent research and the method catalog
 
-Status: Family list approved with amendments (ADR-0017). Method research may start.
+Status: Approved by the owner on 2026-12-02 (family list: ADR-0017; methods: ADR-0029)
 Part: Appendix A of the Meanders specification
 Related: [ADR-0014](../adr/0014-patent-research-process.md),
 [handoff brief](../handoff-brief.md),

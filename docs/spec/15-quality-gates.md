@@ -1,6 +1,6 @@
 # Quality gates
 
-Status: Draft for owner review
+Status: Approved by the owner on 2026-12-02
 Part: 15 of the Meanders specification
 Related: [part 3](03-architecture.md), [part 7](07-methods-framework.md),
 [part 17](17-process-and-documentation.md), [part 16](16-release.md),

@@ -1,6 +1,6 @@
 # Ledger and planning
 
-Status: Draft for owner review
+Status: Approved by the owner on 2026-12-02
 Part: 9 of the Meanders specification
 Related: [part 5](05-data-and-integrations.md), [part 7](07-methods-framework.md),
 [part 11](11-mcp-toolkit-and-policy.md),

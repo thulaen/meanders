@@ -1,8 +1,8 @@
 # ADR-0026: Infrastructure decisions left open by ADR-0023
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-02
-Decided by: Agent (needs owner approval)
+Decided by: Owner (approved all on 2026-12-02). Drafted by an agent.
 
 ## Context
 

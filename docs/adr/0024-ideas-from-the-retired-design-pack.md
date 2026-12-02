@@ -1,9 +1,9 @@
 # ADR-0024: Take selected ideas from the retired design pack
 
-Status: Proposed (needs owner approval of the selection)
+Status: Accepted
 Date: 2026-12-02
-Decided by: Owner asked for the selection. The agent made it, so the owner
-approves it.
+Decided by: Owner asked for the selection and approved it on 2026-12-02
+(ADR-0029). The agent made the selection.
 
 ## Context
 

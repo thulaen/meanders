@@ -1,6 +1,6 @@
 # Release
 
-Status: Draft for owner review
+Status: Approved by the owner on 2026-12-02
 Part: 16 of the Meanders specification
 Related: [part 4](04-infrastructure.md), [part 8](08-ranking-learning-evaluation.md),
 [part 13](13-security-and-privacy.md), [part 15](15-quality-gates.md),

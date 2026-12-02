@@ -1,6 +1,6 @@
 # Domain model, glossary and multi-site readiness
 
-Status: Draft for owner review
+Status: Approved by the owner on 2026-12-02
 Part: 2 of the Meanders specification
 Related: [part 1](01-context-goals-non-goals.md),
 [part 3](03-architecture.md), [part 21](21-search-model.md),

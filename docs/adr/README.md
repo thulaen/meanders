@@ -35,6 +35,7 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0026 | Infrastructure decisions left open by ADR-0023 |
 | 0027 | Release engineering decisions |
 | 0028 | Feature flags with OpenFeature |
+| 0029 | Owner approval of the specification |
 
 ## Where these decisions supersede the brief
 

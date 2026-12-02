@@ -1,6 +1,6 @@
 # Operations and reliability additions
 
-Status: Draft for owner review
+Status: Approved by the owner on 2026-12-02
 Part: 22 of the Meanders specification
 Related: [ADR-0024](../adr/0024-ideas-from-the-retired-design-pack.md),
 [ADR-0004](../adr/0004-pull-based-forum-sync.md),

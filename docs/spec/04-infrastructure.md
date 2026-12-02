@@ -1,6 +1,6 @@
 # Infrastructure
 
-Status: Draft for owner review
+Status: Approved by the owner on 2026-12-02
 Part: 4 of the Meanders specification
 Related: [part 3](03-architecture.md), [part 14](14-reliability-and-operations.md),
 [part 22](22-operations-and-reliability.md),

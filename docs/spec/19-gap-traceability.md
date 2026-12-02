@@ -1,6 +1,6 @@
 # Gap traceability
 
-Status: Draft for owner review
+Status: Approved by the owner on 2026-12-02
 Part: 19 of the Meanders specification
 Related: [handoff brief](../handoff-brief.md), [specification index](README.md)
 
@@ -130,7 +130,7 @@ an accepted ADR removed it. **Open** means a decision waits for the owner.
 
 * **Leaving the mapping to each part.** A reader could not tell what is missing.
 * **A generated table.** Possible later, from tags in each part. A hand-written
-  table is enough while the specification is a draft.
+  table is enough while the specification is young.
 
 ## Cross-cutting concerns
 

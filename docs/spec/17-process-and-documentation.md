@@ -1,6 +1,6 @@
 # Process and documentation
 
-Status: Draft for owner review. Open questions resolved by ADR-0016.
+Status: Approved by the owner on 2026-12-02. Open questions resolved by ADR-0016.
 Part: 17 of the Meanders specification
 Related: [ADR-0019](../adr/0019-license-and-site-privacy.md),
 [ADR-0016](../adr/0016-part-17-process-decisions.md),

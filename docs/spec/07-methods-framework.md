@@ -1,6 +1,6 @@
 # Methods framework
 
-Status: Draft for owner review
+Status: Approved by the owner on 2026-12-02
 Part: 7 of the Meanders specification
 Related: [part 3](03-architecture.md),
 [method catalog](../methods/README.md),
