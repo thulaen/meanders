@@ -14,9 +14,8 @@ different destinations and topics, avoids redundant links, and measures how
 well a set of suggestions covers the ideas a reader may want next. It runs at step 4 of
 the brief pipeline, after L13 final ranking and before the L10 and L11 limits.
 
-Nine methods are paper-inspired. One (L14.10) is a proposed rule that no
-source or the brief fully defines, so it needs the owner's approval before it
-counts (README, "Origins"). Every researched method is implemented clean-room
+Nine methods are paper-inspired. One (L14.10) is a rule that no
+source or the brief fully defines, proposed by an agent and approved in ADR-0029 (README, "Origins"). Every researched method is implemented clean-room
 in Java from the published idea only.
 
 ## Weight balance (ADR-0017)
@@ -38,7 +37,7 @@ weights are proposals until outcome data exists.
 | L14.7 | Windowed fast greedy set selection | Paper-inspired (Chen et al. 2018) | 0.08 | 0.03 | 0.16 | 0.20 |
 | L14.8 | Greedy submodular coverage | Paper-inspired (Nemhauser et al. 1978) | 0.12 | 0.04 | 0.20 | 0.24 |
 | L14.9 | Redundancy-discounted gain | Paper-inspired (Clarke et al. 2008) | 0.10 | 0.03 | 0.18 | 0.22 |
-| L14.10 | Cluster spread guard | Proposed (needs owner approval) | none (rule) | — | — | — |
+| L14.10 | Cluster spread guard | Approved (ADR-0029; agent-proposed) | none (rule) | — | — | — |
 
 ## Methods
 
@@ -251,7 +250,7 @@ methods in the family, so they are stated once here.
 1. **Starting weights.** Do you approve the proposed starting weights, floors,
    ceilings and share caps for L14.1 to L14.9? Recommendation: approve them as
    starting points for the autotuner.
-2. **Cluster spread guard.** Do you approve L14.10 as a new rule?
+2. **Cluster spread guard.** L14.10 is approved as a new rule (ADR-0029).
    Recommendation: approve it with a 0.4 share.
 3. **Fewer links.** May L14.4 return an empty list when no candidate is
    confident? Recommendation: yes, because the brief prefers no link to a

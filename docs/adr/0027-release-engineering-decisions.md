@@ -1,6 +1,6 @@
 # ADR-0027: Release engineering decisions
 
-Status: Accepted
+Status: Accepted (items 2 and 3 superseded by ADR-0035)
 Date: 2026-12-02
 Decided by: Owner (approved all on 2026-12-02). Drafted by an agent.
 
@@ -16,10 +16,10 @@ not yet made.
 
 1. **Versioning.** Conventional commits drive semantic versions through
    JReleaser. Releases follow the phases of ADR-0001.
-2. **Signing.** Try keyless Sigstore signing on the self-hosted runner first. If
+2. **Signing (superseded by ADR-0035).** Try keyless Sigstore signing on the self-hosted runner first. If
    it cannot work there, sign with a key held in the encrypted settings, with a
    documented rotation. The update procedure refuses any unverified artifact.
-3. **Java vendor build.** Use an OpenJDK build from a widely used open
+3. **Java vendor build (superseded by ADR-0035).** Use an OpenJDK build from a widely used open
    distributor that publishes free long-term updates for Java 25. The owner
    picks the vendor when the build starts. The build verifies its checksum and
    stores it under the data root.

@@ -18,9 +18,8 @@ from the plugin
 Two are inspired by a patent family. They are researched in this pilot,
 earlier than the approved order in Appendix A, which does the ported members of
 each family first and the other methods later. The pilot does both for C1 so
-the owner can judge the record format. One method is proposed by an agent. It needs the
-owner's approval and doesn't count as approved until then, so the family is
-complete at 9 methods and 10 only if the owner approves C1.10.
+the owner can judge the record format. One method (C1.10) was proposed by an agent and approved by the owner in
+ADR-0029, so the family has 10 methods.
 
 ## How the methods fit together
 
@@ -30,7 +29,7 @@ complete at 9 methods and 10 only if the owner approves C1.10.
 4. C1.4 checks the **thresholds**, and C1.5 checks where the gain sits.
 5. C1.6 stops the same gain angle from being reused.
 6. C1.7 writes the **report line**.
-7. C1.8 and C1.9 add two learned scores. C1.10 (proposed) re-checks old pages
+7. C1.8 and C1.9 add two learned scores. C1.10 re-checks old pages
    over time.
 
 The plugin builds the seen set from live search results. Meanders has no
@@ -55,7 +54,7 @@ modules read, such as the link ranking and the search model.
 | Gain ratio from the audit | C1.4 | 0.55 | 0.30 | 0.75 |
 | Learned novelty score | C1.8 | 0.25 | 0.05 | 0.45 |
 | Reader-history novelty | C1.9 | 0.15 | 0.05 | 0.30 |
-| Decay adjustment (proposed) | C1.10 | 0.05 | 0.02 | 0.15 |
+| Decay adjustment | C1.10 | 0.05 | 0.02 | 0.15 |
 
 Weights are normalized to sum to 1 after each change. The normalization is a
 projection that respects every floor and ceiling in the table, so no weight
@@ -64,8 +63,8 @@ share cap are the same number, so the table shows one column. Floor, ceiling
 and the starting weight are settings with these defaults. Part 7 sets the
 limits on the settings themselves.
 
-**The table is provisional.** C1.10 is proposed and not approved. If the owner
-rejects it, its row is removed and the other three starting weights are scaled
+**The starting weights are proposals.** C1.10 is approved (ADR-0029). If a later change
+removes it, its row is removed and the other three starting weights are scaled
 to sum to 1 (0.58, 0.26 and 0.16, rounded).
 
 Reasons for the starting values (all are proposals, because no outcome data
@@ -359,9 +358,9 @@ methods in the family, so they are stated once here.
   traced to one session. Scores change when a path becomes common.
 * **Verified:** 2026-12-02, as for C1.8.
 
-### C1.10 Gain decay tracker (proposed)
+### C1.10 Gain decay tracker
 
-* **Origin:** proposed by an agent, with a published idea behind its
+* **Origin:** proposed by an agent and approved in ADR-0029, with a published idea behind its
   redundancy measure (researched in Appendix A step 6). The decay application
   is the agent's design and needs the owner's approval. It doesn't count toward
   the family until approved. If approved, it becomes paper-inspired.
@@ -403,7 +402,7 @@ read, to confirm title and authors.
 ## Open questions
 
 1. **Method list.** Do you approve the nine established methods, and do you
-   approve the proposed C1.10? Recommendation: approve C1.10, because pages
+   approve C1.10 (approved in ADR-0029)? Recommendation: approve C1.10, because pages
    lose novelty as other sites copy their claims, and a decay adjustment at
    the lowest weight costs little.
 2. **Composite weights.** Do you approve the starting weights, floors and

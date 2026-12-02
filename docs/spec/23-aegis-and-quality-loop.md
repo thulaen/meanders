@@ -224,15 +224,12 @@ list their waivers.
 
 ### Closed before code
 
-These items are open elsewhere and must close before any code, under ADR-0031:
+These items are open elsewhere and must close before any code, under ADR-0031. The Java vendor, the signing method, the L16 sibling-link question and the rewording of "proposed" method records are closed (ADR-0035, ADR-0029):
 
 1. Requirement identifiers and traceability files for parts 1 to 22 and this
    part.
-2. The Java 25 vendor and the signing method (part 16, part 18).
-3. The L16 sibling-link question (method catalog).
-4. The readiness check script's own specification and test cases, and the hook
+2. The readiness check script's own specification and test cases, and the hook
    changes that call it and Aegis, with the owner's approval.
-5. The rewording of method records still marked "proposed".
 
 ## Alternatives considered
 

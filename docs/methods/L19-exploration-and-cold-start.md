@@ -25,7 +25,7 @@ L19 works on single candidates and single lists inside one configuration.
 L19.9 mixes items inside one list for learning, while M4.5 compares two
 rankers, so the two do not overlap.
 
-Nine methods are paper-inspired and one (L19.10) is a proposed guard that
+Nine methods are paper-inspired and one (L19.10) is a guard, approved in ADR-0029, that
 bounds all exploration. Every researched method is implemented
 clean-room in Java from the published idea only.
 
@@ -52,7 +52,7 @@ proposals until outcome data exists.
 | L19.7 | Cold-start blending of content and history | Paper-inspired (Schein et al. 2002) | 0.10 | 0.03 | 0.18 | 0.22 |
 | L19.8 | Diverse-ranking bandits | Paper-inspired (Radlinski et al. 2008) | 0.10 | 0.03 | 0.18 | 0.22 |
 | L19.9 | Exploration in online ranking | Paper-inspired (Hofmann et al. 2013) | 0.10 | 0.03 | 0.18 | 0.22 |
-| L19.10 | Exploration budget and safety guard | Proposed (agent; rules follow ADR-0017 and L10) | none (rule) | — | — | — |
+| L19.10 | Exploration budget and safety guard | Approved (ADR-0029; agent-proposed; rules follow ADR-0017 and L10) | none (rule) | — | — | — |
 
 ## Methods
 
@@ -238,7 +238,7 @@ proposals until outcome data exists.
 
 ### L19.10 Exploration budget and safety guard
 
-* **Origin:** proposed (agent). The exclusion of candidates rejected by L10 and
+* **Origin:** proposed by an agent, approved in ADR-0029. The exclusion of candidates rejected by L10 and
   L15.10 follows existing rules. The share limit, the marking of trials and
   the pause rule are agent proposals that need owner approval before they
   count.
@@ -279,8 +279,7 @@ methods in the family, so they are stated once here.
 1. **Starting weights.** Do you approve the proposed starting weights, floors,
    ceilings and share caps for L19.1 to L19.9? Recommendation: approve them as
    starting points for the autotuner.
-2. **Approval of L19.10.** L19.10 is proposed and needs your approval before it
-   counts. Recommendation: approve it, because it only limits exploration.
+2. **Approval of L19.10.** Approved in ADR-0029, because it only limits exploration.
 3. **Exploration share.** Is 10 percent of each list the right limit?
    Recommendation: start there, because the owner reviews every link and a
    small trial share is easy to see and reverse.

@@ -66,7 +66,7 @@ an accepted ADR removed it. **Open** means a decision waits for the owner.
 | 35 | Multi-machine rules | 3 | Identity, discovery, skew, clock | Covered |
 | 36 | One settings source | 3 | Declarations generate everything | Covered |
 | 37 | Service updates with rollback | 4, 14, 16 | Update procedure, drill | Covered |
-| 38 | Signing of artifacts and the bridge | 16 | Sigstore, key fallback | Covered |
+| 38 | Signing of artifacts and the bridge | 16 | Key signing by the pipeline (ADR-0035) | Covered |
 | 39 | Migrations with backup first | 4 | Update step 1 and 3 | Covered |
 | 40 | Vector versioning and re-embedding | 4, 12 | Generations, pausable job | Covered |
 | 41 | Evaluation runs on the Dell runner | 8, 16 | Tier 4 gates, GPU later | Covered |

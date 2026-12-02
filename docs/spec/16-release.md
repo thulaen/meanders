@@ -12,6 +12,7 @@ Related: [part 4](04-infrastructure.md), [part 8](08-ranking-learning-evaluation
 [ADR-0019](../adr/0019-license-and-site-privacy.md),
 [ADR-0022](../adr/0022-java-se-25-lts.md),
 [ADR-0027](../adr/0027-release-engineering-decisions.md),
+[ADR-0035](../adr/0035-java-vendor-signing-and-sibling-links.md),
 [handoff brief](../handoff-brief.md)
 
 ## Context
@@ -82,7 +83,7 @@ GPU checks run after a GPU worker exists (gap 41).
 3. It builds the application image with buildpacks (ADR-0026), the add-on archive
    with Composer, and the front-end bundle inside the Gradle build.
 4. It produces CycloneDX SBOMs for each artifact.
-5. It signs artifacts and images with Sigstore, and writes signed SLSA provenance
+5. It signs artifacts and images with Sigstore tooling and the stored key (ADR-0035), and writes signed SLSA provenance
    that records the commit, the builder, the inputs and the digests.
 6. It verifies its own signatures and provenance, runs the update drill on a
    scratch copy (part 4), and then publishes the release assets, the changelog
@@ -97,10 +98,10 @@ and deletion, and protect tags (brief).
 
 * **Keyless signing** with Sigstore uses a short-lived certificate tied to the
   CI identity and a transparency log. Because the runner is self-hosted on a
-  home network, keyless identity needs an OpenID Connect provider. If keyless
-  signing cannot be made to work on the self-hosted runner, the fallback is a
-  signing key held in the encrypted settings with a documented rotation. The
-  decision is in ADR-0027.
+  home network, keyless identity needs an OpenID Connect provider, which it
+  lacks, so keyless signing is not used now (ADR-0035). The release is signed with a
+  key held in the encrypted settings with a documented rotation: the release pipeline signs with it after the owner approves
+  a release, and agents never read it.
 * **Verification at update.** The update procedure (part 4) verifies the image
   signature and provenance against the expected identity before it starts any
   new container. An unverified artifact is refused.
@@ -119,13 +120,11 @@ project (ADR-0019). Locked dependencies are verified against the lock files.
 
 ### Java 25 vendor build (ADR-0022)
 
-ADR-0022 left the vendor build open. Proposal: use an OpenJDK build from a
-widely used open distributor that publishes long-term updates for Java 25, under
-a licence that allows free use and redistribution, delivered inside the
+ADR-0022 left the vendor build open. ADR-0035 chooses Amazon Corretto 25, a free
+OpenJDK build with long-term updates, delivered inside the
 application image by the buildpack and as a Gradle toolchain on the runner. The
 toolchain is stored under `{DATA_ROOT}` (ADR-0013). The build verifies the
-vendor's checksum. The vendor and exact version are pinned when the specification
-is approved and the build starts, and ADR-0027 records the choice.
+vendor's checksum. The exact version is pinned when the build starts and ADR-0035 records the vendor.
 
 ### Start-up and size (gap 82)
 
@@ -155,13 +154,11 @@ the other five apply. The release record names this.
 * **Manual sign-off.** Contradicts the brief.
 * **Publishing images to a public registry.** Not needed for one owner and adds
   an attack surface.
-* **Keys only.** Simpler, but keyless signing gives short-lived identities when
-  it can be made to work.
+* **Keyless signing.** Gives short-lived identities but needs an identity provider the runner lacks. A later ADR may add it.
 
 ## Cross-cutting concerns
 
-* **Security.** The pipeline holds no long-lived credentials where keyless
-  signing works. Release secrets live in encrypted settings.
+* **Security.** The pipeline signing key lives only in the encrypted settings and is never read by agents (ADR-0035). Release secrets live in encrypted settings.
 * **Privacy.** Release assets contain no private details (ADR-0019), checked by
   the blocklist scan before publishing.
 * **Testing.** The release pipeline itself is tested on a pre-release tag.
@@ -171,10 +168,5 @@ the other five apply. The release record names this.
 
 ## Open questions
 
-1. **Java vendor build.** Which vendor do you prefer?
-   Recommendation: choose when the build starts, from the vendors that publish
-   free long-term builds of Java 25.
-2. **Keyless or key signing.** Should the first release use a signing key?
-   Recommendation: try keyless on the runner first, and fall back to a key.
-3. **Release cadence.** Do you want releases tied to phases only?
+1. **Release cadence.** Do you want releases tied to phases only?
    Recommendation: yes, with patch releases as needed.

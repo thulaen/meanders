@@ -41,6 +41,7 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0032 | 100 percent pass bar and waivers |
 | 0033 | Dagger pipeline in TypeScript |
 | 0034 | Dell memory cap, observability stack and the role of the second machine |
+| 0035 | Java vendor, release signing and sibling-link rule |
 
 ## Where these decisions supersede the brief
 
@@ -68,6 +69,7 @@ Where an ADR changes it, the ADR wins.
 | Rule: no code until the owner approves the specification (AGENTS.md rule 1, ADR-0015 exception) | ADR-0031 (stricter, no exceptions) |
 | Release gate and quality thresholds below 100 percent (part 15) | ADR-0032 |
 | Backups on an external network share or NAS (ADR-0013) | ADR-0034 (the second machine, `{BACKUP_HOST}`) |
+| Java vendor and signing choices left open in ADR-0027 | ADR-0035 (Amazon Corretto 25; the pipeline signs with a key in the encrypted settings) |
 | Repository public with no licence | ADR-0019, ADR-0020 (GPL-3.0-or-later) |
 | ADR-0018 (licence question, competitor tracking) | ADR-0019 amends it |
 | Autotuner: "Owner approval for large changes" | ADR-0020 (no approval gate, whole autotuner) |

@@ -16,7 +16,7 @@ Meta-algorithms control settings and actions. They are not scored link
 methods, so they have no weights and no ADR-0017 weight table. Nine methods
 (M2.1 to M2.9) are paper-inspired or follow a standard statistical text, and
 are implemented clean-room in Java (Hipparchus, ADR-0018) from the published
-idea only. M2.10 is a proposed rule based on ADR-0003.
+idea only. M2.10 is a rule based on ADR-0003, approved in ADR-0029.
 
 ## What M2 may not do
 
@@ -201,10 +201,9 @@ idea only. M2.10 is a proposed rule based on ADR-0003.
 
 ### M2.10 Label quality audit
 
-* **Origin:** proposed (agent). The rule that owner decisions outrank agent
+* **Origin:** proposed by an agent, approved in ADR-0029. The rule that owner decisions outrank agent
   labels is the owner's (ADR-0003). The other safeguards in ADR-0003 and the
-  settings below were proposed by an agent and need owner approval before they
-  count.
+  settings below were proposed by an agent and approved in ADR-0029.
 * **What it does:** Applies the ADR-0003 safeguards to labels made by an
   agent: the labeler is a different model from the one it grades, agent labels
   never train the model they grade, owner decisions outrank agent labels, and

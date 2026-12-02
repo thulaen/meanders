@@ -18,13 +18,12 @@ The family has nine methods that port rules from the owner's plugin:
 (sections 2, 3, 4, 5, 6, 7, 9.2, 9.5, 10, 11, 12, 13 and 14) and
 [v3-prompt.md](../../reference/plugin/skills/seo-cluster/references/v3-prompt.md)
 (sections 1 to 4: the plan steps, the cannibalization test and the keyword
-filter). A tenth method, C6.10, is proposed by an agent. It
-is researched (source: Friedman 2001) but doesn't count as an approved
-method until the owner approves it. The family is therefore complete at nine
-approved methods.
+filter). A tenth method, C6.10, was proposed by an agent and approved in ADR-0029. It
+is researched (source: Friedman 2001) and counts as an approved
+method. The family has ten approved methods.
 
 Following the approved order (Appendix A), the design records here are for the
-ported members. C6.10 has a researched record, marked proposed.
+ported members. C6.10 has a researched record, approved in ADR-0029.
 
 ## Related plugin rules owned by other families
 
@@ -139,7 +138,7 @@ Such a number may only make the check refuse more, never less.
 ## Composite competition score
 
 The checks are hard gates: if any check says a search is taken, the target is
-refused. In addition, two methods (C6.5 and C6.7), and the proposed C6.10 once
+refused. In addition, two methods (C6.5 and C6.7), and C6.10 once
 it exists, produce a soft ranking score for how
 strongly two pages compete. Planning and link ranking read it. The score
 never overrides a gate.
@@ -214,12 +213,12 @@ full composites. If C6.10 also has insufficient data, the pair is reported as
 
 The parameters above belong to the soft score only, and no gate reads them.
 Page-text similarity from family C7 is not part of this composite. It feeds the
-overlap guard (C6.8) and the proposed C6.10. Recalibrating
+overlap guard (C6.8) and C6.10. Recalibrating
 `variants.min_similarity` for the gate also shifts the soft score, and the
 score is recomputed when that happens.
 
-**The table is provisional.** C6.10 is proposed. It has a source (Friedman 2001) but is not approved
-or built. An unbuilt method contributes nothing, so until C6.10 is
+**The starting weights are proposals.** C6.10 is approved (ADR-0029) with a source (Friedman 2001) but is not
+built. An unbuilt method contributes nothing, so until C6.10 is
 built the composite uses the other two weights scaled to sum to 1 (0.59 and
 0.41, rounded). When C6.10 is built, it enters at its starting weight and the
 other two scale down to make room. If the owner rejects C6.10, its row is
@@ -244,7 +243,7 @@ exists yet):
   evidence of competition, and the plugin already relies on it.
 * **C6.5 follows.** It catches overlap between searches that are variants of
   each other, which exact matching misses, but it can be wrong about intent.
-* **C6.10 starts smallest.** It is proposed and has no training data.
+* **C6.10 starts smallest.** It is approved and has no training data.
 * **Floors above zero.** No method is switched off or set to zero (ADR-0017).
 
 ## Methods
@@ -573,9 +572,9 @@ exists yet):
   A swapped-in target whose search is taken is refused and is not accepted into
   the plan.
 
-### C6.10 Learned competition score (proposed)
+### C6.10 Learned competition score
 
-* **Origin:** proposed by an agent, with a published idea behind its
+* **Origin:** proposed by an agent and approved in ADR-0029, with a published idea behind its
   learning step (researched in Appendix A step 6). The use for competition
   scoring is the agent's design and needs the owner's approval. If approved, it
   becomes paper-inspired.

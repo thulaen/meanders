@@ -232,10 +232,22 @@ weights are proposals until outcome data exists.
   would have picked.
 * **Sources:** the handoff brief (pillar mode); `v3-prompt.md`; L10.
 * **Clean-room note:** Not applicable. This is the owner's own design.
-* **Settings:** `cluster.pillar.required_links` (default 1, limits 1 to 1).
+* **Settings:** `cluster.pillar.required_links` (default 1, limits 1 to 1);
+  `cluster.sibling.required_links` (default 0, limits 0 to 1): the optional
+  plugin rule that a published article links one article of the same topic
+  group so none is left unlinked (ADR-0035).
 * **Weight:** none (rule).
 * **Tests:** a plan with no pillar link fails; a plan with two pillar links
   fails; a plan with one passes.
+* **Sibling-link setting (ADR-0035).** `cluster.sibling.required_links` is a
+  minimum, and `ledger.link.sibling_max` (part 9) and L10 stay the maximum
+  (at most 1). With the default 0 nothing changes. With 1, a plan needs one link
+  to a `Published` article of the same topic group. Edge cases: if
+  `sibling_max` is 0 the setting is refused as inconsistent; if the group has no
+  published sibling the rule is skipped and logged, never filled with a
+  placeholder; a single-article group skips it. Tests: required 1 with a
+  published sibling passes; required 1 with none is skipped and logged; required
+  1 with `sibling_max` 0 is refused.
 * **Verified:** 2026-12-02.
 
 ## Feature flags and telemetry
@@ -263,8 +275,4 @@ methods in the family, so they are stated once here.
 3. **Run schedule.** How often should clusters be recomputed?
    Recommendation: weekly, with M5.4's schedule, and after any large batch of
    placements.
-4. **Sibling-link mesh.** L10 and Appendix A assign the optional plugin rule
-   "link a published article in the same topic group so none is left
-   unlinked" to L16, but L16 has no method for it. Should it be a method of
-   its own, or a setting of L16.10? Recommendation: a setting of L16.10, because
-   it is a rule about required links and not a score.
+4. **Sibling-link mesh.** Closed by ADR-0035: it is a setting of L16.10.

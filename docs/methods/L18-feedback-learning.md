@@ -16,10 +16,9 @@ corrects it, so L13 trains on fair labels and L19 knows what to explore.
 L18 supplies three things: corrected training labels, a propensity (the
 chance that the owner looked at a suggestion at its position), and
 preference pairs. Nine methods are paper-inspired, and each is implemented
-clean-room in Java from the published idea only. One (L18.10) is a proposed
-rule that fixes how decisions become labels. Its accept, reject and
-owner-outranks-agent parts follow ADR-0003; its edit rule is an agent proposal
-that needs your approval.
+clean-room in Java from the published idea only. One (L18.10) is a rule, approved in ADR-0029,
+that fixes how decisions become labels. Its accept, reject and
+owner-outranks-agent parts follow ADR-0003; its edit rule was an agent proposal approved in ADR-0029.
 
 ## Weight balance (ADR-0017)
 
@@ -42,7 +41,7 @@ outcome data exists.
 | L18.7 | Preference pairs from decisions | Paper-inspired (Joachims et al. 2005) | 0.10 | 0.03 | 0.18 | 0.22 |
 | L18.8 | Policy-aware top-k correction | Paper-inspired (Oosterhuis & de Rijke 2020) | 0.10 | 0.03 | 0.18 | 0.22 |
 | L18.9 | Bias estimation without interventions | Paper-inspired (Agarwal et al. 2019) | 0.10 | 0.03 | 0.18 | 0.22 |
-| L18.10 | Decision-to-label rules | Proposed (agent; ADR-0003 parts owner-designed) | none (rule) | — | — | — |
+| L18.10 | Decision-to-label rules | Approved (ADR-0029; agent-proposed; ADR-0003 parts owner-designed) | none (rule) | — | — | — |
 
 ## Methods
 
@@ -223,7 +222,7 @@ outcome data exists.
 
 ### L18.10 Decision-to-label rules
 
-* **Origin:** proposed (agent). Owner-designed parts: accept is positive,
+* **Origin:** proposed by an agent, approved in ADR-0029. Owner-designed parts: accept is positive,
   reject is negative, and owner decisions outrank agent labels (ADR-0003). The
   edit rule and the use of reject reason codes need owner approval before they
   count.

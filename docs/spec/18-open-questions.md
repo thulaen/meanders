@@ -77,8 +77,8 @@ owner approves the part without comment.
 | W | Multi-factor method | 13 | Authenticator codes, hardware key later |
 | X | Recovery objectives | 14 | 15 minutes and 4 hours |
 | Y | The backup target | 14, ADR-0013, ADR-0034 | Resolved: the second machine `{BACKUP_HOST}`, no network-attached storage |
-| Z | Java vendor build | 16, ADR-0027 | Choose when the build starts |
-| AA | Keyless or key signing | 16, ADR-0027 | Try keyless first |
+| Z | Java vendor build | 16, ADR-0035 | Resolved: Amazon Corretto 25 |
+| AA | Keyless or key signing | 16, ADR-0035 | Resolved: pipeline signs with a key in the encrypted settings |
 | AB | Function length limit | 15 | 40 lines |
 | AC | Coverage and mutation thresholds | 15 | 100 percent line, branch and mutation on core logic. Elsewhere 80 percent line, 70 percent branch and 70 percent mutation |
 | AD | Wizard step order | 12 | As listed |
@@ -110,18 +110,14 @@ owner approves the part without comment.
 All "Decisions waiting for the owner" rows above were accepted by ADR-0029. The
 backup target (row Y) is resolved: the second machine, `{BACKUP_HOST}`, holds backups, the
 cold tier and a git mirror (ADR-0034, no network-attached storage). The rows for
-the Java vendor (Z) and the signing method (AA) stay open.
+the Java vendor (Z), the signing method (AA) and the L16 sibling-link question are resolved by ADR-0035.
 
 Under ADR-0031 no code starts until these are closed:
 
 | Item | Where |
 |---|---|
-| Choose the Java 25 vendor build | Part 16 |
-| Choose keyless or key signing, after trying keyless | Part 16 |
-| Decide the L16 sibling-link mesh question | Method catalog, L16 |
 | Add requirement identifiers and traceability files for parts 1 to 23 | Part 23 |
 | Specify and approve the readiness check, and the hook changes for it and for Aegis | Part 23, ADR-0031 |
-| Reword the method records that still say "proposed" | Method catalog |
 
 ## Alternatives considered
 

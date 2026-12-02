@@ -17,7 +17,7 @@ reviewed commit. The files are specifications, not code.
   engine uses a patent or a paper, and never call a method a ranking factor.
 * **Origins.** Each method is patent-inspired, paper-inspired, or
   owner-designed. A method that an agent proposed without a source is marked
-  "proposed" and needs the owner's approval before it counts.
+  "proposed" and needed the owner's approval before it counted (settled for C1.10, C6.10, L14.10, L18.10, L19.10, L20.10 and M2.10 by ADR-0029).
 * **Sources.** Patents are read from the patent office or Google Patents page
   itself, including the claims. Papers are read from the publisher or the
   hosting institute. A secondary article is never a source.
@@ -58,12 +58,12 @@ The owner approved the whole catalog on 2026-12-02 (ADR-0029). Records that say
 
 | Family | File | Status |
 |---|---|---|
-| C1 Information gain and novelty | [C1-information-gain.md](C1-information-gain.md) | Pilot drafted: 7 design records and 2 researched methods. A tenth method (C1.10) is proposed, now with a source, and does not count until the owner approves it |
+| C1 Information gain and novelty | [C1-information-gain.md](C1-information-gain.md) | Pilot drafted: 7 design records and 2 researched methods. A tenth method (C1.10) was proposed by an agent and approved in ADR-0029 |
 | C2 Claim and fact extraction | [C2-claim-extraction.md](C2-claim-extraction.md) | Draft: 10 researched methods (patent- and paper-inspired, clean-room) |
 | C3 Entity extraction and coverage | [C3-entity-extraction.md](C3-entity-extraction.md) | Draft: 9 researched methods and 1 ported method (C3.8) |
 | C4 Topic modeling and clustering | [C4-topic-modeling.md](C4-topic-modeling.md) | Draft: 10 researched methods (paper-inspired, clean-room) |
 | C5 Query intent classification | [C5-query-intent.md](C5-query-intent.md) | Draft: 9 researched methods and 1 ported rule (C5.9) |
-| C6 Cannibalization and duplication | [C6-cannibalization.md](C6-cannibalization.md) | Draft: 9 design records ported from the plugin. A tenth method (C6.10) is proposed, now with a source, and does not count until the owner approves it |
+| C6 Cannibalization and duplication | [C6-cannibalization.md](C6-cannibalization.md) | Draft: 9 design records ported from the plugin. A tenth method (C6.10) was proposed by an agent and approved in ADR-0029 |
 | C7 Near-duplicate and similarity | [C7-near-duplicate-similarity.md](C7-near-duplicate-similarity.md) | Draft: 10 researched methods (patent- and paper-inspired, clean-room) |
 | C8 Content quality scoring | [C8-content-quality.md](C8-content-quality.md) | Draft: 5 design records ported from the plugin and 5 researched methods (C8.6 to C8.10) |
 | C9 Rule checking and readability | [C9-rule-checking.md](C9-rule-checking.md) | Draft: 10 design records ported from the plugin |
@@ -92,21 +92,20 @@ The owner approved the whole catalog on 2026-12-02 (ADR-0029). Records that say
 | L17 Link health and decay | [L17-link-health.md](L17-link-health.md) | Draft: 5 design records ported from the plugin and brief and 5 researched methods (L17.6 to L17.10) |
 | L12 Relevance reranking | [L12-relevance-reranking.md](L12-relevance-reranking.md) | Draft: 9 researched methods and 1 design record |
 | L13 Learning to rank | [L13-learning-to-rank.md](L13-learning-to-rank.md) | Draft: 9 researched methods and 1 design record |
-| L14 Diversity and coverage | [L14-diversity-and-coverage.md](L14-diversity-and-coverage.md) | Draft: 9 researched methods and 1 proposed rule (L14.10) |
+| L14 Diversity and coverage | [L14-diversity-and-coverage.md](L14-diversity-and-coverage.md) | Draft: 9 researched methods and 1 rule (L14.10), approved in ADR-0029 |
 | L15 Cannibalization-safe linking | [L15-cannibalization-safe-linking.md](L15-cannibalization-safe-linking.md) | Draft: 9 researched methods and 1 owner-designed rule (L15.10) |
 | L16 Hub and cluster structure | [L16-hub-and-cluster-structure.md](L16-hub-and-cluster-structure.md) | Draft: 9 researched methods and 1 owner-designed rule (L16.10) |
-| L18 Feedback learning | [L18-feedback-learning.md](L18-feedback-learning.md) | Draft: 9 researched methods and 1 proposed rule (L18.10) |
-| L19 Exploration and cold start | [L19-exploration-and-cold-start.md](L19-exploration-and-cold-start.md) | Draft: 9 researched methods and 1 proposed rule (L19.10) |
-| L20 Explanation | [L20-explanation.md](L20-explanation.md) | Draft: 9 researched methods and 1 proposed rule (L20.10) |
+| L18 Feedback learning | [L18-feedback-learning.md](L18-feedback-learning.md) | Draft: 9 researched methods and 1 rule (L18.10), approved in ADR-0029 |
+| L19 Exploration and cold start | [L19-exploration-and-cold-start.md](L19-exploration-and-cold-start.md) | Draft: 9 researched methods and 1 rule (L19.10), approved in ADR-0029 |
+| L20 Explanation | [L20-explanation.md](L20-explanation.md) | Draft: 9 researched methods and 1 rule (L20.10), approved in ADR-0029 |
 | M1 Guardrails | [M1-guardrails.md](M1-guardrails.md) | Draft: 9 design records and 1 researched method (M1.5) |
-| M2 Evidence | [M2-evidence.md](M2-evidence.md) | Draft: 9 researched methods and 1 proposed rule (M2.10) |
+| M2 Evidence | [M2-evidence.md](M2-evidence.md) | Draft: 9 researched methods and 1 rule (M2.10), approved in ADR-0029 |
 | M3 Search | [M3-search.md](M3-search.md) | Draft: 8 researched methods and 2 design records |
 | M4 Allocation | [M4-allocation.md](M4-allocation.md) | Draft: 4 researched methods, 1 mixed record and 5 design records |
 | M5 Governance | [M5-governance.md](M5-governance.md) | Draft: 10 design records |
 
 All 45 family files now exist. The 49 method slots in the partly ported
 families (C1, C6, C8, C10, C11, C12, C13, C14, C17, L9, L11 and L17) were
-researched in Appendix A step 6. Two of them (C1.10 and C6.10) are agent
-proposals with a source and need your approval before they count. L16 has no
-method yet for the optional sibling-link mesh that L10 assigns to it. That gap
-is open question 4 of L16.
+researched in Appendix A step 6. Two of them (C1.10 and C6.10) were agent
+proposals with a source and are approved (ADR-0029). The optional sibling-link
+mesh that L10 assigns to L16 is a setting of L16.10 (ADR-0035).

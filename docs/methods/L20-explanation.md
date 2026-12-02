@@ -14,7 +14,7 @@ scores from L1 to L19 into short, true reasons: which signals counted most,
 which phrase or sentence matched, and what would have to change for the
 suggestion to rank lower or higher. It does not change any score.
 
-Nine methods are paper-inspired and one (L20.10) is a proposed guard
+Nine methods are paper-inspired and one (L20.10) is a guard, approved in ADR-0029,
 that keeps every explanation true and free of private data. Every researched
 method is implemented clean-room in Java from the published idea only.
 
@@ -40,7 +40,7 @@ safety (M1.10). Starting weights are proposals until outcome data exists.
 | L20.7 | Phrase-level reasons | Paper-inspired (Zhang et al. 2014) | 0.10 | 0.03 | 0.18 | 0.22 |
 | L20.8 | Explanation style by aim | Paper-inspired (Tintarev & Masthoff 2007) | 0.10 | 0.03 | 0.18 | 0.22 |
 | L20.9 | Faithfulness measurement | Paper-inspired (Hooker et al. 2019) | 0.10 | 0.03 | 0.18 | 0.22 |
-| L20.10 | Truthful and private explanations | Proposed (agent; privacy part follows ADR-0019) | none (rule) | — | — | — |
+| L20.10 | Truthful and private explanations | Approved (ADR-0029; agent-proposed; privacy part follows ADR-0019) | none (rule) | — | — | — |
 
 ## Methods
 
@@ -232,7 +232,7 @@ safety (M1.10). Starting weights are proposals until outcome data exists.
 
 ### L20.10 Truthful and private explanations
 
-* **Origin:** proposed (agent). The ban on private details follows ADR-0019.
+* **Origin:** proposed by an agent, approved in ADR-0029. The ban on private details follows ADR-0019.
   The faithfulness limit, the fallback text and the unverified mark are agent
   proposals that need owner approval before they count.
 * **What it does:** A shown reason must come from the signals that really
@@ -277,8 +277,7 @@ methods in the family, so they are stated once here.
 1. **Starting weights.** Do you approve the proposed starting weights, floors,
    ceilings and share caps for L20.1 to L20.9? Recommendation: approve them as
    starting points for the autotuner.
-2. **Approval of L20.10.** L20.10 is proposed and needs your approval before it
-   counts. Recommendation: approve it, because it only stops untrue or private
+2. **Approval of L20.10.** Approved in ADR-0029, because it only stops untrue or private
    reasons.
 3. **Number of reasons.** Is three reasons per suggestion right for the
    short style? Recommendation: yes, and let the owner change it.
