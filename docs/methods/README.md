@@ -25,7 +25,7 @@ reviewed commit. The files are specifications, not code.
   showed on the recorded date. It is not a legal opinion (Appendix A).
 * **Never off, never zero.** Every scoring method has a starting weight, a
   floor, a ceiling and a share cap, each with a reason (ADR-0017). A method
-  that is a rule or a check has no weight. A rule that also feeds a soft score
+  that is a rule, a check or a pure measurement has no weight. A rule that also feeds a soft score
   has a weight for the score only, and the rule itself stays fixed. Starting
   values are proposals until outcome data exists, and the autotuner moves them
   only inside the band.
@@ -72,6 +72,7 @@ Feature flags apply only while a method is not built (ADR-0017).
 | C15 Question and answer detection | [C15-question-and-answer.md](C15-question-and-answer.md) | Draft: 10 researched methods (paper-inspired, clean-room) |
 | C16 Language and locale handling | [C16-language-and-locale.md](C16-language-and-locale.md) | Draft: 8 researched methods and 2 ported rules (C16.4, C16.9) |
 | C17 Content safety and policy | [C17-content-safety.md](C17-content-safety.md) | Draft: 7 design records ported from the plugin (C17.8 to C17.10 scheduled in Appendix A step 6) |
+| C18 Outcome measurement and attribution | [C18-outcome-measurement.md](C18-outcome-measurement.md) | Draft: 8 researched measurement methods and 2 design records (no weights; each is a measurement) |
 | C19 Topic planning and rotation | [C19-topic-planning.md](C19-topic-planning.md) | Draft: 10 design records ported from the plugin |
 | C20 Structure and segmentation | [C20-structure-and-segmentation.md](C20-structure-and-segmentation.md) | Draft: 10 researched methods (paper-inspired, clean-room) |
 | L1 Candidate retrieval | [L1-candidate-retrieval.md](L1-candidate-retrieval.md) | Draft: 10 researched methods (patent- and paper-inspired, clean-room) |
@@ -86,7 +87,6 @@ Feature flags apply only while a method is not built (ADR-0017).
 | L10 Placement safety | [L10-placement-safety.md](L10-placement-safety.md) | Draft: 10 safety rules (6 owner-designed, 4 paper-inspired) |
 | L11 Pacing and limits | [L11-pacing-and-limits.md](L11-pacing-and-limits.md) | Draft: 3 design records ported from the plugin (L11.4 to L11.10 scheduled in Appendix A step 6) |
 | L17 Link health and decay | [L17-link-health.md](L17-link-health.md) | Draft: 5 design records ported from the plugin and brief (L17.6 to L17.10 scheduled in Appendix A step 6) |
-| C18, L12 to L16, L18 to L20, M1 to M5 | | Not started |
+| L12 to L16, L18 to L20, M1 to M5 | | Not started |
 
-The pilot checked the record format. The remaining families (C18,
-L12 to L16, L18 to L20 and M1 to M5) follow it.
+The pilot checked the record format. The remaining families (L12 to L16, L18 to L20 and M1 to M5) follow it.
