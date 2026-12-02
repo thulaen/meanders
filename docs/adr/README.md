@@ -51,6 +51,7 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0042 | Readiness check and its hook changes |
 | 0043 | Pre-push hook handles SHA-256 object ids |
 | 0044 | Reliability engineering upgrade, checkpointing, recovery, and anti-OOM guardrails |
+| 0045 | RotatE and ComplEx knowledge graph embeddings (techniques 29 and 30) |
 
 ## Where these decisions supersede the brief
 

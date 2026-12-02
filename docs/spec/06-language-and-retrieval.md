@@ -181,6 +181,19 @@ hub and cluster structure (L16), and link health (L17). The dashboard's link
 graph view reads a bounded sample, because a full view of 60,000 nodes does not
 fit a browser (part 12).
 
+### Techniques 29 and 30: RotatE and ComplEx knowledge graph embeddings (ADR-0045)
+
+* **Technique 29 (RotatE)** and **Technique 30 (ComplEx)** train offline in the
+  ephemeral batch worker on the same immutable Apache AGE graph snapshot using
+  self-adversarial negative sampling.
+* Entity and relation embeddings are owned by the `knowledge` module schema and
+  served only through its public API.
+* Link-prediction scores are published to the ranking feature store (part 8) so
+  the LTR ranker learns their weights rather than using hand-tuned fusion.
+* OpenFeature flags `knowledge.rotate_embeddings` and
+  `knowledge.complex_embeddings` default to **off** (ADR-0028) and are enabled
+  only when offline evaluation satisfies the technique 14 gain rule.
+
 ## Alternatives considered
 
 * **pgvector next to OpenSearch.** Rejected by ADR-0009: two vector stores
