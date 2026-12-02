@@ -11,7 +11,9 @@ Antigravity and others). The source of truth is `docs/handoff-brief.md`.
    `git pull --rebase` before starting and before every push.
 3. Never force-push. Never use `--no-verify`, `--force`, `-f` on push, or any
    history rewrite of pushed commits. Hooks block these commands.
-4. No Python and no WSL, anywhere.
+4. No Python, anywhere. WSL is allowed only as the backend of Docker Desktop
+   on a Windows host that the owner sets up (ADR-0023). Agents never invoke
+   `wsl` directly.
 5. Keep every cache, temp file and package store on `/srv/data`. Run
    `source ~/.bashrc` if the cache variables are missing.
 6. Never run the SEO autopilot, connect SEO connectors or edit the live

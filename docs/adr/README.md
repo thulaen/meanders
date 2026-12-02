@@ -29,6 +29,7 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0020 | Search-model decisions: phasing, full automation and no freezes |
 | 0021 | Library licences and versions checked on 2026-12-02 |
 | 0022 | Use Java SE 25 LTS |
+| 0023 | Deploy with Docker Compose so the stack can move between PCs |
 
 ## Where these decisions supersede the brief
 
@@ -58,3 +59,13 @@ Where an ADR changes it, the ADR wins.
 | ADR-0001 Phase 1 scope | ADR-0020 supersedes it for search-model Steps A and B |
 | Brief's "Smile 3+ (licence)" rejection | ADR-0021 (core libraries only, GPLv3) |
 | Backend and technology table: "Java (current LTS ...)" | ADR-0022 (Java SE 25 LTS) |
+| Hard constraints: Docker Desktop and WSL forbidden | ADR-0023 (allowed only as Docker Desktop's WSL 2 backend on a Windows host) |
+| Ground rule 8: no Python and no WSL, anywhere | ADR-0023 (the Python ban stays; WSL only as that backend) |
+| Runtime behavior: 12 GB cap through systemd and cgroups | ADR-0023 (per-service Compose limits, plus a parent cgroup on Linux hosts; part 4 specifies it) |
+| Non-goal: nothing on the Windows PC beyond a browser and a bridge | ADR-0023 (the owner may choose to host the stack on a Windows PC) |
+| ADR-0011: Docker Engine, not Docker Desktop | ADR-0023 (Docker Desktop is allowed on Windows hosts; the Dell stays Docker Engine) |
+| Hard constraints "Where it runs" (everything on the Dell, the Windows PC only shows the dashboard) and the "Windows PC (thin)" section | ADR-0023 (the Dell stays the default host; these rows change only when the owner chooses a Windows host) |
+| Hard constraints "RAM: Windows PC negligible" | ADR-0023 (not true for a Windows host, which needs its own memory budget) |
+| Build section: "The Windows PC builds nothing" | ADR-0023 (pulled images are pinned; the application image build is decided in part 4) |
+| "Scale-out" and "Future GPU worker" (workers register with the Dell) | ADR-0023 (a worker may be a container, and it still registers with the primary host) |
+| Technology table: "Start-up and RAM" (AOT cache, native images) | ADR-0023 (not changed in principle; shipped inside the image) |
