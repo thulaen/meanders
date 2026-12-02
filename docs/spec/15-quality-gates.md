@@ -136,7 +136,7 @@ result that the row reads (item 38).
 | 29 | Code duplication and maintainability smells | 2 | Duplication detector, complexity limits | Within limits |
 | 30 | Modified Condition/Decision Coverage of 100% | 2 | Approach below | 100 percent on core logic |
 | 31 | API versioning and backward compatibility breaks | 2 | OpenAPI diff and versioning rules; suite (4) | Compatible |
-| 32 | Tests that execute code without proving behavior | 3 | Mutation testing (PIT, Stryker, Infection), assertion rules | 100 percent mutation score, or an owner waiver |
+| 32 | Tests that execute code without proving behavior | 2 | Mutation testing (PIT, Stryker, Infection; incremental in 2, full in 3), assertion rules | 100 percent mutation score, or an owner waiver |
 | 33 | Generated or vendored code accidentally edited | 1 | Path and checksum rule | No edits to generated paths |
 | 34 | Database tables must have Row-Level Security | 2 | Catalog test over all tables | Every table has RLS |
 | 35 | Does the system stay consistent when things get messy | 4 | Fault injection suite (part 14) | Consistent |
@@ -162,7 +162,7 @@ result that the row reads (item 38).
 | 55 | Responsive layout, browser compatibility, keyboard, focus, ARIA, contrast, screen reader | 2 | Component tests with axe, keyboard and focus tests; Playwright across browsers (3); automated audit (4) | Zero violations |
 | 56 | Platform and environment incompatibilities | 3 | Clean-room CI rerun, path-handling rules | Pass |
 | 57 | Flaky tests, weak assertions, missing mutation, contract, integration and end-to-end tests | 4 | Repeat runs, mutation coverage, contract and e2e inventory | No flaky test, inventory complete |
-| 58 | Coverage 100%, meaningful assertions, branch, mutation and contract coverage | 2 | JaCoCo, Vitest coverage, PCOV; mutation (3, 4) | 100 percent everywhere, or an owner waiver (ADR-0032) |
+| 58 | Coverage 100%, meaningful assertions, branch, mutation and contract coverage | 2 | JaCoCo, Vitest coverage, PCOV; mutation (2, 3, 4) | 100 percent everywhere, or an owner waiver (ADR-0032) |
 
 ### Further required gates
 
@@ -257,6 +257,16 @@ specification change (part 17). The test pyramid is unit, integration (with
 real services), contract, end-to-end and visual. Property tests (jqwik) cover
 invariants. Contract tests (Spring Cloud Contract or Pact) cover APIs and
 events. WireMock stands in for outside services in tests only.
+
+### Mutation testing gate (ADR-0049)
+
+* **Toolchain (Apache-2.0, ADR-0021):** PITest for Java 25 modules and
+  StrykerJS for TypeScript dashboard and pipeline code (test-time only).
+* **Enforcement:** Runs incrementally on changed files in **Tier 2** and
+  full-repo in **Tier 3**, enforcing the **100 percent** mutation score floor
+  (`gates.mutation.min_score`, default `100`) per ADR-0032.
+* **Waivers:** Surviving equivalent mutants require an explicit, time-bounded
+  owner waiver under ADR-0032.
 
 ## Alternatives considered
 

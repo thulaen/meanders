@@ -55,6 +55,7 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0046 | Conformal prediction layer for link suggestions and duplicate verdicts |
 | 0047 | Active learning acquisition for the labeled set |
 | 0048 | Position-bias corrected click modeling for learning to rank |
+| 0049 | Mutation testing gate in Tier 2 |
 
 ## Where these decisions supersede the brief
 
