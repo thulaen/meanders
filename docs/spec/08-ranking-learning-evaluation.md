@@ -268,6 +268,18 @@ highest rank. A reject reason code list is fixed in the add-on (part 10).
 * Gated by OpenFeature flag `ranking.active_learning` (ADR-0028), off by
   default until phase 3.
 
+### Position-bias corrected click modeling (ADR-0048)
+
+* The `ranking` module estimates per-position examination propensities weekly
+  in the offline batch worker over a rolling window (`ranking.ips.window_days`,
+  default 90) with clipping (`ranking.ips.min_propensity`, default `0.10`).
+* Clipped inverse propensity weights (`ips_weight`) are written to the ranking
+  feature store strictly as training-only sample weights and are never used as
+  inference-time features.
+* Propensity curves are versioned in the model registry alongside the trained
+  ranker and gated by OpenFeature flag `ranking.position_bias_ips` (ADR-0028),
+  off by default until phase 3.
+
 ## Alternatives considered
 
 * **Champion comparison only.** A weak first champion would let quality drift

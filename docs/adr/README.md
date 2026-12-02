@@ -54,6 +54,7 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0045 | RotatE and ComplEx knowledge graph embeddings (techniques 29 and 30) |
 | 0046 | Conformal prediction layer for link suggestions and duplicate verdicts |
 | 0047 | Active learning acquisition for the labeled set |
+| 0048 | Position-bias corrected click modeling for learning to rank |
 
 ## Where these decisions supersede the brief
 
