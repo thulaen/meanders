@@ -1,0 +1,296 @@
+# Data and integrations
+
+Status: Draft for owner review
+Part: 5 of the Meanders specification
+Related: [part 2](02-domain-model-and-glossary.md),
+[part 3](03-architecture.md), [part 21](21-search-model.md),
+[part 22](22-operations-and-reliability.md),
+[ADR-0004](../adr/0004-pull-based-forum-sync.md),
+[ADR-0005](../adr/0005-no-dataforseo-in-meanders.md),
+[ADR-0018](../adr/0018-search-model-module.md),
+[ADR-0020](../adr/0020-search-model-decisions.md),
+[ADR-0025](../adr/0025-enterprise-spring-apache-and-java-additions.md),
+[handoff brief](../handoff-brief.md)
+
+## Context
+
+Meanders learns only from data it has recorded. This part specifies how data
+comes in: Google Search Console and GA4, Bing, PageSpeed Insights and CrUX, the
+Google Search Status feed, the XenForo forum, and the old ledger. It covers
+OAuth for a server on a home network, quotas, source limits, XenForo edge
+cases, the plugin switch-over, and retention. It covers gaps 15 to 19, 21 and
+22, and 71 for ingestion. Gaps 20 and 54 (DataForSEO) are withdrawn
+(ADR-0005).
+
+Numbers about outside services (quotas, row caps, token lifetimes) change. This
+part states the design and names each number as a setting that the build
+verifies against the provider's current documentation (rule: nothing is
+hardcoded).
+
+## Goals and non-goals
+
+### Goals
+
+1. Record every data source from day one and keep the history that the
+   models need (ADR-0020 item 5).
+2. Never lose data to a quota, an expired token or a restart.
+3. Keep every outside call bounded by a timeout, a retry class and a rate
+   limit.
+4. Never open an inbound port (ADR-0004).
+
+### Non-goals
+
+* Reading search volume or keyword difficulty from any source (ADR-0005).
+* Publishing to the forum. The XenForo API is used to read (ADR-0006). The
+  add-on changes posts only by placing accepted links (part 10).
+
+## Design
+
+### Common ingestion rules
+
+* Each source is a Spring `RestClient` with an `@HttpExchange` interface
+  (ADR-0025), a timeout, a retry class and a circuit breaker.
+* Each source has a **rate limiter** that reads its quota from settings and
+  shares the quota fairly between live and backfill work (part 22 item 4).
+* Each pull is a Temporal schedule that runs a workflow. The workflow calls
+  activities that write rows in one transaction with a watermark. Watermarks
+  advance only over a contiguous, acknowledged range (part 22 item 9).
+* Every raw response is validated against a schema. A response that fails
+  validation is stored as a rejected record with the reason, and raises an
+  incident. It never enters the feature tables.
+* Parsers of outside data have fuzz targets (gap 81, part 15).
+* Every row carries `site_id`, the source, the fetch time and the source
+  revision, so data lineage is available for every dashboard number (gap 59).
+
+### Google OAuth on a home network (gap 15)
+
+* **Flow.** Meanders uses the OAuth 2.0 authorization-code flow with a loopback
+  redirect, through Spring Security OAuth2 Client (ADR-0025). Google does not
+  accept a plain-HTTP redirect to a home-network address, and its device flow
+  does not cover the Search Console and GA4 scopes. The owner therefore starts
+  the connection from a browser on the Dell, or from the Windows PC through an
+  SSH port forward, and the redirect goes to `localhost`. The first-run wizard
+  (part 12) shows the exact steps and checks the result. The wizard registers the loopback redirect with the scheme and port that the Google client type requires, and the private-authority certificate of part 13 lists `localhost` as a name, so the redirect works over TLS.
+* **Scopes.** Read-only scopes only: Search Console read and GA4 read. No write
+  scope is requested.
+* **Client type.** The owner creates the Google Cloud project and OAuth client.
+  The wizard explains the steps. The project is set to production status, as a
+  project left in test status issues refresh tokens that expire after a short
+  time, which would break unattended runs. For one owner, the unverified-app
+  warning is acceptable.
+* **Storage.** Refresh tokens are stored encrypted in the `security` schema,
+  with the key held in the encrypted settings (part 13). Access tokens live only
+  in memory.
+* **Refresh.** Tokens refresh before they expire. A refresh failure retries with
+  the retry classes of part 22.
+* **Revoked or expired access.** An `invalid_grant` answer pauses that source
+  only, raises a high-severity incident, shows "Reconnect Google" in the
+  dashboard and sends a notification. Pulls resume from the last watermark
+  after reconnection. The lag window and the Search Console 16-month limit make
+  a long outage costly, so the incident shows how many days of history are at
+  risk.
+* **Multiple properties.** One connection can hold several Search Console
+  properties and GA4 properties. Each belongs to a site (part 2).
+
+### Search Console (gaps 16 and 17)
+
+* **Backfill.** On first connection the module backfills as far as Search
+  Console allows (16 months) in date slices, newest first, at a rate that
+  leaves room for live pulls.
+* **Daily pull.** A daily schedule pulls the data that is outside the lag
+  window (3 days back, M1.9). Data inside the window is stored with a
+  `provisional` flag and replaced when final.
+* **Dimensions.** Date, page, query, country, device and search type, as the
+  settings select. Each combination is a separate query set so that row caps
+  apply to each.
+* **Row caps.** The API returns a limited number of rows per request and per
+  day for a property and search type. The module pages through results, records
+  how many rows it received against the cap, and raises a warning when the cap
+  is reached, because some rows are then missing. The per-request page size and
+  the cap are settings that the build verifies.
+* **Anonymized queries.** Search Console hides rare queries. Totals at page
+  level include them, and query-level rows do not. The module stores page-level
+  totals and query-level rows separately, and the dashboard shows the share of
+  clicks without a query.
+* **Quotas.** The module reads the published quota limits into settings and
+  counts its own calls. It backs off before a limit and never retries a quota
+  error immediately.
+* **Bulk export option.** Search Console can export to BigQuery. Meanders does
+  not use it, because it needs a Google Cloud billing account and a cloud
+  store, which breaks the home-network goal. A later ADR could revisit this.
+
+### GA4
+
+* The module uses the GA4 Data API with a rate limiter that follows the API's
+  token-based quota, which is a setting.
+* It pulls engagement rate, engaged time, pages per session and the custom event
+  for clicks on placed links (the tagging convention is defined in phase 1,
+  part 10).
+* Data inside the 1 to 2 day lag window is provisional.
+* Sampling and thresholding can hide rows. The module records the response's
+  metadata about both and shows a warning on affected numbers.
+
+### Bing, PageSpeed Insights, CrUX and the update feed
+
+* **Bing Webmaster API.** Pulled like Search Console, with its own limits and
+  history length verified at build. Bing data is a separate source in the
+  search model (ADR-0018).
+* **PageSpeed Insights and CrUX.** Pulled for a bounded list of pages (the most
+  important by traffic, plus samples), within the quota settings. Results are
+  stored with the date and the form factor.
+* **Google Search Status feed.** Polled daily. The three-state rule and the
+  text patterns for pre-announced, rolling out and complete updates are in
+  part 21. Manual entry is the fallback (M1.4).
+
+### XenForo sync (gaps 18 and 19)
+
+**Pull, not push (ADR-0004).** Meanders polls the XenForo REST API on a
+schedule using change timestamps, and runs a periodic catch-up. No inbound port
+is opened and no webhook is needed. Webhooks would be considered only through a
+new ADR that approves a safe relay.
+
+* **API access.** The owner creates a read-only API key for Meanders. It lists
+  the scopes that the XenForo API requires. The key lives in encrypted
+  settings. The add-on's own endpoints (part 10) use a separate signed channel.
+* **Initial import.** A backfill workflow walks forums, threads, posts and
+  resources in pages, newest first for fast value, with checkpoints. It
+  respects a request rate setting, so the forum server's load stays low. It can
+  pause and resume. The import is idempotent, keyed by the XenForo identifiers.
+* **Incremental sync.** A schedule (default every few minutes) asks for items
+  changed since the watermark. A catch-up job (default daily) re-reads recent
+  items and compares revisions to find missed changes, edits and deletions
+  (part 22 item 9).
+* **Edits.** An edited post creates a new revision. The embedding and the
+  link-graph edges for that post update from the revision. Links the add-on
+  placed are checked still to be in place.
+* **Moves.** A moved thread keeps its internal key and gains a new URL. Links
+  to the old URL are reported as redirected, and the link health methods (L17)
+  take them into account.
+* **Deletions.** The API does not announce deletions, so reconciliation finds
+  items that no longer exist. A deleted page is marked deleted, its text and
+  derived text data are removed under the retention rule (below), and links
+  pointing to it appear in the dashboard as broken.
+* **Permissions.** Meanders treats only content visible to a logged-out visitor
+  as indexable and linkable. Content with restricted permissions is stored with
+  its permission class and is never used as a link target or in snippets.
+* **Unavailable forum.** If the forum is unreachable or returns errors, the
+  sync backs off with its retry class and the dashboard shows the last
+  successful sync. Stored data stays usable.
+* **Authenticity.** Responses are checked against the expected host with normal
+  certificate validation. Pinning a certificate is an optional setting. The forum host name is a setting and is
+  never written to the repository (ADR-0019).
+
+### Wikidata lookups
+
+Entity linking (part 6) sends only extracted entity strings, never post text,
+to Wikidata lookups, which run overnight with a cache. It is a source with its
+own rate limit and timeout, and it is optional: a local subset works without it.
+
+### Own forum crawl
+
+Page text for the search model comes from the API when it gives rendered
+content, and from a crawl of the public page where it does not. The crawl is
+logged out, polite (a rate setting and a concurrency of one by default) and
+limited to the forum path. Rendering with a browser runs only for pages that
+need it and only in the crawl container. Text older than 90 days is reduced to
+a hash and diffs (ADR-0020).
+
+### Ledger migration and plugin switch-over (gap 21)
+
+1. **Read-only export.** The owner exports the Claude Sheet ledger (the three
+   sheets Ledger, Pages and Groups) as files. Agents never edit the live ledger
+   (rule 6).
+2. **Import.** A migration job reads the files, maps columns to the ledger
+   schema (part 9), validates each row, and writes a report of rows that fail.
+   It is repeatable and keyed by the sheet row identity, so a second run does
+   not duplicate.
+3. **Parallel run.** For a trial period (a setting, default two weeks) the plugin
+   keeps its Sheet and Meanders keeps its ledger from the same decisions. The
+   dashboard compares the two and lists differences.
+4. **Switch-over.** When the comparison is clean, the owner updates the plugin
+   to use the MCP tools for candidates, duplicate checks and the ledger
+   (part 11). The Sheet becomes read-only history.
+5. **Rollback.** Until the owner retires the Sheet, the plugin can return to it,
+   and Meanders exports its ledger back to the Sheet format.
+
+### Retention and pruning (gap 22)
+
+The retention rules come from ADR-0020 item 5 and apply to every table:
+
+| Data | Kept |
+|---|---|
+| Search Console, GA4 and Bing history, computed features | Forever |
+| Rendered page text | 90 days, then a hash and diffs |
+| Decisions, ledger entries, audit events | Forever (audit has a setting for archive tier, never deletion) |
+| Rejected raw records | 30 days, a setting |
+| Logs and traces | 14 days in OpenSearch, a setting |
+| Test resources | Seven days, labeled only (ADR-0011) |
+
+A pruning job runs weekly. It reports what it removed and never removes more
+than a bounded share in one run, so a settings mistake cannot erase data at
+once. Deleted-forum-content rules are in part 13 (gap 71).
+
+### Open import and export (gap 70)
+
+Data is not locked in. Every module that owns data offers an export job
+through the documented API and the MCP tools:
+
+* **Parquet** (with Apache Arrow, ADR-0025) for large typed tables such as
+  history, features and labels. It is the default for agents and analysis.
+* **CSV** for tables that a person opens in a spreadsheet, with a header row,
+  UTF-8 and ISO 8601 times.
+* **JSON** for settings, ledger entries, registry records and API objects, with
+  schemas published in `contracts/`.
+
+Exports run as jobs with progress, are limited to one site, honor permission
+classes and the deletion tombstones, and write to a folder on the data drive
+that the owner can download from. Imports take the same formats, validate every
+row against the schema and write a report of rejected rows. An import never
+overwrites without a dry run and a version record. Exports of personal data
+follow part 13.
+
+### Index generations
+
+The text and metadata in OpenSearch are a projection from PostgreSQL. A rebuild
+creates a new generation, validates counts and revisions, and switches a read
+alias, as part 22 item 9 specifies. Vectors exist only in OpenSearch
+(ADR-0009), so the vector copy is part of backups (part 4).
+
+## Alternatives considered
+
+* **Webhooks from the forum.** Lower delay, but they need an inbound path
+  (ADR-0004).
+* **Search Console bulk export to BigQuery.** Complete data, but it needs a
+  cloud account and breaks the home-network goal.
+* **Third-party connector for Search Console.** The plugin uses Windsor.ai with
+  a 28-day trial history. Meanders uses the API directly and keeps history
+  forever.
+* **Device-flow OAuth.** Not available for these scopes.
+
+## Cross-cutting concerns
+
+* **Security.** Read-only scopes, encrypted tokens, SSRF checks on any URL that
+  agents submit (part 13).
+* **Privacy.** No query is joined to a person. Search Console data is
+  aggregate. Forum user names are stored only as far as the add-on and the
+  link rules need.
+* **Testing.** Contract tests with recorded provider responses, WireMock
+  fault cases (quota, revoked token, partial page), fuzz targets for parsers,
+  and a replay test for the sync workflows.
+* **Observability.** Each source reports last success, lag, rows received
+  against caps, quota used and incidents.
+* **Rollout.** Phase 1 builds all sources. Each source stays behind a flag until it
+  passes its contract tests.
+
+## Open questions
+
+1. **Google Cloud project.** Do you accept creating a Google Cloud project and
+   OAuth client in production status, with the unverified-app warning?
+   Recommendation: yes.
+2. **Parallel run length.** Is two weeks of parallel ledgers right?
+   Recommendation: yes.
+3. **Crawl scope.** Should the crawl run only when the API lacks rendered text?
+   Recommendation: yes, to keep load on the forum server low.
+4. **Certificate pinning.** Should the forum's certificate be pinned?
+   Recommendation: no by default, because renewals would break the sync. Use
+   normal validation and a host-name check.
