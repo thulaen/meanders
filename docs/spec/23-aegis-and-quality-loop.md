@@ -398,6 +398,17 @@ the acceptance test that Dagger runs inside a rootless sandbox (ADR-0033). It
 passes when a pipeline run starts, builds a test image and exits inside the
 rootless sandbox with no host Docker socket mounted.
 
+### Agentic episodic memory (ADR-0066)
+
+* Owned by `aegis` (<= 64 MB online heap, <= 256 MB overnight consolidation):
+  persists redacted cross-session episodes (`defect_class`, `affected_paths`,
+  `decision_summary`, `fix_outcome`, `lesson`, `skill_tags`) in PostgreSQL and
+  OpenSearch (ADR-0052) for `aegis.episodic.retention_days` (default `365`).
+* Feeds the 28 review skills (ADR-0037) and `GanitEvolve` (ADR-0038) via
+  Aegis's public API; unredacted data never enters the repository (ADR-0019).
+* Gated during rollout by OpenFeature flag `aegis.episodic_memory` (ADR-0028,
+  off by default), with permanent kill switch in dashboard M1.10.
+
 ## Alternatives considered
 
 * **GlitchTip or Sentry for errors.** Python (ADR-0034).

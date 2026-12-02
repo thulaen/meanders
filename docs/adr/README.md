@@ -72,6 +72,7 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0063 | Process reward verifier for multi-step plans |
 | 0064 | LoRA adapter continual learning with model merging and rollback |
 | 0065 | Synthetic query and clickstream generation for cold start |
+| 0066 | Agentic episodic memory for coding agents in Aegis |
 
 ## Where these decisions supersede the brief
 
