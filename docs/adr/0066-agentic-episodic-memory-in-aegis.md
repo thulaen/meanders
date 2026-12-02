@@ -1,8 +1,8 @@
 # ADR-0066: Agentic episodic memory for coding agents in Aegis
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-02
-Decided by: Agent (needs owner approval)
+Decided by: Owner (thulaen), confirmed on 2026-12-02.
 
 ## Context
 
@@ -62,6 +62,5 @@ Add **agentic episodic memory** owned by `aegis` in part 23
   `GanitEvolve`.
 * Amends `docs/spec/23-aegis-and-quality-loop.md` and
   `docs/traceability/23-aegis-and-quality-loop.md`.
-* Open question: Should episodic memory records default to `365`-day active
-  retention before Parquet archival (`aegis.episodic.retention_days = 365`)
-  (proposed: yes, `365` days; owner to confirm on ADR acceptance)?
+* Default active retention is `aegis.episodic.retention_days = 365` before
+  Parquet archival (confirmed by owner on 2026-12-02). Open questions: none.

@@ -73,7 +73,7 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0064 | LoRA adapter continual learning with model merging and rollback |
 | 0065 | Synthetic query and clickstream generation for cold start |
 | 0066 | Agentic episodic memory for coding agents in Aegis |
-| 0067 | WASM sandboxed method runtime in Wasmtime |
+| 0067 | Ban WebAssembly (WASM) and preserve compile-time method loading |
 | 0068 | Self-healing operations loop with Temporal repair playbooks |
 
 ## Where these decisions supersede the brief

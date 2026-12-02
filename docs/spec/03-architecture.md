@@ -282,17 +282,11 @@ The application image ships with the ahead-of-time cache and class-data
 sharing archive that Java 25 supports. Part 4 sets the heap and verifies the
 effect with a start-up benchmark in Tier 3.
 
-### WASM sandboxed method runtime (ADR-0067)
+### WebAssembly (WASM) ban (ADR-0067)
 
-* Explicitly supersedes this part's earlier rejection of runtime plugin loading
-  for community/third-party methods: **Wasmtime** (Apache-2.0 with LLVM
-  Exception, ADR-0021) runs in an isolated worker process (<= 256 MB total,
-  `methods.wasm.max_memory_mb = 32` per module; never in-JVM JNI).
-* Every invocation enforces deterministic fuel limits (`methods.wasm.max_fuel`,
-  default `10_000_000`), zero WASI I/O by default (explicit capability grants
-  only), and pipeline-key cryptographic bundle signing (ADR-0035).
-* Owned by `methods`; gated during rollout by `methods.wasm_runtime`
-  (ADR-0028, off by default), with permanent kill switch in dashboard M1.10.
+* WebAssembly (WASM), Wasmtime, and runtime plugin loading are permanently
+  forbidden. All methods are compiled in Java 25 at build time and verified by
+  Tier 2/3 gates (ADR-0032, ADR-0049, ADR-0050).
 
 ## Alternatives considered
 

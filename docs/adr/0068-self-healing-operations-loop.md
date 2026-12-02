@@ -1,8 +1,8 @@
 # ADR-0068: Self-healing operations loop with Temporal repair playbooks
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-02
-Decided by: Agent (needs owner approval)
+Decided by: Owner (thulaen), confirmed on 2026-12-02.
 
 ## Context
 
@@ -67,7 +67,6 @@ Add a **self-healing operations loop** extending the weekend run of part 23
   operations loop with mandatory post-repair verification.
 * Amends `docs/spec/23-aegis-and-quality-loop.md` and
   `docs/traceability/23-aegis-and-quality-loop.md`.
-* Open question: Should `Safe` idempotent playbooks be allowed to auto-execute
-  during the weekend window while all state-mutating or service-restarting
-  playbooks require explicit owner approval (proposed: yes; owner to confirm on
-  ADR acceptance)?
+* Approval policy (`Safe` idempotent playbooks auto-run on weekend; all
+  state-mutating or service-restarting playbooks require explicit owner
+  approval) confirmed by owner on 2026-12-02. Open questions: none.

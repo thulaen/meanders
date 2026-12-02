@@ -1,8 +1,8 @@
 # ADR-0065: Synthetic query and clickstream generation for cold start
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-02
-Decided by: Agent (needs owner approval)
+Decided by: Owner (thulaen), confirmed on 2026-12-02.
 
 ## Context
 
@@ -66,7 +66,5 @@ Add **synthetic query and clickstream generation for cold start** to part 21
   guaranteeing zero contamination of real outcome learning.
 * Amends `docs/spec/21-search-model.md` and
   `docs/traceability/21-search-model.md`.
-* Open question: Should synthetic cold-start data be automatically retired once
-  real Search Console history reaches `90` days
-  (`search_model.synthetic.retire_after_real_days = 90`) (proposed: yes, `90`
-  days; owner to confirm on ADR acceptance)?
+* Auto-retire threshold is `search_model.synthetic.retire_after_real_days = 90`
+  (confirmed by owner on 2026-12-02). Open questions: none.

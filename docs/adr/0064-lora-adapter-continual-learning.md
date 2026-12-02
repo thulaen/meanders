@@ -1,8 +1,8 @@
 # ADR-0064: LoRA adapter continual learning with model merging and rollback
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-02
-Decided by: Agent (needs owner approval)
+Decided by: Owner (thulaen), confirmed on 2026-12-02.
 
 ## Context
 
@@ -63,7 +63,5 @@ continual learning, model merging, and instant rollback** in part 6
   versioned, instantly reversible LoRA adapters.
 * Amends `docs/spec/06-language-and-retrieval.md` and
   `docs/traceability/06-language-and-retrieval.md`.
-* Open question: Should the default LoRA adapter rank be `16`
-  (`retrieval.lora.rank = 16`) with `TIES` as the default merge strategy
-  (proposed: yes, rank `16` + `TIES` merging to balance capacity and anti-
-  forgetting; owner to confirm on ADR acceptance)?
+* Default LoRA rank is `retrieval.lora.rank = 16` with `TIES` merging
+  (confirmed by owner on 2026-12-02). Open questions: none.
