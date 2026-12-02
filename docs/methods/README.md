@@ -76,11 +76,12 @@ Feature flags apply only while a method is not built (ADR-0017).
 | C20 Structure and segmentation | [C20-structure-and-segmentation.md](C20-structure-and-segmentation.md) | Draft: 10 researched methods (paper-inspired, clean-room) |
 | L1 Candidate retrieval | [L1-candidate-retrieval.md](L1-candidate-retrieval.md) | Draft: 10 researched methods (patent- and paper-inspired, clean-room) |
 | L2 Entity-based linking | [L2-entity-based-linking.md](L2-entity-based-linking.md) | Draft: 10 researched methods (paper-inspired, clean-room) |
+| L3 Link-graph neighbors | [L3-link-graph-neighbors.md](L3-link-graph-neighbors.md) | Draft: 10 researched methods (paper-inspired, clean-room) |
 | L9 Anchor diversity | [L9-anchor-diversity.md](L9-anchor-diversity.md) | Draft: 4 design records ported from the plugin (L9.5 to L9.10 scheduled in Appendix A step 6) |
 | L10 Placement safety | [L10-placement-safety.md](L10-placement-safety.md) | Draft: 5 design records ported from the plugin and brief (L10.6 to L10.10 scheduled in Appendix A steps 4 and 6) |
 | L11 Pacing and limits | [L11-pacing-and-limits.md](L11-pacing-and-limits.md) | Draft: 3 design records ported from the plugin (L11.4 to L11.10 scheduled in Appendix A step 6) |
 | L17 Link health and decay | [L17-link-health.md](L17-link-health.md) | Draft: 5 design records ported from the plugin and brief (L17.6 to L17.10 scheduled in Appendix A step 6) |
-| C18, L3 to L8, L12 to L16, L18 to L20, M1 to M5 | | Not started |
+| C18, L4 to L8, L12 to L16, L18 to L20, M1 to M5 | | Not started |
 
 The pilot checked the record format. The remaining families (C18,
-L3 to L8, L12 to L16, L18 to L20 and M1 to M5) follow it.
+L4 to L8, L12 to L16, L18 to L20 and M1 to M5) follow it.
