@@ -32,8 +32,9 @@ Goals:
 
 Non-goals:
 
-* A custom job table with `SKIP LOCKED` polling. Temporal owns durable
-  execution.
+* A general job table that replaces Temporal. Temporal owns durable multi-step
+  execution. A lease table with `SKIP LOCKED` exists only for claimable worker
+  units (ADR-0075, part 26).
 * Any Python, Django, Angular, Airflow, Optuna, Redis or Forgejo component.
 * Any change to the brief's trunk rules (rule 2).
 
@@ -276,7 +277,7 @@ that needs SSH access and the age key (see the cross-part list). Each code works
 
 | Idea | Reason |
 |---|---|
-| PostgreSQL job table with `SKIP LOCKED` polling | Temporal and Spring Batch already own this (brief, tech table) |
+| A general PostgreSQL job table with `SKIP LOCKED` polling | Temporal and Spring Batch own multi-step work. Only the worker lease table of ADR-0075 exists |
 | Airflow and Optuna | Python, banned (rule 4); Temporal and the autotuner cover the work |
 | Kafka plus custom outbox | The Modulith event publication registry is the outbox |
 | Django, Angular, Redis, Forgejo | Not in the brief's stack; each would add a service or a language |

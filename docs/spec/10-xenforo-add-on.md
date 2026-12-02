@@ -82,6 +82,10 @@ A batch holds suggestions. Each has:
   destination,
 * an expiry time.
 
+The add-on stores each suggestion once, keyed by its suggestion id. A resent
+batch that holds a stored id keeps the stored copy and its decision, and the
+resend carries a fresh nonce and timestamp (part 26).
+
 ### ACP list
 
 For each pending suggestion the ACP shows the source post snippet with the
