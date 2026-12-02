@@ -114,37 +114,50 @@ is_ignored() { # PATH
   done <<< "$IGNORE"
   return 1
 }
+is_lefthook_cfg() { # PATH: a lefthook configuration file, not a document
+  local p=${1,,} b
+  b=${p##*/}
+  case $b in *lefthook*) ;; *) return 1 ;; esac
+  case $p in docs/*) return 1 ;; esac
+  case $b in
+    *.md) return 1 ;;
+    *.yml|*.yaml|*.toml|*.json) return 0 ;;
+  esac
+  b=${b#"${b%%[!.]*}"}
+  case $b in *.*) return 1 ;; esac
+  return 0
+}
 is_code() { # PATH: the R7 definition of code
   local p=${1,,} b=${1,,}
   b=${b##*/}
   case $p in
     src/*|backend/*|frontend/*|xenforo/*|tools/*|.claude/*|.github/*)
       return 0 ;;
-    .githooks/*|*/.githooks/*) return 0 ;;
+    .githooks|.githooks/*|*/.githooks|*/.githooks/*) return 0 ;;
   esac
   case $b in
     dockerfile*|docker-compose*|build.gradle*) return 0 ;;
-    *lefthook*.y*ml) return 0 ;;
     settings.gradle*|package.json|composer.json) return 0 ;;
     *.java|*.ts|*.tsx|*.php|*.css|*.sql|*.sh|*.rego) return 0 ;;
   esac
+  is_lefthook_cfg "$1" && return 0
   return 1
 }
 is_hook_path() { # PATH: files that need the owner's approval (R11)
-  local b=${1,,}
-  b=${b##*/}
-  case $b in *lefthook*.y*ml) return 0 ;; esac
+  is_lefthook_cfg "$1" && return 0
   case ${1,,} in
-    .claude/skills/*|.claude/hooks/*|tools/hooks/*) return 0 ;;
+    .claude/skills|.claude/skills/*|.claude/hooks|.claude/hooks/*) return 0 ;;
+    tools/hooks|tools/hooks/*) return 0 ;;
     .claude/settings.json|.claude/settings.local.json) return 0 ;;
-    .githooks/*|*/.githooks/*) return 0 ;;
+    .githooks|.githooks/*|*/.githooks|*/.githooks/*) return 0 ;;
   esac
   return 1
 }
 is_test_path() { # PATH: the R9 definition of a test file
   case ${1,,} in
-    src/test/*|*/tests/*|*.test.*|*test.java|*.spec.*) return 0 ;;
+    src/test/*|*/tests/*|*.test.*|*.spec.*) return 0 ;;
   esac
+  case $1 in *Test.java) return 0 ;; esac
   return 1
 }
 marker_of() { # PATH: regex of the comment opener for the file type

@@ -13,13 +13,22 @@ function vio(r, f, l, m) {
 function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
 EOF
 
-# R1 (cell count): split every row of every table whose header starts ID.
+# R1 (header and cell count): every file has the exact header HDR; split
+# every row of every table whose header starts ID.
 read -r -d '' AWK_ROWS <<'EOF' || true
-/^\001/ { file = substr($0, 2); ln = 0; intab = 0; next }
+function endf(   b) {
+  if (file == "" || hdr) return
+  b = file; sub(/^.*\//, "", b)
+  if (b ~ /^(README|OWNER-DECISIONS|CROSS-PART|overlaps-reviewed)\.md$/)
+    return
+  vio("R1", file, 1, "no table header " HDR)
+}
+/^\001/ { endf(); file = substr($0, 2); ln = 0; intab = 0; hdr = 0; next }
 {
   ln++
   line = $0
   sub(/[ \t]+$/, "", line)
+  if (line == HDR) hdr = 1
   if (line ~ /^\|[ \t]*ID[ \t]*\|/) { intab = 1; next }
   if (line !~ /^\|/) { intab = 0; next }
   if (!intab) next
@@ -39,7 +48,7 @@ read -r -d '' AWK_ROWS <<'EOF' || true
   }
   print out
 }
-END { exit viol }
+END { endf(); exit viol }
 EOF
 
 # Spec parts: status line (R6), headings and the open questions (R3).
@@ -137,6 +146,7 @@ $1 == "H" { nh[$2]++; hd[$2, nh[$2]] = $3; hs[$2] = 1; next }
 END { exit viol }
 EOF
 
+TRACE_HDR="| ID | Requirement | Section | Test cases | Edge cases | Code |"
 load_tree() { # QUIET (1 hides R1, R3 and R6 findings of the status scan)
   local q=$1 f
   local -a all=()
@@ -156,7 +166,7 @@ load_tree() { # QUIET (1 hides R1, R3 and R6 findings of the status scan)
   TRACE_BUF=$(slurp "${TRACE_ARR[@]}") || exit 2
   SPEC_BUF=$(slurp "${SPEC_ARR[@]}") || exit 2
   ROWS=$(printf '%s\n' "$TRACE_BUF" \
-    | awk -v q="$q" "${AWK_VIO}"$'\n'"${AWK_ROWS}")
+    | awk -v q="$q" -v HDR="$TRACE_HDR" "${AWK_VIO}"$'\n'"${AWK_ROWS}")
   awk_rc $? "traceability rows"
   SPECINFO=$(printf '%s\n' "$SPEC_BUF" \
     | awk -v q="$q" "${AWK_VIO}"$'\n'"${AWK_SPEC}")

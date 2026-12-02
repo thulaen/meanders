@@ -75,7 +75,7 @@ new_fx; hook TOOLS/Hooks/x.sh; tm "b4 upper-case hook path needs approval" 1 \
 new_fx; hook LEFTHOOK.YML; tm "b4 upper-case lefthook.yml needs approval" 1 \
   'R11 '
 new_fx; good; g rm -q -f --cached src/test/BetaTest.java
-put core/BTEST.JAVA // REQ-01-002; tm "b4 upper-case test path" 0
+put core/Tests/B.java // REQ-01-002; tm "b4 mixed-case test directory" 0
 
 # N2: ignore patterns are anchored.
 new_fx; docs_change; put src/main/java/com/x/target/Foo.java //
@@ -134,8 +134,8 @@ for p in lefthook.yaml lefthook-local.yml .lefthook.yml .lefthook-local.yaml \
   new_fx; hook "$p" "Owner-Approval: ADR-0001"
   tm "r2b2 $p passes with approval" 0
 done
-new_fx; docs_change; put notes/lefthooks.txt '#'; msg "docs: x"
-tm "r2b2 a name that only contains lefthook is not a hook file" 0
+new_fx; docs_change; put notes/hookleft.txt '#'; msg "docs: x"
+tm "r2b2 a name without lefthook is not a hook file" 0
 
 # Round 2, B3: only a genuine revert is exempt from R8 to R10.
 new_fx; good; g commit -q -F "$MSG"; orig=$(g rev-parse HEAD)

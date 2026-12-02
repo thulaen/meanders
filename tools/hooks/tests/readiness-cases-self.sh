@@ -5,8 +5,8 @@
 # REQ: REQ-23-072
 # Sourced by test-readiness.sh after readiness-lib.sh.
 
-FAKE=$(printf 'a%.0s' $(seq 1 40))
 bad_blob() { # PATH: an index entry whose object cannot be read
+  local n=$(g rev-parse HEAD); FAKE=$(printf 'a%.0s' $(seq 1 ${#n}))
   g update-index --add --info-only --cacheinfo "100644,$FAKE,$1"
 }
 
@@ -48,7 +48,7 @@ new_fx; printf '| ID | A |\n|---|---|\n| REQ-09-001 | x |\n' \
   > "$FX/docs/traceability/zz.md"; g add -A docs
 t "c14 a short row is a rule failure, not a crash" 1 'R1 .*cells'
 new_fx; : > "$FX/docs/traceability/zz.md"; g add -A docs
-t "c14 empty traceability file is fine" 0
+t "c14 an empty traceability file lacks the header" 1 'R1 .*header'
 
 # Case 15: --commit gives the same verdict as --message.
 sc_good() { good; }

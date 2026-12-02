@@ -179,7 +179,6 @@ trailer_ids() {
 
 # cited_ids: sets CITED (space-separated, valid format only) and REVERT,
 # and reports a missing, repeated or malformed trailer (R7). A revert is a
-# and reports a missing, repeated or malformed trailer (R7). A revert is a
 # commit whose subject starts with Revert " and whose message has the line
 # This reverts commit <sha> and whose change is a genuine full revert of it
 # (genuine_revert); only then do the IDs come from that commit, and when it

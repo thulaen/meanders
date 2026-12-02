@@ -22,6 +22,11 @@ fi
 . "$here/readiness-cases-commit.sh"
 . "$here/readiness-cases-fix.sh"
 . "$here/readiness-cases-r3.sh"
+. "$here/readiness-cases-r4.sh"
+. "$here/readiness-cases-m1.sh"
+. "$here/readiness-cases-m2.sh"
+. "$here/readiness-cases-m3.sh"
+. "$here/readiness-cases-r5.sh"
 . "$here/readiness-cases-self.sh"
 
 rt_summary "test-readiness"

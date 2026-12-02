@@ -100,8 +100,10 @@ rule_code_column() { # R10
     f=$(printf '%s' "$row" | cut -f1)
     l=$(printf '%s' "$row" | cut -f2)
     code=$(printf '%s' "$row" | cut -f8)
-    [ "$code" != "none yet" ] \
-      || viol R10 "$f" "$l" "$id Code cell is still none yet"
+    case ${code,,} in
+      "none yet"|""|"-")
+        viol R10 "$f" "$l" "$id Code cell is still unset" ;;
+    esac
     newrow=$(new_show "$f" | grep -E "^\|[[:space:]]*${id}[[:space:]]*\|" \
       | head -1 || true)
     oldrow=$(old_show "$f" | grep -E "^\|[[:space:]]*${id}[[:space:]]*\|" \
@@ -112,7 +114,7 @@ rule_code_column() { # R10
 }
 
 rule_approval() { # R11
-  local n val num adr body f
+  local n val num adr body f cnt
   local -a all=()
   n=$(printf '%s\n' "$MSG" | grep -c '^Owner-Approval:' || true)
   if [ "$n" -eq 0 ]; then
@@ -130,14 +132,24 @@ rule_approval() { # R11
   fi
   num=${val#ADR-}
   list_into all docs/adr || die2 "cannot list" docs/adr
-  adr=""
+  adr=""; cnt=0
   for f in "${all[@]}"; do
-    [[ $f =~ ^docs/adr/${num}-[^/]*\.md$ ]] && { adr=$f; break; }
+    if [[ $f =~ ^docs/adr/${num}-[^/]*\.md$ ]]; then
+      adr=$f; cnt=$((cnt + 1))
+    fi
   done
-  if [ -z "$adr" ]; then
+  if [ "$cnt" -eq 0 ]; then
     viol R11 message 1 "$val not found (docs/adr/${num}-*.md)"; return 0
   fi
-  body=$(new_show "$adr") || die2 "ADR is unreadable" "$adr"
+  if [ "$cnt" -gt 1 ]; then
+    viol R11 message 1 "$val matches more than one file in docs/adr"
+    return 0
+  fi
+  body=$(old_show "$adr") || {
+    viol R11 "$adr" 1 "$val is not in the parent commit"; return 0; }
+  if [ "$(new_show "$adr")" != "$body" ]; then
+    viol R11 "$adr" 1 "$val is changed by this commit"; return 0
+  fi
   if ! printf '%s\n' "$body" | grep -qE '^Status: Accepted[[:space:]]*$'; then
     viol R11 "$adr" 1 "$val does not have the line Status: Accepted"
   elif ! printf '%s\n' "$body" | grep -q '^Decided by: Owner'; then

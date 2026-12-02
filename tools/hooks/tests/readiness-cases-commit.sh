@@ -159,9 +159,10 @@ for p in .claude/skills/y/SKILL.md lefthook.yml .claude/hooks/h.sh \
   new_fx; hook "$p"; tm "c12 $p needs approval" 1 'R11 '
   new_fx; hook "$p" "Owner-Approval: ADR-0001"; tm "c12 $p approved" 0
 done
-new_fx; hook tools/hooks/x.sh "Owner-Approval: ADR-0001"
-printf 'Status: Accepted\n' > "$FX/docs/adr/0001-owner-decision.md"
-g add docs/adr; tm "c12 adr without owner line fails" 1 'R11 .*Owner'
+new_fx; printf 'Status: Accepted\n' > "$FX/docs/adr/0001-owner-decision.md"
+g add docs/adr; g commit -q -m "docs: adr without owner"
+hook tools/hooks/x.sh "Owner-Approval: ADR-0001"
+tm "c12 adr without owner line fails" 1 'R11 .*Owner'
 new_fx; good; msg "feat(x): y" "Spec: REQ-01-002" "Owner-Approval: ADR-0009"
 tm "c12 trailer is ignored for non-hook changes" 0
 

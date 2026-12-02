@@ -202,5 +202,5 @@ ta "edge failures print ids and files only" 1 'R4 '
 refute "edge no row text in output" 'PRIVMARK|SECRETSEC'
 new_fx; mkdir -p "$FX/docs/traceability"
 printf '| Part | Other |\n|---|---|\n| 1 | 2 |\n' \
-  >> "$FX/docs/traceability/x.md"
+  >> "$FX/docs/traceability/README.md"
 g add -A docs; ta "edge tables without an ID header are not rows" 0
