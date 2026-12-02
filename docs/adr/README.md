@@ -76,6 +76,9 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0067 | Ban WebAssembly (WASM) and preserve compile-time method loading |
 | 0068 | Self-healing operations loop with Temporal repair playbooks |
 | 0069 | Ultra-quality engineering gates, anti-cheating checks, compile-time null safety, and blast-radius limits |
+| 0070 | Evidence-bound GanitEvolve foresight workflow |
+| 0071 | Hardening plan for agent-written code |
+| 0072 | Part 23 readiness amendments from the build reviews |
 
 ## Where these decisions supersede the brief
 
