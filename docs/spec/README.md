@@ -7,7 +7,8 @@ part. The [handoff brief](../handoff-brief.md) is the input. Accepted
 ## Outline
 
 The owner approved this outline in the build conversation on 2026-12-01, with
-four changes from the first proposal: DataForSEO is removed (ADR-0005),
+four changes from the first proposal, plus part 21 added later (ADR-0018):
+DataForSEO is removed (ADR-0005),
 publishing and the second project are dropped (ADR-0006, ADR-0007), a
 bootstrap part is added (part 20) and a patent research appendix is added
 (appendix A, ADR-0014). Part numbers stay fixed so other documents can link
@@ -36,7 +37,8 @@ to them.
 | 18 | Open questions | Each open item with a proposed answer. | Not started |
 | 19 | Gap traceability | Table mapping all 96 gaps to the part that covers them. | Not started |
 | 20 | Bootstrap | The review skills and hooks built under ADR-0015. | Not started |
-| A | [Patent research](appendix-a-patent-research.md) | Family list, then verified patents (ADR-0014). | Family list drafted |
+| 21 | [Search model](21-search-model.md) | Learns how Google ranks the forum from recorded history, and publishes signal weights (ADR-0018). | Draft for owner review |
+| A | [Patent research](appendix-a-patent-research.md) | Family list, then verified patents (ADR-0014). | Family list approved (ADR-0017) |
 
 Each part is added in its own reviewed commit.
 

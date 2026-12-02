@@ -1,10 +1,12 @@
 # Appendix A: patent research and the method catalog
 
-Status: Draft for owner review (family list only)
+Status: Family list approved with amendments (ADR-0017). Method research may start.
 Part: Appendix A of the Meanders specification
 Related: [ADR-0014](../adr/0014-patent-research-process.md),
 [handoff brief](../handoff-brief.md),
-[ADR-0005](../adr/0005-no-dataforseo-in-meanders.md)
+[ADR-0005](../adr/0005-no-dataforseo-in-meanders.md),
+[ADR-0017](../adr/0017-method-catalog-approval-and-balance.md),
+[ADR-0018](../adr/0018-search-model-module.md)
 
 ## Context
 
@@ -76,7 +78,7 @@ also covers ("patents or papers"). So each method has one of three origins:
 | Paper-inspired | Written from a published paper or standard. | Full source record. |
 | Owner-designed | Designed by the owner, such as the ported plugin rules. | Design record only. |
 
-Open question 1 asks the owner to confirm this. Without it, the plugin ports
+The owner approved the three origins in ADR-0017. Without them, the plugin ports
 would have to pretend to be patent-inspired.
 
 ### Content method families (20)
@@ -106,7 +108,7 @@ submits for checking through MCP tools.
 | C16 | Language and locale handling | English and the audience's main regional language identification, spelling by audience country, and cross-lingual matching. |
 | C17 | Content safety and policy | Toxicity, adult content, personal data, and the plugin's exclusion rules, enforced through the policy engine. Includes the content safeguards: no copyrighted passages, confirmed meanings only for low-resource languages, and primary-source rules for money, health, law and safety topics. |
 | C18 | Outcome measurement and attribution | Measuring what changed after an article or link (the measurement inputs for the meta-algorithms in layer M2). |
-| C19 | Topic planning and rotation | Topic groups, rotation, support rounds, spacing and page states. Also the decision methods on the ledger: record states (planned, written, published, expired plan, not found), publication and index checks, group health, and handling of concurrent runs and lost plans. Part 9 specifies the ledger data and workflow, and C19 holds its methods. Also the indexing throttle (fewer articles when new ones stop getting indexed) and the postponement of graduate, retire and advance decisions during a core update (M1.4 supplies the update dates). Ported autopilot rules. |
+| C19 | Topic planning and rotation | Topic groups, rotation, support rounds, spacing and page states. Also the decision methods on the ledger: record states (planned, written, published, expired plan, not found), publication and index checks, group health, and handling of concurrent runs and lost plans. Part 9 specifies the ledger data and workflow, and C19 holds its methods. Also the indexing throttle (fewer articles when new ones stop getting indexed) and the postponement of graduate, retire and advance (page states, not methods) decisions during a core update (M1.4 supplies the update dates). Ported autopilot rules. |
 | C20 | Structure and segmentation | Splitting long posts at topic shifts, chunking for embeddings, and extracting snippets. |
 
 ### Internal-linking method families (20)
@@ -152,7 +154,7 @@ the same setting in the same cycle.
 | M2 Evidence | Decides whether data is good enough to act on. | Can block actions from M3 and M4 when evidence is too weak. |
 | M3 Search | Proposes new settings and weights. | None over M4. M3 and M4 are peers, and they act on different things (settings versus traffic and placements). |
 | M4 Allocation | Decides how much traffic and how many placements each option gets. | None over M3. |
-| M5 Governance | Orders and times the others: priorities, cooldowns, conflicts and reporting. | Gates the timing and order of actions from M2 to M4. It can pause an action or propose one (escalation, retirement), but it never changes the content or direction of a decision. M1 actions are exempt from M5 cooldowns and scheduling, so a rollback, kill switch or freeze never waits. |
+| M5 Governance | Orders and times the others: priorities, cooldowns, conflicts and reporting. | Gates the timing and order of actions from M2 to M4. It can pause an action or report one (escalation, balance reports), but it never changes the content or direction of a decision. M1 actions are exempt from M5 cooldowns and scheduling, so a rollback, the owner safety switch or a freeze never waits. |
 
 The five layers here are about authority between meta-algorithms. They are
 not the four tuning layers in the brief's autotuner section (offline, online,
@@ -162,16 +164,16 @@ M1 holds the guardrails.
 
 | # | Meta-algorithm | Scope |
 |---|---|---|
-| M1.1 | Hard bounds | Minimum and maximum on every setting. |
+| M1.1 | Hard bounds | Minimum and maximum on every setting. For every method weight, a floor above zero and a ceiling around its researched default, and a cap on its share of the total (ADR-0017). |
 | M1.2 | Step limit | Maximum change per cycle for each setting. |
 | M1.3 | Rollback | Rolls back automatically when key measures drop, and on the owner's one-click rollback. |
-| M1.4 | Core update freeze | Freezes decisions during Google core updates. The source of update dates is open question 7. |
+| M1.4 | Core update freeze | Freezes decisions during Google core updates. Reads update dates from the Google Search Status incidents feed, with manual entry in the dashboard as a fallback (ADR-0018). |
 | M1.5 | Spike filter | Ignores pages with spiking traffic. |
 | M1.6 | Owner approval gate | Sends large changes to the owner for approval. |
 | M1.7 | Policy veto | Blocks any change that breaks a policy rule. |
 | M1.8 | Resource guard | Blocks or delays jobs that would break the 12 GB cap. |
 | M1.9 | Data freshness guard | Blocks or delays decisions that use data inside the lag window (3 days for Search Console, 1 to 2 for GA4). |
-| M1.10 | Kill switch | Disables a method, family or meta-algorithm at once. |
+| M1.10 | Owner safety switch | Lets only the owner switch off a method, family or meta-algorithm, and only for safety. The tuner and agents can never switch anything off (ADR-0017). |
 | M2.1 | Minimum sample size | Requires enough data before any change. |
 | M2.2 | Significance testing | Requires statistical significance before promotion. |
 | M2.3 | Effect size floor | Ignores differences too small to matter. |
@@ -191,9 +193,9 @@ M1 holds the guardrails.
 | M3.7 | Constraint-aware search | Searches only inside the bounds from M1. |
 | M3.8 | Weight regularization | Pulls weights toward safe defaults. |
 | M3.9 | Threshold calibration | Tunes score thresholds and calibration. |
-| M3.10 | Feature selection | Adds and drops ranking features. |
-| M4.1 | Thompson sampling | Gives winning configurations more placements. |
-| M4.2 | Upper confidence allocation | A deterministic alternative to M4.1. |
+| M3.10 | Feature selection | Adds and drops model features in the ranking and search models. It never switches a method off (ADR-0017). |
+| M4.1 | Thompson sampling | Gives winning configurations more placements, while every configuration keeps a minimum share (ADR-0017). |
+| M4.2 | Upper confidence allocation | A deterministic alternative to M4.1, with the same minimum share. |
 | M4.3 | Page-level split assignment | Splits pages, not visitors, into test and control. |
 | M4.4 | Stratified assignment | Balances groups by topic, traffic and age. |
 | M4.5 | Interleaving | Compares rankers by mixing their results. |
@@ -211,7 +213,18 @@ M1 holds the guardrails.
 | M5.7 | Reproducibility recorder | Stores seeds, snapshots and settings versions. |
 | M5.8 | Impact reporter | Reports effects on the owner's key measures. |
 | M5.9 | Escalation | Pauses an action and asks the owner when evidence conflicts. |
-| M5.10 | Retirement proposal | Proposes retiring methods and meta-algorithms that never help. The owner or M1 carries it out. |
+| M5.10 | Balance monitor | Reports every method weight against its floor, ceiling and share cap, and flags weights that sit at a limit for long. It never switches a method off. |
+
+### Balance rules (ADR-0017)
+
+* No method is ever switched off, set to zero or set too high. Only the owner
+  can switch a method off, for safety (M1.10).
+* Research gives every method a starting weight, a floor and a ceiling, each
+  with its reason. The autotuner moves a weight only inside its band, and no
+  method may exceed its share cap. Band and cap are settings with limits.
+* Every configuration in allocation (M4) keeps a minimum share of placements.
+* M5.10 reports weights that sit at a limit, so the owner can see imbalance.
+* Feature flags hide only methods that aren't built yet.
 
 ### Measures and prerequisites for tuning
 
@@ -224,8 +237,11 @@ brief's autotuner section and part 8):
   Meanders-placed links.
 * Add-on accept rate, and rejections by reason code.
 
-C18 measures them, M5.8 reports them, and M3.6 optimizes them. L18 learns from
-the accept and reject decisions and their reasons.
+C18 measures them, M5.8 reports them, and M3.6 optimizes them. The
+search-model module (part 21) learns which page features drive the measures
+and publishes signal weights that the families and the autotuner consume.
+Patent-derived features from the research join its feature store. L18 learns
+from the accept and reject decisions and their reasons.
 
 The tuner can only learn from recorded history, so the add-on must tag every
 link it places and GA4 must record clicks on it as a custom event from the
@@ -264,8 +280,8 @@ implementation of a technique follow its primary family.
 
 Other gaps from the brief land as follows. Gap 13 (meta-algorithm conflicts)
 is the layer rules above. Gap 30 (plug-in format, versioning and live
-loading) belongs to part 7. Gap 69 (feature flags) applies to every method,
-family and meta-algorithm.
+loading) belongs to part 7. Gap 69 (feature flags) applies only to methods
+that are not built yet (ADR-0017).
 
 The ported plugin logic lands in these families:
 
@@ -306,7 +322,7 @@ has one home.
 | C18 and M2 | C18 measures outcomes. M2 decides whether the measurement is strong enough to act on. |
 | L19 and M4 | L19 holds the ranking-time exploration methods and active learning (choosing which items to label next). M4 allocates traffic and placements between configurations. |
 | M1.6 and M5.9 | M1.6 gates large changes. M5.9 asks the owner when evidence conflicts. |
-| M1.10 and M5.10 | M1.10 is the immediate switch. M5.10 proposes the slow retirement of methods that never help, and M1.10 or the owner carries it out. |
+| M1.10 and M5.10 | M1.10 is the owner's safety switch. M5.10 only reports on weight balance, and neither retires a method. |
 | M3.7 and M1.1 | M1.1 defines the bounds. M3.7 keeps the search inside them. |
 | M5.6 and M5.7 | M5.6 records the tuned version. M5.7 records what is needed to reproduce it. |
 
@@ -336,7 +352,8 @@ reviews.
 
 Each method record has these fields: identifier, family, name, origin,
 plain-language description, sources (with number and status where
-applicable), clean-room note, settings, feature flag name, tests, telemetry
+applicable), clean-room note, settings, starting weight, floor, ceiling and
+share cap (each with its reason), feature flag name, tests, telemetry
 and verification date.
 
 ### Proposed research order
@@ -375,7 +392,8 @@ phases. The proposed order is:
 
 ## Cross-cutting concerns
 
-* **Legal.** The catalog records inspiration and independent design. It
+* **Legal.** The catalog records inspiration and independent design, and
+  every method uses clean-room implementation. The catalog
   doesn't claim freedom to operate, and the owner should get legal advice if
   that matters. Patent status is checked from primary sources on a recorded
   date and can change.
@@ -388,25 +406,23 @@ phases. The proposed order is:
 
 ## Open questions
 
-1. **Origin labels.** Recommendation: allow three origins (patent-inspired,
-   paper-inspired, owner-designed), so the ported plugin methods are honestly
-   labeled. This changes the brief's "every method is patent-inspired". Do
-   you approve?
-2. **Family list.** Do you approve the 20 content families, the 20
-   internal-linking families and the 50 meta-algorithms as proposed, or do
-   you want to add, drop, merge or rename any?
-3. **Meta-algorithm layers.** Recommendation: five layers (guardrails,
-   evidence, search, allocation, governance) with a strict order of authority. Do
-   you approve the layers and their order?
-4. **Research order.** Recommendation: the order above, starting with the
-   ported plugin families. Do you approve it?
-5. **Batch size.** Recommendation: one family (10 methods) per commit, with
-   all nine reviews. Do you approve?
-6. **Legal advice.** Recommendation: record that the catalog is not a legal
-   opinion, and suggest getting legal advice before any commercial use. Do
-   you accept this?
-7. **Source of Google core update dates.** Meta-algorithm M1.4 freezes
-   decisions during core updates, but Meanders has no feed for them. Options:
-   you enter dates by hand in the dashboard, or Meanders detects a site-wide
-   shift in Search Console data and asks you to confirm. Recommendation:
-   manual entry first, with detection as a later addition. Do you approve?
+The owner answered the questions in this appendix in ADR-0017 and ADR-0018.
+One item remains:
+
+1. **Per-method bands and share caps.** Research must find a starting weight,
+   a floor, a ceiling and a share cap for every method. Until then the
+   defaults are settings with placeholder limits that part 7 defines. The
+   owner reviews the values family by family during research.
+
+The decisions are:
+
+| Question | Decision |
+|---|---|
+| Origin labels | Three origins: patent-inspired, paper-inspired, owner-designed. |
+| Family list | Approved with the amendments in ADR-0017. |
+| Layers | Approved. |
+| Research order | Approved. |
+| Batch size | One family per commit. |
+| Legal note | Recorded. The catalog is not a legal opinion, and every method uses clean-room implementation. |
+| Core update dates | Google Search Status incidents feed, with manual entry as a fallback. |
+| Methods off, zero or too high | Never. Floors, ceilings, share caps and minimum allocation shares apply. |

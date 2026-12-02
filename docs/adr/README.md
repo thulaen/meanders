@@ -23,6 +23,8 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0014 | Patent research starts with the family list |
 | 0015 | Review skills and hooks before specification approval |
 | 0016 | Process decisions for part 17 |
+| 0017 | Method catalog approval, balance rules and research rules |
+| 0018 | Add the search-model module and new data sources |
 
 ## Where these decisions supersede the brief
 
@@ -38,3 +40,10 @@ Where an ADR changes it, the ADR wins.
 | "Decided: all 96 gaps" | ADR-0005 (gaps 20 and 54 withdrawn) |
 | Open questions 1 to 14 | ADR-0001 to ADR-0014 |
 | Release gates 6 and 7 | ADR-0002 |
+| "Every method is patent-inspired" (methods section) | ADR-0017 (three origins) |
+| Per-method feature flags for every method (gap 69) | ADR-0017 (flags only hide unbuilt methods) |
+| "Smile 3+ (licence)" rejected (technology table) | ADR-0018 (Smile allowed, conditional on the licence question) |
+| Integrations limited to Search Console, GA4 and XenForo | ADR-0018 (adds Bing Webmaster, PageSpeed Insights, CrUX, the status feed and a forum crawl) |
+| Module list of 23 modules | ADR-0018 (adds `search-model`) |
+| ADR-0005 source list (Search Console, GA4, XenForo, own data) | ADR-0018 amends it |
+| ADR-0001 Phase 1 scope | Part 21 proposes widening it (Steps A and B). Needs an owner decision and an amendment. |
