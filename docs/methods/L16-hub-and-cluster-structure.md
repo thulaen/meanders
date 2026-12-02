@@ -174,7 +174,7 @@ weights are proposals until outcome data exists.
   ([record](https://doi.org/10.1080/0022250X.2001.9990249)).
 * **Clean-room note:** The published idea is an efficient count of shortest
   paths through each page. Meanders writes its own sampled version to stay
-  inside the 12 GB budget and reports its sample size.
+  inside the 13 GB budget and reports its sample size.
 * **Settings:** `cluster.bridge.sample` (default 500 source pages, limits 50
   to 5,000).
 * **Weight:** start 0.10, floor 0.03, ceiling 0.18, share cap 0.22.

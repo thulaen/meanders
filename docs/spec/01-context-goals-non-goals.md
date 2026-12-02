@@ -43,7 +43,7 @@ does not do.
 5. Be usable by a beginner through point and click, while every setting is
    also available to agents.
 6. Meet enterprise standards for quality, security, reliability and
-   observability on one machine under a 12 GB memory cap.
+   observability on one machine under a 13 GB memory cap.
 
 ### Non-goals
 
@@ -126,7 +126,7 @@ that Meanders supported, compared with similar pages that it did not touch.
   TypeScript, PHP only in the add-on.
 * No Python anywhere. WSL only as the backend of Docker Desktop on a Windows
   host that you choose (ADR-0023).
-* Everything runs under a 12 GB cap on the Dell. Build caches, runtime data
+* Everything runs under a 13 GB cap on the Dell. Build caches, runtime data
   and temp files live on the second SSD, never on the OS drive (ADR-0013).
 * Nothing is hardcoded. Every value that could change is a setting with a
   default, limits and a tooltip.

@@ -5,8 +5,12 @@ Antigravity and others). The source of truth is `docs/handoff-brief.md`.
 
 ## Rules
 
-1. Specification first. Write no project code until the owner approves the
-   specification. The only exception is ADR-0015 (review skills and hooks).
+1. Specification first, with no exceptions (ADR-0031). Write or edit no code, hook
+   or skill unless what it implements has a specification section, documentation,
+   listed test cases and listed edge cases, and its specification has zero open
+   questions, conflicts, duplications and overlaps. No specs, docs, test cases or
+   edge cases means no code. Hook files and skills are included, and still need
+   the owner's approval.
 2. Work directly on `main`. No branches and no pull requests. Run
    `git pull --rebase` before starting and before every push.
 3. Never force-push. Never use `--no-verify`, `--force`, `-f` on push, or any
@@ -22,6 +26,20 @@ Antigravity and others). The source of truth is `docs/handoff-brief.md`.
    Documentation has no limit.
 8. Nothing is hardcoded. Record each significant decision as an ADR in
    `docs/adr/`.
+9. Fix failed quality gates (ADR-0032). Until Aegis exists, use the latest gate results and GitHub Issues. At the start of every session, before
+   every push and in the middle of a task when asked, check Aegis and the latest
+   gate results for failures and open P0 and P1 issues in the area you touch, and
+   fix them before new work. Never ignore, retry until green, or bypass a gate.
+10. Everything passes at 100 percent: every test and quality gate. If you believe
+    100 percent is not realistically reachable for the objective, say so with
+    evidence. After at most 3 fix attempts you may ask the owner for a waiver. Only
+    the owner grants one.
+11. Use Aegis (ADR-0030). Read its lessons before work, report every failure and
+    review finding to it, record the fix and the lesson, and do not repeat a
+    recorded mistake. Aegis data never goes into the repository unredacted.
+12. Remind the owner in chat about maintenance and quality assurance when the
+    application is running, and whenever a scan, gate run or waiver is overdue
+    (part 23).
 
 ## Mandatory reviews
 

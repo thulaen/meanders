@@ -1,6 +1,6 @@
 # Open questions
 
-Status: Approved by the owner on 2026-12-02
+Status: Amended, pending owner review (approved 2026-12-02 before the Aegis amendments)
 Part: 18 of the Meanders specification
 Related: [handoff brief](../handoff-brief.md), [ADR index](../adr/README.md),
 [specification index](README.md), [part 19](19-gap-traceability.md)
@@ -76,7 +76,7 @@ owner approves the part without comment.
 | V | Certificate authority | 13 | Private |
 | W | Multi-factor method | 13 | Authenticator codes, hardware key later |
 | X | Recovery objectives | 14 | 15 minutes and 4 hours |
-| Y | The NAS target | 14, ADR-0013 | Name it and its protocol before backups are built |
+| Y | The backup target | 14, ADR-0013, ADR-0034 | Resolved: the second machine `{BACKUP_HOST}`, no network-attached storage |
 | Z | Java vendor build | 16, ADR-0027 | Choose when the build starts |
 | AA | Keyless or key signing | 16, ADR-0027 | Try keyless first |
 | AB | Function length limit | 15 | 40 lines |
@@ -104,6 +104,25 @@ owner approves the part without comment.
 | Docker Desktop licensing | ADR-0023 | Check the terms only if you choose a Windows host |
 | Java 25 install | ADR-0022 | Install after the specification is approved |
 | Specification approval | AGENTS.md rule 1 | Approve part by part or all at once |
+
+### Status after ADR-0029 to ADR-0034
+
+All "Decisions waiting for the owner" rows above were accepted by ADR-0029. The
+backup target (row Y) is resolved: the second machine, `{BACKUP_HOST}`, holds backups, the
+cold tier and a git mirror (ADR-0034, no network-attached storage). The rows for
+the Java vendor (Z) and the signing method (AA) stay open.
+
+Under ADR-0031 no code starts until these are closed:
+
+| Item | Where |
+|---|---|
+| Choose the Java 25 vendor build | Part 16 |
+| Choose keyless or key signing, after trying keyless | Part 16 |
+| Decide the L16 sibling-link mesh question | Method catalog, L16 |
+| Add requirement identifiers and traceability files for parts 1 to 23 | Part 23 |
+| Specify and approve the readiness check, and the hook changes for it and for Aegis | Part 23, ADR-0031 |
+| Reword the method records that still say "proposed" | Method catalog |
+| Owner review of part 23 and of the amended parts 4, 12, 14, 15 and 17 | This list |
 
 ## Alternatives considered
 

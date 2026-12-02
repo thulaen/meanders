@@ -245,7 +245,7 @@ Where XGBoost4J needs a native library, it runs in the worker process.
 * Storage: Temporal uses its own databases (default and visibility) on the same
   Postgres server, counted in the connection budget of part 4, with a
   retention setting (default 14 days for closed workflows) so it stays small
-  on the 12 GB budget.
+  on the 13 GB budget.
 * Workflow ids come from the `DerivationKey` (part 22 item 1).
 * Versioning of changed workflows uses the Temporal patch mechanism, with a
   note in the change record.

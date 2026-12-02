@@ -230,7 +230,7 @@ weights are proposals until outcome data exists.
 
 ### L12.10 Rerank budget and fallback guard
 
-* **Origin:** owner-designed (brief: overnight 4B reranker, 12 GB cap).
+* **Origin:** owner-designed (brief: overnight 4B reranker, 13 GB cap).
 * **What it does:** Gives every rerank run a time and memory budget. When a
   model is missing, too slow or over budget, it skips that model and uses
   the others, and it writes down which models ran. It never drops a

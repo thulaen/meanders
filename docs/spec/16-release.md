@@ -1,6 +1,6 @@
 # Release
 
-Status: Approved by the owner on 2026-12-02
+Status: Amended, pending owner review (approved 2026-12-02 before the Aegis amendments)
 Part: 16 of the Meanders specification
 Related: [part 4](04-infrastructure.md), [part 8](08-ranking-learning-evaluation.md),
 [part 13](13-security-and-privacy.md), [part 15](15-quality-gates.md),
@@ -41,6 +41,9 @@ covers gaps 37 (release side), 38, 41, 77, 79, 82 and 92.
 
 ## Design
 
+Every gate is a Dagger function in TypeScript (ADR-0033). The release pipeline
+calls the same functions as the commit, push and trunk tiers.
+
 ### Versioning and changelog
 
 * **Conventional commits** drive the version. JReleaser computes the next
@@ -60,7 +63,7 @@ covers gaps 37 (release side), 38, 41, 77, 79, 82 and 92.
 | 3 | Precision@6 | Matches or beats the champion, with the floor from the first baseline | Tier 4 |
 | 4 | Safety rules intact | The rule suites for placement safety (L10), content safety (C17), cannibalization (C6) and M1 guardrails pass | Tier 4 |
 | 5 | Digital signatures | Artifacts and images are signed, and the signatures verify | Release pipeline |
-| 6 | Performance | No p50 or p95 regression beyond the limits, and the 12 GB cap holds under load | Tier 3 and 4 |
+| 6 | Performance | No p50 or p95 regression beyond the limits, and the 13 GB cap holds under load | Tier 3 and 4 |
 | 7 | Security | No known vulnerability above the set severity, an SBOM exists, and signed provenance verifies | Tier 4 |
 
 Gates 2 and 3 do not apply to a release that contains no ranking model

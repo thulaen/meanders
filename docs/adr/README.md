@@ -36,6 +36,11 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0027 | Release engineering decisions |
 | 0028 | Feature flags with OpenFeature |
 | 0029 | Owner approval of the specification |
+| 0030 | Aegis, the defect and lessons system |
+| 0031 | Specification readiness before any code |
+| 0032 | 100 percent pass bar and waivers |
+| 0033 | Dagger pipeline in TypeScript |
+| 0034 | Dell memory cap, observability stack and the role of the second machine |
 
 ## Where these decisions supersede the brief
 
@@ -58,6 +63,11 @@ Where an ADR changes it, the ADR wins.
 | Module list of 23 modules | ADR-0018 (adds `search-model`) |
 | ADR-0005 source list (Search Console, GA4, XenForo, own data) | ADR-0018 amends it |
 | Site names, audience countries and topics in the brief and plugin files | ADR-0019 (replaced by placeholders) |
+| 12 GB memory cap (hard constraints, runtime behavior, RAM budget) | ADR-0034 (13 GB) |
+| "SonarQube self-hosted is out" and the quality gate tools | ADR-0034 (SpotBugs, PMD and CodeQL replace it) |
+| Rule: no code until the owner approves the specification (AGENTS.md rule 1, ADR-0015 exception) | ADR-0031 (stricter, no exceptions) |
+| Release gate and quality thresholds below 100 percent (part 15) | ADR-0032 |
+| Backups on an external network share or NAS (ADR-0013) | ADR-0034 (the second machine, `{BACKUP_HOST}`) |
 | Repository public with no licence | ADR-0019, ADR-0020 (GPL-3.0-or-later) |
 | ADR-0018 (licence question, competitor tracking) | ADR-0019 amends it |
 | Autotuner: "Owner approval for large changes" | ADR-0020 (no approval gate, whole autotuner) |

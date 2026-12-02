@@ -126,6 +126,15 @@ an accepted ADR removed it. **Open** means a decision waits for the owner.
 | 95 | GOV.UK Service Standard checklist | 12 | Checklist per release | Covered |
 | 96 | Record of processing and DPIA | 13 | Documents, staleness check | Covered |
 
+### Scope added after the 96 gaps
+
+The owner added Aegis, the readiness rule, the 100 percent pass bar, the Dagger
+pipeline and the maintenance program after the brief. They are specified in
+[part 23](23-aegis-and-quality-loop.md) and ADR-0030 to ADR-0034, with no gap
+numbers. Part 4 (memory and the second machine), part 14 (host care and the
+observability stack), part 15 (pass bar and gates), part 17 (process) and part
+12 (maintenance page) carry the matching amendments.
+
 ## Alternatives considered
 
 * **Leaving the mapping to each part.** A reader could not tell what is missing.

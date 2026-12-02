@@ -195,7 +195,7 @@ until outcome data exists.
 * **Sources:** Harald Steck, *Embarrassingly Shallow Autoencoders for
   Sparse Data*, WWW 2019 (https://doi.org/10.1145/3308558.3313710).
 * **Clean-room note:** Closed-form regularized Gram-matrix inversion in
-  Java restricted to top active pages so memory stays inside the 12 GB cap.
+  Java restricted to top active pages so memory stays inside the 13 GB cap.
 * **Settings:** `covisit.ease_l2_lambda` (default 500.0, limits 50.0 to
   2000.0), `covisit.ease_max_active_pages` (default 5000, limits 1000 to
   10000).

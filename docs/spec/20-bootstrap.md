@@ -94,7 +94,7 @@ diff and the paths of the brief and the ADRs.
    email in `PIPELINE_AUTHORS`.
 3. The gate version in `GATE_VERSION` rises with each change that the owner
    approves.
-4. When the specification is approved, the exception of ADR-0015 ends, and the
+4. When the specification is approved, the exception of ADR-0015 ends (ADR-0031 allows no exceptions from then on), and the
    same hooks guard the project code.
 
 ### Shell only

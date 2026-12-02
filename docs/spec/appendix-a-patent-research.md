@@ -171,7 +171,7 @@ M1 holds the guardrails.
 | M1.5 | Spike filter | Ignores pages with spiking traffic. |
 | M1.6 | Large-change notice | Records and announces large changes to the owner after they happen, with one-click rollback. It never blocks a change (ADR-0020). |
 | M1.7 | Policy veto | Blocks any change that breaks a policy rule. |
-| M1.8 | Resource guard | Blocks or delays jobs that would break the 12 GB cap. |
+| M1.8 | Resource guard | Blocks or delays jobs that would break the 13 GB cap. |
 | M1.9 | Data freshness guard | Blocks or delays decisions that use data inside the lag window (3 days for Search Console, 1 to 2 for GA4). |
 | M1.10 | Owner safety switch | Lets only the owner switch off a method, family or meta-algorithm, and only for safety. The tuner and agents can never switch anything off (ADR-0017). |
 | M2.1 | Minimum sample size | Requires enough data before any change. |

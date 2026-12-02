@@ -90,7 +90,7 @@ until outcome data exists.
 * **Origin:** paper-inspired (Gong et al. 2013; brief NLP technique 12).
 * **What it does:** Performs a fast first-pass nearest-neighbor search over
   1-bit binary-quantized 1024-dim vectors in OpenSearch (keeping RAM low
-  within the 12 GB cap) to fetch an oversampled pool, then rescores that pool
+  within the 13 GB cap) to fetch an oversampled pool, then rescores that pool
   using full 1024-dimensional float vectors from disk/cache (never truncating
   dimensions).
 * **Sources:** Yunchao Gong, Svetlana Lazebnik, Albert Gordo, and Florent

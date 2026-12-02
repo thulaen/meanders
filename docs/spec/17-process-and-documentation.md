@@ -1,6 +1,6 @@
 # Process and documentation
 
-Status: Approved by the owner on 2026-12-02. Open questions resolved by ADR-0016.
+Status: Amended, pending owner review (approved 2026-12-02 before the Aegis amendments)
 Part: 17 of the Meanders specification
 Related: [ADR-0019](../adr/0019-license-and-site-privacy.md),
 [ADR-0016](../adr/0016-part-17-process-decisions.md),
@@ -96,6 +96,11 @@ A commit message has a conventional-commit subject of 72 characters or fewer,
 a body that says why, and a `Reviews:` line (see
 [Mandatory reviews](#mandatory-reviews)). The hook adds the
 `Gates-Passed: commit@<version>` trailer.
+
+### Maintenance reminders
+
+When the application is running, and whenever maintenance or quality assurance is
+overdue, agents tell the owner in chat what is due and what failed (part 23).
 
 ### Mandatory reviews
 
@@ -300,6 +305,22 @@ agent could reasonably choose differently.
 * An agent can propose an ADR with status "Proposed". Only the owner moves it
   to "Accepted". An ADR that an agent wrote on the owner's behalf says which
   parts the owner hasn't approved.
+
+### Specification readiness and failed gates (ADR-0031, ADR-0032)
+
+* **No code without a complete specification.** Code is written or edited only
+  when its requirements have a specification section, documentation, test cases
+  and edge cases, and the part has zero open questions, conflicts, duplications
+  and overlaps (part 23). There are no exceptions, and hook files and skills are
+  included.
+* **Failed gates are work.** At the start of every session and before every
+  push, an agent checks Aegis for failed quality gates and open P0 and P1 issues
+  in the area it touches, and fixes them before new work. A gate that fails is
+  never ignored, retried until green without a fix, or bypassed.
+* **Lessons first.** Agents read the lessons for the area before they work and
+  record lessons after (part 23).
+* **Waivers.** After at most three fix attempts, an agent may state that 100
+  percent is not realistically reachable and ask the owner for a waiver.
 
 ### Interim state of the process
 

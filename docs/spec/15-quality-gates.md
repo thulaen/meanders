@@ -1,6 +1,6 @@
 # Quality gates
 
-Status: Approved by the owner on 2026-12-02
+Status: Amended, pending owner review (approved 2026-12-02 before the Aegis amendments)
 Part: 15 of the Meanders specification
 Related: [part 3](03-architecture.md), [part 7](07-methods-framework.md),
 [part 17](17-process-and-documentation.md), [part 16](16-release.md),
@@ -71,7 +71,7 @@ repeat or deepen it where noted.
 | 5 | Messy code | 1 | Spotless, Prettier, PHP-CS-Fixer, Checkstyle | Formatted and clean |
 | 6 | Data safety | 2 | RLS tests, transaction tests, backup drill (4) | All pass |
 | 7 | Code smells | 2 | PMD, SpotBugs, ESLint rules, PHPMD | Zero findings |
-| 8 | Missing tests | 2 | Coverage thresholds, TDD review | Thresholds met |
+| 8 | Missing tests | 2 | Coverage, TDD review | 100 percent, or an owner waiver (ADR-0032) |
 | 9 | Spaghetti code | 2 | ArchUnit, Modulith verification, dependency-cruiser, Deptrac, complexity limits | No cycles, within limits |
 | 10 | Long functions | 1 | Function-length rule (40 lines) | None over the limit |
 | 11 | Inefficient code | 3 | JMH benchmarks, query checks (2), profiling | No regression beyond limits |
@@ -83,7 +83,7 @@ repeat or deepen it where noted.
 | 17 | Unclear handoff state | 2 | Contract tests for job and workflow states, documentation review | Every state is named and tested |
 | 18 | Security vulnerabilities | 2 | FindSecBugs, Psalm taint, OWASP Dependency-Check; CodeQL (3) | No finding above the set severity |
 | 19 | Performance regressions | 3 | JMH against baseline, p50 and p95 limits | Within limits (release gate 6) |
-| 20 | Memory issues plus OOM risks | 3 | Memory tests under the 12 GB budget, leak detectors | Within budget |
+| 20 | Memory issues plus OOM risks | 3 | Memory tests under the 13 GB budget, leak detectors | Within budget |
 | 21 | Backward compatibility breaks | 2 | OpenAPI diff, schema diff, settings migration tests; upgrade suite (4) | Compatible |
 | 22 | Schema or data integrity risks | 2 | Flyway on a fresh database, constraint and RLS tests | Pass |
 | 23 | Concurrency and race conditions | 3 | Concurrency tests, jqwik, thread-safety rules, virtual-thread pinning checks | Pass |
@@ -95,7 +95,7 @@ repeat or deepen it where noted.
 | 29 | Code duplication and maintainability smells | 2 | Same | Within limits |
 | 30 | Modified Condition/Decision Coverage of 100% | 2 | Approach below | 100 percent on core logic |
 | 31 | API versioning and backward compatibility breaks | 2 | OpenAPI diff and versioning rules; suite (4) | Compatible |
-| 32 | Tests that execute code without proving behavior | 3 | Mutation testing (PIT, Stryker, Infection), assertion rules | Mutation score threshold |
+| 32 | Tests that execute code without proving behavior | 3 | Mutation testing (PIT, Stryker, Infection), assertion rules | 100 percent mutation score, or an owner waiver |
 | 33 | Generated or vendored code accidentally edited | 1 | Path and checksum rule | No edits to generated paths |
 | 34 | Database tables must have Row-Level Security | 2 | Catalog test over all tables | Every table has RLS |
 | 35 | Does the system stay consistent when things get messy | 4 | Fault injection suite (part 14) | Consistent |
@@ -125,6 +125,15 @@ repeat or deepen it where noted.
 
 ### Further required gates
 
+* **Pass bar.** Every test and gate passes at 100 percent (ADR-0032). A flaky test
+  is a failure. Waivers come only from the owner and expire.
+* **Pipeline.** Each gate is a Dagger function in TypeScript that Lefthook and the
+  runner both call (ADR-0033).
+* **Aegis.** Every failure and every review finding is posted to Aegis, and open
+  P0 and P1 issues block (part 23, ADR-0030).
+* **Readiness.** A change to code needs a complete specification first
+  (ADR-0031, part 23).
+
 * **Fuzzing** of every parser of outside data: short runs in Tier 3, full in
   Tier 4 (part 13).
 * **Commit message** in conventional-commit format with the review record
@@ -143,8 +152,9 @@ coverage is: ranking and scoring, the methods engines and every method, the
 ledger and its state machine, the settings module and its limits, the policy
 rules, data safety (RLS binding, deletion mirroring, idempotency and fencing),
 and the XenForo bridge's signing and placement checks. A file `core-logic.yml`
-lists the packages. Other code has thresholds (80 percent line, 70 percent
-branch at the start) that only rise.
+lists the packages. It marks where MC/DC applies. ADR-0032 replaces the lower
+thresholds: every test and gate passes at 100 percent everywhere, and the only
+exception is a waiver that the owner grants after at most three fix attempts.
 
 ### MC/DC approach
 
@@ -209,7 +219,8 @@ events. WireMock stands in for outside services in tests only.
 
 ## Alternatives considered
 
-* **SonarQube self-hosted.** Rejected: memory (brief).
+* **SonarQube self-hosted.** Rejected: memory (brief). SpotBugs with FindSecBugs,
+  PMD and CodeQL replace it (ADR-0034).
 * **Embedded Postgres for tests.** Rejected: fidelity.
 * **MC/DC claimed for all code.** Not realistic, and it would slow every change.
 * **A commercial MC/DC tool.** Not known to exist for Java at the needed
@@ -224,11 +235,11 @@ events. WireMock stands in for outside services in tests only.
 * **Rollout.** The gates are built first (part 20, ADR-0015) and tightened as
   code arrives.
 
-## Open questions
+## Decided questions
+
+All questions here are closed (ADR-0029, ADR-0032).
 
 1. **Function length.** Is 40 lines the right limit? Recommendation: yes, and
    record exceptions in a register.
-2. **Thresholds outside core logic.** Are 80 percent line and 70 percent branch
-   good starting values? Recommendation: yes, they only rise.
-3. **Mutation score.** Is 100 percent on core logic and 70 percent elsewhere
-   right? Recommendation: yes.
+2. **Thresholds.** Decided by ADR-0032: 100 percent everywhere, with owner waivers.
+3. **Mutation score.** Decided by ADR-0032: 100 percent everywhere, with owner waivers.

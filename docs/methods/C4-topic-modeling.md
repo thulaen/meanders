@@ -114,7 +114,7 @@ until outcome data exists.
   Uniform Manifold Approximation and Projection for Dimension Reduction*,
   arXiv 2018 (https://arxiv.org/abs/1802.03426).
 * **Clean-room note:** Uses Smile's Java UMAP library in an overnight batch
-  job within the 12 GB RAM cap.
+  job within the 13 GB RAM cap.
 * **Settings:** `topics.umap_neighbors` (default 15, limits 5 to 50),
   `topics.umap_components` (default 10, limits 5 to 25).
 * **Weight:** start 0.10, floor 0.03, ceiling 0.18, share cap 0.22. Makes

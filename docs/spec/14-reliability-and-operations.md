@@ -1,6 +1,6 @@
 # Reliability and operations
 
-Status: Approved by the owner on 2026-12-02
+Status: Amended, pending owner review (approved 2026-12-02 before the Aegis amendments)
 Part: 14 of the Meanders specification
 Related: [part 4](04-infrastructure.md), [part 12](12-dashboard-and-design-system.md),
 [part 13](13-security-and-privacy.md),
@@ -100,6 +100,10 @@ restore-on-a-scratch-machine drill is a Tier 4 check (ADR-0023).
 * **Memory.** OpenSearch holds logs and traces inside the budget of part 4. A
   size limit and retention keep it from growing past its share of disk, and the
   indexes roll over.
+* **Grafana stack.** Grafana, Prometheus and an OpenTelemetry collector run on the
+  Dell (part 4). Logs and traces stay in OpenSearch. Errors and slow spans are
+  grouped by fingerprint and sent to Aegis (part 23, ADR-0034). No Python error
+  tracker is used.
 * **Dashboards and alerts.** Alerts are on symptoms (objectives and error
   budgets), not on every cause. Each alert says what it means and what to do.
   Alert fatigue is a tracked metric: alerts per week and the share that led to
@@ -150,6 +154,23 @@ schedule. A staleness check fails Tier 4 if the data is older than a setting.
 Anonymization removes personal data and real names, and it is verified by a
 test that scans the output for the blocklist (part 13).
 
+### Host care
+
+The Dell is always on and runs heavy suites, so the host has its own checks:
+
+* **Disk wear.** SMART health and write endurance of both SSDs are monitored,
+  and every heavy run reports its write volume. A health or endurance alert
+  becomes an Aegis issue.
+* **Patching.** Operating system and Docker updates run in a window that the
+  owner sets, never during the weekend run, with a reboot plan and a health
+  check afterward.
+* **Time and certificates.** Time sync is checked, and certificate expiry raises
+  an alert before it happens.
+* **Power.** A power plan is recorded. A UPS is recommended for a machine that
+  holds the only copy of the live data between backups.
+* **Second machine.** `{BACKUP_HOST}` holds backups, the cold tier and a git mirror. Its
+  free space, SSH reachability and last backup age are monitored.
+
 ### Red trunk notice (ADR-0016)
 
 When the tier 3 run turns `main` red, the dashboard shows a banner on the
@@ -196,6 +217,5 @@ If a dedicated bridge is built later, it follows part 16 for signing. The
 1. **Recovery objectives.** Are 15 minutes and 4 hours acceptable?
    Recommendation: yes for one owner.
 2. **Trace sampling.** Is 10 percent right? Recommendation: yes, a setting.
-3. **NAS name.** The backup target is not named yet (ADR-0013). Which NAS and
-   protocol? Recommendation: an NFS or SMB share mounted by the host, tested by
-   the acceptance test of part 4.
+3. **Backup target.** Resolved by ADR-0034: the second machine `{BACKUP_HOST}`, reached over
+   SSH, with the acceptance test of part 4.

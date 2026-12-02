@@ -123,7 +123,7 @@ until outcome data exists.
   Structural-Context Similarity*, ACM KDD 2002
   (https://doi.org/10.1145/775047.775126).
 * **Clean-room note:** Bounded-radius Monte Carlo / iterative SimRank in
-  Java run in overnight batch jobs to stay inside the 12 GB RAM cap.
+  Java run in overnight batch jobs to stay inside the 13 GB RAM cap.
 * **Settings:** `linkgraph.simrank_decay` (default 0.80, limits 0.50 to
   0.90), `linkgraph.simrank_iterations` (default 5, limits 3 to 10).
 * **Weight:** start 0.09, floor 0.03, ceiling 0.18, share cap 0.22.

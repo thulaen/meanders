@@ -146,13 +146,13 @@ defines the limits for every weight and setting in the catalog. Nine methods are
 
 ### M1.8 Resource guard
 
-* **Origin:** design record (brief 12 GB cap, ADR-0023).
+* **Origin:** design record (brief 13 GB cap, ADR-0023).
 * **What it does:** Blocks or delays jobs that would push memory past the 12
   GB cap, and keeps the heaviest jobs from running together.
 * **Sources:** the handoff brief (memory budget); ADR-0023.
 * **Clean-room note:** Not applicable. This is the owner's own design.
-* **Settings:** `guard.resource.memory_cap_mb` (default 12288, limits 4096 to
-  65536; raising it above 12288 is an owner-only change), `guard.resource.headroom_fraction` (default 0.1, limits 0.02 to
+* **Settings:** `guard.resource.memory_cap_mb` (default 13312, limits 4096 to
+  65536; raising it above 13312 is an owner-only change), `guard.resource.headroom_fraction` (default 0.1, limits 0.02 to
   0.3).
 * **Weight:** none (rule).
 * **Tests:** a job whose estimate exceeds the free memory minus the headroom
@@ -211,4 +211,4 @@ methods in the family, so they are stated once here.
 2. **Large-change size.** Is 30 percent of a setting's range the right limit
    for a notice? Recommendation: start there, because a notice never blocks.
 3. **Resource guard cap.** Should the cap follow the actual host memory?
-   Recommendation: keep 12 GB as the default and let the owner raise it.
+   Recommendation: keep 13 GB as the default and let the owner raise it.

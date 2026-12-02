@@ -1,6 +1,6 @@
 # Dashboard and design system
 
-Status: Approved by the owner on 2026-12-02
+Status: Amended, pending owner review (approved 2026-12-02 before the Aegis amendments)
 Part: 12 of the Meanders specification
 Related: [part 3](03-architecture.md), [part 8](08-ranking-learning-evaluation.md),
 [part 14](14-reliability-and-operations.md),
@@ -195,6 +195,13 @@ shows the source, the query, the date range, the data freshness, whether the
 value is provisional, the model and settings version and the code version. The
 control is built into the number component, so a number without lineage fails a
 test.
+
+### Maintenance page and banners
+
+A maintenance calendar page shows each cadence of part 23 with its last result,
+next run, overdue items and waivers near expiry. A banner on the health page
+shows open P0 and P1 issues from Aegis. Both read from the Aegis API and show
+"unknown" when it is unreachable.
 
 ### Model hub page
 

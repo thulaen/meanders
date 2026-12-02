@@ -1,6 +1,6 @@
 # Infrastructure
 
-Status: Approved by the owner on 2026-12-02
+Status: Amended, pending owner review (approved 2026-12-02 before the Aegis amendments)
 Part: 4 of the Meanders specification
 Related: [part 3](03-architecture.md), [part 14](14-reliability-and-operations.md),
 [part 22](22-operations-and-reliability.md),
@@ -13,7 +13,7 @@ Related: [part 3](03-architecture.md), [part 14](14-reliability-and-operations.m
 
 ## Context
 
-Meanders runs as a Docker Compose stack on the Dell under a 12 GB memory cap
+Meanders runs as a Docker Compose stack on the Dell under a 13 GB memory cap (ADR-0034)
 (ADR-0023). ADR-0023 leaves five things for this part: the image build tool,
 the health checks, the network layout, where backups run, and the CI runner
 profile. The brief also asks for a memory budget per service, a scheduler that
@@ -25,7 +25,7 @@ decisions in ADR-0026.
 
 ### Goals
 
-1. A stack that starts with `docker compose up` and stays under 12 GB.
+1. A stack that starts with `docker compose up` and stays under 13 GB.
 2. Nothing on the OS drive except the operating system and Docker's program
    files. Data, caches, builds and temp files live on the second SSD.
 3. A scheduler that never lets overnight jobs, tests and builds pass the cap.
@@ -56,25 +56,25 @@ decisions in ADR-0026.
 | `worker` | Same image as `app` with the worker role | yes |
 | `rerank-4b` | llama.cpp server, 4B reranker | profile `overnight` |
 | `xenforo-test` | PHP, MariaDB and nginx for the test forum | profile `testing` |
-| `ci-runner` | Self-hosted GitHub Actions runner | profile `ci` |
+| `ci-runner` | Self-hosted GitHub Actions runner that calls the Dagger pipeline (ADR-0033) | profile `ci` |
 | `gpu-worker` | Worker with GPU access | profile `gpu` (later) |
 | `crawl` | Headless browser for pages that need rendering (part 5), 1.0 GB estimate | job, admitted by the scheduler |
 
 All image references are pinned by digest. Renovate runs in report-only mode (no pull requests, AGENTS.md rule 2). It
 lists digest updates, and an agent makes the small commit after the gates pass.
 
-### Memory budget (12 GB cap)
+### Memory budget (13 GB cap)
 
 The cap is a parent cgroup for the whole stack, set through the Compose
 `cgroup_parent` option and a systemd slice that the host creates once. Each
-service also has its own limit. The limits below add up to less than 12 GB, so
+service also has its own limit. The limits below add up to less than 13 GB, so
 the sum of the always-on limits is safe even if every always-on service reaches its own limit. Jobs and profiles added on top (the 4B reranker, crawl and backup) are admitted by the scheduler against measured use.
 
 | Service | Container limit | Inside the limit |
 |---|---|---|
 | `postgres` | 2.0 GB | `shared_buffers` 512 MB, `work_mem` 16 MB, `maintenance_work_mem` 256 MB, 20 connections |
-| `opensearch` | 2.2 GB | heap 1.2 GB, off-heap and page cache for the rest |
-| `kafka` | 1.0 GB | heap 512 MB |
+| `opensearch` | 2.4 GB | heap 1.2 GB, off-heap and page cache for the rest |
+| `kafka` | 1.1 GB | heap 512 MB |
 | `app` | 1.6 GB | heap 1.0 GB, metaspace and native memory 0.4 GB |
 | `worker` | 1.0 GB | heap 0.6 GB |
 | `temporal` | 0.5 GB | |
@@ -82,11 +82,16 @@ the sum of the always-on limits is safe even if every always-on service reaches 
 | `llm-rerank` | 1.0 GB | 0.6B model, quantized |
 | `onnx` | 0.7 GB | GLiNER and classifiers |
 | `opa` | 0.2 GB | Policy decisions (part 11) |
-| **Always-on total** | **11.2 GB** | |
+| `grafana` | 0.3 GB | Dashboards and alert rules |
+| `prometheus` | 0.3 GB | Metrics store, short retention |
+| `otel-collector` | 0.15 GB | Receives traces, metrics and logs, writes logs and traces to OpenSearch |
+| `aegis` | 0.5 GB | Defect and lessons service (part 23), uses the shared Kafka and OpenSearch |
+| **Always-on total** | **12.75 GB** | |
 | `rerank-4b` | 3.0 GB | only in the overnight profile |
 
-The always-on limits total 11.2 GB, which leaves 0.8 GB of the 12 GB cap as
-headroom. Real use sits well below the limits, because they are ceilings. The model limits add up to 2.7 GB against the brief's 1.5 to 2 GB estimate for the same models, because a limit has to cover the peak. The 10 percent headroom setting of the scheduler applies to measured use, not to these limits. The
+The always-on limits total 12.75 GB, which leaves 0.25 GB of the 13 GB cap as
+headroom. The Dell has 16 GB, so 3 GB stay with the operating system and the
+file cache. Real use sits well below the limits, because they are ceilings. The model limits add up to 2.7 GB against the brief's 1.5 to 2 GB estimate for the same models, because a limit has to cover the peak. The 10 percent headroom setting of the scheduler applies to measured use, not to these limits. The
 overnight 4B reranker has a 3.0 GB limit, so the scheduler (below) starts it
 only when the measured use of the parent cgroup leaves room for its estimate,
 and it pauses heavy batch work first. A builds-and-tests window needs
@@ -126,7 +131,7 @@ the page cache.
 | Kafka logs | Second SSD | Large |
 | Models | Second SSD | Large |
 | Build caches, package stores, runner workspace, temp | Second SSD | ADR-0013 |
-| Backups | External NAS target (ADR-0013) | Never on the data drive |
+| Backups, cold-tier history and the git mirror | The second machine, `{BACKUP_HOST}` (ADR-0013, ADR-0034) | Never on the data drive |
 | Encrypted settings and keys | Second SSD, plus an offline copy kept by the owner | Recovery |
 
 Docker's data root is set to a folder on the second SSD in the daemon
@@ -173,7 +178,7 @@ verifies a sample before a target is accepted (ADR-0013).
 Backups run in a separate `backup` container that is not part of the data path.
 It runs pgBackRest for Postgres with point-in-time recovery (part 14) and
 archives OpenSearch snapshots, Kafka offsets that matter, the settings and the
-registry. It mounts the NAS target read-write and the data volumes read-only.
+registry. It mounts the backup target on the second machine read-write and the data volumes read-only.
 The `archive-push` command of pgBackRest must run next to Postgres, so the
 `postgres` image includes the pgBackRest binary for archiving, and the `backup`
 container runs the scheduled backups and restores against the same repository
