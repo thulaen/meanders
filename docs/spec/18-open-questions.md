@@ -118,6 +118,8 @@ Under ADR-0031 no code starts until these are closed:
 |---|---|
 | Add requirement identifiers and traceability files for parts 1 to 23 | Part 23 |
 | Specify and approve the readiness check, and the hook changes for it and for Aegis | Part 23, ADR-0031 |
+| Close the findings of the traceability files (open questions inside approved parts, missing defaults, contradictions between parts) | docs/traceability/ |
+| Approve the edit of the performance-review skill from 12 GB to 13 GB, and the Dagger rootless-sandbox acceptance test | Part 23, ADR-0033 |
 
 ## Alternatives considered
 
