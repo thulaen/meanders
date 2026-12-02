@@ -360,8 +360,16 @@ list their waivers.
   A stage starts only the containers it needs and tears them down before the
   next stage. Each stage stays within `resources.test_stage_ceiling_gb` of part
   34 (ADR-0079).
-* **Pause rules.** A test job pauses when the application's latency passes its
-  threshold or memory pressure rises, and it resumes from its checkpoint.
+* **Stop rules.** A test job stops at its checkpoint when the application's latency
+  passes its threshold or memory pressure rises, and restarts from it.
+* **Window and priority (ADR-0080).** The run may last until `weekend.window_end`
+  (default Sunday 23:59, site time zone). A stage not finished then is flagged
+  overdue and runs at the next weekend run or on demand. An agent may start one
+  heavy stage any time. On a weekday it must fit the day job ceiling, and a
+  larger stage waits for the weekend run. An agent build or test wins over a
+  running weekend stage: the stage tears down its containers at its checkpoint
+  (a paused container keeps its memory) and restarts from the checkpoint when
+  the agent job ends. Part 34 owns the memory proof.
 * **Not feasible.** If a suite cannot fit its budget, the agent says so with
   measurements. After at most three attempts the owner may grant a waiver or
   raise the budget.

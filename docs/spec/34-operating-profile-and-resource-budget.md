@@ -89,6 +89,13 @@ needs and tears them down before the next stage starts. The ceiling is 13.0 -
 0.25 - 10.35 = 2.4 GB, and it covers the build JVM, the test JVMs and every
 test container. A stage that needs more is split.
 
+An agent build or test during a weekend stage (ADR-0080) runs after the stage
+has torn down its containers at a checkpoint, which frees the stage cgroup. The
+agent job then runs in the weekend state with the 10.35 GB of services and one
+extra job of at most `resources.day_job_ceiling_gb`. The stage restarts from
+its checkpoint when the agent job ends. A paused container is never used,
+because it keeps its memory.
+
 ## Proof
 
 Let C be the cap, H the proof headroom, L the sum of limits and J the largest
@@ -97,10 +104,11 @@ extra job.
 | State | Sum of limits | Largest extra job | Headroom | Total | Result |
 |---|---|---|---|---|---|
 | Day | 11.25 | 1.5 (build, test, crawl, test forum or restore drill, in its own container) | 0.25 | 13.00 | holds, C = 13.00 |
+| Weekend, agent job while the stage is torn down | 10.35 | 1.5 | 0.25 | 12.10 | holds, below C |
 | Heavy window | 12.75 (9.05 + worker 3.7) | none: extra containers are excluded in this state | 0.25 | 13.00 | holds, C = 13.00 |
 | Weekend test stage | 10.35 (9.05 + worker 1.3) | test stage, 2.4 | 0.25 | 13.00 | holds, C = 13.00 |
 
-Both states reach the cap exactly, so no limit may rise without another falling.
+The day, heavy-window and test-stage rows reach the cap exactly, so no limit may rise without another falling.
 The rule is checked by a script (Tier 2): L + J + H <= C for each state, with the
 numbers read from the Compose files and the settings above. Memory the kernel
 reclaims (page cache) is not counted as use, and the limits count only
@@ -166,7 +174,7 @@ non-reclaimable memory plus the cache each service is allowed to keep.
   weekend test stage the limits govern and the guard is not applied, because the
   worker or the test stage is the only job and its limit is fixed (counting it
   twice would block every heavy job).
-* Backup, crawl, restore drill, builds and tests run in the day state. If one is
+* Backup, crawl, restore drill, builds and tests run in the day state, except the one agent job of ADR-0080 during a weekend stage (limit: the day job ceiling, one at a time; any other job waits). If one is
   still running when quiet hours begin, the window waits for it to end.
 * Jobs above 3.0 GB are chunked or GPU-only. ADR-0064's LoRA training estimate
   (3.5 GB) is reduced to 3.0 GB by chunking.
@@ -188,6 +196,8 @@ non-reclaimable memory plus the cache each service is allowed to keep.
    check to fail (REQ-34-003).
 3. Heavy-window limits sum to 12.75 GB (REQ-34-005).
 4. Enter the window with a build running, expect the transition to wait (REQ-34-007).
+   Start an agent build during a weekend stage, expect the stage to tear down
+   first and the total never to pass 13.0 GB (REQ-34-016).
 5. Stop test: after step 4 of entering, `grafana`, `prometheus` and `aegis` hold
    no memory (REQ-34-006).
 6. A 3.2 GB worker job in the heavy window, expect it to wait for a GPU worker
