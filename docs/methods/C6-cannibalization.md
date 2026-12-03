@@ -1,6 +1,6 @@
 # Family C6: cannibalization and duplication detection
 
-Status: Approved by the owner on 2026-12-02 (ADR-0029, ADR-0073)
+Status: Approved by the owner on 2026-12-03 (ADR-0029, ADR-0073, ADR-0096)
 Part of: [method catalog](README.md),
 [Appendix A](../spec/appendix-a-patent-research.md)
 Rules read: 2026-12-02
@@ -463,15 +463,28 @@ exists yet):
   search and all searches within `variants.min_similarity` of it, with each
   search counted once per page. Each search is tried in turn as the anchor, and
   the pair is flagged when, for some anchor, at least `existing.min_pages` pages
-  each reach the threshold, which is the stricter
-  reading.
+  each reach the threshold, which is the stricter reading. Under ADR-0096
+  (Gap 127), C6.7 distinguishes healthy multi-thread SERP packs (where two
+  complementary threads co-rank stably over the lookback without rank-flipping
+  or CTR erosion) from true flip-flop cannibalization (where two threads trade
+  positions inversely week-over-week while aggregate clicks stagnate), tagging
+  stable co-ranking packs as `CO_RANKING_PACK` so L15 and planning do not
+  mistakenly suppress healthy double-listing forum results while still refusing
+  flip-flop competition.
 * **Source:** the plugin's `autopilot.md`, section 9.2.
 * **Clean-room note:** Not applicable.
 * **Settings:** `existing.min_impressions` (default 20, limits 5 to 20),
-  `existing.min_pages` (fixed at 2).
+  `existing.min_pages` (fixed at 2), `existing.flipflop.window_weeks`
+  (default 8, limits 4 to 16), `existing.flipflop.min_rank_swaps` (default 2,
+  limits 2 to 6), `existing.flipflop.max_ctr_drop` (default 0.15, limits 0.05
+  to 0.35).
 * **Weight:** starting 0.50, floor 0.30, ceiling and share cap 0.70.
-* **Tests:** two pages with 20 impressions each exclude both. One page with 20
-  and one with 19 doesn't.
+* **Tests:** two flip-flopping pages with 20 impressions each and at least
+  `existing.flipflop.min_rank_swaps` inverse rank swaps across
+  `existing.flipflop.window_weeks` exclude both; two complementary threads
+  co-ranking stably with zero inverse rank swaps and stable aggregate CTR are
+  tagged `CO_RANKING_PACK` without false suppression; one page with 20 and one
+  with 19 impressions does not trigger exclusion.
 
 ### C6.8 Overlap guard
 

@@ -1,6 +1,6 @@
 # Family C20: structure and segmentation
 
-Status: Approved by the owner on 2026-12-02 (ADR-0029, ADR-0073)
+Status: Approved by the owner on 2026-12-03 (ADR-0029, ADR-0073, ADR-0092, ADR-0096)
 Part of: [method catalog](README.md),
 [Appendix A](../spec/appendix-a-patent-research.md)
 Verified: 2026-12-02
@@ -126,31 +126,46 @@ until outcome data exists.
 ### C20.5 Overlapping passage window chunking
 
 * **Origin:** paper-inspired (Callan 1994).
-* **What it does:** Packs segmented spans into bounded token chunks (up to
-  the 8k-token limit in the handoff brief, or smaller retrieval passages)
-  with configurable sentence overlap between adjacent chunks so facts
-  straddling a boundary are never severed.
+* **What it does:** Packs segmented spans into bounded token chunks using the
+  two-speed budget of ADR-0092 (Part 2 and Part 27): daytime incremental
+  indexing packs chunks up to `chunking.day_max_tokens` counted with exact
+  Java Qwen BPE / ONNX WordPiece tokenizers (never character-length guesses),
+  while `Heavy-Native-AI` upgrades long posts up to `chunking.max_tokens` via
+  C20.6. Configurable sentence overlap between adjacent chunks ensures facts
+  straddling a boundary are never severed, and multi-page mega-threads whose
+  reply spans drift across distinct C4 subtopics emit mega-thread splitter
+  radar signals to C19.1 (ADR-0096, Gap 119).
 * **Sources:** James P. Callan, *Passage-Level Evidence in Document
   Retrieval*, ACM SIGIR 1994
   (https://doi.org/10.1145/188490.188589).
 * **Clean-room note:** Standard overlapping passage-window construction in
   Java aligned to sentence boundaries (Apache OpenNLP).
-* **Settings:** `chunking.max_tokens` (owned by part 2 and indexed in part 27;
-  ADR-0090), `chunking.overlap_sentences` (default 2, limits 1 to 5).
+* **Settings:** `chunking.day_max_tokens` and `chunking.max_tokens` (owned by
+  part 2 and indexed in part 27; ADR-0090, ADR-0092),
+  `chunking.overlap_sentences` (default 2, limits 1 to 5),
+  `chunking.megathread_min_pages` (default 5, limits 3 to 20),
+  `chunking.megathread_min_subtopics` (default 3, limits 2 to 8).
 * **Weight:** start 0.10, floor 0.03, ceiling 0.18, share cap 0.22.
   Guarantees clean bounded inputs for embedding and OpenSearch indexing.
-* **Tests:** a 12,000-token post splits into overlapping chunks each at most
-  `chunking.max_tokens` without cutting mid-sentence.
-* **Verified:** 2026-12-02.
+* **Tests:** a 12,000-token post splits into daytime overlapping chunks each
+  at most `chunking.day_max_tokens` (counted with exact Java BPE/WordPiece
+  tokenizers) and nightly late chunks up to `chunking.max_tokens` without
+  cutting mid-sentence; a multi-page thread meeting
+  `chunking.megathread_min_pages` and spanning at least
+  `chunking.megathread_min_subtopics` distinct C4 subtopics emits a splitter
+  radar signal to C19.1.
+* **Verified:** 2026-12-03.
 
 ### C20.6 Late chunking over 8k-token context
 
 * **Origin:** paper-inspired (Günther et al. 2024; brief NLP technique 8).
-* **What it does:** Feeds an entire post (up to 8k tokens) through
-  `Qwen3-Embedding-0.6B` first so token representations carry full-document
-  context (resolving pronouns and implicit subjects), then mean-pools token
-  representations per chunk boundary (from C20.1–C20.5) to produce full
-  1024-dimensional chunk embeddings stored in OpenSearch (ADR-0009).
+* **What it does:** Runs during the nightly `Heavy-Native-AI` window (ADR-0092,
+  Part 6, Part 34) for long posts exceeding `chunking.day_max_tokens`: feeds
+  the post (up to `chunking.max_tokens`) through `Qwen3-Embedding-0.6B` first
+  so token representations carry full-document context (resolving pronouns and
+  implicit subjects), then mean-pools token representations per chunk boundary
+  (from C20.1–C20.5) to upgrade the daytime chunk embeddings in OpenSearch
+  (ADR-0009). Daytime indexing stays strictly inside `chunking.day_max_tokens`.
 * **Sources:** Michael Günther et al., *Late Chunking: Contextual Chunk
   Embeddings Using Long-Context Embedding Models*, arXiv 2024
   (https://arxiv.org/abs/2409.04701).
@@ -162,9 +177,12 @@ until outcome data exists.
 * **Weight:** start 0.14, floor 0.04, ceiling 0.24, share cap 0.28. Highest
   weight in C20 because it preserves cross-chunk anaphora and context in
   dense retrieval (L1.9).
-* **Tests:** a chunk referring to "the unit" retains high cosine similarity
-  to the product named in chunk 1.
-* **Verified:** 2026-12-02.
+* **Tests:** a long post exceeding `chunking.day_max_tokens` upgrades during
+  `Heavy-Native-AI` so a chunk referring to "the unit" retains high cosine
+  similarity to the product named in chunk 1; a short post within
+  `chunking.day_max_tokens` keeps its daytime embedding without redundant
+  re-embedding.
+* **Verified:** 2026-12-03.
 
 ### C20.7 Heading- and BBCode-aware structural splitting
 

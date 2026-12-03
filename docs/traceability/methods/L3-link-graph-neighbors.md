@@ -1,6 +1,6 @@
 # Traceability: family L3, link-graph neighbors
 
-Status: Approved with its part (ADR-0029, ADR-0073, ADR-0082) (format: [README](../README.md))
+Status: Approved 2026-12-03 with its part (ADR-0029, ADR-0073, ADR-0082, ADR-0096) (format: [README](../README.md))
 Part: [L3](../../methods/L3-link-graph-neighbors.md)
 
 ## Requirements
@@ -16,7 +16,7 @@ Part: [L3](../../methods/L3-link-graph-neighbors.md)
 | REQ-L3-007 | L3.7 computes Katz path-decay proximity over length-2 and length-3 paths weighted by `linkgraph.katz_beta`. | L3.7 Katz path-decay proximity | Pair connected by three 2-hop paths outscores pair connected by one 3-hop path. | No paths of length 2 or 3 exist, expect score 0.0 (derived). | none yet |
 | REQ-L3-008 | L3.8 computes log-scaled preferential affinity between source and destination degrees capped at `linkgraph.pa_degree_cap`. | L3.8 Degree-capped preferential affinity | Caps degree contribution at `linkgraph.pa_degree_cap` so a 500-link page does not dominate a 100-link page. | Either page has degree 0, expect bounded log(1 + d) score without -Inf (derived). | none yet |
 | REQ-L3-009 | L3.9 partitions the forum link graph into communities via Louvain modularity (`linkgraph.louvain_resolution`) to score intra-community link cohesion. | L3.9 Community-aware link cohesion (Louvain) | Assigns dense cluster of related threads to one community. | Disconnected graph components, expect each component partitioned independently (derived). | none yet |
-| REQ-L3-010 | L3.10 surfaces unlinked triangle-closure candidates `(A, C)` where at least `linkgraph.triangle_min_intermediates` intermediate pages `B` satisfy `A -> B -> C`. | L3.10 Directed triangle closure | Given `A -> B -> C` with no `A -> C` link, surfaces `C` as a candidate. | `A -> C` link already exists, expect excluded from triangle-closure suggestions (derived). | none yet |
+| REQ-L3-010 | L3.10 surfaces unlinked triangle-closure candidates `(A, C)` where at least `linkgraph.triangle_min_intermediates` intermediate pages `B` satisfy `A -> B -> C`, while penalizing unnatural small closed link loops up to `linkgraph.small_loop_max_cycle` via `linkgraph.small_loop_penalty` (ADR-0096, Gap 145). | L3.10 Directed triangle closure | Given `A -> B -> C` with no `A -> C` link, surfaces `C` as a candidate; closing a reciprocal 2-to-4-node link ring applies `linkgraph.small_loop_penalty`. | `A -> C` link already exists, expect excluded from triangle-closure suggestions (derived). | none yet |
 | REQ-L3-011 | Each L3 method is gated by an OpenFeature flag `methods.l3.<number>` (default off while unbuilt) that is removed once built, after which no agent or meta-algorithm can switch it off (ADR-0017). | Feature flags and telemetry | Unbuilt method with flag off does not execute; built method has its flag removed (derived). | Flag left past removal date fails Tier 2 flag-expiry gate (derived). | none yet |
 | REQ-L3-012 | Each L3 method emits telemetry reporting call count, p50 and p95 duration, candidate counts returned, and community/degree statistics. | Feature flags and telemetry | Execute L3 graph scoring and verify call count, p50 and p95 duration, candidate counts returned, and community/degree metrics update (derived). | High-cardinality page IDs excluded from metric tags (derived). | none yet |
 

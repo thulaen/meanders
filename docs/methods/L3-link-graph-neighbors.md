@@ -1,6 +1,6 @@
 # Family L3: link-graph neighbors
 
-Status: Approved by the owner on 2026-12-02 (ADR-0029, ADR-0073)
+Status: Approved by the owner on 2026-12-03 (ADR-0029, ADR-0073, ADR-0096)
 Part of: [method catalog](README.md),
 [Appendix A](../spec/appendix-a-patent-research.md)
 Verified: 2026-12-02
@@ -212,19 +212,23 @@ until outcome data exists.
 * **What it does:** Identifies unlinked pairs `(A, C)` where `A` already
   links to `B` and `B` links to `C` (transitivity / directed triangle
   closure), surfacing natural shortcut links when `A` and `C` also pass
-  relevance checks.
+  relevance checks, while penalizing unnatural small closed link loops
+  (`A -> B -> A` or tight 3-to-4-node mutually linking cliques; ADR-0096,
+  Gap 145) so internal links avoid link-ring footprints.
 * **Sources:** David Liben-Nowell and Jon Kleinberg, *The Link-Prediction
   Problem for Social Networks*, JASIST 2007
   (https://doi.org/10.1002/asi.20591).
 * **Clean-room note:** Direct 2-hop directed-path query in Apache AGE
   scored by intermediate-node count and inverse degree.
 * **Settings:** `linkgraph.triangle_min_intermediates` (default 1, limits
-  1 to 5).
+  1 to 5), `linkgraph.small_loop_max_cycle` (default 4, limits 2 to 5),
+  `linkgraph.small_loop_penalty` (default 0.60, limits 0.20 to 0.95).
 * **Weight:** start 0.08, floor 0.03, ceiling 0.16, share cap 0.20.
   Shortens click depth across related forum guides.
 * **Tests:** given `A -> B -> C` with no `A -> C` link, surfaces `C` as a
-  candidate for `A`.
-* **Verified:** 2026-12-02.
+  candidate for `A`; closing a reciprocal 2-to-4-node closed link ring up to
+  `linkgraph.small_loop_max_cycle` applies `linkgraph.small_loop_penalty`.
+* **Verified:** 2026-12-03.
 
 ## Feature flags and telemetry
 

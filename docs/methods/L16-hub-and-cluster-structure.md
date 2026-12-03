@@ -1,6 +1,6 @@
 # Family L16: hub and cluster structure
 
-Status: Approved by the owner on 2026-12-02 (ADR-0029, ADR-0073)
+Status: Approved by the owner on 2026-12-03 (ADR-0029, ADR-0073, ADR-0096)
 Part of: [method catalog](README.md),
 [Appendix A](../spec/appendix-a-patent-research.md)
 Verified: 2026-12-02
@@ -124,9 +124,13 @@ weights are proposals until outcome data exists.
 ### L16.5 Dense hub-and-spoke cores
 
 * **Origin:** paper-inspired.
-* **What it does:** Finds small, tightly linked sets (a few pages that all
-  link to the same few pages). These show where a topic's real hub pages are,
-  before any one page is labeled a hub.
+* **What it does:** Finds small, tightly linked directed bipartite sets
+  (spokes pointing into a shared set of hub pages, without reciprocal closure
+  back across the same small subset) to identify natural cluster hubs, and
+  pairs that analysis with a small-loop / reciprocal-clique detector (ADR-0096,
+  Gap 145) that flags unnatural 2-to-4-node closed directed link cycles (such
+  as `A <-> B` or `A -> B -> C -> A`) so healthy one-way hub-and-spoke cores
+  are rewarded while closed link rings are penalized.
 * **Sources:** Ravi Kumar, Prabhakar Raghavan, Sridhar Rajagopalan and Andrew
   Tomkins, *Trawling the Web for emerging cyber-communities*, Computer
   Networks 31(11-16), 1999, pages 1481 to 1493, DOI
@@ -136,11 +140,14 @@ weights are proposals until outcome data exists.
   of communities. Meanders searches small cores on its own graph with its own
   size limits.
 * **Settings:** `cluster.core.min_fans` (default 3, limits 2 to 10),
-  `cluster.core.min_centers` (default 3, limits 2 to 10).
+  `cluster.core.min_centers` (default 3, limits 2 to 10),
+  `cluster.core.max_ring_size` (default 4, limits 2 to 5).
 * **Weight:** start 0.11, floor 0.04, ceiling 0.19, share cap 0.22.
-* **Tests:** a planted 3 by 3 core is found; a graph with no core returns an
-  empty set.
-* **Verified:** 2026-12-02.
+* **Tests:** a planted 3 by 3 directed bipartite core is found without loop
+  penalty; a synthetic 3-node closed directed link ring (`A -> B -> C -> A`)
+  within `cluster.core.max_ring_size` is flagged; a graph with no core returns
+  an empty set.
+* **Verified:** 2026-12-03.
 
 ### L16.6 Link-based hub importance
 

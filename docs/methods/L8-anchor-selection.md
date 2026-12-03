@@ -1,6 +1,6 @@
 # Family L8: anchor selection
 
-Status: Approved by the owner on 2026-12-02 (ADR-0029, ADR-0073)
+Status: Approved by the owner on 2026-12-03 (ADR-0029, ADR-0073, ADR-0096)
 Part of: [method catalog](README.md),
 [Appendix A](../spec/appendix-a-patent-research.md)
 Verified: 2026-12-02
@@ -143,19 +143,27 @@ proposals until outcome data exists.
 * **What it does:** Scores candidate spans higher when they fall in the
   natural 3-to-7 word sweet spot and start/end cleanly on content words
   (stripping leading/trailing conjunctions, stray prepositions, and outer
-  punctuation).
+  punctuation). Under ADR-0096 (Gaps 98 and 144), L8.6 enforces exact
+  phrase-boundary cleanliness (never splitting inside hyphenated compounds,
+  possessives, or multi-word units) and emits exact `\n`-normalized UTF-8
+  byte offsets verified against the literal anchor substring so Java and PHP
+  never drift on emojis or accented text.
 * **Sources:** Nick Craswell, David Hawking, and Stephen Robertson,
   *Effective Site Finding using Link Anchor Information*, ACM SIGIR 2001
   (https://doi.org/10.1145/383952.383999).
 * **Clean-room note:** Deterministic POS-boundary trimmer and length-curve
   scorer in Java.
 * **Settings:** `anchor.preferred_min_words` (default 3, limits 3 to 4),
-  `anchor.preferred_max_words` (default 7, limits 5 to 10).
+  `anchor.preferred_max_words` (default 7, limits 5 to 10),
+  `anchor.enforce_phrase_boundaries` (default true, fixed true per ADR-0096).
 * **Weight:** start 0.10, floor 0.03, ceiling 0.18, share cap 0.22. Keeps
   suggested anchors tidy so the owner rarely needs to edit them in the ACP.
 * **Tests:** `"seasonal heat pump efficiency"` scores higher than
-  `"and the seasonal heat pump efficiency,"`.
-* **Verified:** 2026-12-02.
+  `"and the seasonal heat pump efficiency,"`; a span splitting a hyphenated
+  compound or possessive is rejected; an emoji-bearing post with CRLF line
+  endings normalizes to `\n` and emits exact UTF-8 byte offsets matching PHP
+  substring extraction.
+* **Verified:** 2026-12-03.
 
 ### L8.7 Target-style fit for anchor rotation
 

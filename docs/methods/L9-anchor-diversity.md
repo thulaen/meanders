@@ -1,6 +1,6 @@
 # Family L9: anchor diversity
 
-Status: Approved by the owner on 2026-12-02 (ADR-0029, ADR-0073)
+Status: Approved by the owner on 2026-12-03 (ADR-0029, ADR-0073, ADR-0096)
 Part of: [method catalog](README.md),
 [Appendix A](../spec/appendix-a-patent-research.md)
 Rules read: 2026-12-02
@@ -174,13 +174,18 @@ outcome data exists.
 ### L9.8 Over-optimization taxonomy check
 
 * **Origin:** paper-inspired.
-* **What it does:** Flags anchor patterns that look like keyword stuffing or repeated exact-match phrases, using the published classes of boosting techniques as a checklist.
+* **What it does:** Flags anchor patterns that look like keyword stuffing or
+  repeated exact-match phrases, using the published classes of boosting
+  techniques as a checklist, and enforces both a per-destination exact-match
+  anchor cap across the whole forum (matching Part 7, ADR-0096 Gap 144) and a
+  global site-wide exact-phrase cap across all destinations so one commercial
+  phrase never repeats mechanically across dozens of threads.
 * **Sources:** Zoltán Gyöngyi and Hector Garcia-Molina, "Web spam taxonomy", *Proceedings of the First International Workshop on Adversarial Information Retrieval on the Web (AIRWeb 2005)*, pages 39 to 47 ([paper](https://airweb.cse.lehigh.edu/2005/gyongyi.pdf)).
 * **Clean-room note:** The published idea is a list of term-spamming techniques. Meanders writes its own checks for repetition and stuffing, and uses them as a score input, not as a spam verdict.
-* **Settings:** `anchor.overopt.repeat_max` (default 3 exact repeats per destination, limits 1 to 10).
+* **Settings:** `anchor.overopt.repeat_max` (default 3 exact repeats per destination across the whole forum, limits 1 to 10), `anchor.overopt.site_phrase_cap` (default 10 exact repeats of one phrase across all destinations, limits 3 to 30).
 * **Weight:** start 0.17, floor 0.05, ceiling 0.27, share cap 0.31.
-* **Tests:** a fourth exact repeat is flagged; varied anchors are not.
-* **Verified:** 2026-12-02.
+* **Tests:** a fourth exact repeat pointing to one destination across the forum is flagged; exceeding `anchor.overopt.site_phrase_cap` across multiple destinations is flagged; varied descriptive anchors are not.
+* **Verified:** 2026-12-03.
 
 ### L9.9 Concentration index
 

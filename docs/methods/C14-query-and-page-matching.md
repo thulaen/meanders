@@ -1,6 +1,6 @@
 # Family C14: query and page matching
 
-Status: Approved by the owner on 2026-12-02 (ADR-0029, ADR-0073)
+Status: Approved by the owner on 2026-12-03 (ADR-0029, ADR-0073, ADR-0096)
 Part of: [method catalog](README.md),
 [Appendix A](../spec/appendix-a-patent-research.md)
 Rules read: 2026-12-02
@@ -72,26 +72,42 @@ outcome data exists.
 * **What it does:** Normalizes every forum and Search Console URL before
   matching, counting, or storing it:
   1. Drops the query string and `#fragment`.
-  2. Drops a trailing `latest`, `unread`, `post-<n>`, `page-<n>`, or `reply`
-     path segment (for example `/threads/slug.76365/post-90940` becomes
-     `/threads/slug.76365/`).
+  2. Normalizes trailing navigation segments (ADR-0096, Gap 99 / #3, aligning
+     with Part 9 `REQ-09-014`):
+     * Drops trailing `latest`, `unread`, `reply`, and explicit `page-1`
+       segments to the thread root (`/threads/slug.76365/`).
+     * Preserves explicit paginated thread segments `page-<n>` (`n >= 2`) as
+       distinct canonical page identities `(thread_id, page_number)` so a
+       ranking Page 4 of a long thread is matched against Page 4's actual posts
+       instead of Page 1.
+     * Resolves trailing `post-<n>` segments via the synced
+       `(post_id -> page_number)` mapping to the hosting page URL
+       (`/threads/slug.76365/page-4/` when Post #90940 lives on Page 4, or
+       `/threads/slug.76365/` when on Page 1; if the post is not yet synced,
+       falls back to the thread root until sync resolves it).
   3. Decodes percent-encoding for comparison (for example `%E2%80%99` as a
      curly apostrophe), while storing the URL as Search Console gave it
      after steps 1 and 2.
   4. Ensures a single trailing slash.
   5. Extracts the numeric ID at the end of a `threads/….<id>/` or
-     `resources/….<id>/` slug as the canonical page identity so two URLs
-     with the same type and numeric ID resolve to the same page even if the
-     slug text changed.
-* **Source:** `autopilot.md` section 3.
+     `resources/….<id>/` slug (plus `page_number`, defaulting to `1` when
+     omitted) as the canonical page identity so two URLs with the same type,
+     numeric ID, and page number resolve to the same page even if the slug
+     text changed.
+* **Source:** `autopilot.md` section 3; amended by ADR-0096 (Gap 99 / #3).
 * **Clean-room note:** Not applicable. The method is the owner's own design.
 * **Settings:** `canonical.strip_segments` (default: `latest`, `unread`,
-  `post-<n>`, `page-<n>`, `reply`; can be extended for new XenForo route
-  suffixes, never shortened).
+  `reply`, `page-1`; `page-<n>` for `n >= 2` is preserved and `post-<n>` is
+  resolved via `(post_id -> page_number)` per ADR-0096 and Part 9; can be
+  extended for new non-canonical XenForo route suffixes, never shortened).
 * **Weight:** none (rule).
-* **Tests:** `/threads/heat-pump.76365/post-90940?foo=1#bar` normalizes to
-  `/threads/heat-pump.76365/` with identity `thread:76365`. Two URLs with
-  different slugs but both ending in `.76365/` match as the same page.
+* **Tests:** `/threads/heat-pump.76365/post-90940?foo=1#bar` resolves via the
+  synced post map to `/threads/heat-pump.76365/page-4/` (`thread:76365:page:4`)
+  when Post #90940 lives on Page 4, to `/threads/heat-pump.76365/`
+  (`thread:76365:page:1`) when on Page 1 or not yet synced, and
+  `/threads/heat-pump.76365/page-4` preserves `/page-4/` (`thread:76365:page:4`)
+  while `/page-1` collapses to `page:1`. Two URLs with different slugs ending
+  in `.76365/` on the same page number match as the same page.
 
 ### C14.2 Variant metric aggregation
 

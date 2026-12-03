@@ -1,6 +1,6 @@
 # Family C19: topic planning and rotation
 
-Status: Approved by the owner on 2026-12-02 (ADR-0029, ADR-0073)
+Status: Approved by the owner on 2026-12-03 (ADR-0029, ADR-0073, ADR-0096)
 Part of: [method catalog](README.md),
 [Appendix A](../spec/appendix-a-patent-research.md)
 Rules read: 2026-12-02
@@ -66,16 +66,23 @@ value needs a new owner decision.
   existing group fits, and never adds a variant of an existing name. Enforces
   at most one article per topic group per run. Orders groups for slot filling
   (C13.4) by priority (`Normal` before `Low`), then by longest time since
-  the group's last article (never-served groups first).
-* **Source:** `autopilot.md` section 9.3.
+  the group's last article (never-served groups first). Under ADR-0096
+  (Gap 119), C19.1 also consumes C20.5 mega-thread splitter radar signals
+  (multi-page threads whose reply stream drifts across distinct C4 subtopics)
+  to queue standalone subtopic guide candidates for owner review rather than
+  letting traffic collapse into one sprawling mega-thread.
+* **Source:** `autopilot.md` section 9.3; ADR-0096 (Gap 119).
 * **Clean-room note:** Not applicable. The method is the owner's own design.
 * **Settings:** `planning.max_articles_per_group_per_run` (default 1, fixed
-  at 1).
+  at 1), `planning.megathread_max_proposals_per_run` (default 2, limits 1 to
+  5).
 * **Weight:** none (rule).
 * **Tests:** a `Normal` group served 10 days ago ranks ahead of a `Normal`
   group served 2 days ago and ahead of a `Low` group. A never-served `Normal`
   group ranks first. Two candidates from the same group cannot both be picked
-  in one run.
+  in one run. A mega-thread flagged by C20.5 splitter radar surfaces a
+  standalone subtopic guide proposal capped at
+  `planning.megathread_max_proposals_per_run`.
 
 ### C19.2 Group health and priority demotion
 
