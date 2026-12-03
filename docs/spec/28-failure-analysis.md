@@ -1,6 +1,6 @@
 # Failure analysis and error reporting
 
-Status: Approved by the owner on 2026-12-03 (ADR-0044, ADR-0074, ADR-0087, ADR-0088)
+Status: Approved by the owner on 2026-12-03 (ADR-0044, ADR-0074, ADR-0087, ADR-0088, ADR-0093, ADR-0094, ADR-0096)
 Part: 28 of the Meanders specification
 Related: [part 3](03-architecture.md), [part 5](05-data-and-integrations.md),
 [part 10](10-xenforo-add-on.md), [part 13](13-security-and-privacy.md),
@@ -58,7 +58,9 @@ pipeline from origin to operator and agent visibility:
      (`application/problem+json`) with `type`, `title`, `status`, `event_code`,
      `correlation_id`, and `incident_id` — never raw stack traces or secrets.
    * MCP tools return a structured typed error payload with the same
-     `event_code`, `retryable` flag, and remediation link.
+     `event_code`, `retryable` flag, and remediation link (including
+     `DomainError.PolicyDenied` / `TAINTED_SESSION_MUTATION_BLOCKED` when a
+     tainted session attempts a live mutation, ADR-0094, Gap 182 / #86).
    * The dashboard "Copy diagnostics" action uses `observability`'s allowlist
      `Redactor` (part 22 item 6) to produce a redacted agent-safe JSON/text
      bundle.
@@ -105,8 +107,8 @@ owned by this part and indexed in [part 27](27-configuration-registry.md):
 
 | Integration | Failure modes | Detection | Effect | Recovery | Error contract | Test |
 |---|---|---|---|---|---|---|
-| XenForo API (`{FORUM_ROOT}`) | HTTP 429 rate limit, 5xx, timeout, malformed JSON, 401/403 expired key | HTTP status, socket timeout, JSON schema validation | Sync pauses at last committed watermark; read views serve cached data | Transient/rate-limit backoff (part 22 item 3); 401/403 opens P1 incident and halts until key rotation (part 31) | `IntegrationError.RateLimited`, `Transient`, `AuthFailed`, `SchemaMismatch` | WireMock 429, 503, timeout, 401, and truncated JSON (Test case 1) |
-| Add-on channel (part 10) | Ed25519 signature mismatch, replayed nonce, 5xx, timeout, unreachable host | Ed25519 public-key verify, nonce/timestamp check, HTTP status, timeout | Suggestion batch not marked applied; feedback poll deferred | Resend with fresh nonce and timestamp (part 26); add-on deduplicates by suggestion id; Ed25519 mismatch halts channel and opens P1 incident | `BridgeError.SignatureInvalid`, `ReplayRejected`, `Transient` | WireMock replay 409, Ed25519 signature mismatch 403, timeout resend (Test case 2) |
+| XenForo API (`{FORUM_ROOT}`) | HTTP 429 rate limit, 5xx, timeout, malformed JSON, 401/403 expired key, Cloudflare/WAF challenge (`BLOCKED_BY_WAF`, Gap 186 / #90), silent zero-row pull (Gap 222 / #126) | HTTP status, socket timeout, WAF challenge header check, JSON schema validation, 7-day row-ratio check | Sync pauses at last committed watermark; read views serve cached data; zero bypass of anti-bot challenges | Transient/rate-limit backoff with staggered ISP-reconnect jitter (Gap 179 / #83); 401/403 or `BLOCKED_BY_WAF` opens P1 incident until sanctioned WAF rule/mTLS or key rotation (part 31) | `IntegrationError.RateLimited`, `Transient`, `AuthFailed`, `BlockedByWaf`, `SchemaMismatch` | WireMock 429, 503, timeout, 401, WAF challenge, and truncated JSON (Test case 1) |
+| Add-on channel (part 10) | Ed25519 signature mismatch (canonical raw `php://input` byte framing, Gap 187 / #91), replayed nonce, 5xx, timeout, unreachable host | Ed25519 public-key verify over exact raw bytes, nonce/timestamp check, HTTP status, timeout | Suggestion batch not marked applied; feedback poll deferred | Resend with fresh nonce and timestamp (part 26); add-on deduplicates by suggestion id; Ed25519 mismatch halts channel and opens P1 incident | `BridgeError.SignatureInvalid`, `ReplayRejected`, `Transient` | WireMock replay 409, Ed25519 signature mismatch 403, timeout resend (Test case 2) |
 | Google Search Console | OAuth token expired/revoked, quota exhausted (429), 5xx, empty/delayed day | OAuth refresh failure, HTTP 429/5xx, row-count check | Pull deferred for affected date; ledger uses last committed snapshot | Auto-refresh OAuth token; revoked token opens P1 incident; 429 waits for daily quota reset | `GoogleError.QuotaExceeded`, `AuthRevoked`, `Transient` | WireMock expired token refresh, revoked token, 429 quota (Test case 3) |
 | Google Analytics 4 (GA4) | OAuth token expired/revoked, token-bucket quota exhausted (429), sampled/thresholded report, 5xx, timeout | OAuth check, GA4 quota headers, sampling metadata flag, HTTP status | Affected date marked provisional or deferred; Search Console and forum pipelines unaffected | Auto-refresh token; quota backoff until hourly/daily bucket refill; sampled responses flagged in lineage (part 5) | `GoogleError.QuotaExceeded`, `AuthRevoked`, `SampledData`, `Transient` | WireMock GA4 429 token quota, sampled flag, and 401 revoked token (Test case 4) |
 | Bing Webmaster | API key invalid, 429 throttle, 5xx, timeout | HTTP status and timeout | Bing metrics stale; GSC and forum pipelines unaffected | Backoff on 429/5xx; invalid key opens incident and disables Bing poll until fixed | `IntegrationError.RateLimited`, `AuthFailed`, `Transient` | WireMock 429 and 401 on Bing adapter (Test case 5) |
@@ -122,7 +124,7 @@ owned by this part and indexed in [part 27](27-configuration-registry.md):
 | Isolated native workers (Z3 SMT, XGBoost4J) | Subprocess crash/SIGSEGV, Z3 `UNKNOWN`/timeout (`policy.smt.timeout_ms`), native OOM | Subprocess exit code, wall-clock deadline | SMT plan verification fails closed (plan blocked); XGBoost job fails episode cleanly; `app` JVM unaffected | Isolated subprocess restarts; SMT `UNKNOWN`/timeout returns unsat-core/timeout diagnostic; XGBoost requeues within budget | `PolicyError.SmtTimeout`, `SmtUnsat`, `ComputeError.NativeCrash` | Kill isolated native subprocess and trigger Z3 timeout (Test case 15) |
 | OPA | Container unreachable, policy bundle load failure, evaluation timeout | Readiness probe, `integration.opa.timeout_ms`, bundle status | Fail closed: all policy-gated MCP writes and state transitions denied | Container restarts; last valid bundle retained until new bundle verifies; incident opened | `PolicyError.Unavailable`, `BundleInvalid`, `Denied` | Stop OPA container and attempt MCP write (Test case 16) |
 | Aegis service & GitHub Issues mirror | Aegis stopped (expected in heavy/weekend window), Aegis crash/API timeout, GitHub API 403/5xx mirror error | Readiness probe (suppressed during heavy/weekend window), Kafka lag, HTTP status | Defects buffer on Kafka and `operations` evaluates alerts in process (part 30); local lessons cache serves for `aegis.lessons_cache.ttl_minutes` | Aegis replays Kafka on restart; GitHub mirror retries on backoff without blocking local defect storage | `AegisError.Unavailable`, `MirrorFailed` | Stop Aegis, queue 20 defects, verify replay and lessons-cache fallback (Test case 17) |
-| Observability (`otel-collector`, `prometheus`, `grafana`) | Collector unreachable, Prometheus/Grafana stopped in heavy window, disk full | Health probe, OTLP export error counter | Application logs continue to stdout non-blocking; `operations` takes over alert evaluation in heavy/weekend windows (part 30) | Collector reconnects automatically; Prometheus/Grafana restart on window leave | `ObservabilityError.ExportDropped` | Stop `otel-collector` and verify zero request-thread blocking (Test case 18) |
+| Observability (`otel-collector`, `prometheus`, `grafana`, `loki`, `tempo`, ADR-0093) | Collector unreachable, Loki/Tempo disk cap, Prometheus/Grafana stopped in heavy window | Health probe, OTLP export error counter, dependency-aware alert inhibition (Gap 221 / #125) | Application logs continue to stdout non-blocking; `loki` and `tempo` stay active 24/7 while `operations` evaluates alerts and serves Micrometer snapshots in heavy/weekend windows (part 30) | Collector reconnects automatically; Prometheus/Grafana restart on window leave | `ObservabilityError.ExportDropped` | Stop `otel-collector` and verify zero request-thread blocking and 24/7 Loki/Tempo readiness (Test case 18) |
 | Optional SMTP email notices | SMTP server unreachable, auth failure, TLS error | SMTP connect/auth exception | Dashboard incidents and audit trail unaffected; email notice marked failed | Retry within transient budget; permanent auth failure disables SMTP notice channel and opens warning incident | `NotificationError.DeliveryFailed`, `AuthFailed` | WireMock/GreenMail SMTP timeout and 535 auth failure (Test case 19) |
 | SOPS / age encrypted settings & Backup host (`{BACKUP_HOST}`) | Missing/corrupted age key or SOPS file at startup; `{BACKUP_HOST}` SSH unreachable, target disk full, checksum failure | Startup decrypt verify; pgBackRest exit code, verify step failure, staleness alert | Startup fails closed on decrypt error with zero secret text logged; backup run transitions to `FAILED` (part 26) without affecting production | Operator restores key from offline backup; backup retries on next schedule; persistent failure or checksum mismatch opens P1 incident (part 31) | `SecurityError.SecretDecryptFailed`, `BackupError.TargetUnreachable`, `VerificationFailed`, `TargetFull` | Corrupt SOPS fixture at startup; simulate unreachable `{BACKUP_HOST}` and bad checksum (Test case 20) |
 
@@ -140,9 +142,11 @@ owned by this part and indexed in [part 27](27-configuration-registry.md):
 
 ## Test cases
 
-1. Inject HTTP 429, 503, timeout, 401, and truncated JSON on XenForo WireMock;
+1. Inject HTTP 429, 503, timeout, 401, WAF/Cloudflare challenge
+   (`BlockedByWaf`, Gap 186 / #90), and truncated JSON on XenForo WireMock;
    expect typed `IntegrationError`, RFC 9457 `ProblemDetail` at the HTTP edge,
-   no duplicate rows, and halt on 401 (REQ-28-001, REQ-28-004).
+   no duplicate rows, zero anti-bot bypass, and halt on 401/`BlockedByWaf`
+   (REQ-28-001, REQ-28-004).
 2. Inject Ed25519 signature mismatch (403), replay rejection (409), and timeout
    on add-on WireMock; expect resend with fresh nonce on timeout and halt on
    Ed25519 mismatch (REQ-28-004).
@@ -185,7 +189,8 @@ owned by this part and indexed in [part 27](27-configuration-registry.md):
 17. Stop `aegis`, emit 20 defect events, and query lessons cache; expect Kafka
     buffering, cache serving within TTL, and exact once replay on restart
     (REQ-28-008).
-18. Stop `otel-collector` during active HTTP traffic; expect zero blocked
+18. Stop `otel-collector` during active HTTP traffic and verify 24/7 `loki` and
+    `tempo` readiness during heavy windows (ADR-0093); expect zero blocked
     request threads and continuous stdout JSON logging (REQ-28-008).
 19. Inject SMTP timeout and 535 auth failure on test SMTP server; expect
     dashboard incidents unaffected and warning incident on permanent auth

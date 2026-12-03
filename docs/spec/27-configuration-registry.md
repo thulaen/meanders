@@ -1,6 +1,6 @@
 # Configuration registry
 
-Status: Approved by the owner on 2026-12-03 (ADR-0074, ADR-0090, ADR-0093, ADR-0096)
+Status: Approved by the owner on 2026-12-03 (ADR-0074, ADR-0090, ADR-0093, ADR-0094, ADR-0096)
 Part: 27 of the Meanders specification
 Related: [part 1](01-context-goals-non-goals.md),
 [part 2](02-domain-model-and-glossary.md), [part 3](03-architecture.md),
@@ -195,7 +195,7 @@ R14 (without implementing it in hooks).
 | `addon.health.amber_max_intervals` | 10 | 6 | 2 to 20 | poll intervals | Owner | No | proposed |
 | `addon.health.error_window_minutes` | 10 | 60 | 15 to 1440 | minutes | Owner | No | proposed |
 | `addon.health.cron_stale_minutes` | 10 | 60 | 15 to 1440 | minutes | Owner | No | proposed |
-| `mcp.approval.expiry_minutes` | 11 | 15 | 1 to 60 | minutes | Owner | No | proposed |
+| `mcp.approval.inbox_expiry_hours` | 11 | 72 | 24 to 168 | hours | Owner | No | approved (ADR-0094; replaces `mcp.approval.expiry_minutes`) |
 | `policy.smt.timeout_ms` | 11 | 2000 | 500 to 30000 | milliseconds | Owner | No | proposed |
 | `policy.preference.min_decisions` | 11 | 20 | 5 to 500 | decisions | Owner | No | proposed |
 | `policy.prv.min_step_score` | 11 | 0.40 | 0.10 to 0.90 | score | Owner | No | proposed |
@@ -373,7 +373,7 @@ Cross-field invariants validated at startup:
 | Method synthesis retention | 7 | 3, 8 |
 | Ranking, evaluation, evidence, and click-model settings | 8 | 4, 6, 7, 10, 21 |
 | XenForo add-on limits and health thresholds | 10 | 4, 5, 8 |
-| MCP approval expiry and policy verification settings | 11 | 4, 5, 8, 23 |
+| MCP Async Approval Inbox expiry and policy verification settings | 11 | 4, 5, 8, 23, 28, 29 |
 | Recovery code settings and supply-chain package cool-off age | 13 | 11, 14, 22, 33 |
 | Temporal knowledge graph decay, world model rollouts, and synthetic data settings | 21 | 6, 8, 23 |
 

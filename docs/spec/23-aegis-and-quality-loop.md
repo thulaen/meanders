@@ -1,6 +1,6 @@
 # Aegis and the quality loop
 
-Status: Approved by the owner on 2026-12-02 (readiness check specification approved in ADR-0042, review amendments approved in ADR-0072)
+Status: Approved by the owner on 2026-12-03 (ADR-0042, ADR-0072, ADR-0085, ADR-0086, ADR-0091, ADR-0094, ADR-0095, ADR-0096)
 Part: 23 of the Meanders specification
 Related: [part 4](04-infrastructure.md), [part 11](11-mcp-toolkit-and-policy.md),
 [part 14](14-reliability-and-operations.md), [part 15](15-quality-gates.md),
@@ -99,7 +99,7 @@ is also sent as an `aegis.gate.result` event once Aegis exists. Until then the s
 
 | Rule | Check | Applies to |
 |---|---|---|
-| R1 Format | Every traceability file except `README.md`, `OWNER-DECISIONS.md`, `CROSS-PART.md` and `overlaps-reviewed.md` has the exact header `| ID | Requirement | Section | Test cases | Edge cases | Code |` (a different header, such as `| id |`, fails instead of being skipped). Every traceability row has six cells. Spec traceability files (`docs/traceability/NN-*.md` and `appendix-a-patent-research.md`) use IDs matching `REQ-<NN or A>-<NNN>`; method traceability files (`docs/traceability/methods/<family>.md`, ADR-0082) use IDs matching `REQ-<family id>-<NNN>` where `<family id>` matches the file's family prefix (`C1`–`C20`, `L1`–`L20`, `M1`–`M5`). All IDs are unique in the whole tree and rise in each file. A withdrawn row keeps its ID and its Requirement cell starts with `Withdrawn:` | traceability files |
+| R1 Format | Every traceability file except `README.md`, `OWNER-DECISIONS.md`, `CROSS-PART.md` and `overlaps-reviewed.md` has the exact header `| ID | Requirement | Section | Test cases | Edge cases | Code |` (a different header, such as `| id |`, fails instead of being skipped). Every traceability row has six cells. Spec traceability files (`docs/traceability/NN-*.md` and `appendix-a-patent-research.md`) use IDs matching `REQ-<NN or A>-<NNN>`; method traceability files (`docs/traceability/methods/<family>.md`, ADR-0082, amended by ADR-0091 and ADR-0095) use IDs matching `REQ-<family id>-<NNN>` where `<family id>` matches the file's family prefix (`C1`–`C20`, `L1`–`L30`, `M1`–`M20`, 70 families total). All IDs are unique in the whole tree and rise in each file. A withdrawn row keeps its ID and its Requirement cell starts with `Withdrawn:` | traceability files |
 | R2 Completeness | Test cases and Edge cases are not empty, `none`, `-` or `TBD` (a withdrawn row is exempt) | traceability files |
 | R3 No open questions | Each spec part contains an `## Open questions` section whose first line starts `Open questions: none` or `None`. Method files are exempt (their weights are approved by ADR-0029) | spec parts |
 | R4 Duplicates and overlaps | The Requirement cell is normalized (ASCII letters are folded to lower case; ASCII letters, digits and every byte of a non-ASCII character are kept as they are, so an em dash or a curly quote is a word character and `Ü` is not folded to `ü`; every other character is a separator; one space). Two rows with identical normalized text fail. Otherwise one pass builds an index from each word 5-gram to its rows, and two rows whose 5-gram sets have a Jaccard overlap of 0.9 or more fail (a row of fewer than 5 words compares exactly only) unless the pair is listed with a reason in `docs/traceability/overlaps-reviewed.md` | traceability files |
@@ -179,6 +179,19 @@ case, run by the `readiness-tests` hook and in Tier 2):
     full `tools/hooks/tests/run-all.sh` and scopes `Thread.sleep` checks to
     test files and `@SuppressWarnings` checks to unapproved suppressions;
     `GATE_VERSION` adds `0.6.0`.
+22. Tenth core review (`maintainability-review`), 70-family `FAM_RE`,
+    version-aware `verify-commit`, and shell mutation harness (ADR-0095):
+    `review-receipt.sh required` includes all 10 core skills (adding
+    `maintainability`) on both code and docs commits; `check-commit-msg.sh`
+    rejects commits missing `maintainability` in `Reviews:` or receipt;
+    `verify-commit` accepts historical `commit@0.6.0` commits with 9 core
+    skills while requiring all 10 on `commit@0.7.0`+; `common.sh` `FAM_RE`
+    accepts `L21`–`L30` and `M6`–`M20` while rejecting `L31` and `M21`;
+    `tools/hooks/tests/mutate-hooks.sh` runs deterministic shell mutation
+    checks across `tools/hooks/**/*.sh`; `GATE_VERSION` adds `0.7.0`; and in
+    Stage B0.5 the isolated Linux-user receipt-registrar daemon rejects direct
+    writes from the agent user while signing valid socket requests (Gap 183 /
+    #87).
 
 **Comment syntax for R8.** `// REQ: ...` in `.java`, `.ts`, `.tsx`, `.php`, `.gradle`, and `.kts`; `/* REQ: ... */` in `.css`; `-- REQ: ...` in `.sql`; `# REQ: ...` in `.sh`, `.yml`, `.yaml`, `.rego`, `Dockerfile*` and `GATE_VERSION`. A file type that is not in this list has no annotation and is exempt from R8, but R7 still applies to it. A new annotated type needs a new row here (a hook-owned change under R11).
 
@@ -234,11 +247,12 @@ case, run by the `readiness-tests` hook and in Tier 2):
    unapproved suppressions; ADR-0069, ADR-0086).
 2. `tools/hooks/check-push.sh`: run `--commit <sha>` for each outgoing commit
    and `--all` once per push.
-3. `tools/hooks/GATE_VERSION`: `0.4.0` (ADR-0042), `0.5.0` (ADR-0085), and
-   `0.6.0` (ADR-0086).
-4. `tools/hooks/check-commit-msg.sh`: enforces ADR-0085 review receipts,
-   rejects `GanitEvolve: skipped (plumbing)`, requires `GanitEvolve: <run-id>`
-   on `*.java`, `*.ts`, `*.tsx`, `*.php`, and `tools/hooks/**/*.sh` (excluding
+3. `tools/hooks/GATE_VERSION`: `0.4.0` (ADR-0042), `0.5.0` (ADR-0085),
+   `0.6.0` (ADR-0086), and `0.7.0` (ADR-0095).
+4. `tools/hooks/check-commit-msg.sh`: enforces ADR-0085/ADR-0095 review
+   receipts (all 10 core reviews including `maintainability`), rejects
+   `GanitEvolve: skipped (plumbing)`, requires `GanitEvolve: <run-id>` on
+   `*.java`, `*.ts`, `*.tsx`, `*.php`, and `tools/hooks/**/*.sh` (excluding
    `tools/hooks/tests/*`), and verifies genuine reverts on pipeline `Revert "`
    commits (ADR-0086).
 5. `tools/hooks/check-staged.sh`: enforces `<= 300` lines for class files
@@ -246,16 +260,28 @@ case, run by the `readiness-tests` hook and in Tier 2):
    scripts (ADR-0069, ADR-0086).
 6. `tools/hooks/readiness/common.sh` and `tools/hooks/review-receipt.sh`: add
    `pipeline/*` to R7 code paths and `container-deploy` domain review
-   (ADR-0088), add `.kts` (`// REQ:`) to R8 markers, honor `MEANDERS_AMEND=1`
-   alongside `READINESS_AMEND=1`, and verify genuine reverts on pipeline
-   `Revert "` commits (ADR-0086).
-7. `.claude/skills/*`: update `ganitevolve/SKILL.md` to `{DATA_ROOT}`, 300
-   lines/class, and Mode A / Mode B zero-skip rules; update
-   `code-review/SKILL.md` to 300 lines/class; add ADR-0085 receipt recording
-   guidance across review skills (`Owner-Approval: ADR-0086`).
-8. When Aegis is down or does not exist yet, the script prints its failures
-   locally and still fails the check for the rule that failed; it never fails
-   because it could not report to Aegis.
+   (ADR-0088), expand `FAM_RE` to 70 method families (`C1`–`C20`, `L1`–`L30`,
+   `M1`–`M20`, ADR-0091/ADR-0095), add `maintainability` to `CORE`, make
+   `verify-commit` inspect `Gates-Passed: commit@<ver>` for the `0.6.0 -> 0.7.0`
+   transition (ADR-0095), add `.kts` (`// REQ:`) to R8 markers, honor
+   `MEANDERS_AMEND=1` alongside `READINESS_AMEND=1`, and verify genuine reverts
+   on pipeline `Revert "` commits (ADR-0086).
+7. `.claude/skills/*`: add `.claude/skills/maintainability-review/SKILL.md`
+   (10th mandatory core review covering the 14 clean-code principles plus
+   readability, scalability/extendability, and easy rollback; `Owner-Approval:
+   ADR-0095`); update `ganitevolve/SKILL.md` to `{DATA_ROOT}`, 300 lines/class,
+   and Mode A / Mode B zero-skip rules; update `code-review/SKILL.md` to 300
+   lines/class; add ADR-0085 receipt recording guidance across review skills.
+8. `tools/hooks/tests/mutate-hooks.sh`: deterministic shell mutation harness
+   verifying `0` surviving mutants across `tools/hooks/**/*.sh` for `R13`
+   (ADR-0095, Gap 207 / #111).
+9. Receipt-registrar isolation (Gap 183 / #87): in Stage B0.5 host hardening,
+   local review-receipt signing isolates behind a dedicated Linux-user socket
+   daemon so coding agents running under the agent user cannot forge local
+   receipts prior to Tier 3 CI verification.
+10. When Aegis is down or does not exist yet, the script prints its failures
+    locally and still fails the check for the rule that failed; it never fails
+    because it could not report to Aegis.
 
 **Implementation reading (ADR-0042, amended by ADR-0086).** The implementation reads the rules like this, and a change to any item starts with a change here.
 
@@ -311,8 +337,9 @@ and approves the hook edit (ADR-0031, R11).
   non-exempt outgoing commit.
 * The Tier 3 Dagger pipeline (ADR-0033, GitHub Actions) calls the same
   `review-receipt.sh verify-commit` on every newly pushed commit on `main`.
-* `tools/hooks/GATE_VERSION` adds `0.5.0` as the active version while keeping
-  prior accepted versions for historical commits.
+* `tools/hooks/GATE_VERSION` added `0.5.0` as the active version under ADR-0085
+  (later bumped to `0.6.0` under ADR-0086 and `0.7.0` under ADR-0095) while
+  keeping prior accepted versions for historical commits.
 
 **Patch key (`review-receipt.sh key`).**
 
@@ -340,9 +367,12 @@ and approves the hook edit (ADR-0031, R11).
 
 **Required skill set (`review-receipt.sh required`).**
 
-* Always required: the 9 core skills (`code`, `performance`, `architecture`,
-  `security`, `tdd`, `observability`, `qa`, `docs`, `adversarial`) plus the 2
-  always-required domain skills (`privacy-redaction`, `aegis-lessons`).
+* Always required: the 10 core skills (`code`, `performance`, `architecture`,
+  `security`, `tdd`, `observability`, `qa`, `docs`, `maintainability`,
+  `adversarial`, ADR-0095) plus the 2 always-required domain skills
+  (`privacy-redaction`, `aegis-lessons`). Historical commits stamped
+  `Gates-Passed: commit@0.6.0` or earlier remain verified against the 9-skill
+  pre-`0.7.0` core set during `verify-commit` (ADR-0095).
 * Path-triggered domain skills: the ADR-0039 path matrix evaluated over
   NUL-separated, lower-cased changed paths, extended with `pipeline/* ->
   container-deploy` (ADR-0086, ADR-0088).
@@ -519,7 +549,7 @@ timestamps.
 | Source | How it arrives |
 |---|---|
 | Quality gate failures | The Dagger pipeline posts the gate result and failing items |
-| The reviews (nine core and 19 domain, ADR-0037) | Each review posts its findings, blocking or not |
+| The reviews (ten core and 19 domain, ADR-0037, ADR-0095) | Each review posts its findings, blocking or not |
 | SpotBugs with FindSecBugs, PMD, CodeQL | Findings are imported after each run |
 | Grafana alerts | A webhook receives firing alerts, with flap suppression |
 | OpenTelemetry errors and slow spans | Grouped by fingerprint from the collector |
@@ -680,22 +710,32 @@ rootless sandbox with no host Docker socket mounted.
   redacted cross-session episodes (`defect_class`, `affected_paths`,
   `decision_summary`, `fix_outcome`, `lesson`, `skill_tags`) in PostgreSQL and
   OpenSearch (ADR-0052) for `aegis.episodic.retention_days` (default `365`).
-* Feeds the 28 review skills (ADR-0037) and `GanitEvolve` (ADR-0038) via
-  Aegis's public API; unredacted data never enters the repository (ADR-0019).
+* Feeds the 29 review skills (10 core + 19 domain, ADR-0037, ADR-0095) and
+  `GanitEvolve` (ADR-0038) via Aegis's public API; unredacted data never enters
+  the repository (ADR-0019). Every Aegis lesson tags its owning spec part and
+  library version so upgrades automatically flag affected lessons for staleness
+  review (Gap 230 / #134).
 * Gated during rollout by OpenFeature flag `aegis.episodic_memory` (ADR-0028,
   off by default), with permanent kill switch in dashboard M1.10.
 
-### Self-healing operations loop (ADR-0068, ADR-0087)
+### Self-healing operations loop (ADR-0068, ADR-0087, ADR-0094)
 
-* Defect-to-playbook mappings are curated in `aegis`, while scheduled Temporal
-  repair playbooks execute in `operations` (`app` / `worker`, which never stop
-  during heavy or weekend windows, ADR-0087) and post outcomes to Kafka for
-  `aegis` intake on restart.
-* State-mutating or service-restarting playbooks require explicit owner
-  approval and SMT verification (ADR-0054) before execution; every playbook
-  runs mandatory post-repair verification, records outcomes in Aegis episodic
-  memory (ADR-0066), and retains audit logs for
-  `aegis.healing.audit_retention_days` (default `365`).
+* Defect-to-playbook mappings are curated in `aegis`, while scheduled and
+  triggered Temporal repair playbooks execute in `operations` (`app` / `worker`,
+  which never stop during heavy or weekend windows, ADR-0087) and post outcomes
+  to Kafka for `aegis` intake on restart.
+* Under ADR-0094's Maximum Autonomy rule, non-destructive self-healing playbooks
+  (restarting crashed workers with circuit-breaker backoff, clearing stuck
+  leases, auto-resuming workflows, clearing OpenSearch read-only blocks after
+  disk recovery, rolling back regressed config/weight changes, `reembed.start`,
+  and pruning unpinned inactive `models.delete`) execute **autonomously** after
+  passing mandatory `ADR-0054` SMT invariant checks and `M1` guardrails (with
+  the owner-only `M1.10` kill switch permanently active). Destructive actions
+  (`data.purge`, `restore.start`, security keys/owner-only settings) still wait
+  in the Async Approval Inbox (part 11, ADR-0094). Every playbook runs
+  mandatory post-repair verification, records outcomes in Aegis episodic memory
+  (ADR-0066), and retains audit logs for `aegis.healing.audit_retention_days`
+  (default `365`).
 * Gated during rollout by OpenFeature flag `aegis.self_healing_loop` (ADR-0028,
   off by default), with permanent kill switch in dashboard M1.10.
 

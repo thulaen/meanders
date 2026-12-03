@@ -1,6 +1,6 @@
 # Test strategy and end-to-end BDD specification
 
-Status: Approved by the owner on 2026-12-03 (ADR-0049, ADR-0069, ADR-0079, ADR-0080, ADR-0086, ADR-0088, ADR-0089)
+Status: Approved by the owner on 2026-12-03 (ADR-0049, ADR-0069, ADR-0079, ADR-0080, ADR-0086, ADR-0088, ADR-0089, ADR-0091, ADR-0093, ADR-0094, ADR-0095, ADR-0096)
 Part: 29 of the Meanders specification
 Related: [part 15](15-quality-gates.md), [part 16](16-release.md),
 [part 23](23-aegis-and-quality-loop.md), [part 24](24-foresight-workflow.md),
@@ -38,7 +38,7 @@ part 34.
 | Unit and property | Pure domain records, value validation, state transitions, ranking math, upcasters | Under 2 minutes | 2 | JUnit 5, jqwik, AssertJ |
 | Architecture and contract | Modulith boundaries, ArchUnit rules, OpenAPI diff, event schema compatibility, `reference/plugin` and `xenforo/` consumer contracts | Under 2 minutes | 2 | Spring Modulith, ArchUnit, Pact / OpenAPI diff |
 | Integration (real backends) | Repositories, Flyway migrations, RLS, jOOQ queries, OpenSearch indexing/search, Kafka relay, Temporal replay | Under 10 minutes per stage | 2 / 3 | Testcontainers, WireMock |
-| Mutation and fuzz | Changed classes (Tier 2), full critical modules (Tier 3 weekend), parsers and deserializers | Bounded per stage | 2 / 3 | PITest (ADR-0049), Jazzer |
+| Mutation and fuzz | Changed classes/modules/scripts (Tier 2), full critical modules (Tier 3 weekend), parsers and deserializers | Bounded per stage | 2 / 3 | PITest (Java), StrykerJS (TypeScript/React), Infection (PHP), `tools/hooks/tests/mutate-hooks.sh` (shell) (ADR-0049, ADR-0095, Gap 207 / #111); Jazzer |
 | End-to-end, load, and chaos | Browser journeys (Playwright), Gatling load at 2x expected traffic, mid-batch worker kill, backup/restore drill | Staged weekend or Tier 4 | 3 / 4 | Playwright, Gatling, Resilience4j fault harness |
 
 Anti-cheating rules (ADR-0069): `@Disabled`, `@Ignore`, empty `catch`,
@@ -77,8 +77,8 @@ and boundary/idempotency behavior before code is accepted (ADR-0031).
 * **Hard rule veto (cannibalization or exclusion):** **Given** a candidate topic matching an existing thread above `C6` cannibalization thresholds or hitting a `C9` / `C17` exclusion rule **When** `contentmethods` evaluates the plan **Then** the failing rule vetoes the candidate with an explicit reason code without altering the scores of other candidates.
 * **Zero-data cold boundary:** **Given** an empty forum fixture with zero threads and zero Search Console rows **When** `contentmethods` runs **Then** it produces zero errors, zero divide-by-zero exceptions, and zero recommendations (part 28).
 
-### Journey 6 — Internal linking pipeline (`L1–L20`) (Slice 4)
-* **Full linking pipeline:** **Given** a source post and 200 candidate destinations **When** `linkmethods` runs candidate retrieval (`L1–L4`), destination need (`L5`), source suitability (`L6`), sentence/anchor selection (`L7–L9`), reranking (`L12`), ranking (`L13`), business rules (`L10`, `L11`, `L14`, `L15`), and explanation (`L20`) **Then** every suggested link respects `ledger.link.*` pacing limits, passes quote/code/signature placement safety (`L10`), avoids cannibalization (`L15`), and includes plain-English `L20` reason codes.
+### Journey 6 — Internal linking pipeline (`L1–L30`) (Slice 4)
+* **Full linking pipeline:** **Given** a source post and 200 candidate destinations with `Heavy-JVM` pre-computed cross-pollination tables (ADR-0091) **When** `linkmethods` runs candidate retrieval (`L1–L4`), destination need (`L5`), source suitability (`L6`), sentence/anchor selection (`L7–L9`), reranking (`L12`), ranking (`L13`), business rules (`L10`, `L11`, `L14`, `L15`), cross-pollination biology/physics/law/game-theory scorers (`L21–L30`), and explanation (`L20`) **Then** every suggested link respects `ledger.link.*` pacing limits, passes quote/code/signature/hidden-BBCode placement safety (`L10`), avoids cannibalization (`L15`), finishes online scoring under 2s p95, and includes plain-English `L20` reason codes.
 * **Pacing cap enforcement:** **Given** a destination page that has already reached `ledger.link.max_30_days` (part 9) inside its rolling window **When** `linkmethods` runs **Then** `L11` vetoes any additional link to that page and records the pacing reason code.
 * **Reranker outage recovery:** **Given** `llm-rerank` is killed with `SIGKILL` mid-batch **When** a linking batch runs **Then** the adapter waits within `integration.model.read_timeout_ms`, returns typed `ModelError.Unavailable`, requeues the batch without losing committed progress, and `app` stays healthy (part 28, part 34).
 
@@ -94,7 +94,7 @@ and boundary/idempotency behavior before code is accepted (ADR-0031).
 
 ### Journey 9 — MCP toolkit, permission tiers, Dangerous approval, and OPA fail-closed (Slice 7)
 * **Tier and version-conflict enforcement:** **Given** an agent key scoped to `Tune` tier **When** it calls `settings.set` with a stale `version` number **Then** the server rejects the write with `VersionConflict` including the current value and diff; when it retries with the current version within M1 limits and outside M5.2 cooldown, the write succeeds and records an append-only `audit_log` row (part 11, part 30).
-* **Dangerous approval lifecycle:** **Given** an agent invokes a `Dangerous` MCP tool **When** submitted **Then** the server returns `PENDING` with a request ID bound to the exact request hash; if `mcp.approval.expiry_minutes` (part 11) elapses without owner dashboard approval, the request transitions to `EXPIRED` and replay is rejected; if approved within that window with matching hash, it executes once (`EXECUTED`) and rejects any modified payload.
+* **Dangerous approval lifecycle:** **Given** an agent invokes a `Dangerous` MCP tool (`data.purge`, destructive `restore.start`, or owner-only security/key write, ADR-0094) **When** submitted **Then** the server returns `PENDING` in the Async Approval Inbox with a request ID bound to the exact request hash; if `mcp.approval.inbox_expiry_hours` (part 11) elapses without owner dashboard approval, the request transitions to `EXPIRED` and replay is rejected; if approved within that window with matching hash and passing staleness check, it executes once (`EXECUTED`) and rejects any modified payload.
 * **OPA fail-closed outage:** **Given** the `opa` container is stopped **When** an agent calls any mutating MCP tool **Then** the call fails closed within `integration.opa.timeout_ms` with `PolicyError.Unavailable` and an `audit_log` denial row, while non-restricted read diagnostics continue.
 
 ### Journey 10 — Dashboard, authentication, MFA, recovery codes, SSE, and diagnostics (Slice 7)
@@ -115,7 +115,7 @@ and boundary/idempotency behavior before code is accepted (ADR-0031).
 
 ### Journey 14 — Memory degradation ladder, heavy-window modes, and v2/v3/v4 upgrades (Slice 1 & Release)
 * **PSI/headroom degradation ladder and Heavy-JVM / Heavy-Native-AI transitions:** **Given** healthy day operation (`L0_FULL`, part 34 day always-on budget) **When** kernel memory PSI and active-state headroom cross `reliability.degradation.thresholds_pct` (part 14) **Then** the scheduler escalates `L0_FULL -> L1_DEFER_HEAVY -> L2_REDUCE_CANDIDATES -> L3_READ_ONLY_CORE -> L4_EMERGENCY_SHED` and steps down only after `checkpoint.hysteresis_minutes` (part 14); when a pure-native `llama.cpp` job within part 34's heavy-window native RSS cap enters the heavy window, `worker` drains, switches to the `Heavy-Native-AI` override (part 34, ADR-0087), and keeps total memory strictly `<= resources.cap_gb` while remaining at `L0_FULL`.
-* **v2/v3/v4 upgrade, rollback, event upcasting, and Compose PC move:** **Given** Release N running with an expand-only Flyway migration and historical `v1` event fixtures **When** Release N+1 fails its smoke check and Runbook 3 rolls back to Release N **Then** Release N runs cleanly against the expanded schema (part 31, part 32), `v1 -> v2 -> v3` pure event upcasters replay historical fixtures deterministically (part 32), OpenSearch rollback preserves privacy deletion tombstones (part 26, part 32), and Runbook 11 moves `{DATA_ROOT}` to a second host with all 14 readiness probes green (part 31).
+* **v2/v3/v4 upgrade, rollback, event upcasting, and Compose PC move:** **Given** Release N running with an expand-only Flyway migration and historical `v1` event fixtures **When** Release N+1 fails its smoke check and Runbook 3 rolls back to Release N **Then** Release N runs cleanly against the expanded schema (part 31, part 32), `v1 -> v2 -> v3` pure event upcasters replay historical fixtures deterministically (part 32), OpenSearch rollback preserves privacy deletion tombstones (part 26, part 32), and Runbook 11 moves `{DATA_ROOT}` to a second host with all 16 readiness probes green including 24/7 `loki` and `tempo` (part 31, ADR-0093).
 
 ## Testcontainers and WireMock rules
 
@@ -137,10 +137,23 @@ and boundary/idempotency behavior before code is accepted (ADR-0031).
 
 ## Mutation and fuzz targets
 
-* **Mutation testing (ADR-0049).** PITest runs on every changed class in Tier 2
-  and across all critical domain, policy, locking, state-machine, and ranking
-  modules in the Tier 3 weekend stage. The minimum score is governed by
-  `gates.mutation.min_score` (part 15).
+* **Mutation testing (ADR-0049, ADR-0095, Gap 207 / #111).** Every code
+  language has a wired, memory-bounded mutation engine capped inside
+  `resources.day_job_ceiling_gb` (weekday single-module runs) and
+  `resources.test_stage_ceiling_gb` (weekend Stage S4, part 34):
+  * **Java (`backend/`):** `PITest` on changed classes in Tier 2 and all
+    critical domain, policy, locking, state-machine, and ranking modules in
+    Stage S4.
+  * **TypeScript / React (`frontend/`, `pipeline/`):** `StrykerJS`
+    (`@stryker-mutator/core`, concurrency capped to fit `resources.day_job_ceiling_gb`).
+  * **PHP (`xenforo/`):** `Infection` (bounded concurrency against pinned
+    PHPUnit suite).
+  * **Shell hooks (`tools/hooks/**/*.sh`):** deterministic bash mutation harness
+    `tools/hooks/tests/mutate-hooks.sh` (mutating conditionals, exit codes,
+    regex anchors, and arithmetic operators).
+  * The minimum score across all four engines is governed by
+    `gates.mutation.min_score` (part 15) and proves `surviving_mutants: 0` for
+    `GanitEvolve` (`R13`, ADR-0086).
 * **Fuzz targets (Jazzer).** Continuous and weekend fuzzing targets every
   untrusted input boundary:
   1. XenForo BBCode AST parser and round-trip serializer.
@@ -156,7 +169,7 @@ and boundary/idempotency behavior before code is accepted (ADR-0031).
 
 | Level | Required evidence before marking done |
 |---|---|
-| Task | Spec requirement ID cited (`Spec: REQ-...`), code and test annotations present (R7–R10), all Tier 1 and Tier 2 gates pass at 100 percent (ADR-0032), real `GanitEvolve: <run-id>` (Mode A Standard or Mode B Ultra, zero skips, ADR-0086) verified by R13, all 9 core + applicable domain reviews passed (including fresh-subagent adversarial review) with verified patch-bound review receipt (ADR-0085) |
+| Task | Spec requirement ID cited (`Spec: REQ-...`), code and test annotations present (R7–R10), all Tier 1 and Tier 2 gates pass at 100 percent (ADR-0032), real `GanitEvolve: <run-id>` (Mode A Standard or Mode B Ultra, zero skips, ADR-0086) verified by R13, all 10 core (including `maintainability-review`, ADR-0095) + applicable domain reviews passed (including fresh-subagent adversarial review) with verified patch-bound review receipt (ADR-0085) |
 | Vertical slice | All BDD scenarios for the slice's journeys pass against real Testcontainers/WireMock, mutation gate passes, module diagrams regenerated if topology changed (part 25), zero open P0/P1 issues in the slice |
 | Build stage | All slices in the build stage (`B0`, `B0.5`, `B1`..`B5`) complete, build stage exit gate in part 33 passes, Tier 3 weekend stages green, Aegis (or GitHub Issues through B3) lessons updated |
 | Release | All seven release gates (part 16) pass, golden regression suite passes with zero regressions (part 32), Tier 4 restore drill and load test pass, SBOM and provenance signed |
@@ -173,7 +186,7 @@ setting (part 34), one stage at a time, inside a parent cgroup capped at
 | S1 | PostgreSQL, Flyway, RLS, jOOQ, and locking integration | `postgres` | Per module test class | Yes (fits `resources.day_job_ceiling_gb`, part 34) |
 | S2 | OpenSearch indexing, alias swap, and retrieval integration | `opensearch` | Per index fixture | No (waits for weekend) |
 | S3 | Kafka outbox relay, dead-letter, and Temporal replay | `postgres`, `kafka`, `temporal` | Per workflow/event suite | No (waits for weekend) |
-| S4 | Full PITest mutation run on critical modules | none (JVM only) | Per module | Yes (one module at a time within `resources.day_job_ceiling_gb`) |
+| S4 | Full multi-language mutation run (`PITest` Java, `StrykerJS` TS/React, `Infection` PHP, `mutate-hooks.sh` shell; ADR-0095, Gap 207 / #111) | none (bounded runtime processes) | Per module / package | Yes (one module/package at a time within `resources.day_job_ceiling_gb`) |
 | S5 | Jazzer fuzz corpus and time-bounded fuzzing | none (JVM only) | Per fuzz target | Yes (one target at a time) |
 | S6 | Gatling load, Playwright journeys, and fault/chaos injection | target subset per test | Per scenario | No (waits for weekend) |
 

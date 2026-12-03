@@ -1,8 +1,9 @@
 # Observability contract
 
-Status: Approved by the owner on 2026-12-03 (ADR-0034, ADR-0074, ADR-0088)
+Status: Approved by the owner on 2026-12-03 (ADR-0034, ADR-0074, ADR-0088, ADR-0093, ADR-0096)
 Part: 30 of the Meanders specification
-Related: [part 4](04-infrastructure.md), [part 13](13-security-and-privacy.md),
+Related: [part 4](04-infrastructure.md), [part 11](11-mcp-toolkit-and-policy.md),
+[part 13](13-security-and-privacy.md),
 [part 14](14-reliability-and-operations.md),
 [part 22](22-operations-and-reliability.md),
 [part 23](23-aegis-and-quality-loop.md),
@@ -13,22 +14,31 @@ Related: [part 4](04-infrastructure.md), [part 13](13-security-and-privacy.md),
 [ADR-0019](../adr/0019-license-and-site-privacy.md),
 [ADR-0034](../adr/0034-dell-cap-observability-and-backup-host-role.md),
 [ADR-0055](../adr/0055-adaptive-degradation-ladder.md),
-[ADR-0074](../adr/0074-single-source-of-truth-for-specification.md)
+[ADR-0074](../adr/0074-single-source-of-truth-for-specification.md),
+[ADR-0093](../adr/0093-grafana-lgtm-observability-and-agent-diagnostic-mcp.md),
+[ADR-0096](../adr/0096-136-hardening-and-real-world-gaps-in-release-1.md)
 
 ## Purpose
 
-This part owns the concrete observability contract: structured log fields and
-MDC keys, metric names and units, trace span names, health and readiness probes
-for every service, Java Flight Recorder (JFR) ring buffer rules, the audit log
-schema, and alert thresholds. Storage retention settings live in part 4 and
-part 14, and container memory limits live in part 34.
+This part owns the concrete observability contract for the full **Grafana LGTM**
+stack (`loki`, `grafana`, `tempo`, `prometheus`, `otel-collector`, and `JFR`,
+ADR-0093): structured log fields and MDC keys, metric names and units (including
+700-method telemetry and Google SRE SLO error budgets), trace span names and
+Exemplar correlation, health and readiness probes for all 16 day-state services,
+Java Flight Recorder (JFR) ring buffer rules, the append-only audit log schema,
+alert thresholds with dependency-aware inhibition, daily synthetic canary
+checks, and the Agent Diagnostic MCP backend (part 11). Storage retention
+settings live in part 4 and part 14, and container memory limits live in
+part 34.
 
 ## Structured log fields and MDC keys
 
 All application and worker logs emit single-line JSON to stdout, collected by
-`otel-collector` and stored in OpenSearch under `logs.retention_days` (part 14).
-Secrets, OAuth tokens, Ed25519 private keys, raw credentials, and unredacted
-personal data are scrubbed before emission (part 13, ADR-0019).
+`otel-collector` and stored in dedicated 24/7 **`loki`** under
+`logs.retention_days` (part 14) and `logs.retention_size_gb` (part 4, ADR-0093).
+Secrets, OAuth tokens, OAuth loopback `code=`/`state=` query parameters
+(Gap 194 / #98), Ed25519 private keys, raw credentials, and unredacted personal
+data are scrubbed before emission (part 13, ADR-0019).
 
 | Field | MDC key | Required | Type | Meaning |
 |---|---|---|---|---|
@@ -71,11 +81,24 @@ tags (`page_id`, `thread_id`, `url`, `token`, raw error text) are forbidden.
 | `meanders.window.state.age` | Gauge | seconds | `target` | Time in the current non-`IDLE` state |
 | `meanders.weekend.stage.unfinished` | Gauge | stages | — | Weekend stages not finished (part 29) |
 | `meanders.storage.free_ratio` | Gauge | ratio | `volume` | Free space of `{DATA_ROOT}` as a fraction |
+| `meanders.storage.inode_used_pct` | Gauge | percent | `volume` | Filesystem inode utilization on `{DATA_ROOT}` (Gap 171 / #75) |
+| `meanders.storage.growth_bytes_per_day` | Gauge | bytes_per_day | `directory` | 30-day growth slope per directory (`postgres`, `opensearch`, `kafka`, `models`, `loki`, `tempo`, `docker`) for months-to-80% forecast (Gap 226 / #130) |
+| `meanders.host.cpu.temp_celsius` | Gauge | celsius | `sensor` | Dell `hwmon` CPU package temperature (Gap 169 / #73) |
+| `meanders.postgres.xid_age_pct` | Gauge | percent | — | PostgreSQL transaction-ID wraparound age percentage (Gap 151 / #55) |
+| `meanders.method.execution.duration` | Timer | seconds | `family`, `method_id`, `mode` | Bounded 700-method execution timing (`C1`–`C20`, `L1`–`L30`, `M1`–`M20`; ADR-0091, ADR-0093) |
+| `meanders.method.weight.current` | Gauge | weight | `family`, `method_id` | Current autopilot-tuned weight inside `[floor, ceiling]` across all 700 methods (ADR-0091, ADR-0093) |
+| `meanders.slo.burn_rate` | Gauge | ratio | `slo`, `window` | Multi-window Google SRE error-budget burn rate (`5m`, `1h`, `6h`, ADR-0093) |
+| `meanders.connector.rows_ratio_7d` | Gauge | ratio | `connector` | Current pull row count divided by 7-day rolling median (Gap 222 / #126) |
+| `meanders.canary.last_success_timestamp` | Gauge | epoch_seconds | — | Timestamp of last passing daily synthetic canary run (Gap 225 / #129) |
 
 ## Trace span names
 
-OpenTelemetry traces use `traces.sampling_rate_pct` (part 14), and samples errors and slow requests at
-100 percent. Span names follow `<module>.<operation>`:
+OpenTelemetry traces route via `otel-collector` to dedicated 24/7 **`tempo`**
+(ADR-0093) under `traces.retention_days` and `traces.retention_size_gb` (part 4),
+using `traces.sampling_rate_pct` (part 14) with 100 percent sampling for errors
+and slow requests. Prometheus timers emit **Exemplars** carrying `trace_id` so
+Grafana and agents jump directly from any latency spike -> Tempo waterfall ->
+Loki logs -> PostgreSQL `audit_log`. Span names follow `<module>.<operation>`:
 
 | Span name | Kind | Key attributes |
 |---|---|---|
@@ -101,7 +124,7 @@ probe (can it serve traffic).
 | `worker` | `GET /actuator/health/liveness` (HTTP 200) | `GET /actuator/health/readiness` (DB, lease loop active) | 10s / 3s / 3 |
 | `aegis` | `GET /actuator/health/liveness` (HTTP 200) | `GET /actuator/health/readiness` (DB, Kafka consumer active) | 15s / 3s / 3 |
 | `postgres` | `pg_isready -U meanders` | `SELECT 1` via `psql` | 10s / 3s / 3 |
-| `opensearch` | `GET /_cluster/health?local=true` (HTTP 200) | `GET /_cluster/health?wait_for_status=yellow&timeout=2s` | 15s / 5s / 3 |
+| `opensearch` | `GET /_cluster/health?local=true` (HTTP 200) | `GET /_cluster/health?wait_for_status=green&timeout=2s` (`number_of_replicas: 0`, Gap 154 / #58) | 15s / 5s / 3 |
 | `kafka` | Broker TCP port check | `kafka-broker-api-versions` metadata check | 15s / 5s / 3 |
 | `temporal` | gRPC health check on frontend | `temporal operator cluster health` | 15s / 5s / 3 |
 | `llm-embed` | `GET /health` (HTTP 200) | `GET /health` with model loaded and digest verified | 15s / 5s / 3 |
@@ -111,6 +134,8 @@ probe (can it serve traffic).
 | `grafana` | `GET /api/health` (HTTP 200) | `GET /api/health` (HTTP 200) | 15s / 5s / 3 |
 | `prometheus` | `GET /-/healthy` (HTTP 200) | `GET /-/ready` (HTTP 200) | 15s / 5s / 3 |
 | `otel-collector` | `GET :13133/` (HTTP 200) | `GET :13133/` (HTTP 200) | 15s / 5s / 3 |
+| `loki` | `GET /ready` (HTTP 200, 24/7, ADR-0093) | `GET /ready` (HTTP 200) | 15s / 5s / 3 |
+| `tempo` | `GET /ready` (HTTP 200, 24/7, ADR-0093) | `GET /ready` (HTTP 200) | 15s / 5s / 3 |
 
 ## JFR ring buffer rules
 
@@ -167,19 +192,50 @@ retries. Each alert links to its runbook in part 31.
 | `AuthFailureBurst` | `increase(meanders.integration.errors.total{error_type=~"Auth.*"}[5m]) > 0` | 1m | Critical (P1) |
 | `WindowTransitionStuck` | `meanders.window.state` is `DRAINING`, `ENTERING` or `LEAVING` and `meanders.window.state.age` exceeds 900 seconds, or the state is `FAILED` | 1m | Critical (P1) |
 | `WeekendStageOverdue` | `meanders.weekend.stage.unfinished` above 0 past `weekend.window_end` (part 23) | 1m | Warning |
+| `SloBurnRateFast` | `meanders.slo.burn_rate{window="5m"} > 14.4` and `{window="1h"} > 14.4` across the 4 SLOs (`availability`, `online_linking_p95_2s`, `durable_job_completion_100pct`, `data_freshness`; ADR-0093) | 5m | Critical (P1) |
+| `SloBurnRateSlow` | `meanders.slo.burn_rate{window="1h"} > 6.0` and `{window="6h"} > 6.0` across the 4 SLOs (ADR-0093) | 15m | Warning |
+| `InodeExhaustionWarning` | `meanders.storage.inode_used_pct > storage.inode_warn_pct` (part 4, Gap 171 / #75) | 5m | Warning |
+| `CpuThermalWarning` | `meanders.host.cpu.temp_celsius > host.cpu.temp_warn_c` (part 14, Gap 169 / #73) | 5m | Warning |
+| `PostgresXidWraparound` | `meanders.postgres.xid_age_pct > 50` (Gap 151 / #55) | 15m | Critical (P1) |
+| `SilentZeroRowConnector` | `meanders.connector.rows_ratio_7d < 0.10` on an active scheduled connector (Gap 222 / #126) | 2 runs | Warning |
+| `SyntheticCanaryFailed` | `time() - meanders.canary.last_success_timestamp > 90000` (25 hours, Gap 225 / #129) | 5m | Critical (P1) |
+| `DeadMansSwitchSilent` | External `{BACKUP_HOST}` monitor or add-on ACP banner observes > 24 hours without Dell heartbeat (Gap 220 / #124) | 24h | Critical (P1) |
+
+### Dependency-aware alert storm suppression & daily synthetic canary (Gaps 221, 225 / #125, #129)
+
+* **Alert inhibition:** Alert rules define a dependency graph (`postgres`,
+  `opensearch`, `kafka`, `temporal` -> downstream `app`/`worker`/connectors).
+  When a root infrastructure alert (`ServiceReadinessDown{service="postgres"}`)
+  fires, downstream symptom alerts from clients of that dependency are inhibited
+  so operators and agents see one root-cause banner instead of an alert storm.
+* **Daily synthetic canary:** Once per day, an isolated synthetic canary post
+  runs end-to-end through `ingest -> embed -> retrieve -> score` in a dedicated
+  canary scope (excluded from live linking and analytics) to prove the entire
+  pipeline is genuinely functional beyond shallow `/health` probes.
+* **Agent Diagnostic MCP backend (ADR-0093):** `observability` backs the Part 11
+  Agent Diagnostic MCP tools (`observability.logs.search` over Loki LogQL,
+  `observability.traces.get` over Tempo TraceQL, `observability.metrics.query`
+  over Prometheus PromQL with in-process Micrometer fallback during heavy
+  windows, `observability.incidents.diagnose` bundling grouped `IncidentKey` +
+  Loki logs + Tempo trace + metrics + JFR hot-method summary + Aegis lessons +
+  Part 31 Runbook steps, `observability.profile.jfr_summary`,
+  `observability.slo.status`, and `observability.methods.telemetry`), scrubbing
+  all responses through the allowlist `Redactor` so raw untrusted forum text
+  never enters agent sessions.
 
 ### Alerting while Prometheus is stopped
 
 Part 34 stops `prometheus`, `grafana` and `aegis` in the heavy window and in
-the weekend state, so Prometheus rules cannot fire then. During those states
+the weekend state when `resources.cap_gb < 20.0`, while **`otel-collector`,
+`loki`, and `tempo` keep running 24/7** (ADR-0093). During those states
 the `operations` module in `app` (which never stops) evaluates the same alert
-conditions in process from the Micrometer registry, and raises the same alert
+conditions in process from the Micrometer registry, serves in-process metric
+snapshots to `observability.metrics.query`, and raises the same alert
 name, severity and runbook link as an incident on the dashboard and in
-`audit_log`. `otel-collector` keeps running and receives logs and traces. The
-weekend report is written by `operations` to `{DATA_ROOT}` when the run ends or
-at `weekend.window_end`, shown on the dashboard, and imported into Aegis when
-Aegis starts again. Readiness alerts of the three stopped services stay
-suppressed (see edge cases).
+`audit_log`. The weekend report is written by `operations` to `{DATA_ROOT}`
+when the run ends or at `weekend.window_end`, shown on the dashboard, and
+imported into Aegis when Aegis starts again. Readiness alerts of the three
+stopped services stay suppressed (see edge cases).
 
 ## Test cases
 
@@ -204,8 +260,19 @@ suppressed (see edge cases).
    `BackupStale` (P1) alerts to fire (REQ-30-007).
 8. Stop `prometheus`, enter the weekend state and leave a window transition in
    `DRAINING` for over 900 seconds; expect `operations` to raise
-   `WindowTransitionStuck` as an incident with the runbook link, and the
-   weekend report to appear on the dashboard (REQ-30-008).
+   `WindowTransitionStuck` as an incident with the runbook link, `loki` and
+   `tempo` to remain ready 24/7, and the weekend report to appear on the
+   dashboard (REQ-30-008).
+9. Query `observability.incidents.diagnose`, `observability.logs.search`,
+   `observability.traces.get`, `observability.profile.jfr_summary`,
+   `observability.slo.status`, and `observability.methods.telemetry` via MCP
+   across both day and heavy-window states; expect correlated Tempo trace +
+   Loki log + Micrometer/Prometheus metrics + JFR summary + Aegis lesson +
+   Runbook link with zero leaked secrets or raw forum text (REQ-30-009).
+10. Stop `postgres` and inject downstream client errors, simulate a 0-row
+    connector pull (`rows_ratio_7d < 0.10`), and run the daily synthetic canary;
+    expect dependency-aware inhibition to emit 1 root-cause alert, silent
+    zero-row alert to fire, and canary timestamp to update (REQ-30-010).
 
 ## Edge cases
 

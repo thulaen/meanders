@@ -1,6 +1,6 @@
 # MCP toolkit and policy
 
-Status: Approved by the owner on 2026-12-02
+Status: Approved by the owner on 2026-12-03 (ADR-0008, ADR-0017, ADR-0054, ADR-0056, ADR-0063, ADR-0093, ADR-0094, ADR-0096)
 Part: 11 of the Meanders specification
 Related: [part 3](03-architecture.md), [part 9](09-ledger-and-planning.md),
 [part 13](13-security-and-privacy.md),
@@ -66,26 +66,28 @@ contributes its own tools. The groups:
 
 | Group | Examples | Tier |
 |---|---|---|
-| Inspect | `settings.get`, `metrics.query`, `runs.list`, `health.status`, `graph.neighbors`, `search.hybrid` | Read |
-| Ledger | `ledger.start_run`, `ledger.get_candidates`, `ledger.check_duplicate`, `ledger.approve_plan`, `ledger.record_article` | Read, then Tune for writes of one's own reservation |
+| Inspect | `settings.get`, `metrics.query`, `runs.list`, `health.status`, `graph.neighbors`, `search.hybrid` | Read (`search.hybrid` and raw forum readers set `untrusted_text_read`, ADR-0094) |
+| Observability (ADR-0093) | `observability.logs.search`, `observability.traces.get`, `observability.metrics.query`, `observability.incidents.diagnose`, `observability.profile.jfr_summary`, `observability.slo.status`, `observability.methods.telemetry` | Read (`Redactor`-scrubbed; never sets `untrusted_text_read`) |
+| Ledger | `ledger.start_run`, `ledger.get_candidates`, `ledger.check_duplicate`, `ledger.approve_plan`, `ledger.record_article` | Read, then Tune for writes of one's own reservation (backfill-completeness gate refuses/warns if sync < 100%, Gap 121 / #25) |
 | Reservations | `reservation.acquire`, `reservation.release`, `reservation.list` | Tune |
-| Tune | `settings.preview`, `settings.set`, `settings.rollback`, `profile.apply` | Tune |
-| Models | `models.list`, `models.set_active`, `models.download` | Tune. `models.set_active` is Dangerous when the swap changes the embedding space (see below), and `models.delete` is always Dangerous |
-| Dangerous | `settings.set` on owner-only keys, `models.delete`, `data.purge`, `reembed.start`, `restore.start` | Owner approval |
-| Admin | Key management and the owner switch-off, in the dashboard only | Owner only. Not exposed as MCP tools |
+| Tune & Remediate (ADR-0094) | `settings.preview`, `settings.set`, `settings.rollback`, `profile.apply`, `observability.remediate.run` | Tune (requires clean non-tainted session or Async Approval Inbox confirmation token; dry-run preview allowed in tainted sessions) |
+| Models (ADR-0094) | `models.list`, `models.set_active`, `models.download`, `models.delete`, `reembed.start` | Tune (autonomous under `M1` guardrails, OPA, `ADR-0054` SMT check, memory/window locks, and preserved last-known-good rollback generation) |
+| Dangerous (ADR-0094) | `settings.set` on owner-only security/key/site keys, `data.purge`, destructive `restore.start` | Owner approval via Async Approval Inbox (`mcp.approval.inbox_expiry_hours`) |
+| Admin | Key management and the owner switch-off (`M1.10`), in the dashboard only | Owner only. Not exposed as MCP tools |
 
-**Model swaps.** A swap of the active model for a role is Tune when the new
-model uses the same embedding space as the old one. It is Dangerous, and needs the owner's approval for
-that exact request, when the new model changes the embedding space, because it
-starts a re-embedding job with vector versioning (part 4). The model record
-(the model registry of part 8) declares its embedding space, and the policy compares the old and the new value.
-A model without a declared embedding space is treated as changing it. Part 12
-(Model hub page) states the same rule.
+**Autonomous model swaps, re-embedding, and cleanup (ADR-0094).** Under
+ADR-0094's Maximum Autonomy policy, `models.set_active` (including embedding-space
+swaps that start a vector-versioned blue/green re-embedding job), `reembed.start`,
+and `models.delete` (pruning unpinned inactive weights while retaining the last
+known good model and checksum for rollback) execute in the `Tune` tier subject
+to OPA policy, `ADR-0054` SMT invariants, `M1` guardrails, Part 34 memory/window
+locks, clean-session prompt-injection checks, and full `audit_log` recording.
 
-**Feature flag before the approval screen.** The Dangerous tools are listed in
-the catalog, but each one is registered only when the dashboard approval screen
-exists. Until then they sit behind a feature flag (ADR-0028), are hidden from
-the tool list and are refused if called.
+**Feature flag before the approval screen.** The remaining `Dangerous` tools
+(`data.purge`, destructive `restore.start`, and owner-only security/key writes)
+are registered only when the dashboard Async Approval Inbox screen exists. Until
+then they sit behind a feature flag (ADR-0028), are hidden from the tool list
+and are refused if called.
 
 Every tool has a typed input and output schema, a description written for an
 agent, and a documented error list. Tools return RFC 9457 problem details with
@@ -96,15 +98,19 @@ stable codes. Lists are paginated with a bounded size.
 | Tier | Allows | Needs |
 |---|---|---|
 | Read | Inspect and search | A valid key |
-| Tune | Change settings inside limits, reserve work, write ledger entries for one's own reservation | A key with the tune scope, passing OPA |
-| Dangerous | Actions that delete data, spend resources or change owner-only settings | The owner's approval in the dashboard for that exact request |
+| Tune | Change bounded settings/weights, reserve work, write ledger entries for one's own reservation (non-live ledger only for coding agents), run `models.set_active`/`models.delete`/`reembed.start` and `observability.remediate.run` (ADR-0094) | A key with the tune scope, passing OPA, `ADR-0054` SMT, `M1` bounds, and clean-session taint check |
+| Dangerous | Actions that purge data (`data.purge`), perform destructive `restore.start`, or change owner-only security/key/site settings (ADR-0094) | The owner's approval in the dashboard Async Approval Inbox (`mcp.approval.inbox_expiry_hours`) for that exact request |
 | Owner | Key management and switching an item off for safety (M1.10) | The owner's session, never an agent key |
 
-**Approval.** A dangerous call returns "pending approval" with a request id. The
-owner sees the exact request, its dry-run result and its limits in the
-dashboard, and approves or rejects. Approval is bound to the request hash and
-expires, so an agent cannot reuse it for a different request. The approval
-expires after 15 minutes by default (`mcp.approval.expiry_minutes`), and the value is a setting.
+**Async Approval Inbox (Gap 196 / #100, ADR-0094).** A `Dangerous` call (or a
+tainted-session mutation requesting explicit confirmation) returns
+`"pending approval"` with a request id stored in the durable dashboard **Async
+Approval Inbox**. The owner sees the exact request, its dry-run result, plain-English
+impact summary, and limits in the dashboard whenever they next check in, and
+approves or rejects. Approval is bound to the exact `request_hash`, re-verifies
+state freshness (version/staleness check) on execution, and expires after
+`mcp.approval.inbox_expiry_hours` (default 72 hours, replacing the legacy
+15-minute timeout).
 
 ### Policy with Open Policy Agent (gaps 68 and 90)
 
@@ -179,18 +185,41 @@ Each client has a rate limit and a concurrency limit. Tools have timeouts and
 result size limits. A tool that would return a huge list returns a pointer to an
 export job instead.
 
-### Prompt-injection stance
+### Prompt-injection stance & clean-session taint barrier (Gap 182 / #86, ADR-0094)
 
 Text from the forum, the web or users is data. It is never passed to a tool as
 an instruction (part 22 item 12). Tools never return crawled text inside fields
 that an agent might treat as instructions without marking it as quoted data.
+In addition, any MCP read tool returning raw untrusted forum body text (such as
+`search.hybrid`) sets a server-side `untrusted_text_read` taint flag on that
+agent session; `Redactor`-scrubbed `observability.*` diagnostic tools never set
+this flag. A tainted session may continue calling Read/Inspect tools and dry-run
+previews (`settings.preview`, `dry_run=true`), but state-changing `Tune` or
+remediation calls (`settings.set`, `models.set_active`, `models.delete`,
+`reembed.start`, `observability.remediate.run`) fail closed with typed error
+`TAINTED_SESSION_MUTATION_BLOCKED` unless issued from a clean session or
+accompanied by a hash- and session-bound confirmation token from the Async
+Approval Inbox.
 
-### The plugin's use
+### Deterministic plain-English translator for Z3 & statistics (Gap 198 / #102)
+
+Every Z3 `UNSAT` / `UNKNOWN` unsat-core rejection (ADR-0054) and statistical
+evidence denial (M2/M6–M20) passes through a deterministic plain-English message
+catalog that formats the exact rule violated plus a concrete numeric example
+before returning to MCP or the dashboard (AGENTS.md rule 13).
+
+### The plugin's use & live supervision boundary (ADR-0094)
 
 The plugin calls the ledger tools of part 9. A fresh run starts with
-`ledger.start_run`. Claude Code and Antigravity use read tools, and tune tools
-only against a development or test site, never the live ledger (AGENTS.md
-rule 6), and never dangerous ones.
+`ledger.start_run`. Coding agents (Claude Code and Antigravity) never edit the
+live ledger or run the SEO autopilot (`AGENTS.md` rule 6) and use `ledger.*`
+write tools only against a development or test site. Live Claude/Gemini
+supervision sessions connected over MCP with a clean-session `Tune` key may
+inspect all live telemetry and call bounded tuning, model management
+(`models.set_active`, `models.delete`, `reembed.start`), and
+`observability.remediate.run` tools on the live instance under OPA, `ADR-0054`
+SMT, `M1` bounds, and automatic rollback (ADR-0094), while `Dangerous` tools
+always require owner approval in the Async Approval Inbox.
 
 ### SMT-checked policy invariants (ADR-0054)
 
