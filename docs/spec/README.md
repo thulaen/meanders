@@ -45,6 +45,7 @@ to them.
 | 26 | [Idempotency, locking and state machines](26-idempotency-locking-and-state-machines.md) | Path matrix of keys and constraints, queue scope rules, locking forms, sealed lifecycles, window drain and pagination (ADR-0075). | Draft |
 | 27 | [Configuration registry](27-configuration-registry.md) | Single registry of all operational settings, SSOT owner table, and readiness rule R14 specification (ADR-0074). | Draft |
 | 28 | [Failure analysis](28-failure-analysis.md) | Failure modes, detection, recovery, error contracts, and tests for all 13 integrations plus pathological edge cases (ADR-0044). | Draft |
+| 29 | [Test strategy](29-test-strategy.md) | Test pyramid, BDD scenarios per vertical slice, Testcontainers/WireMock rules, mutation/fuzz targets, DoD, and weekend stage mapping (ADR-0079, ADR-0080). | Draft |
 | 34 | [Operating profile and resource budget](34-operating-profile-and-resource-budget.md) | One balanced profile, per-service limits, the proof that the stack fits 13 GB, and the heavy-window transition (ADR-0076, ADR-0078). | Approved 2026-12-02 |
 | A | [Patent research](appendix-a-patent-research.md) | Family list, then verified patents (ADR-0014). | Family list approved (ADR-0017) |
 
