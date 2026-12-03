@@ -48,6 +48,7 @@ to them.
 | 29 | [Test strategy](29-test-strategy.md) | Test pyramid, BDD scenarios per vertical slice, Testcontainers/WireMock rules, mutation/fuzz targets, DoD, and weekend stage mapping (ADR-0079, ADR-0080). | Draft |
 | 30 | [Observability contract](30-observability-contract.md) | Structured log fields and MDC keys, metric names and units, trace spans, service probes, JFR ring buffer, audit log schema, and alert thresholds (ADR-0034). | Draft |
 | 31 | [Runbooks](31-runbooks.md) | Eleven operational runbooks: start, stop, update/rollback, restore, drill, disk full, OOM, window stuck, dead letters, key rotation, and Compose PC move (ADR-0075). | Draft |
+| 32 | [Evolution strategy](32-evolution-strategy.md) | Expand/contract migrations, search index blue/green aliases, model registry, event upcasters, `/api/v1` policy, flag lifecycle, and golden suite (ADR-0077). | Draft |
 | 34 | [Operating profile and resource budget](34-operating-profile-and-resource-budget.md) | One balanced profile, per-service limits, the proof that the stack fits 13 GB, and the heavy-window transition (ADR-0076, ADR-0078). | Approved 2026-12-02 |
 | A | [Patent research](appendix-a-patent-research.md) | Family list, then verified patents (ADR-0014). | Family list approved (ADR-0017) |
 
