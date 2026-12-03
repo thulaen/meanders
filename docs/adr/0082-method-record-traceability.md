@@ -1,8 +1,8 @@
 # ADR-0082: Method record traceability in the readiness check
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-03
-Decided by: Owner choice of 2026-12-03, drafted by an agent.
+Decided by: Owner (thulaen), who accepted ADR-0082 and approved the hook edit on 2026-12-03. Drafted by an agent.
 
 ## Context
 
