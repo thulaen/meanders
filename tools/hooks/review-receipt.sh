@@ -5,6 +5,7 @@
 # REQ: REQ-23-086
 # REQ: REQ-23-087
 # REQ: REQ-23-088
+# REQ: REQ-23-091
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 CORE="code performance architecture security tdd observability qa docs"
@@ -169,7 +170,7 @@ compute_required() { # [COMMIT_SHA] [domain_only]
       *rank*|*feature*|*eval*) add_r ml-ranking-eval; dhit=1 ;;&
       *.rego|*opa*|*policy*) add_r policy-guardrail; dhit=1 ;;&
       *storage*|*backup*|*pgbackrest*) add_r storage-backup; dhit=1 ;;&
-      *docker-compose*|*dockerfile*|*dagger/*|.github/*)
+      *docker-compose*|*dockerfile*|*dagger/*|.github/*|pipeline/*)
         add_r container-deploy; dhit=1 ;;&
       *parser*|*bbcode*|*tika*|*fuzz*) add_r fuzz-parser; dhit=1 ;;
     esac
@@ -296,18 +297,53 @@ cmd_verify_staged() {
   printf 'Review-Receipt: %s\nReview-Skills: %s\n' "$key" "$pairs"
 }
 
+genuine_rev() { # MSG [COMMIT_SHA]
+  local msg=$1 sha=${2:-} rsha rev par pfx t a b p in
+  local -a ch=() tr=()
+  rsha=$(printf '%s\n' "$msg" \
+    | sed -n 's/^This reverts commit \([0-9a-f]\{7,64\}\).*$/\1/p' | head -1)
+  [ -n "$rsha" ] || return 1
+  rev=$(git rev-parse -q --verify "${rsha}^{commit}" 2>/dev/null) || return 1
+  par="${rev}^1"
+  git rev-parse -q --verify "$par" >/dev/null 2>&1 || par=$(empty_tree)
+  if [ -n "$sha" ]; then
+    pfx="${sha}:"
+    mapfile -d '' -t ch < <(git diff --name-only -z --no-renames \
+      "$(commit_base "$sha")" "$sha" 2>/dev/null) || return 1
+  else
+    pfx=":"
+    mapfile -d '' -t ch < <(git diff --cached --name-only -z --no-renames \
+      "$(staged_base)" 2>/dev/null) || return 1
+  fi
+  mapfile -d '' -t tr < <(git diff --name-only -z --no-renames \
+    "$par" "$rev" 2>/dev/null) || return 1
+  for p in "${ch[@]}"; do
+    [ -z "$p" ] && continue; in=0
+    for t in "${tr[@]}"; do [ "$t" = "$p" ] && { in=1; break; }; done
+    [ "$in" -eq 1 ] || return 1
+  done
+  for t in "${tr[@]}"; do
+    [ -z "$t" ] && continue
+    a=$(git rev-parse -q --verify "${pfx}${t}" 2>/dev/null) || a=absent
+    b=$(git rev-parse -q --verify "${par}:${t}" 2>/dev/null) || b=absent
+    [ "$a" = "$b" ] || return 1
+  done
+  return 0
+}
+
 cmd_verify_commit() {
   local sha=${1:-} subj auth parents msg key rcpt skills need s
   [ -n "$sha" ] || die "missing commit sha"
   subj=$(git show -s --format=%s "$sha")
   auth=$(git show -s --format=%ae "$sha")
   parents=$(git rev-list --parents -n 1 "$sha" | wc -w)
+  msg=$(git show -s --format=%B "$sha" | tr -d '\r')
   case "$subj" in
-    Revert\ \"*) pipeline_author "$auth" && return 0 ;;
+    Revert\ \"*)
+      pipeline_author "$auth" && genuine_rev "$msg" "$sha" && return 0 ;;
     Merge\ *) [ "$parents" -ge 3 ] && pipeline_author "$auth" && return 0 ;;
   esac
   key=$(compute_key "$sha") || die "commit $sha has empty diff"
-  msg=$(git show -s --format=%B "$sha" | tr -d '\r')
   rcpt=$(printf '%s\n' "$msg" | sed -n 's/^Review-Receipt:[[:space:]]*//p' \
     | head -1)
   [ "$rcpt" = "$key" ] \
@@ -339,6 +375,8 @@ case "$cmd" in
     done
     compute_required "$sha" "$dom" ;;
   skill-hash) skill_hash "${1:-}" ;;
+  is-genuine-revert)
+    [ -r "${1:-}" ] && genuine_rev "$(tr -d '\r' < "$1")" ;;
   init) cmd_init "$@" ;;
   record) cmd_record "$@" ;;
   verify-staged) cmd_verify_staged "${1:-}" ;;

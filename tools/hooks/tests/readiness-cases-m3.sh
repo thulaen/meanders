@@ -14,7 +14,7 @@ for tail in '.' ')' ' text' ','; do
   new_fx; put src/test/BetaTest.java // REQ-01-002
   printf 'x\n// REQ: REQ-01-002%s\n' "$tail" > "$FX/src/Beta.java"
   g add src/Beta.java; row_code REQ-01-002 src/Beta.java
-  msg "feat(x): y" "Spec: REQ-01-002"
+  msg "feat(x): y" "Spec: REQ-01-002" "GanitEvolve: fx-run"
   tm "m3 R8 annotation followed by [$tail] counts" 0
 done
 # R9: the same boundary in test files, and files with no comment marker.

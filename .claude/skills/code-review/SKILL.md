@@ -1,6 +1,6 @@
 ---
 name: code-review
-description: Use before every commit to main to review the staged change for correctness, clarity and the 400-line and 80-character code limits.
+description: Use before every commit to main to review the staged change for correctness, clarity, and the 300-line class / 400-line script / 80-character code limits (ADR-0069).
 ---
 
 # Code review
@@ -14,7 +14,9 @@ Judge the change only against what it contains and the specification in
 
 * Does the change do what its commit message says, and nothing else?
 * Bugs, bad paths, undefined behavior, swallowed errors, missing timeouts.
-* Code files over 400 lines, code lines over 80 characters, long functions.
+* Class files over 300 lines (`*.java`, `*.ts`, `*.tsx`, `*.php`), non-class
+  scripts over 400 lines, code lines over 80 characters, functions over 40
+  lines, cyclomatic complexity over 10, or more than 5 parameters (ADR-0069).
 * Hardcoded values that should be settings with defaults and tooltips.
 * Duplication, dead code, misleading names or comments.
 * For documentation: wrong facts, broken links, contradictions with the
@@ -33,5 +35,8 @@ exactly one line:
 
 `REVIEW code-review: PASS` when there are no blocking findings, or
 `REVIEW code-review: FAIL (<count> blocking)` otherwise.
+
+Record PASS verdicts in the diff-bound review receipt with
+`tools/hooks/review-receipt.sh record` before committing (ADR-0085).
 
 A review that did not read the whole diff must not report PASS.

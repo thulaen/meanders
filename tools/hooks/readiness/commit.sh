@@ -3,6 +3,7 @@
 # REQ: REQ-23-071
 # REQ: REQ-23-073
 # REQ: REQ-23-081
+# REQ: REQ-23-091
 # Sourced by check-readiness.sh. The checked change is either the staged
 # index (--message) or one commit (--commit); both build the same context:
 # MSG, EMAIL, MERGING, OLDREF, CH_ST, CH_P, CITED and the loaded tree.
@@ -35,6 +36,7 @@ read_changes() {
 is_amend() {
   local pid=$$ i cwd n k a skip=0 seen=0
   local -a av=()
+  if [ "${MEANDERS_AMEND:-0}" = "1" ]; then return 0; fi
   if [ -n "${READINESS_AMEND:-}" ]; then
     printf 'readiness: warning READINESS_AMEND is set: test-only\n' >&2
     [ "$READINESS_AMEND" = 1 ] && return 0

@@ -9,7 +9,7 @@ for spec in java:// ts:// tsx:// php:// gradle:// css:/* sql:-- sh:# \
   new_fx; put "src/Beta.$ext" "$mk" REQ-01-002
   put "src/test/BetaTest.$ext" "$mk" REQ-01-002
   row_code REQ-01-002 "src/Beta.$ext"
-  msg "feat(beta): x" "Spec: REQ-01-002"
+  msg "feat(beta): x" "Spec: REQ-01-002" "GanitEvolve: fx-run"
   tm "r3b1 .$ext marker passes R8 and R9" 0
 done
 new_fx; put src/Beta.sql -- REQ-01-002; put src/test/BetaTest.sql '#'

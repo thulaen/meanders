@@ -5,6 +5,8 @@
 # REQ: REQ-23-063
 # REQ: REQ-23-070
 # REQ: REQ-23-072
+# REQ: REQ-23-089
+# REQ: REQ-23-090
 set -u
 export LC_ALL=C
 here=$(cd "$(dirname "$0")" && pwd)
@@ -22,7 +24,7 @@ case "$mode" in
   *) usage ;;
 esac
 
-for part in common rows rules-tree commit rules-commit; do
+for part in common rows rules-tree rules-r14 commit rules-commit rules-r13; do
   if [ ! -r "${lib}/${part}.sh" ]; then
     printf 'readiness: E0 %s:0 library file is missing\n' \
       "tools/hooks/readiness/${part}.sh" >&2

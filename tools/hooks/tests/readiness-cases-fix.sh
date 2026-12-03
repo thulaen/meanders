@@ -121,7 +121,7 @@ new_fx; good; g commit -q -F "$MSG"
 printf 'more\n' >> "$FX/src/Beta.java"; g add src/Beta.java
 cell 01 REQ-01-002 5 "Another edge text for this row."
 g mv src/test/BetaTest.java src/test/BetaMovedTest.java
-msg "fix(beta): y" "Spec: REQ-01-002"
+msg "fix(beta): y" "Spec: REQ-01-002" "GanitEvolve: fx-run"
 tm "r2b1 moving a test to another test path passes" 0
 
 # Round 2, B2: every hook configuration name is code and a hook file.

@@ -5,6 +5,7 @@
 # REQ: REQ-23-071
 # REQ: REQ-23-073
 # REQ: REQ-23-081
+# REQ: REQ-23-089
 # Sourced by check-readiness.sh after commit.sh.
 
 # R8 for one file: reads the file on stdin. The file name (for messages)
@@ -174,6 +175,7 @@ commit_rules() {
     rule_code_column
   fi
   [ "${#HOOK_P[@]}" -eq 0 ] || rule_approval
+  rule_r13
 }
 
 # commit_exemptions: the baseline check and the exemptions shared by the

@@ -37,3 +37,6 @@ exactly one line:
 `REVIEW resilience-fault-review: FAIL (<count> blocking)` otherwise.
 
 A review that did not read the whole diff must not report PASS.
+
+Record PASS verdicts in the diff-bound review receipt with
+`tools/hooks/review-receipt.sh record` before committing (ADR-0085).

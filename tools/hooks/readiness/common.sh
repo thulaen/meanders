@@ -3,6 +3,7 @@
 # REQ: REQ-23-072
 # REQ: REQ-23-073
 # REQ: REQ-23-081
+# REQ: REQ-23-091
 # Reads the staged index (or one commit's tree), never the working tree.
 # A violation prints one line: readiness: <rule> <file>:<line> <message>.
 # The functions below exit 2 only when called from the main shell; inside
@@ -132,8 +133,8 @@ is_code() { # PATH: the R7 definition of code
   local p=${1,,} b=${1,,}
   b=${b##*/}
   case $p in
-    src/*|backend/*|frontend/*|xenforo/*|tools/*|.claude/*|.github/*)
-      return 0 ;;
+    src/*|backend/*|frontend/*|xenforo/*|pipeline/*|tools/*) return 0 ;;
+    .claude/*|.github/*) return 0 ;;
     .githooks|.githooks/*|*/.githooks|*/.githooks/*) return 0 ;;
   esac
   case $b in
@@ -165,7 +166,7 @@ marker_of() { # PATH: regex of the comment opener for the file type
   local b=${1,,}
   case ${b##*/} in
     dockerfile*|gate_version) printf '#' ;;
-    *.java|*.ts|*.tsx|*.php|*.gradle) printf '//' ;;
+    *.java|*.ts|*.tsx|*.php|*.gradle|*.kts) printf '//' ;;
     *.css) printf '/[*]' ;;
     *.sql) printf '%s' '--' ;;
     *.sh|*.yml|*.yaml|*.rego) printf '#' ;;

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # commit-msg hook: conventional commit, review receipt, gate trailer.
-# Revert and Merge subjects skip the review record only for pipeline authors.
+# Revert and Merge subjects skip review only for genuine pipeline commits.
 # REQ: REQ-23-087
+# REQ: REQ-23-091
 set -eu
 msg_file=$1
 here=$(cd "$(dirname "$0")" && pwd)
@@ -13,7 +14,9 @@ pipeline() {
 }
 merging=$(git rev-parse -q --verify MERGE_HEAD || true)
 case "$subject" in
-  Revert\ \"*) pipeline && exit 0 ;;
+  Revert\ \"*)
+    pipeline && "${here}/review-receipt.sh" is-genuine-revert "$msg_file" \
+      && exit 0 ;;
   Merge\ *) [ -n "$merging" ] && pipeline && exit 0 ;;
 esac
 types='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert'
@@ -45,15 +48,33 @@ elif ! git rev-parse -q --verify HEAD >/dev/null 2>&1; then
 fi
 while IFS= read -r -d '' f; do
   [ -z "$f" ] && continue
-  case "${f,,}" in *.java|*.ts|*.tsx|*.php) need_ge=1 ;; esac
+  case "${f,,}" in
+    tools/hooks/tests/*) ;;
+    *.java|*.ts|*.tsx|*.php|tools/hooks/*.sh|tools/hooks/*/*.sh) need_ge=1 ;;
+  esac
 done < <(git diff --cached --name-only -z --no-renames "$base" 2>/dev/null \
   || true)
 if [ "$need_ge" -eq 1 ]; then
+  gn=$(tr -d '\r' < "$msg_file" | grep -c '^GanitEvolve:' || true)
+  if [ "$gn" -gt 1 ]; then
+    echo "commit-msg: more than one 'GanitEvolve:' line." >&2
+    exit 1
+  fi
   gline=$(tr -d '\r' < "$msg_file" \
-    | sed -n 's/^GanitEvolve:[[:space:]]*//p' | head -1)
+    | sed -n 's/^GanitEvolve:[[:space:]]*//p' | head -1 \
+    | sed 's/[[:space:]]*$//')
   if [ -z "$gline" ]; then
-    echo "commit-msg: missing 'GanitEvolve:' line (ADR-0040)." >&2
-    echo "Use 'GanitEvolve: <run-id>' or 'GanitEvolve: skipped (plumbing)'." >&2
+    echo "commit-msg: missing 'GanitEvolve: <run-id>' (ADR-0086)." >&2
+    exit 1
+  fi
+  case "${gline,,}" in
+    skipped*)
+      echo "commit-msg: 'GanitEvolve: skipped (plumbing)' is forbidden." >&2
+      exit 1 ;;
+  esac
+  if ! printf '%s' "$gline" | grep -qE '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' \
+    || [[ "$gline" == *..* ]]; then
+    echo "commit-msg: malformed GanitEvolve run id: $gline" >&2
     exit 1
   fi
 fi

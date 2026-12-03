@@ -66,7 +66,8 @@ done
 for p in src/BetaTest.java src/Test.java SRC/TEST/Beta.java \
   docs/Tests/B.java; do
   new_fx; put src/Beta.java // REQ-01-002; put "$p" // REQ-01-002
-  row_code REQ-01-002 src/Beta.java; msg "feat(beta): x" "Spec: REQ-01-002"
+  row_code REQ-01-002 src/Beta.java
+  msg "feat(beta): x" "Spec: REQ-01-002" "GanitEvolve: fx-run"
   tm "r4e $p is a test" 0
 done
 

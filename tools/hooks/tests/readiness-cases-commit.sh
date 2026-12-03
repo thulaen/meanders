@@ -11,14 +11,15 @@ good2() { # a change that spans two parts
   put src/Gamma.java // REQ-02-001
   put src/test/GammaTest.java // REQ-02-001
   row_code REQ-02-001 src/Gamma.java
-  msg "feat(x): two parts" "Spec: REQ-01-002, REQ-02-001"
+  msg "feat(x): two parts" "Spec: REQ-01-002, REQ-02-001" \
+    "GanitEvolve: fx-run"
 }
 hook() { # PATH [TRAILER...]: a hook change that cites REQ-01-001.
   local p=$1
   shift
   put "$p" '#' REQ-01-001
   row_code REQ-01-001 "src/Alpha.java, $p"
-  msg "chore(hooks): change" "Spec: REQ-01-001" "$@"
+  msg "chore(hooks): change" "Spec: REQ-01-001" "GanitEvolve: fx-run" "$@"
 }
 
 # Case 8: R7 spec trailer.
@@ -43,7 +44,8 @@ new_fx; good2; eds 02 's/^Status: .*/Status: Draft for owner review/'
 tm "c8 each part must pass" 1 'R6 .*REQ-02-001'
 new_fx; good2; msg "feat(x): two" "Spec: REQ-01-002"
 tm "c8 every part must be cited" 1 'R8 '
-new_fx; good; msg "feat(x): y" "# Spec: REQ-01-099" "Spec: REQ-01-002"
+new_fx; good; msg "feat(x): y" "# Spec: REQ-01-099" "Spec: REQ-01-002" \
+  "GanitEvolve: fx-run"
 tm "c8 comment lines in the message are ignored" 0
 new_fx; good; sed -i 's/$/\r/' "$MSG"
 tm "c8 CRLF message" 0
@@ -106,7 +108,7 @@ msg "feat(x): y" "Spec: REQ-01-002"
 tm "c10 no test for the id" 1 'R9 .*REQ-01-002'
 new_fx; put src/Alpha.java // REQ-01-001
 row_code REQ-01-001 "src/Alpha.java, src/More.java"
-msg "fix(x): y" "Spec: REQ-01-001"
+msg "fix(x): y" "Spec: REQ-01-001" "GanitEvolve: fx-run"
 tm "c10 test in HEAD passes" 0
 new_fx; put src/Beta.java // REQ-01-002; put src/Util.java // REQ-01-002
 row_code REQ-01-002 src/Beta.java; msg "feat(x): y" "Spec: REQ-01-002"
@@ -163,7 +165,8 @@ new_fx; printf 'Status: Accepted\n' > "$FX/docs/adr/0001-owner-decision.md"
 g add docs/adr; g commit -q -m "docs: adr without owner"
 hook tools/hooks/x.sh "Owner-Approval: ADR-0001"
 tm "c12 adr without owner line fails" 1 'R11 .*Owner'
-new_fx; good; msg "feat(x): y" "Spec: REQ-01-002" "Owner-Approval: ADR-0009"
+new_fx; good; msg "feat(x): y" "Spec: REQ-01-002" "GanitEvolve: fx-run" \
+  "Owner-Approval: ADR-0009"
 tm "c12 trailer is ignored for non-hook changes" 0
 
 # Merge and revert exemptions and rules.

@@ -137,9 +137,43 @@ new_fx() {
   RT_N=$((RT_N + 1))
   FX=$RT_WORK/fx$RT_N
   RDIR=$RT_WORK/rcpt$RT_N
-  mkdir -p "$RDIR"
+  EDIR=$RT_WORK/ev$RT_N
+  mkdir -p "$RDIR" "$EDIR"
   cp -a "$RT_WORK/tpl" "$FX"
   MSG=$FX/msg.txt
+}
+rt_make_ev() { # [RUN_ID] [TREE_REF]
+  local rid=${1:-fx-run} ref=${2:-} tree
+  if [ -n "$ref" ]; then tree=$(g rev-parse "${ref}^{tree}" 2>/dev/null) \
+    || return 0
+  else tree=$(g write-tree 2>/dev/null) || return 0; fi
+  mkdir -p "$EDIR/$rid"
+  cat > "$EDIR/$rid/evidence.json" <<EOF
+{
+  "schema_version": 1,
+  "run_id": "$rid",
+  "mode": "standard",
+  "tree_hash": "$tree",
+  "tests_passed": true,
+  "surviving_mutants": 0,
+  "equivalent_mutants": [],
+  "reviews": {
+    "code": "PASS", "performance": "PASS", "architecture": "PASS",
+    "security": "PASS", "tdd": "PASS", "observability": "PASS",
+    "qa": "PASS", "docs": "PASS", "adversarial": "PASS",
+    "privacy-redaction": "PASS", "aegis-lessons": "PASS",
+    "spec-compliance": "PASS", "concurrency-idempotency": "PASS",
+    "resilience-fault": "PASS", "caching-consistency": "PASS",
+    "api-contract": "PASS", "container-deploy": "PASS"
+  },
+  "lessons_checked": ["gate-results-and-issues"],
+  "preflight_mutants": [
+    {"edge_case": "fx", "expected_mutant": "m1", "test_ref": "t1"}
+  ],
+  "candidates_evaluated": [{"id": "c1"}, {"id": "c2"}],
+  "winning_candidate": "c1"
+}
+EOF
 }
 rt_make_rcpt() { # [amend]
   local am=0 s ss
@@ -165,7 +199,18 @@ rt_append_rcpt() {
 g() { git -C "$FX" "$@"; }
 
 ready() {
-  OUT=$(cd "$FX" && "$FX/$RT_SCRIPT" "$@" 2>&1)
+  local ed=${EDIR:-$RT_WORK/ev0}
+  mkdir -p "$ed"
+  if [ "${1:-}" = "--message" ] && [ -r "${2:-}" ] \
+    && tr -d '\r' < "$2" | grep -q '^GanitEvolve: fx-run$' 2>/dev/null; then
+    EDIR=$ed; rt_make_ev fx-run
+  elif [ "${1:-}" = "--commit" ] && [ -n "${2:-}" ] \
+    && g show -s --format=%B "$2" 2>/dev/null | tr -d '\r' \
+      | grep -q '^GanitEvolve: fx-run$' 2>/dev/null; then
+    EDIR=$ed; rt_make_ev fx-run "$2"
+  fi
+  OUT=$(cd "$FX" && MEANDERS_EVIDENCE_DIR="$ed" \
+    "$FX/$RT_SCRIPT" "$@" 2>&1)
   RC=$?
 }
 t() { ready --staged; expect "$@"; }
@@ -211,7 +256,7 @@ good() {
   put src/Beta.java // REQ-01-002
   put src/test/BetaTest.java // REQ-01-002
   row_code REQ-01-002 src/Beta.java
-  msg "feat(beta): add queue" "Spec: REQ-01-002"
+  msg "feat(beta): add queue" "Spec: REQ-01-002" "GanitEvolve: fx-run"
 }
 pipe_author() { # make ci@pipeline.fixture a pipeline author (committed)
   printf 'ci@pipeline.fixture\n' >> "$FX/tools/hooks/PIPELINE_AUTHORS"
@@ -222,7 +267,14 @@ docs_change() { printf 'more\n' > "$FX/docs/note.md"; g add docs/note.md; }
 # readya: like ready, but tells the script that the message belongs to an
 # amend (the unit tests have no parent process to inspect).
 readya() {
-  OUT=$(cd "$FX" && READINESS_AMEND=1 "$FX/$RT_SCRIPT" "$@" 2>&1)
+  local ed=${EDIR:-$RT_WORK/ev0}
+  mkdir -p "$ed"
+  if [ "${1:-}" = "--message" ] && [ -r "${2:-}" ] \
+    && tr -d '\r' < "$2" | grep -q '^GanitEvolve: fx-run$' 2>/dev/null; then
+    EDIR=$ed; rt_make_ev fx-run
+  fi
+  OUT=$(cd "$FX" && READINESS_AMEND=1 MEANDERS_EVIDENCE_DIR="$ed" \
+    "$FX/$RT_SCRIPT" "$@" 2>&1)
   RC=$?
 }
 tma() { readya --message "$MSG"; expect "$@"; }

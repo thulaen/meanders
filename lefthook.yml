@@ -1,9 +1,9 @@
 # Lefthook configuration (tier 1 and tier 2 entry points).
 # REQ: REQ-23-070
-# Bootstrap state (ADR-0015): only built-in checks run today. The
-# specification adds Vale, markdownlint, lychee, gitleaks, Spotless and the
-# language linters as they are installed on /srv/data. Every check blocks.
-# The readiness commands come from ADR-0042 (part 23).
+# REQ: REQ-23-091
+# Bootstrap state (ADR-0015): built-in checks + ADR-0042/0069/0085/0086
+# gates run today. Stage B0.5 adds Vale, markdownlint, lychee, gitleaks,
+# Spotless, and language linters on /srv/data. Every check blocks.
 pre-commit:
   commands:
     staged-checks:
@@ -11,10 +11,20 @@ pre-commit:
     anti-cheating:
       glob: "**/*.{java,ts,tsx,php}"
       run: |
-        ! git diff --cached -- {staged_files} | grep -E '^\+.*(@Disabled|@Ignore|Thread\.sleep|// CHECKSTYLE:OFF|@SuppressWarnings|catch[[:space:]]*\([^)]*\)[[:space:]]*\{\s*\})'
+        ! git diff --cached -U0 -- {staged_files} | grep -E '^\+' \
+          | grep -Ev '^\+\+\+' \
+          | grep -E '(@Disabled|@Ignore|// CHECKSTYLE:OFF|catch[[:space:]]*\([^)]*\)[[:space:]]*\{\s*\})' \
+        && ! git diff --cached -U0 -- {staged_files} | grep -E '^\+' \
+          | grep -Ev '^\+\+\+' | grep -E '@SuppressWarnings' \
+          | grep -Ev '//[[:space:]]*(APPROVED:|ADR-[0-9]{4})'
+    anti-cheating-tests:
+      glob: "{**/test/**/*.{java,ts,tsx,php},**/tests/**/*.{java,ts,tsx,php},**/*Test.java,**/*Spec.java,**/*.test.{ts,tsx,js,php},**/*.spec.{ts,tsx,js,php}}"
+      run: |
+        ! git diff --cached -U0 -- {staged_files} | grep -E '^\+' \
+          | grep -Ev '^\+\+\+' | grep -E 'Thread\.sleep'
     hook-tests:
-      glob: "{.claude/hooks/*,tools/hooks/*,tools/hooks/tests/*}"
-      run: tools/hooks/tests/test-block-hook.sh
+      glob: "{.claude/hooks/*,tools/hooks/**}"
+      run: bash tools/hooks/tests/run-all.sh
     readiness-staged:
       glob: "docs/{spec,traceability}/**"
       run: tools/hooks/check-readiness.sh --staged

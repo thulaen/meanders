@@ -15,7 +15,7 @@ REV="${REV},observability,qa,docs,adversarial"
 DOM_SH="Domain-Reviews: privacy-redaction,aegis-lessons"
 DOM_J="${DOM_SH},spec-compliance,concurrency-idempotency"
 DOM_J="${DOM_J},resilience-fault,caching-consistency"
-GATE="Gates-Passed: commit@0.5.0"
+GATE="Gates-Passed: commit@0.6.0"
 
 hmsg() { # SUBJECT LINES...: a message with the review record
   local s=$1
@@ -53,14 +53,19 @@ truth "i1 commit-msg passes on a shell change" test "$CRC" -eq 0
 expect "i1 readiness passes after commit-msg" 0
 truth "i1 commit-msg appended the gate trailer" grep -q "^$GATE\$" "$MSG"
 new_fx; jgood; hmsg "feat(beta): add queue" "Spec: REQ-01-002" "$DOM_J" \
-  "GanitEvolve: skipped (plumbing)"
+  "GanitEvolve: fx-run"
 both
 truth "i1 java change passes commit-msg" test "$CRC" -eq 0
 expect "i1 java change passes readiness" 0
+new_fx; jgood; hmsg "feat(beta): add queue" "Spec: REQ-01-002" "$DOM_J" \
+  "GanitEvolve: skipped (plumbing)"
+both
+truth "i1 skipped plumbing fails commit-msg" test "$CRC" -eq 1
+expect "i1 skipped plumbing fails readiness R13" 1 'R13 '
 new_fx; jgood; hmsg "feat(beta): add queue" "Spec: REQ-01-002" "$DOM_J"
 both
-truth "i1 missing GanitEvolve fails commit-msg only" test "$CRC" -eq 1
-expect "i1 readiness is independent of GanitEvolve" 0
+truth "i1 missing GanitEvolve fails commit-msg" test "$CRC" -eq 1
+expect "i1 missing GanitEvolve fails readiness R13" 1 'R13 '
 new_fx; sgood; hmsg "feat(beta): add queue" "$DOM_SH"
 both
 truth "i1 missing Spec passes commit-msg" test "$CRC" -eq 0
@@ -92,7 +97,8 @@ expect "i1 docs commit passes readiness without Spec" 0
 # 2. Both stages are real hooks: hook edits need the approval trailer.
 new_fx; put tools/hooks/x.sh '#' REQ-01-001
 row_code REQ-01-001 "src/Alpha.java, tools/hooks/x.sh"
-hmsg "chore(hooks): add x" "Spec: REQ-01-001" "$DOM_SH,spec-compliance"
+hmsg "chore(hooks): add x" "Spec: REQ-01-001" "$DOM_SH,spec-compliance" \
+  "GanitEvolve: fx-run"
 both
 truth "i2 commit-msg passes a hook edit" test "$CRC" -eq 0
 expect "i2 readiness wants the owner approval" 1 'R11 '

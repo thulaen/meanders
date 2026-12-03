@@ -126,7 +126,7 @@ check "T1 valid receipt accepted" 0
 OUT=$(g log -1 --format=%B); RC=0
 check "T1 Review-Receipt added" 0 '^Review-Receipt: '
 check "T1 Review-Skills added" 0 '^Review-Skills: '
-check "T1 Gates-Passed 0.5.0 added" 0 '^Gates-Passed: commit@0\.5\.0$'
+check "T1 Gates-Passed 0.6.0 added" 0 '^Gates-Passed: commit@0\.6\.0$'
 run_push "$(g rev-parse HEAD)" "$(git -C "$REM" rev-parse main)"
 check "T1 valid commit passes push" 0
 run_vcommit "$(g rev-parse HEAD)"
@@ -352,9 +352,16 @@ check "E5 malformed receipt fails closed" 1
 
 new_repo pipe
 g config user.email "ci@pipeline.test"
-write_msg 'Revert "chore: init"'
+printf 'bad\n' > "$FX/notes.md"; g add notes.md
+g commit -q --no-verify -m "docs: bad"
+orig=$(g rev-parse HEAD)
+write_msg 'Revert "docs: bad"'
 run_cmsg
-check "E3 pipeline revert exempt at commit" 0
+check "E3 forged pipeline revert without genuine revert fails" 1
+g revert --no-commit HEAD >/dev/null 2>&1
+write_msg 'Revert "docs: bad"' "This reverts commit $orig."
+run_cmsg
+check "E3 genuine pipeline revert exempt at commit" 0
 
 printf 'test-review-receipt: %s passed, %s failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

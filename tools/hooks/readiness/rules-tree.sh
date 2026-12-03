@@ -1,6 +1,7 @@
 # Tree rules R4 (duplicates and overlaps) and R12 (conflicting defaults).
 # REQ: REQ-23-064
 # REQ: REQ-23-069
+# REQ: REQ-23-090
 # Sourced by check-readiness.sh after rows.sh.
 
 # R4: identical normalized text, or a 5-gram Jaccard overlap of 0.9 or more
@@ -122,11 +123,14 @@ rule_r12() {
   awk_rc $? "default scan"
 }
 
-# The tree rules. ALL=1 adds R12 (the --all mode).
+# The tree rules. ALL=1 adds R12 and R14 (the --all mode).
 tree_rules() {
   load_tree 0
   rule_rows
   rule_dups
-  [ "$1" = 1 ] && rule_r12
+  if [ "$1" = 1 ]; then
+    rule_r12
+    rule_r14
+  fi
   return 0
 }
