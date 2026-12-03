@@ -147,7 +147,7 @@ specification.
 ## Alternatives considered
 
 * **One database per site.** Strong isolation, but it multiplies memory use on
-  a 13 GB machine. Rejected in favor of RLS on one database.
+  a 16 GB machine with a bounded memory cap (`resources.cap_gb`, part 34). Rejected in favor of RLS on one database.
 * **Natural keys from XenForo only.** Simple, but a second site could collide,
   and a moved page would lose its history. Rejected.
 * **A separate graph database.** Rejected by ADR-0010. The graph uses Apache

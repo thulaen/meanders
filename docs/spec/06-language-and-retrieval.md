@@ -183,9 +183,10 @@ fit a browser (part 12).
 
 ### Techniques 29 and 30: RotatE and ComplEx knowledge graph embeddings (ADR-0045)
 
-* **Technique 29 (RotatE)** and **Technique 30 (ComplEx)** train offline in the
-  ephemeral batch worker on the same immutable Apache AGE graph snapshot using
-  self-adversarial negative sampling.
+* **Technique 29 (RotatE)** and **Technique 30 (ComplEx)** train in the
+  long-lived `worker` container during the heavy window (ADR-0075, part 34) on
+  the same immutable Apache AGE graph snapshot using self-adversarial negative
+  sampling.
 * Entity and relation embeddings have `knowledge.embeddings.dim` dimensions
   (default 1024, ADR-0045, confirmed by the owner on 2026-12-02) and are owned by the `knowledge` module schema and
   served only through its public API.
@@ -206,9 +207,9 @@ fit a browser (part 12).
   SPLADE-v3 doc-only); offline batch link discovery supports optional
   **asymmetric mode** (`retrieval.sparse.batch_mode`, gated off by default via
   `retrieval.sparse_asymmetric` under ADR-0028 and the technique 14 gain rule).
-* All ONNX document encoding runs inside the ephemeral batch worker (never in
-  the core Spring Boot web JVM) and indexes natively into OpenSearch
-  `rank_features` / `neural_sparse` fields.
+* All ONNX document encoding runs inside the `onnx` and `worker` containers
+  (never in the core Spring Boot web JVM, ADR-0075) and indexes natively into
+  OpenSearch `rank_features` / `neural_sparse` fields.
 
 ### Temporal knowledge graph (ADR-0053)
 
@@ -223,10 +224,12 @@ fit a browser (part 12).
 
 ### GraphRAG over the knowledge graph (ADR-0060)
 
-* Owned by `knowledge`: overnight ephemeral worker builds hierarchical Leiden
-  community summaries (<= 2.5 GB ephemeral RAM), while online local and global
-  search (<= 150 MB incremental heap) serves the dashboard, MCP toolkit, and
-  coding agents via the `knowledge` public API.
+* Owned by `knowledge`: the `worker` container builds hierarchical Leiden
+  community summaries in the heavy window (`Heavy-Native-AI` override, within
+  `resources.heavy_job_ceiling_gb`, part 34, ADR-0087), while online local and
+  global search runs on `worker` behind an internal interface (ADR-0076,
+  part 34) serving the dashboard, MCP toolkit, and coding agents via the
+  `knowledge` public API.
 * Every answer carries explicit grounding citations (post, entity, or community
   IDs); answers below `knowledge.graphrag.min_support_score` (default `0.60`)
   abstain explicitly rather than hallucinating.
@@ -237,8 +240,9 @@ fit a browser (part 12).
 ### LoRA adapter continual learning (ADR-0064)
 
 * Replaces wholesale retraining in techniques 26 to 28: owned by `retrieval` in
-  the GPU/overnight ephemeral worker lane (<= 3.5 GB ephemeral RAM, zero
-  always-on RAM; pure `llama.cpp` MIT tooling, zero Python).
+  the heavy window (`Heavy-Native-AI` override, chunked within
+  `resources.heavy_job_ceiling_gb` and the `Heavy-Native-AI` pure-native RSS
+  cap of part 34, ADR-0087; pure `llama.cpp` MIT tooling, zero Python).
 * Base model weights stay immutable; incremental LoRA adapters
   (`retrieval.lora.rank`, default `16`) combine via TIES or soup merging,
   require paired bootstrap gain before activation, and support instant pointer

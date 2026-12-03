@@ -67,7 +67,7 @@ calls the same functions as the commit, push and trunk tiers.
 | 3 | Precision@6 | Matches or beats the champion, with the floor from the first baseline | Tier 4 |
 | 4 | Safety rules intact | The rule suites for placement safety (L10), content safety (C17), cannibalization (C6) and M1 guardrails pass | Tier 4 |
 | 5 | Digital signatures | Artifacts and images are signed, and the signatures verify | Release job, after signing and before the tag is published |
-| 6 | Performance | No p50 or p95 regression beyond the limits, and the 13 GB cap holds under load | Tier 4 result counts for the release. Tier 3 runs the same checks earlier |
+| 6 | Performance | No p50 or p95 regression beyond the limits, and the memory cap (`resources.cap_gb`, part 34) holds under load | Tier 4 result counts for the release. Tier 3 runs the same checks earlier |
 | 7 | Security | No known vulnerability above the set severity, an SBOM exists, and signed provenance verifies | Vulnerabilities and SBOM in Tier 4. Provenance in the release job, after signing and before the tag is published |
 
 Gates 2 and 3 do not apply to a release that contains no ranking model

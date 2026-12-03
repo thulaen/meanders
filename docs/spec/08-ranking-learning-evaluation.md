@@ -180,10 +180,12 @@ shadow mode when the owner decisions are enough.
 
 ### Model registry (gap 60) and experiments (gap 62)
 
-* Every model version, tuned configuration and feature set is a row in the
-  registry: identity, type, training data snapshot, feature versions, settings
-  version, seed, metrics with intervals, status (candidate, shadow, champion,
-  retired) and artifact path with checksum.
+* The PostgreSQL model registry is owned by `modelhub` (part 32, ADR-0088);
+  `ranking` registers every trained model version, tuned configuration, and
+  feature set via `modelhub.api`: identity, type, training data snapshot,
+  feature versions, settings version, seed, metrics with intervals, sealed
+  state (`STAGED`, `SHADOW`, `ACTIVE`, `RETIRED`, part 26 and part 32), and
+  artifact path with SHA-256 digest.
 * Every model record for an embedding or reranking model also declares its
   embedding space (an identifier of the vector space and its dimension count).
   The policy of part 11 compares the old and the new value when
@@ -212,9 +214,9 @@ shadow mode when the owner decisions are enough.
   tuning (ADR-0020). Spiking pages are ignored (M1.5). In one window both apply: the data stays in the measurement with its update-window flag, and a page that spikes inside the window is excluded from that window by the spike filter. Automatic rollback fires
   when key measures drop (M1.3), and large changes are announced after the fact
   with a one-click rollback (M1.6).
-* **Data lag.** Search Console ranges end about 3 days back and GA4 ranges 1 to 2
-  days back. The lag window is a setting per source (M1.9), default 3 days for
-  Search Console and 2 days for GA4 (confirmed by the owner in ADR-0041).
+* **Data lag.** Search Console and GA4 reporting lags are governed by the
+  per-source settings `guard.fresh.gsc_lag_days` (part 9) and
+  `guard.fresh.ga4_lag_days` (part 5), enforced by M1.9 (ADR-0074).
 * **Noisy data.** Tuning requires a minimum number of pages per group
   (`evidence.sample.min_pages`, default 30, M2.1) and a minimum window length
   (`evidence.did.window_weeks`, default 6, limits 4 to 8, M2). Under these, the tuner records "insufficient data" and
@@ -302,8 +304,9 @@ highest rank. A reject reason code list is fixed in the add-on (part 10).
 
 ### Budgeted test-time reasoning cascade (ADR-0061)
 
-* Owned by `ranking` in the overnight or GPU worker lane (<= 3.0 GB ephemeral
-  RAM, zero always-on RAM): confidence routing sends only hard-tail items
+* Owned by `ranking` in the heavy window (`Heavy-Native-AI` override, within
+  `resources.heavy_job_ceiling_gb` and the `Heavy-Native-AI` pure-native RSS
+  cap of part 34, ADR-0087): confidence routing sends only hard-tail items
   (ambiguous duplicates, borderline cannibalization, contested links, or
   ADR-0046 multi-label conformal sets) to a small local Apache-2.0/MIT
   reasoning model.
@@ -323,9 +326,10 @@ highest rank. A reject reason code list is fixed in the add-on (part 10).
 
 ### RLAIF judge harness (ADR-0062)
 
-* Owned by `ranking` in the overnight or GPU worker lane (<= 3.5 GB ephemeral
-  RAM, zero always-on RAM): a local Apache-2.0/MIT judge model scores candidate
-  pairs against a versioned rubric and constitutional criteria.
+* Owned by `ranking` in the heavy window (`Heavy-Native-AI` override, chunked
+  within `resources.heavy_job_ceiling_gb` and the `Heavy-Native-AI` pure-native
+  RSS cap of part 34, ADR-0087): a local Apache-2.0/MIT judge model scores
+  candidate pairs against a versioned rubric and constitutional criteria.
 * Judge labels carry `label_source = RLAIF_JUDGE`, decay with half-life
   `ranking.rlaif.decay_half_life_days` (default `60`), and never silently
   replace owner labels; `ranking.rlaif.audit_sample_rate` (default `0.10`) is

@@ -1,6 +1,6 @@
 # Observability contract
 
-Status: Approved by the owner on 2026-12-03 (ADR-0034, ADR-0074)
+Status: Approved by the owner on 2026-12-03 (ADR-0034, ADR-0074, ADR-0088)
 Part: 30 of the Meanders specification
 Related: [part 4](04-infrastructure.md), [part 13](13-security-and-privacy.md),
 [part 14](14-reliability-and-operations.md),
@@ -8,7 +8,7 @@ Related: [part 4](04-infrastructure.md), [part 13](13-security-and-privacy.md),
 [part 23](23-aegis-and-quality-loop.md),
 [part 25](25-module-topology-and-drift-control.md),
 [part 27](27-configuration-registry.md), [part 28](28-failure-analysis.md),
-part 31,
+[part 31](31-runbooks.md),
 [part 34](34-operating-profile-and-resource-budget.md),
 [ADR-0019](../adr/0019-license-and-site-privacy.md),
 [ADR-0034](../adr/0034-dell-cap-observability-and-backup-host-role.md),
@@ -27,8 +27,8 @@ part 14, and container memory limits live in part 34.
 
 All application and worker logs emit single-line JSON to stdout, collected by
 `otel-collector` and stored in OpenSearch under `logs.retention_days` (part 14).
-Secrets, OAuth tokens, HMAC keys, raw credentials, and unredacted personal data
-are scrubbed before emission (part 13, ADR-0019).
+Secrets, OAuth tokens, Ed25519 private keys, raw credentials, and unredacted
+personal data are scrubbed before emission (part 13, ADR-0019).
 
 | Field | MDC key | Required | Type | Meaning |
 |---|---|---|---|---|
@@ -222,9 +222,11 @@ suppressed (see edge cases).
 ## Module contract
 
 Owned by the `observability` module (`org.meanders.observability`), which
-depends only on `kernel` and `security` (part 25). It provides the audit trail
-API (`org.meanders.observability.api`), MDC propagation, redaction filter,
-Micrometer tag guard, and JFR dump service.
+depends only on `kernel` and `security` (part 25, ADR-0088). It provides the
+audit trail API (`org.meanders.observability.api`), `IncidentKey` incident
+grouping (part 22 item 5, part 28), allowlist `Redactor` diagnostic bundle
+builder (part 22 item 6), MDC propagation, log redaction filter, Micrometer tag
+guard, and JFR dump service.
 
 ## Open questions
 

@@ -133,10 +133,10 @@ Every number below is a default with limits in the settings module.
 | Publication check cap | 8 rows | `ledger.check.pub_max` |
 | Ranking check cap, age | 10 pages, 14 days | `ledger.check.rank_max`, `ledger.check.rank_age_days` |
 | Index check | 28 days, 10 rows | `ledger.check.index_days`, `ledger.check.index_max` |
-| Group demotion | 5 articles, under 20 percent | `ledger.group.demote_min`, `ledger.group.demote_ratio` |
-| Tier sweet spots | Position 8 (tier 1), position 31 (tier 2), most impressions at a poor match (tier 3), position 1 (tier 4) | `ledger.tier.t1_pos` (8), `t2_pos` (31), `t4_pos` (1). Tier 3 has no position setting, because it picks by impressions at a poor match |
+| Group demotion | 5 articles, under 20 percent, age 6 weeks | `ledger.group.demote_min`, `ledger.group.demote_ratio`, `ledger.group.demote_age_weeks` (ADR-0090) |
+| Tier sweet spots | Position 8 (tier 1), position 31 (tier 2), most impressions at a poor match (tier 3), position 1 (tier 4) | `ledger.tier.t1_pos` (8), `ledger.tier.t2_pos` (31), `ledger.tier.t4_pos` (1). Tier 3 has no position setting, because it picks by impressions at a poor match |
 | Sibling link | at most 1 | `ledger.link.sibling_max` |
-| Total internal links per article | 1 or 2 | `ledger.link.total_min`, `total_max` |
+| Total internal links per article | 1 or 2 | `ledger.link.total_min`, `ledger.link.total_max` |
 | Close-style anchors per page per 30 days | 1 | `ledger.anchor.close_max_30` |
 
 The tier ladder, state machine and run rules are code in the `ledger` module,

@@ -108,12 +108,14 @@ expires after 15 minutes by default (`mcp.approval.expiry_minutes`), and the val
 
 ### Policy with Open Policy Agent (gaps 68 and 90)
 
-* OPA runs as a small `opa` container on the internal network (a 0.2 GB limit
-  in part 4). It has no official embedded Java library, so the application
-  calls its decision API with a short timeout. Policies are Rego files in
-  `policy/`, tested with OPA's own test runner in Tier 2. The container is the
-  chosen placement. Compiling policies to WebAssembly for in-process use is not
-  part of this design, and adopting it needs a change to this part and an ADR.
+* OPA runs as a small `opa` container on the internal network (memory limit in
+  [part 34](34-operating-profile-and-resource-budget.md), timeout
+  `integration.opa.timeout_ms` in [part 28](28-failure-analysis.md)). It has no
+  official embedded Java library, so the application calls its decision API
+  with a bounded timeout. Policies are Rego files in `policy/`, tested with
+  OPA's own test runner in Tier 2. The container is the chosen placement.
+  Compiling policies to WebAssembly for in-process use is not part of this
+  design, and adopting it needs a change to this part and an ADR.
 * Policy inputs: the caller, tier, tool, arguments, setting metadata, current
   version and site.
 * Policy covers: tier checks, M1 hard bounds as a second line of defense, the
@@ -213,9 +215,11 @@ rule 6), and never dangerous ones.
 
 ### Process reward verifier for plans (ADR-0063)
 
-* Owned by `policy`: trained overnight in the ephemeral worker (<= 1.0 GB RAM)
-  on accepted/rejected plan step history and scored online (<= 80 MB heap)
-  alongside Z3 SMT verification (ADR-0054).
+* Owned by `policy`: trained in the long-lived `worker` container during the
+  heavy window (within `resources.heavy_job_ceiling_gb`, part 34, ADR-0075) on
+  accepted/rejected plan step history and scored online on `worker` behind an
+  internal interface (ADR-0076, part 34) alongside Z3 SMT verification
+  (ADR-0054).
 * The PRV never overrides an `UNSAT`/`UNKNOWN` SMT verdict; on symbolically valid
   plans, any step scoring below `policy.prv.min_step_score` (default `0.40`)
   halts admission and surfaces the flagged step to the owner.

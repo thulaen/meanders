@@ -194,7 +194,7 @@ configures as a setting. Notices never contain private data.
 Steps: set the site name and addresses (stored only in encrypted settings),
 choose the data drive and check free space, connect Google with the loopback
 steps of part 5, create a forum API key, pick and download models, set the
-backup target and test it, choose a profile and review limits. Each step checks
+backup target and test it, confirm the `balanced` profile (ADR-0076) and review limits. Each step checks
 its result, can be skipped to finish later, and shows what remains. This order is the wizard order.
 
 ### Data lineage (gap 59)

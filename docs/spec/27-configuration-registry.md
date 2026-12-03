@@ -18,6 +18,7 @@ Related: [part 1](01-context-goals-non-goals.md),
 [part 24](24-foresight-workflow.md),
 [part 25](25-module-topology-and-drift-control.md),
 [part 26](26-idempotency-locking-and-state-machines.md),
+[part 28](28-failure-analysis.md),
 [part 32](32-evolution-strategy.md),
 [part 34](34-operating-profile-and-resource-budget.md),
 [ADR-0074](../adr/0074-single-source-of-truth-for-specification.md),
@@ -160,6 +161,7 @@ R14 (without implementing it in hooks).
 | `ledger.check.index_max` | 9 | 10 | 1 to 100 | rows | Owner | No | proposed |
 | `ledger.group.demote_min` | 9 | 5 | 2 to 20 | articles | Owner | No | proposed |
 | `ledger.group.demote_ratio` | 9 | 0.20 | 0.05 to 0.50 | ratio | Owner | No | proposed |
+| `ledger.group.demote_age_weeks` | 9 | 6 | 6 to 12 | weeks | Owner | No | approved (ADR-0090) |
 | `ledger.tier.t1_pos` | 9 | 8 | 2 to 20 | search position | Owner | No | proposed |
 | `ledger.tier.t2_pos` | 9 | 31 | 21 to 100 | search position | Owner | No | proposed |
 | `ledger.tier.t4_pos` | 9 | 1 | 1 to 3 | search position | Owner | No | proposed |
@@ -227,6 +229,15 @@ R14 (without implementing it in hooks).
 | `lease.heartbeat_seconds` | 26 | 20 | 5 to 100 | seconds | Operator | No | approved |
 | `pagination.default_size` | 26 | 100 | 10 to 250 | rows | Operator | No | approved |
 | `pagination.max_size` | 26 | 1000 | 100 to 5000 | rows | Owner | No | approved |
+| `integration.http.connect_timeout_ms` | 28 | 3000 | 500 to 15000 | milliseconds | Operator | No | proposed |
+| `integration.http.read_timeout_ms` | 28 | 15000 | 1000 to 60000 | milliseconds | Operator | No | proposed |
+| `integration.model.read_timeout_ms` | 28 | 30000 | 5000 to 60000 | milliseconds | Owner | No | proposed |
+| `integration.opa.timeout_ms` | 28 | 1000 | 200 to 5000 | milliseconds | Owner | No | proposed |
+| `integration.crawl.page_timeout_ms` | 28 | 20000 | 5000 to 60000 | milliseconds | Operator | No | proposed |
+| `integration.cb.sliding_window_size` | 28 | 20 | 5 to 100 | calls | Operator | No | proposed |
+| `integration.cb.failure_rate_pct` | 28 | 50 | 10 to 90 | percent | Operator | No | proposed |
+| `integration.cb.wait_open_seconds` | 28 | 60 | 10 to 600 | seconds | Operator | No | proposed |
+| `integration.cb.half_open_calls` | 28 | 3 | 1 to 20 | calls | Operator | No | proposed |
 | `resources.cap_gb` | 34 | 13.0 | 8.0 to 64.0 | GB | Owner (ADR) | Yes | approved |
 | `resources.proof_headroom_gb` | 34 | 0.25 | 0.25 to 2.0 | GB | Owner (ADR) | Yes | approved |
 | `resources.day_job_ceiling_gb` | 34 | 1.5 | 0.5 to 4.0 | GB | Owner (ADR) | Yes | approved |
@@ -288,7 +299,7 @@ Cross-field invariants validated at startup:
 | Base package, module map, allowed dependencies, and event outbox rules | 25 | 3, 26, 27, 32, 33 |
 | Idempotency path matrix, queue scope, locking forms, state machines, and pagination | 26 | 3, 22, 25, 27, 28, 31 |
 | Configuration registry, ranges, and R14 specification | 27 | 3, 4, 14, 15, 17, 22, 23, 25, 26, 34 |
-| Integration failure modes and pathological edge cases | 28 | 14, 22, 26, 30, 31 |
+| Unified error reporting pipeline, integration failure modes, timeout/circuit-breaker defaults, and pathological edge cases | 28 | 3, 11, 14, 22, 26, 27, 30, 31 |
 | Test pyramid, BDD scenarios, mutation/fuzz targets, and weekend stage mapping | 29 | 15, 23, 24, 32, 33 |
 | Log fields, metric names, trace spans, probes, JFR, and alert thresholds | 30 | 14, 23, 28, 31 |
 | Operational runbooks and Compose host move procedure | 31 | 4, 14, 22, 28, 30 |

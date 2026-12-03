@@ -173,8 +173,10 @@ fails Tier 2.
 
 ### Self-improving method synthesis loop (ADR-0059)
 
-* Owned by `methods` (extending `GanitEvolve`, ADR-0038) in the overnight or
-  GPU worker lane (<= 3.5 GB ephemeral RAM, zero always-on RAM).
+* Owned by `meta` (coordinating `contentmethods` and `linkmethods`, extending
+  `GanitEvolve`, ADR-0038, ADR-0088) in the heavy window (`Heavy-Native-AI`
+  override, chunked within `resources.heavy_job_ceiling_gb` and the
+  `Heavy-Native-AI` pure-native RSS cap of part 34, ADR-0087).
 * A local Apache-2.0/MIT LLM proposes candidate methods against the part 7
   method interface using Aegis defect patterns and the clean-room patent
   appendix; candidates are accepted only on statistically significant paired

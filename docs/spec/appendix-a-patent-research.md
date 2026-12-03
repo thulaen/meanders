@@ -265,7 +265,8 @@ rescoring, 15 cross-lingual matching, 16 near-duplicate detection, 17 query
 intent classification, 18 best-sentence selection, 19 anchor selection, 20
 anchor diversity scoring, 21 extractive snippets, 22 toxicity and adult-content
 classification, 23 personal-data detection, 24 text quality scoring, 25 score
-calibration, 26 contrastive fine-tuning, 27 distillation, 28 continual
+calibration, 26 contrastive fine-tuning (replaced by ADR-0064 LoRA), 27 removed
+(ADR-0076), 28 continual
 learning. A technique
 may list a supporting family after its primary one. The research and
 implementation of a technique follow its primary family.
@@ -290,7 +291,7 @@ implementation of a technique follow its primary family.
 | 22, 23 (toxicity, personal data) | C17 |
 | 24 (text quality) | C8 |
 | 25 (calibration) | C8 (meta-algorithm M3.9 tunes thresholds) |
-| 26, 27 (fine-tuning, distillation) | L13 (GPU worker) |
+| 26 (contrastive fine-tuning / ADR-0064 LoRA; 27 removed by ADR-0076) | L13 (heavy window / GPU worker) |
 | Two-tower retrieval and graph neural networks (ranking pipeline, not NLP techniques) | L13 (GPU worker) |
 | 28 (continual learning) | L18 (M2.9 for drift) |
 

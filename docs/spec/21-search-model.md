@@ -49,7 +49,7 @@ Three constraints shape the design:
 * Estimate the effect of Meanders-placed links against control pages.
 * Forecast trends monthly from Search Console, GA4 and Bing data.
 * Publish a `signal-weights.updated` event only after the guardrails pass.
-* Stay inside the 13 GB cap and the one-schema-per-module rule.
+* Stay inside the memory cap (`resources.cap_gb`, [part 34](34-operating-profile-and-resource-budget.md)) and the one-schema-per-module rule.
 
 ### Non-goals
 
@@ -304,7 +304,7 @@ The quality gates that stop regressions run in every tier (part 15):
   champion on held-out data (nDCG@10 and Precision@6, with the ADR-0003
   floor). This test is a release gate and stays hard: a candidate that fails
   it is never published (part 22 idea 11 does not soften it).
-* Performance and memory gates keep training inside the 13 GB budget.
+* Performance and memory gates keep training inside the memory cap (`resources.cap_gb`, part 34).
 
 **Which rule governs a weight publication.** Two checks apply, and they do not
 conflict:
@@ -352,10 +352,10 @@ ADR-0001's Phase 1 scope for that.
 
 ### World model and MCTS planning (ADR-0058)
 
-* Owned by `search_model` in the overnight (or optional GPU worker) lane
-  (<= 1.2 GB ephemeral RAM, zero always-on RAM), predicting ranking, click, and
-  cannibalization outcomes of candidate forum actions and planning sequences via
-  MCTS under crawl, effort, and rollout budgets
+* Owned by `search_model` in the heavy window (`worker`, within
+  `resources.heavy_job_ceiling_gb`, part 34, ADR-0075), predicting ranking,
+  click, and cannibalization outcomes of candidate forum actions and planning
+  sequences via MCTS under crawl, effort, and rollout budgets
   (`search_model.mcts.max_rollouts`, default `500`).
 * Gated during rollout by OpenFeature flag `search_model.world_model_mcts`
   (ADR-0028, off by default), with the permanent kill switch in dashboard M1.10
@@ -364,10 +364,11 @@ ADR-0001's Phase 1 scope for that.
 
 ### Synthetic cold-start generation (ADR-0065)
 
-* Owned by `search_model` in the overnight/GPU ephemeral worker (<= 2.5 GB RAM,
-  zero always-on RAM): generates synthetic queries and clickstreams calibrated
-  against the first real Search Console data to bootstrap the world model
-  (ADR-0058) and RLAIF judge harness (ADR-0062).
+* Owned by `search_model` in the heavy window (`Heavy-Native-AI` worker
+  override, within `resources.heavy_job_ceiling_gb` and the `Heavy-Native-AI`
+  pure-native RSS cap of part 34, ADR-0087): generates synthetic queries and
+  clickstreams calibrated against the first real Search Console data to
+  bootstrap the world model (ADR-0058) and RLAIF judge harness (ADR-0062).
 * Every row carries immutable `data_provenance = SYNTHETIC_COLD_START`, is
   strictly excluded from real release-gate evaluation, and retires after
   `search_model.synthetic.retire_after_real_days` (default `90`).
@@ -403,10 +404,11 @@ ADR-0001's Phase 1 scope for that.
   ingested, feed lag, feature drift, model error by window and guardrail
   results. The dashboard shows data lineage for every number (gap 59).
 * **Performance and memory.** The memory budget for training and rendering
-  is not set here. Part 4 sets the heap and job limits, and this module must
-  fit them. Training and rendering are scheduled jobs under
-  the resource scheduler, so they never overlap past the 13 GB cap. Browser
-  rendering runs only for pages that need it.
+  is not set here. [Part 34](34-operating-profile-and-resource-budget.md) sets
+  the heap and job limits, and this module must fit them. Training and
+  rendering are scheduled jobs under the resource scheduler, so they never
+  overlap past `resources.cap_gb` (part 34). Browser rendering runs only for
+  pages that need it.
 * **Rollout.** Models run in shadow mode before they publish. Every
   published weight set is versioned and can be rolled back in one click.
 

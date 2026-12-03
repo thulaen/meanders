@@ -595,10 +595,13 @@ the acceptance test that Dagger runs inside a rootless sandbox (ADR-0033). It
 passes when a pipeline run starts, builds a test image and exits inside the
 rootless sandbox with no host Docker socket mounted.
 
-### Agentic episodic memory (ADR-0066)
+### Agentic episodic memory (ADR-0066, ADR-0076, ADR-0087)
 
-* Owned by `aegis` (<= 64 MB online heap, <= 256 MB overnight consolidation):
-  persists redacted cross-session episodes (`defect_class`, `affected_paths`,
+* Owned by `aegis` for defect/lesson storage; online episodic lookups run on
+  `worker` behind an internal interface (ADR-0076, part 34), and scheduled
+  consolidation runs as a `worker` heavy-window job (ADR-0087) so `aegis` stays
+  within its day limit and stops cleanly in heavy/weekend windows. Persists
+  redacted cross-session episodes (`defect_class`, `affected_paths`,
   `decision_summary`, `fix_outcome`, `lesson`, `skill_tags`) in PostgreSQL and
   OpenSearch (ADR-0052) for `aegis.episodic.retention_days` (default `365`).
 * Feeds the 28 review skills (ADR-0037) and `GanitEvolve` (ADR-0038) via
@@ -606,11 +609,12 @@ rootless sandbox with no host Docker socket mounted.
 * Gated during rollout by OpenFeature flag `aegis.episodic_memory` (ADR-0028,
   off by default), with permanent kill switch in dashboard M1.10.
 
-### Self-healing operations loop (ADR-0068)
+### Self-healing operations loop (ADR-0068, ADR-0087)
 
-* Owned by `aegis` (<= 128 MB incremental heap, zero new containers): extends
-  the weekend run by mapping Aegis defect classes to versioned, idempotent
-  Temporal repair playbooks.
+* Defect-to-playbook mappings are curated in `aegis`, while scheduled Temporal
+  repair playbooks execute in `operations` (`app` / `worker`, which never stop
+  during heavy or weekend windows, ADR-0087) and post outcomes to Kafka for
+  `aegis` intake on restart.
 * State-mutating or service-restarting playbooks require explicit owner
   approval and SMT verification (ADR-0054) before execution; every playbook
   runs mandatory post-repair verification, records outcomes in Aegis episodic

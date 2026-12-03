@@ -237,25 +237,29 @@ If a dedicated bridge is built later, it follows part 16 for signing. The
   lessons cache uses a 15-minute TTL (`aegis.lessons_cache.ttl_minutes`).
 * **Anti-OOM, cgroup v2, ArchUnit, and chaos gate:** Core JVMs set
   `-XX:+ExitOnOutOfMemoryError` and bounded heap/metaspace; cgroup v2
-  `oom_score_adj` sacrifices ephemeral workers before PostgreSQL and core Spring
-  Boot. Tier 2 ArchUnit rules ban `OFFSET` pagination on large tables (keyset
-  pagination required), unclosed ONNX resources, and unbounded `findAll()`. Tier
-  4 runs a mid-batch worker-kill chaos test verifying zero duplicate outputs and
-  exact checkpoint resumption.
+  `oom_score_adj` sacrifices job containers and `worker` before PostgreSQL and
+  core Spring Boot (`app`). Tier 2 ArchUnit rules ban `OFFSET` pagination on
+  large tables (keyset pagination required), unclosed ONNX resources, and
+  unbounded `findAll()`. Tier 4 runs a mid-batch worker-kill chaos test
+  verifying zero duplicate outputs and exact checkpoint resumption.
 * **DuckDB OLAP, bitemporal events, and lossless BBCode AST:** DuckDB is
   permitted strictly for embedded read-only OLAP/backtesting over Parquet
   snapshots (ADR-0025; SQLite remains forbidden). Domain events and graph edges
   support bitemporal timestamps (`valid_from`, `valid_to`, `recorded_at`), and
   XenForo BBCode edits use a lossless AST round-trip.
 
-### Adaptive degradation ladder (ADR-0055)
+### Adaptive degradation ladder (ADR-0055, ADR-0087)
 
-* Under the memory cap (`resources.cap_gb`, part 34, REQ-34-001), the scheduler enforces a five-step
-  degradation ladder (`L0_FULL`, `L1_DEFER_OVERNIGHT`, `L2_REDUCE_CANDIDATES`,
-  `L3_READ_ONLY_CORE`, `L4_EMERGENCY_SHED`) triggered by configurable cgroup
-  memory thresholds (`reliability.degradation.thresholds_pct`, default
-  `[75, 82, 88, 93]`) and stepping back down only after the 10-minute
-  hysteresis window (`checkpoint.hysteresis_minutes`, ADR-0044).
+* Under the memory cap (`resources.cap_gb`, part 34, REQ-34-001), the scheduler
+  enforces a five-step degradation ladder (`L0_FULL`, `L1_DEFER_HEAVY`,
+  `L2_REDUCE_CANDIDATES`, `L3_READ_ONLY_CORE`, `L4_EMERGENCY_SHED`) triggered
+  by **kernel memory PSI** (`meanders.cgroup.psi.some_avg10{resource="memory"}`)
+  combined with **non-reclaimable utilization relative to the active state's
+  available headroom** (`reliability.degradation.thresholds_pct`, default
+  `[75, 82, 88, 93]`, ADR-0087) — never raw percent of `resources.cap_gb`, so
+  proven healthy day and heavy-window states stay at `L0_FULL` — and stepping
+  back down only after the 10-minute hysteresis window
+  (`checkpoint.hysteresis_minutes`, ADR-0044).
 * The active ladder step, triggering metric, and reason are shown in the
   dashboard health banner and health MCP tool, with every transition audited.
 

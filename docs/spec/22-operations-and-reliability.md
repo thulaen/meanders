@@ -100,7 +100,7 @@ returns to ready by itself; a new episode keeps the old record.
 
 ### 4. Fair scheduling with positive floors (home: part 4)
 
-The brief's resource scheduler keeps overnight jobs, tests and builds from
+The brief's resource scheduler keeps heavy-window jobs, tests and builds from
 overlapping. Add class shares so live work can't starve slow work.
 
 * Classes and starting shares of worker time (settings `scheduler.share.live_sync_pct`, `scheduler.share.interactive_pct`, `scheduler.share.backfill_pct`, `scheduler.share.training_pct` and `scheduler.share.maintenance_pct`, in this order): live sync and invalidation 35
@@ -138,8 +138,8 @@ are never part of the key.
   what needs a code fix. Remediation text comes from a versioned runbook
   stored in the repository, not from a guess.
 * An unknown cause is labeled unknown.
-* Java: an `IncidentKey` record, an `incident` module with a Spring Modulith
-  event listener on failure events.
+* Java: an `IncidentKey` record owned by the `observability` module (part 25,
+  part 28, ADR-0088) with a Spring Modulith event listener on failure events.
 
 Tests: two similar permission and revision errors stay separate; repeated
 occurrences join one incident; a repaired incident that returns is reopened.
@@ -290,7 +290,7 @@ that needs SSH access and the age key (see the cross-part list). Each code works
 | Writer-facing MCP tools | Part 11 defines Meanders' own tools |
 | 224-method research registry | Replaced by the 450-method catalog (ADR-0017) |
 | Competitor tracking | The owner removed it (ADR-0019) |
-| Embedding and reranker model choice | Open question for part 6, not decided by this part |
+| Embedding and reranker model choice | Resolved by part 6 and ADR-0076 (Qwen3-Embedding-0.6B and Qwen3-Reranker-0.6B) |
 
 ## Alternatives considered
 
@@ -307,8 +307,8 @@ that needs SSH access and the age key (see the cross-part list). Each code works
 * **Observability.** Ideas 5, 7 and 8 define incidents, live status and
   forecasts. Micrometer and OpenTelemetry carry the data.
 * **Cost.** Fair scheduling and generations add small overhead and a second
-  index copy during rebuilds. Part 4 must include the second copy in the
-  disk budget, and assess RAM for re-embedding.
+  index copy during rebuilds. Part 4 budgets the disk space and [part 34](34-operating-profile-and-resource-budget.md)
+  budgets RAM for re-embedding (part 32).
 
 ## Open questions
 

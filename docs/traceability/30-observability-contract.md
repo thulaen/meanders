@@ -1,6 +1,6 @@
 # Traceability: part 30, Observability contract
 
-Status: Approved with its part (ADR-0034, ADR-0074) (format: [README](README.md))
+Status: Approved with its part (ADR-0034, ADR-0074, ADR-0088) (format: [README](README.md))
 Part: [30](../spec/30-observability-contract.md)
 
 ## Requirements

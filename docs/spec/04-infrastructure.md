@@ -28,7 +28,7 @@ decisions in ADR-0026.
 1. A stack that starts with `docker compose up` and stays under the cap of part 34.
 2. Nothing on the OS drive except the operating system and Docker's program
    files. Data, caches, builds and temp files live on the second SSD.
-3. A scheduler that never lets overnight jobs, tests and builds pass the cap.
+3. A scheduler that never lets heavy-window jobs, tests and builds pass the cap.
 4. Updates that roll back on their own when a health check fails.
 5. A move to another PC with the repository, encrypted settings, a backup and
    one command.
@@ -64,21 +64,22 @@ decisions in ADR-0026.
 | `crawl` | Headless browser for pages that need rendering (part 5), 1.0 GB estimate | job, admitted by the scheduler |
 | `backup` | pgBackRest and archive tools (see Backups below), 0.5 GB estimate | job, admitted by the scheduler |
 
-Fourteen services are always on, and they match the memory table below. The
+Fourteen services are always on, and their limits live in [part 34](34-operating-profile-and-resource-budget.md). The
 `crawl` and `backup` containers are jobs that the scheduler admits against
-measured use, and they are not in the always-on total.
+measured use (part 34), and they are not in the always-on total.
 
 All image references are pinned by digest. Renovate runs in report-only mode.
 The project works on `main` with no pull requests (part 17), so Renovate opens
 none. It lists digest updates, and an agent makes the small commit after the gates pass.
 
-### Memory budget (13 GB cap)
+### Memory budget
 
-The cap is a parent cgroup for the whole stack, set through the Compose
+The cap (`resources.cap_gb`) is a parent cgroup for the whole stack, set through the Compose
 `cgroup_parent` option and a systemd slice that the host creates once. Every
 service limit, every internal memory setting and the proof that the stack fits
 the cap are owned by [part 34](34-operating-profile-and-resource-budget.md)
-(ADR-0074, ADR-0076, ADR-0078). This part does not restate them.
+(ADR-0074, ADR-0076, ADR-0078, ADR-0087). Queue scope rules live in [part 26](26-idempotency-locking-and-state-machines.md)
+(ADR-0075). This part does not restate them.
 
 The 20 Postgres connections are shared as the connection budget below states.
 
@@ -106,14 +107,16 @@ the host and the page cache.
 
 ### Scheduler
 
-* **Admission.** Each job states a memory estimate. The resource scheduler
-  (M1.8 and `FairScheduler`) admits a job only when the parent cgroup's current
-  use plus the estimate stays under the cap minus headroom (default 10
-  percent). It reads container memory, not process memory (ADR-0023).
+* **Admission.** Each job states a memory estimate. In the day state, the
+  resource scheduler (M1.8 and `FairScheduler`) admits an extra-container job
+  only when the parent cgroup's current use plus the estimate stays under the
+  cap minus `scheduler.admission_headroom_pct` (part 34). In the heavy window
+  and weekend test-stage states, the fixed limits of part 34 govern directly.
+  It reads container memory, not process memory (ADR-0023).
 * **Classes.** The five classes and shares of part 22 item 4 apply, each with a
   positive floor.
-* **Exclusion groups.** A build, a full test run and a backup restore
-  drill never run together. A group is a setting.
+* **Exclusion groups.** A build, a weekend test stage (ADR-0079), and a backup
+  restore drill never run together. A group is a setting.
 * **Windows.** Heavy classes run in quiet hours that the owner sets. The quiet
   hours are the host settings `scheduler.quiet_hours_start` (default 01:00) and
   `scheduler.quiet_hours_end` (default 06:00) in the site time
@@ -330,5 +333,6 @@ Windows PC without a smaller memory budget.
 ## Open questions
 
 Open questions: none. Resolved by ADR-0029: buildpacks through
-`bootBuildImage` with Jib as the fallback, quiet hours as one setting, and the
-memory table as starting values that a Tier 3 test measures.
+`bootBuildImage` with Jib as the fallback, quiet hours as one setting, and
+[part 34](34-operating-profile-and-resource-budget.md) holding the memory
+limits as starting values that a Tier 3 test measures.
