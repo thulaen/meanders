@@ -1,6 +1,6 @@
 # Operating profile and resource budget
 
-Status: Approved by the owner on 2026-12-02 (ADR-0076, ADR-0078, ADR-0079)
+Status: Approved by the owner on 2026-12-03 (ADR-0076, ADR-0078, ADR-0079, ADR-0087)
 Part: 34 of the Meanders specification
 Related: [part 4](04-infrastructure.md), [part 14](14-reliability-and-operations.md),
 [part 22](22-operations-and-reliability.md), [part 23](23-aegis-and-quality-loop.md),
@@ -11,7 +11,8 @@ Related: [part 4](04-infrastructure.md), [part 14](14-reliability-and-operations
 [ADR-0076](../adr/0076-single-balanced-profile-and-budget-decisions.md),
 [ADR-0078](../adr/0078-balanced-profile-states-and-l12-9-model.md),
 [ADR-0079](../adr/0079-staged-weekend-suites-on-the-dell.md),
-[ADR-0080](../adr/0080-weekend-run-window-on-demand-stages-and-priority.md)
+[ADR-0080](../adr/0080-weekend-run-window-on-demand-stages-and-priority.md),
+[ADR-0087](../adr/0087-heavy-worker-modes-and-budget-alignment.md)
 
 ## Purpose
 
@@ -58,28 +59,41 @@ All services run. Limits in MB, with 1 GB = 1024 MB shown in GB for reading.
 | **Always-on total** | **11.25** | |
 
 The worker serves the online lookups moved from the app (GraphRAG, plan
-verifier, episodic memory; about 0.3 GB) in both states (ADR-0076).
+verifier, episodic memory; about 0.3 GB) in both states (ADR-0076). Isolated
+Z3 SMT plan verification (ADR-0054) runs sequentially inside the worker's
+339 MB day native allowance (capped at 256 MB native RSS with
+`policy.smt.timeout_ms`).
 
 ## Heavy-window state
 
-Inside the quiet hours of part 4 (and the weekend run, part 23), the scheduler
-stops `grafana`, `prometheus` and `aegis`. Stopped, not paused: a paused
-container keeps its memory. The worker restarts with a larger limit.
+Inside the quiet hours of part 4 (and the weekend run, part 23), when
+`resources.cap_gb < 20.0`, the scheduler stops `grafana`, `prometheus` and
+`aegis`. Stopped, not paused: a paused container keeps its memory. On an
+expanded host (`resources.cap_gb >= 20.0`, ADR-0087), those three services stay
+running because `L + J + H <= C` holds without stopping them. The worker
+restarts with one of two mutually exclusive 3.7 GB heavy overrides (ADR-0087):
 
 | Service | Limit (GB) | Inside the limit |
 |---|---|---|
 | `postgres`, `opensearch`, `kafka`, `app`, `temporal`, `llm-embed`, `llm-rerank`, `onnx`, `opa`, `otel-collector` | as in the day state, total 9.05 | |
-| `worker` | 3.7 | heap 2560 MB, metaspace 160 MB, direct 128 MB, code cache 64 MB, stacks 32 MB, native 845 MB |
-| **Total** | **12.75** | |
+| `worker` (Heavy-JVM override) | 3.7 | heap 2560 MB, metaspace 160 MB, direct 128 MB, code cache 64 MB, stacks 32 MB, native 845 MB (3,789 MB total; Java / XGBoost4J / Smile jobs) |
+| `worker` (Heavy-Native-AI override) | 3.7 | heap 512 MB (307 MB online lookup stubs + 205 MB orchestration), metaspace 128 MB, direct 96 MB, code cache 48 MB, stacks 32 MB, native 2,972 MB (3,788 MB total; sequential `llama.cpp` C++ jobs) |
+| **Total (either override)** | **12.75** | |
 
-The largest job is the worker limit minus the online lookups (0.3 GB) minus the
-JVM overhead (metaspace, direct, code cache, stacks: 0.4 GB), which is 3.0 GB.
-That is 2253 MB of heap (2560 MB minus the 307 MB of lookups) plus 845 MB of
-native memory, so a job may use at most about 2.2 GB of Java heap and the rest
-as native memory (for example XGBoost4J or Smile).
+In **Heavy-JVM mode**, the largest job is the worker limit minus the online
+lookups (0.3 GB) minus the JVM overhead (metaspace, direct, code cache, stacks:
+0.4 GB), which is 3.0 GB (`2,253 MB` Java heap plus `845 MB` native memory).
+In **Heavy-Native-AI mode**, the `307 MB` online lookup stubs stay in the
+`512 MB` Java heap (leaving `205 MB` heap for job orchestration), and native
+memory is capped at `2,972 MB` (`2.90 GB` binary) — so combined job footprint
+fits within `resources.heavy_job_ceiling_gb` (`3.0 GB`), while pure-native
+`llama.cpp` RSS is capped and chunked to at most `2.90 GB` (`2,972 MB`, minus
+small JVM native overhead).
 The AI and pipeline services (`llm-embed`, `llm-rerank`, `onnx`, `opa`) never
 stop. Aegis intake queues on its Kafka topics while it is stopped and replays
-when it starts.
+when it starts. Scheduled self-healing playbooks (ADR-0068) run in `operations`
+and episodic consolidation (ADR-0066) runs in `worker`, so neither requires
+`aegis` to run during the heavy window (ADR-0087).
 
 ## Weekend test stage
 
@@ -132,7 +146,8 @@ non-reclaimable memory plus the cache each service is allowed to keep.
   workers at 64 MB (192 MB) + session overhead 200 MB + WAL buffers and
   postmaster 66 MB = 1418 MB, below the 1843 MB limit.
 * Model containers cap the context size, so the key-value cache cannot grow
-  beyond its row. Weights plus cache plus buffers is about 672 MB against 819 MB.
+  beyond its row. Weights plus cache plus buffers is about 672 MB (or 736 MB
+  including ADR-0064's 64 MB LoRA adapter serving overhead) against 819 MB.
 
 ## Kernel settings
 
@@ -148,12 +163,14 @@ non-reclaimable memory plus the cache each service is allowed to keep.
 
 * **Enter the heavy window.** (1) Stop admitting jobs that need an extra
   container. (2) Wait for running extra containers to end. (3) Drain the worker
-  between items and stop it. (4) Stop `grafana`, `prometheus` and `aegis`.
-  (5) Start the worker with the heavy override and limit. The order keeps the
-  parent total under the cap at every step.
+  between items and stop it. (4) When `resources.cap_gb < 20.0`, stop
+  `grafana`, `prometheus` and `aegis` (skipped on an expanded host per
+  ADR-0087). (5) Start the worker with the matching heavy override
+  (`Heavy-JVM` or `Heavy-Native-AI`) and limit. The order keeps the parent
+  total under the cap at every step.
 * **Leave the heavy window.** (1) Checkpoint or finish the running job.
-  (2) Stop the worker. (3) Start it with the day override. (4) Start `aegis`,
-  `prometheus` and `grafana`.
+  (2) Stop the worker. (3) Start it with the day override. (4) When
+  `resources.cap_gb < 20.0`, start `aegis`, `prometheus` and `grafana`.
 * **Enter the weekend state.** The steps are those of the heavy window, except
   that step (5) starts the worker with the day override (1.3 GB), so the proof
   row of the weekend test stage holds. **Leave the weekend state** is the leave
@@ -166,13 +183,25 @@ non-reclaimable memory plus the cache each service is allowed to keep.
 
 ## Job admission
 
-* A job states its memory estimate. In the day state an extra-container job with
-  an estimate above `resources.day_job_ceiling_gb` waits for the heavy window,
-  and a worker job above the worker's day room (1.3 GB limit minus 0.3 GB lookups
-  minus 0.4 GB overhead, 0.6 GB) waits as well. In the heavy
-  window a worker job above `resources.heavy_job_ceiling_gb` is rejected at
-  enqueue with a typed `JobTooLarge` error, and the owner or agent must chunk
-  it (a GPU worker needs a new ADR, ADR-0076). The dashboard says why.
+* A job states its memory estimate and execution kind (`jvm` or `native_ai` for
+  worker jobs; `extra_container` for builds, tests, crawl, test forum, and
+  restore drills).
+* In the day state, an extra-container job with an estimate above
+  `resources.day_job_ceiling_gb` (`1.5 GB`) and at most
+  `resources.test_stage_ceiling_gb` (`2.4 GB`) waits for the **weekend
+  test-stage state** (never the heavy window, where extra containers are
+  excluded, ADR-0087); an extra-container job above
+  `resources.test_stage_ceiling_gb` is rejected at enqueue with `JobTooLarge`
+  and must be split. A worker job above the worker's day room (`0.6 GB`) and
+  up to `resources.heavy_job_ceiling_gb` (`3.0 GB`, `<= 2.90 GB` pure-native
+  RSS) waits for the heavy window; larger worker jobs are rejected immediately
+  at enqueue with `JobTooLarge`.
+* In the heavy window, the scheduler selects the matching 3.7 GB worker
+  override (`Heavy-JVM` or `Heavy-Native-AI`, ADR-0087). A worker job above
+  `resources.heavy_job_ceiling_gb` (`3.0 GB`, or pure-native RSS above
+  `2.90 GB` in `Heavy-Native-AI` mode) is rejected at enqueue with a typed
+  `JobTooLarge` error, and the owner or agent must chunk it (a GPU worker needs
+  a new ADR, ADR-0076). The dashboard says why.
 * Runtime guard, day state only. If the measured use of the always-on services
   alone exceeds the admission ceiling (the cap minus
   `scheduler.admission_headroom_pct`, 11.7 GB by default), the scheduler admits
@@ -182,10 +211,14 @@ non-reclaimable memory plus the cache each service is allowed to keep.
   weekend test stage the limits govern and the guard is not applied, because the
   worker or the test stage is the only job and its limit is fixed (counting it
   twice would block every heavy job).
-* Backup, crawl, restore drill, builds and tests run in the day state, except the one agent job of ADR-0080 during a weekend stage (limit: the day job ceiling, one at a time; any other job waits). If one is
-  still running when quiet hours begin, the window waits for it to end.
-* Jobs above 3.0 GB are chunked or GPU-only. ADR-0064's LoRA training estimate
-  (3.5 GB) is reduced to 3.0 GB by chunking.
+* Backup, crawl, restore drill, builds and tests run in the day state, except
+  the one agent job of ADR-0080 during a weekend stage (limit: the day job
+  ceiling, one at a time; any other job waits). If one is still running when
+  quiet hours begin, the window waits for it to end.
+* Jobs above 3.0 GB are chunked or GPU-only. ADR-0059 (method synthesis),
+  ADR-0062 (RLAIF judge), and ADR-0064 (LoRA training) are all chunked from
+  their initial 3.5 GB estimates down to at most `3.0 GB` combined (`<= 2.90 GB`
+  pure-native RSS in `Heavy-Native-AI` mode, ADR-0087).
 
 ## Verification
 
@@ -210,8 +243,9 @@ non-reclaimable memory plus the cache each service is allowed to keep.
    no memory (REQ-34-006).
 6. A 3.2 GB worker job in the heavy window, expect `JobTooLarge` at enqueue
    (REQ-34-009).
-7. A 2.0 GB build in the day state, expect it to wait for the heavy window
-   (REQ-34-009).
+7. A 2.0 GB extra-container build in the day state, expect it to wait for the
+   weekend test-stage state (not the heavy window); a 2.6 GB extra-container
+   build, expect `JobTooLarge` at enqueue (REQ-34-009).
 8. Kill `postgres` with `SIGKILL`, expect only `postgres` to restart (REQ-34-010).
 9. Worker with the day flags receives a job needing 2 GB heap, expect
    `ExitOnOutOfMemoryError` to end only the worker (REQ-34-008).
@@ -221,6 +255,12 @@ non-reclaimable memory plus the cache each service is allowed to keep.
     (REQ-34-014).
 12. A test stage and a heavy worker job both queued, expect them to run one at a
     time (REQ-34-014).
+13. Enqueue a 2.8 GB pure-native `llama.cpp` job in the heavy window, expect
+    the scheduler to restart `worker` with the `Heavy-Native-AI` override and
+    keep total memory at 12.75 GB (`<= 13.00 GB` with headroom) (REQ-34-017).
+14. Set `resources.cap_gb` to `24.0` on an expanded host, expect `grafana`,
+    `prometheus`, and `aegis` to stay running during the heavy window while
+    `L + J + H <= C` holds (REQ-34-018).
 
 ## Edge cases
 

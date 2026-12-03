@@ -1,13 +1,14 @@
 # Idempotency, locking and state machines
 
-Status: Approved by the owner on 2026-12-03 (ADR-0074, ADR-0075, ADR-0081)
+Status: Approved by the owner on 2026-12-03 (ADR-0074, ADR-0075, ADR-0081, ADR-0088)
 Part: 26 of the Meanders specification
 Related: [part 3](03-architecture.md), [part 22](22-operations-and-reliability.md),
 [part 25](25-module-topology-and-drift-control.md),
 [part 34](34-operating-profile-and-resource-budget.md),
 [ADR-0074](../adr/0074-single-source-of-truth-for-specification.md),
 [ADR-0075](../adr/0075-single-compose-project-and-queue-scope-rules.md),
-[ADR-0077](../adr/0077-evolution-and-compatibility-policy.md)
+[ADR-0077](../adr/0077-evolution-and-compatibility-policy.md),
+[ADR-0088](../adr/0088-modular-monolith-topology-outbox-and-repo-layout.md)
 
 ## Purpose
 
@@ -42,17 +43,25 @@ this part cites them and does not restate them.
 | XenForo backfill | XenForo item id and revision | unique `(item id, revision)`, page checkpoint | skipped | from the page checkpoint |
 | XenForo catch-up | XenForo item id and revision | same unique key | skipped | restart, safe by the key |
 | Search Console, Bing, PageSpeed, CrUX pull | source, page, date, device | unique on those four | upsert, same values | from the last stored date |
+| GA4 Data API pull | site, page, date, event name | unique on those four | upsert, same values | from the last stored date |
+| Own-forum headless crawl (`crawl`) | site, canonical URL, fetch hash | unique `(site, url, fetch_hash)` | skipped, timestamp updated | from crawl queue watermark |
 | Search status feed poll | feed entry id | unique entry id | skipped | restart |
+| Claude Sheet ledger import | sheet row id and content hash | unique `(sheet_row_id)` | skipped or reconciled | from last imported row id |
 | Suggestion batch to the add-on | suggestion id (part 10) | add-on unique suggestion id | add-on keeps the first copy and returns its result | resend with a fresh nonce and timestamp (a reused nonce is a replay and is rejected) |
 | Feedback poll and acknowledge | decision id | unique decision id, ack by id | skipped, ack repeated | re-poll, unacked items return |
 | MCP write tool | client idempotency key and tool name | unique `(key, tool)` record | first result returned | key record shows the outcome |
 | Dashboard REST write | `Idempotency-Key` header | same key record | first result returned | same |
 | Modulith listener | `DerivationKey` digest | unique digest on the output | ignored | the app's resubmission job redelivers incomplete publications (part 25) |
-| Kafka consumer | event id and `schemaVersion` | unique processed-event record | ignored | offset commit after output commit |
+| Kafka consumer | `event_id` (or `DerivationKey` digest, never `(event_id, schemaVersion)`) | unique processed-event record on `event_id` | ignored (even if replayed after upcasting) | offset commit after output commit |
+| OpenSearch generation-stamped bulk write | `(index_generation, doc_id, source_revision)` | generation check + doc version | stale generation rejected; same revision no-op | re-queue failed bulk item ids |
+| Apache AGE bitemporal edge upsert/close | `(site_id, src_id, edge_type, dst_id, valid_from)` | idempotent Cypher `MERGE` + `valid_to` close check | skipped if already closed/merged | replay from source revision |
+| Privacy deletion tombstone replay | `(site_id, entity_type, entity_id)` | unique tombstone record | idempotent delete across PG, OpenSearch, AGE | re-apply pending tombstones on startup/restore |
 | Lease job | job id | unique job id, lease fencing token | one lease holder | lease expiry requeues |
 | Temporal workflow | key-derived workflow id | `REJECT_DUPLICATE` (part 22) | start rejected | Temporal replay |
 | Output promotion | key and revision | compare-and-set on `revision` | `STALE` or `SUPERSEDED` | retry with a fresh revision |
 | Backup run | backup label | one running backup lock | second start refused | pgBackRest resume or restart |
+| Weekend test-stage checkpoint | `(weekend_run_id, stage, unit_id)` | unique checkpoint row | skipped on resume | resume from last completed unit after agent yield |
+| Aegis Kafka replay after restart | `event_id` | unique Aegis processed-event record | ignored | Kafka offset commit after DB commit |
 | Model download | model id, version, digest | unique digest in the model registry | skipped | resumable download, digest check |
 | Window transition | transition id | one transition row in state | second request joins the first | state row says the next step |
 
@@ -101,17 +110,30 @@ transition table in code and a test that tries every illegal pair.
 
 | Lifecycle | States | Owner |
 |---|---|---|
-| Lease job | `QUEUED`, `LEASED`, `SUCCEEDED`, `FAILED`, `BLOCKED`, `DEAD` | this part |
-| Event publication | `PUBLISHED`, `PROCESSING`, `COMPLETED`, `FAILED` | the Spring Modulith registry owns the table. This part only maps it to a read-only sealed view, with no illegal-transition rule of its own |
-| Suggestion | `PROPOSED`, `PUSHED`, `ACCEPTED`, `REJECTED`, `EXPIRED`, `STALE`, `APPLIED`, `REVERTED` | this part (parts 9 and 10 own the actions that cause them) |
-| Window transition | `IDLE`, `DRAINING`, `ENTERING`, `ACTIVE`, `LEAVING`, `FAILED` | this part (part 34 owns the steps) |
-| Backup run | `IDLE`, `RUNNING`, `VERIFYING`, `DONE`, `FAILED` | this part |
+| Lease job | `QUEUED`, `LEASED`, `PAUSING`, `PAUSED`, `SUCCEEDED`, `FAILED`, `BLOCKED`, `DEAD` | `jobs` (this part, ADR-0044) |
+| Event publication | `PUBLISHED`, `PROCESSING`, `COMPLETED`, `FAILED` | Spring Modulith `outbox` schema (read-only sealed view, part 25) |
+| Suggestion | `PROPOSED`, `PUSHED`, `ACCEPTED`, `REJECTED`, `EXPIRED`, `STALE`, `APPLIED`, `REVERTED` | `bridge` (this part; parts 9 and 10 own actions) |
+| Window transition | `IDLE`, `DRAINING`, `ENTERING`, `ACTIVE`, `LEAVING`, `FAILED` | `jobs` (this part; part 34 owns steps) |
+| Backup run | `IDLE`, `RUNNING`, `VERIFYING`, `DONE`, `FAILED` | `operations` (this part) |
+| Ledger article | `PLANNED`, `WRITTEN`, `PUBLISHED`, `NOT_FOUND`, `NOT_INDEXED`, `EXPIRED_PLAN` | `ledger` (part 9) |
+| Ledger page state | `ACTIVE`, `HOLDING`, `GRADUATED`, `RETIRED` | `ledger` (part 9) |
+| Ledger reservation | `ACTIVE`, `RENEWED`, `RELEASED`, `EXPIRED`, `CONSUMED` | `ledger` (part 9, part 11) |
+| MCP dangerous approval | `PENDING`, `APPROVED`, `REJECTED`, `EXPIRED`, `EXECUTED` | `mcp` (part 11) |
+| Model registry entry | `STAGED`, `SHADOW`, `ACTIVE`, `RETIRED` | `modelhub` (part 32, ADR-0088) |
+| Search Status update | `PRE_ANNOUNCED`, `ROLLING_OUT`, `COMPLETE`, `UNCONFIRMED` | `searchmodel` (part 21) |
 
 Lease job transitions:
 
 | From | To | When |
 |---|---|---|
 | `QUEUED` | `LEASED` | a worker claims it |
+| `LEASED` | `PAUSING` | operator or degradation ladder requests a safe pause (ADR-0044) |
+| `PAUSING` | `PAUSED` | worker reaches a safe stopping boundary and commits checkpoint |
+| `PAUSING` | `QUEUED` | lease expired or checkpoint timeout before boundary with retry budget left |
+| `PAUSING` | `DEAD` | lease expired or retryable failure while pausing with retry budget spent |
+| `PAUSING` | `FAILED` | non-retryable failure while pausing (an incident opens) |
+| `PAUSING` | `SUCCEEDED` | output committed before worker observed the pause request |
+| `PAUSED` | `QUEUED` | operator resumes or 10-minute hysteresis window completes |
 | `LEASED` | `SUCCEEDED` | output committed |
 | `LEASED` | `QUEUED` | lease expired, or a transient failure with budget left. Each expiry counts as an attempt |
 | `LEASED` | `FAILED` | a non-retryable failure class (an incident opens) |
@@ -124,14 +146,18 @@ Lease job transitions:
 `DEAD` both appear in the dead-letter list. A new episode creates a new job that
 links to the old one, and the old record is never changed (part 22 item 3).
 
-Suggestion transitions: `PROPOSED` to `PUSHED` (batch accepted by the add-on)
-or to `EXPIRED` (the expiry passes first). `PUSHED` to `ACCEPTED`, `REJECTED`
-or `EXPIRED` (the decision or the batch expiry). `ACCEPTED` to `APPLIED` (the
-reversible edit is written), to `STALE` (the add-on refuses it because the post
-revision or text hash changed, part 10) or to `EXPIRED` (the batch expires
-before the apply). `APPLIED` to `REVERTED` (the Revert action). `REJECTED`,
-`EXPIRED`, `STALE` and `REVERTED` are terminal. A stale or expired suggestion
-is replaced by a new suggestion with a new id, never revived.
+Suggestion transitions: `PROPOSED` to `PUSHED` (batch accepted by the add-on),
+to `STALE` (post changed before push), or to `EXPIRED` (expiry passes first).
+`PUSHED` to `ACCEPTED`, `REJECTED`, `STALE` (add-on refuses due to changed post
+SHA-256 or quote/code/signature/duplicate guard, part 10), or `EXPIRED`.
+`ACCEPTED` to `APPLIED` (reversible edit written), to `STALE` (post revision or
+hash changed before apply), or to `EXPIRED`. `APPLIED` to `REVERTED` (Revert
+action). Because feedback is polled on an interval (part 10), the add-on returns
+an ordered transition log per suggestion so batched multi-step actions (for
+example `PUSHED -> ACCEPTED -> APPLIED -> REVERTED` between two polls) replay
+sequentially through the sealed state machine without rejecting valid steps.
+`REJECTED`, `EXPIRED`, `STALE` and `REVERTED` are terminal. A stale or expired
+suggestion is replaced by a new suggestion with a new id, never revived.
 
 Window transition transitions: `IDLE` to `DRAINING` (a request), `DRAINING` to
 `ENTERING` (steps 1 to 3 of the enter sequence of part 34 are done), `ENTERING`
@@ -139,12 +165,41 @@ to `ACTIVE` (steps 4 and 5 are done), `ACTIVE` to `LEAVING` (a leave request or
 the end of the window), `LEAVING` to `IDLE` (the leave sequence of part 34 is
 done). `DRAINING`, `ENTERING` or `LEAVING` to `FAILED` when a step fails past its
 retry budget (an incident opens, and the scheduler stays in the last safe
-state). `FAILED` to `IDLE` by an owner action. One row holds the state, a
-transition id and the target (heavy window, weekend state or weekend stage).
-After a daemon restart the transition resumes at the first incomplete step.
+state). Recovery from `FAILED` goes through `FAILED` to `LEAVING` (which
+reconciles container states, restarts `worker` in day mode, and brings back
+`aegis`, `prometheus`, and `grafana`) and then `LEAVING` to `IDLE`, preventing
+split-brain between the transition row and running containers. One row holds the
+state, a transition id and the target (`heavy_jvm`, `heavy_native`,
+`weekend_state`, or `weekend_stage`). After a daemon restart the transition
+resumes at the first incomplete step.
 
 Backup run transitions: `IDLE` to `RUNNING`, `RUNNING` to `VERIFYING` to `DONE`,
 `RUNNING` or `VERIFYING` to `FAILED`, `DONE` or `FAILED` to `IDLE`.
+
+Domain lifecycles owned by other modules (all sealed with exhaustive `switch`
+and illegal-transition tests):
+* **Ledger article (`ledger`):** `PLANNED -> WRITTEN | EXPIRED_PLAN`,
+  `WRITTEN -> PUBLISHED | NOT_FOUND`, `PUBLISHED -> NOT_INDEXED | PUBLISHED`,
+  `NOT_INDEXED -> PUBLISHED`; `EXPIRED_PLAN` and `NOT_FOUND` are terminal.
+* **Ledger page state (`ledger`):** `ACTIVE -> HOLDING | RETIRED`,
+  `HOLDING -> GRADUATED | ACTIVE | RETIRED`, `GRADUATED -> ACTIVE | RETIRED`,
+  `RETIRED -> ACTIVE` (both `GRADUATED -> ACTIVE` and `RETIRED -> ACTIVE`
+  require explicit owner action per part 9; no automated transition exits
+  `RETIRED`).
+* **Ledger reservation (`ledger`):** `ACTIVE -> RENEWED | CONSUMED | RELEASED |
+  EXPIRED`, `RENEWED -> RENEWED | CONSUMED | RELEASED | EXPIRED`; `CONSUMED`,
+  `RELEASED`, and `EXPIRED` are terminal.
+* **MCP dangerous approval (`mcp`):** `PENDING -> APPROVED | REJECTED |
+  EXPIRED`, `APPROVED -> EXECUTED | EXPIRED`; `REJECTED`, `EXPIRED`, and
+  `EXECUTED` are terminal (bound to exact request hash).
+* **Model registry (`modelhub`):** `STAGED -> SHADOW | RETIRED`,
+  `SHADOW -> ACTIVE | RETIRED`, `ACTIVE -> RETIRED`; `RETIRED` is terminal
+  (rollback re-activates a previous immutable version via a new promotion record
+  or pointer swap audited in `audit_log`).
+* **Search Status update (`searchmodel`):** `PRE_ANNOUNCED -> ROLLING_OUT |
+  COMPLETE | UNCONFIRMED` (a cancelled pre-announcement lands in `UNCONFIRMED`,
+  part 21), `ROLLING_OUT -> COMPLETE`, `UNCONFIRMED -> PRE_ANNOUNCED |
+  ROLLING_OUT | COMPLETE`; `COMPLETE` is terminal.
 
 ## Window transitions and drain
 
@@ -184,8 +239,14 @@ rejected. The transition row makes a repeated request join the running one.
 14. Ask for a page above the maximum, expect a capped page and a notice.
 15. Resend a suggestion batch with a fresh nonce, expect one stored suggestion per id.
 16. Block a job past its escalation deadline, expect `FAILED` and an incident.
-17. Walk every transition of the suggestion, window transition and backup run
-    tables, expect each legal pair to pass and each illegal pair to fail.
+17. Walk every transition of all 10 mutable lifecycles (lease job including
+    `PAUSING/PAUSED`, suggestion including ordered multi-step poll replay,
+    window transition including `FAILED -> LEAVING -> IDLE`, backup run, ledger
+    article, page state, reservation, MCP dangerous approval, model registry,
+    and Search Status update), expect each legal pair to pass and each illegal
+    pair to fail.
+18. Replay a `v1` Kafka event already processed as `event_id` after upcasting
+    to `v2`, expect the consumer to ignore it with zero duplicate output.
 
 ## Edge cases
 

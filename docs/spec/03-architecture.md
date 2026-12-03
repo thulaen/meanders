@@ -1,9 +1,13 @@
 # Architecture
 
-Status: Approved by the owner on 2026-12-02
+Status: Approved by the owner on 2026-12-03 (amended by ADR-0075, ADR-0076, ADR-0081, ADR-0088)
 Part: 3 of the Meanders specification
 Related: [part 2](02-domain-model-and-glossary.md),
 [part 4](04-infrastructure.md), [part 22](22-operations-and-reliability.md),
+[part 25](25-module-topology-and-drift-control.md),
+[part 26](26-idempotency-locking-and-state-machines.md),
+[part 33](33-build-order-and-maintenance.md),
+[part 34](34-operating-profile-and-resource-budget.md),
 [ADR-0009](../adr/0009-opensearch-only-for-vectors.md),
 [ADR-0010](../adr/0010-apache-age-for-knowledge-graph.md),
 [ADR-0018](../adr/0018-search-model-module.md),
@@ -12,6 +16,10 @@ Related: [part 2](02-domain-model-and-glossary.md),
 [ADR-0023](../adr/0023-docker-compose-deployment.md),
 [ADR-0025](../adr/0025-enterprise-spring-apache-and-java-additions.md),
 [ADR-0028](../adr/0028-feature-flags.md),
+[ADR-0075](../adr/0075-single-compose-project-and-queue-scope-rules.md),
+[ADR-0076](../adr/0076-single-balanced-profile-and-budget-decisions.md),
+[ADR-0081](../adr/0081-owner-approval-of-parts-27-to-33-and-stack-versions.md),
+[ADR-0088](../adr/0088-modular-monolith-topology-outbox-and-repo-layout.md),
 [handoff brief](../handoff-brief.md)
 
 ## Context
@@ -49,13 +57,13 @@ those decisions into module boundaries and contracts. It covers gaps 29 to 36,
 | Concern | Decision |
 |---|---|
 | Language | Java SE 25 (ADR-0022), with `ScopedValue` for site, RLS and trace context (ADR-0025) |
-| Framework | Spring Boot and Spring Modulith, versions pinned at build time after the ADR-0021 check |
+| Framework | Spring Boot and Spring Modulith, locked in part 33 (ADR-0081, ADR-0021) |
 | Persistence | Spring Data JDBC and jOOQ, never an object-relational mapper (ADR-0025) |
-| Errors | RFC 9457 `ProblemDetail` on every HTTP error (ADR-0025) |
-| Outgoing calls | `RestClient` with `@HttpExchange` interfaces, each with a timeout, a retry class and a circuit breaker (Resilience4j) |
+| Errors | RFC 9457 `ProblemDetail` on every HTTP error (ADR-0025) mapped from `org.meanders.kernel.DomainError` (part 28) |
+| Outgoing calls | `RestClient` with `@HttpExchange` interfaces, each with a timeout, a retry class and a circuit breaker (Resilience4j, part 28) |
 | Concurrency | Virtual threads for waits. Bounded `StructuredTaskScope` for fan-out where preview is enabled (ADR-0025). No unbounded executor |
-| Events | Spring Modulith events. The event publication registry is the outbox (gap 86) and a Kafka relay publishes them |
-| Workflows | Temporal for orchestration and Spring Batch for chunked steps with restart |
+| Events | Spring Modulith events in the dedicated `outbox` schema (part 25, ADR-0088) with a Kafka relay for `@Externalized` events (ADR-0075, part 26) |
+| Workflows | Temporal for multi-step durable orchestration, lease table for claimable worker units (ADR-0075, part 26), and Spring Batch for chunked steps with restart |
 
 ### Modules
 
@@ -99,12 +107,13 @@ the contract template then reads "none" for that module.
 
 ### Dependency rules
 
-* **Direction.** The graph has layers. Foundation modules (settings,
-  security, observability, storage, jobs) may be used by every module that lists them in its row of part 25. Data
-  modules (xenforo, google, nlp, embedding) feed the knowledge modules
-  (knowledge, linkgraph, retrieval). Those feed the methods engines, and the
-  engines feed ranking, meta, ledger and bridge. The MCP and web modules sit
-  on top and call only public APIs.
+* **Direction.** The graph has seven layers (0 to 6) owned by [part 25](25-module-topology-and-drift-control.md)
+  (ADR-0088): shared `kernel` (layer 0), foundation (`security`, `observability`,
+  `settings`, `storage`, `jobs`, `modelhub`), data (`xenforo`, `google`, `nlp`,
+  `embedding`), knowledge (`knowledge`, `linkgraph`, `retrieval`, `searchmodel`,
+  `policy`), engines (`contentmethods`, `linkmethods`), decision (`ranking`,
+  `meta`, `ledger`, `bridge`), and top (`mcp`, `web`, `operations`). Each module
+  may call only the named `api` or `events` interfaces listed in its part 25 row.
 * **No cycles.** Spring Modulith verification and ArchUnit fail the build on a
   cycle.
 * **Events over calls.** A module that reacts to another's data listens to
@@ -155,10 +164,10 @@ fresh database in that order.
 * Kafka topics carry JSON with a schema stored in `contracts/events/`. A
   compatibility check in Tier 2 allows only backward-compatible changes within
   a major version.
-* The outbox is the Spring Modulith event publication registry in each
-  module's schema. A publication stays until the relay confirms delivery. A
-  relay failure retries with the retry classes of part 22 item 3. A dead
-  letter is a visible incident.
+* The outbox is the Spring Modulith event publication registry in the dedicated
+  `outbox` schema (part 25, ADR-0088). A publication stays until the relay
+  confirms delivery. A relay failure retries with the retry classes of part 22
+  item 3. A dead letter is a visible incident.
 * Consumers are idempotent. They key work by `DerivationKey` (part 22
   item 1).
 
@@ -212,11 +221,14 @@ Native libraries run outside the application JVM.
 | llama.cpp embedding and reranker servers | own containers | HTTP on an internal network |
 | GLiNER and classifiers (ONNX Runtime) | own container | HTTP, batch and single |
 | XGBoost4J training and scoring | own worker process | job lease |
+| Online scoring lookups (GraphRAG, PRV, episodic memory) | `worker` container (ADR-0076, part 34) | internal HTTP/RPC interface |
 
 A crash in one of these ends only that container. The application sees a failed
 call, applies its retry class and circuit breaker, and the incident center
-shows it. The application never loads a native model library into its own JVM.
-Where XGBoost4J needs a native library, it runs in the worker process.
+shows it. The application never loads a native model library into its own JVM,
+and online scoring lookups stay on `worker` so `app` heap remains within part 34's
+limit (ADR-0076). Where XGBoost4J needs a native library, it runs in the worker
+process.
 
 ### Compute backend (gap 33)
 
@@ -280,8 +292,9 @@ cache correctness).
 ### Java start-up and memory (gap 82)
 
 The application image ships with the ahead-of-time cache and class-data
-sharing archive that Java 25 supports. Part 4 sets the heap and verifies the
-effect with a start-up benchmark in Tier 3.
+sharing archive that Java 25 supports. [Part 34](34-operating-profile-and-resource-budget.md)
+sets the heap and container limits, and part 4 verifies the start-up effect
+with a benchmark in Tier 3.
 
 ### WebAssembly (WASM) ban (ADR-0067)
 

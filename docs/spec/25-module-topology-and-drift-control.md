@@ -1,6 +1,6 @@
 # Module topology and drift control
 
-Status: Approved by the owner on 2026-12-03 (ADR-0074, ADR-0075, ADR-0081)
+Status: Approved by the owner on 2026-12-03 (ADR-0074, ADR-0075, ADR-0081, ADR-0088)
 Part: 25 of the Meanders specification
 Related: [part 3](03-architecture.md), [part 15](15-quality-gates.md),
 [part 22](22-operations-and-reliability.md), [part 34](34-operating-profile-and-resource-budget.md),
@@ -8,7 +8,8 @@ Related: [part 3](03-architecture.md), [part 15](15-quality-gates.md),
 [ADR-0069](../adr/0069-ultra-quality-engineering-gates.md),
 [ADR-0074](../adr/0074-single-source-of-truth-for-specification.md),
 [ADR-0075](../adr/0075-single-compose-project-and-queue-scope-rules.md),
-[ADR-0077](../adr/0077-evolution-and-compatibility-policy.md)
+[ADR-0077](../adr/0077-evolution-and-compatibility-policy.md),
+[ADR-0088](../adr/0088-modular-monolith-topology-outbox-and-repo-layout.md)
 
 ## Purpose
 
@@ -19,7 +20,20 @@ keeps the module list and the rationale for the grouping. This part owns the
 numbered layers, the allowed dependencies and everything the build checks.
 Framework versions are owned by part 33.
 
-## Base package and layout
+## Base package and repository layout
+
+The canonical top-level repository layout is fixed by ADR-0088:
+
+| Directory | Contents |
+|---|---|
+| `backend/` | Java 25 modular monolith (Gradle Kotlin DSL `build.gradle.kts`, `settings.gradle.kts`), source under `backend/src/main/java/org/meanders/`, tests under `backend/src/test/`, fuzz targets under `backend/src/fuzz/` |
+| `frontend/` | React + TypeScript + pnpm dashboard |
+| `xenforo/` | PHP 8.5+ XenForo add-on |
+| `pipeline/` | TypeScript Dagger CI and quality-gate functions (ADR-0033) |
+| `compose/` | Single Docker Compose project and `heavy-jvm` / `heavy-native` overrides (ADR-0075, ADR-0087) |
+| `contracts/` | OpenAPI specs (`api/`), event schemas and historical replay fixtures (`events/`, `events/fixtures/`), and XenForo add-on protocol contracts (`xenforo/`) |
+| `tools/` | Git hooks, readiness checker, review-receipt CLI, and weekend runner scripts |
+| `docs/` | Specification parts 01–34, ADRs, method catalog, traceability, `ownership.md`, and `architecture/generated/` |
 
 The base package is `org.meanders` (owner decision, 2026-12-02). A module is
 a direct sub-package, `org.meanders.<module>`, and a Java package of that name
@@ -60,26 +74,29 @@ replaces the part 3 wording "only toward a lower layer" with this rule. The tabl
 | 2 Data | `embedding` | kernel, settings, observability, jobs, modelhub, nlp, xenforo |
 | 3 Knowledge | `knowledge` | kernel, settings, observability, jobs, nlp, embedding, xenforo |
 | 3 Knowledge | `linkgraph` | kernel, settings, observability, jobs, xenforo, knowledge |
-| 3 Knowledge | `retrieval` | kernel, settings, observability, nlp, embedding, knowledge, linkgraph, xenforo |
-| 3 Knowledge | `searchmodel` | kernel, settings, observability, jobs, google, xenforo, nlp |
+| 3 Knowledge | `retrieval` | kernel, settings, observability, jobs, modelhub, nlp, embedding, knowledge, linkgraph, xenforo |
+| 3 Knowledge | `searchmodel` | kernel, settings, observability, jobs, google, xenforo, nlp, knowledge, linkgraph, retrieval, policy |
 | 3 Knowledge | `policy` | kernel, security, settings, observability |
 | 4 Engines | `contentmethods` | kernel, settings, observability, nlp, embedding, knowledge, retrieval, xenforo, policy |
 | 4 Engines | `linkmethods` | kernel, settings, observability, nlp, embedding, knowledge, linkgraph, retrieval, xenforo, policy |
 | 5 Decision | `ranking` | kernel, settings, observability, jobs, modelhub, retrieval, knowledge, searchmodel, contentmethods, linkmethods, policy |
 | 5 Decision | `meta` | kernel, settings, observability, jobs, policy, searchmodel, contentmethods, linkmethods, ranking |
-| 5 Decision | `ledger` | kernel, settings, security, observability, policy, ranking, xenforo, google |
-| 5 Decision | `bridge` | kernel, settings, security, observability, policy, ledger, xenforo |
-| 6 Top | `mcp` | kernel, security, settings, observability, jobs, policy, retrieval, knowledge, searchmodel, ranking, ledger, bridge, operations |
-| 6 Top | `web` | kernel, security, settings, observability, jobs, policy, retrieval, searchmodel, ranking, ledger, bridge, mcp, operations |
+| 5 Decision | `ledger` | kernel, settings, security, observability, policy, contentmethods, retrieval, knowledge, ranking, xenforo, google |
+| 5 Decision | `bridge` | kernel, settings, security, observability, policy, ledger, ranking, xenforo |
+| 6 Top | `mcp` | kernel, security, settings, observability, jobs, modelhub, policy, retrieval, knowledge, linkgraph, searchmodel, ranking, meta, ledger, bridge, operations |
+| 6 Top | `web` | kernel, security, settings, observability, jobs, modelhub, policy, retrieval, knowledge, linkgraph, searchmodel, ranking, meta, ledger, bridge, mcp, operations |
 | 6 Top | `operations` | kernel, settings, security, observability, storage, jobs |
 
-The graph has no cycle. `observability` depends on `security` and `kernel` only,
-so `settings` can use it, and `observability` reads its own configuration
-through typed Spring properties, not the `settings` module. Other modules reach
-the audit trail through the `observability` api. A change to this table is a
-change to this part and to the annotations in the same commit. A top module that
-needs more data (for example `web` reading `knowledge`) gets a new row entry
-through that change, never an exception in code.
+The graph has no cycle (ADR-0088). `bridge` delivers owner link decisions to
+`ranking.api` and `ranking` never depends on `bridge`, breaking the latent
+`ranking -> bridge -> ledger -> ranking` cycle. `observability` depends on
+`security` and `kernel` only, so `settings` can use it, and `observability`
+reads its own configuration through typed Spring properties, not the `settings`
+module. Other modules reach the audit trail and `IncidentKey` incident grouping
+through the `observability` api. `modelhub` is the sole owner of the PostgreSQL
+model registry (part 32). A change to this table is a change to this part and
+to the annotations in the same commit. A top module that needs another module's
+data gets a new row entry through that change, never an exception in code.
 The migration order of part 3 is the layer order of this table, 0 to 6.
 
 ## Shared kernel
@@ -113,8 +130,10 @@ An ArchUnit rule fails any kernel class that imports `org.springframework`,
 ## Events
 
 * All events go through the Spring Modulith event publication registry, which is
-  the outbox, in the publishing module's schema. A publication is written in the
-  same transaction as the state change.
+  the outbox, stored in one dedicated PostgreSQL `outbox` schema (ADR-0088). A
+  publication is written in the same transaction as the state change while the
+  22 module domain schemas retain strict per-module roles and `SET LOCAL ROLE`
+  isolation.
 * A listener is annotated `@ApplicationModuleListener` and is idempotent by
   `DerivationKey` (part 26).
 * Only an event annotated `@Externalized` in a module's `events` package is
