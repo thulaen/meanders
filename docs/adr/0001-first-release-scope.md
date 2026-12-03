@@ -1,6 +1,6 @@
 # ADR-0001: First release scope and phase order
 
-Status: Accepted (memory cap superseded in part by ADR-0034, 13 GB)
+Status: Accepted (memory cap superseded in part by ADR-0034, 13 GB; Release 1 700-method scope amended by ADR-0091)
 Date: 2026-12-01
 Decided by: Owner (thulaen)
 

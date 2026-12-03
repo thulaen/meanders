@@ -1,6 +1,6 @@
 # ADR-0081: Owner approval of parts 27 to 33 and the locked stack versions
 
-Status: Accepted
+Status: Accepted (amended in part by ADR-0091, ADR-0092, and ADR-0093 — Release 1 700-method scope, CoreNLP/Qwen BPE, and Loki/Tempo versions)
 Date: 2026-12-03
 Decided by: Owner (thulaen), who answered three questions on 2026-12-03 after
 a cross-part review of parts 25 to 34. Drafted by an agent.

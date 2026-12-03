@@ -1,6 +1,6 @@
 # ADR-0021: Library licences and versions checked on 2026-12-02
 
-Status: Accepted
+Status: Accepted (amended in part by ADR-0092 and ADR-0093 — Stanford CoreNLP GPLv3, Qwen BPE tokenizer, and AGPL-3.0 Loki/Tempo/Pyroscope containers)
 Date: 2026-12-02
 Decided by: Owner (thulaen) asked for the check. An agent did it.
 

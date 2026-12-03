@@ -1,6 +1,6 @@
 # ADR-0068: Self-healing operations loop with Temporal repair playbooks
 
-Status: Accepted (amended in part by ADR-0087 — scheduled execution in `operations`)
+Status: Accepted (amended in part by ADR-0087 — scheduled execution in `operations`; amended in part by ADR-0094 — autonomous execution with SMT and M1.10 guards)
 Date: 2026-12-02
 Decided by: Owner (thulaen), confirmed on 2026-12-02.
 

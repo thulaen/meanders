@@ -1,6 +1,6 @@
 # ADR-0017: Method catalog approval, balance rules and research rules
 
-Status: Accepted
+Status: Accepted (amended in part by ADR-0091 — 700-method catalog and bounded M2–M4/M6–M20 weights)
 Date: 2026-12-01
 Decided by: Owner (thulaen)
 

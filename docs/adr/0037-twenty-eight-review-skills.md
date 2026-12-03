@@ -1,6 +1,6 @@
 # ADR-0037: Expand mandatory and domain review skills to 28 non-overlapping skills
 
-Status: Accepted
+Status: Accepted (amended in part by ADR-0095 — tenth core review maintainability-review)
 Date: 2026-12-02
 Decided by: Owner
 

@@ -1,6 +1,6 @@
 # ADR-0076: One balanced profile, the 0.6B reranker only, and the app heap rule
 
-Status: Accepted (heavy worker modes and expanded-host scaling amended in part by ADR-0087)
+Status: Accepted (heavy worker modes and expanded-host scaling amended in part by ADR-0087; LGTM budget reallocation amended by ADR-0093)
 Date: 2026-12-02
 Decided by: Owner (thulaen), who answered the Phase 0 questions on 2026-12-02.
 Drafted by an agent.

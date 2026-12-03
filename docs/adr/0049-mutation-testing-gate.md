@@ -1,6 +1,6 @@
 # ADR-0049: Mutation testing gate in Tier 2
 
-Status: Accepted
+Status: Accepted (amended in part by ADR-0095 — StrykerJS/Infection budgets and shell mutation harness)
 Date: 2026-12-02
 Decided by: Owner (thulaen), confirmed on 2026-12-02.
 

@@ -1,6 +1,6 @@
 # ADR-0073: Accept the method catalog recommendations
 
-Status: Accepted
+Status: Accepted (amended in part by ADR-0091 — expanded to 700 methods)
 Date: 2026-12-02
 Decided by: Owner (thulaen), who answered "Accept all" on 2026-12-02.
 Drafted by an agent.

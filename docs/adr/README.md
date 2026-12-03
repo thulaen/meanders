@@ -97,6 +97,12 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0088 | Modular monolith topology fixes, single ownership, outbox schema, and canonical repository layout |
 | 0089 | Unified Day-1 build sequence reconciling ADR-0071, Part 33, and Part 23 |
 | 0090 | Close all twelve method-record setting ownership conflicts |
+| 0091 | 700-method catalog expansion, bounded autopilot weights, and two-speed execution |
+| 0092 | Stanford CoreNLP in Heavy-JVM and two-speed chunking for llm-embed |
+| 0093 | Full Grafana LGTM enterprise observability 24/7 inside 13.00 GB and Agent Diagnostic MCP Toolkit |
+| 0094 | Maximum autonomy self-healing, prompt-injection barrier, and Async Approval Inbox |
+| 0095 | Tenth mandatory core review (maintainability-review), GATE_VERSION 0.7.0, and multi-language mutation gates |
+| 0096 | Closing 136 real-world hardening gaps (Gaps 97–232) in Release 1 |
 
 ## Where these decisions supersede the brief
 
@@ -153,3 +159,9 @@ ADR-0019, ADR-0074, and ADR-0076). Where an ADR changes it, the ADR wins.
 | Part 25 latent cycle / per-schema outbox / split model registry / ambiguous repo folders | ADR-0088 (acyclic topology, `modelhub` registry, `observability` incidents, dedicated `outbox` schema, canonical layout) |
 | Conflicting Day-1 order (ADR-0071 vs Part 33 vs Part 23 Aegis-first) | ADR-0089 (unified `B0 -> B0.5 -> B1..B5` build stages) |
 | 12 deferred method-record setting-ownership conflicts | ADR-0090 (closed permanently with canonical names and stricter limits) |
+| 450-method catalog; unweighted M2–M4; single-speed graph execution | ADR-0091 (700 methods in Release 1: `200 C + 300 L + 200 M`, bounded weights with `M1`/`M5` hard vetoes, two-speed execution, no C#) |
+| 1k vs 8k `llm-embed` contradiction; no Stanford CoreNLP | ADR-0092 (full GPLv3 Stanford CoreNLP in `Heavy-JVM`; two-speed 1k daytime / 8k `Heavy-Native-AI` chunking) |
+| OpenSearch log storage without Tempo/Loki; minimal agent MCP telemetry | ADR-0093 (full Grafana LGTM with 24/7 `loki` + `tempo` inside exact `13.00 GB` proof + Agent Diagnostic MCP Toolkit) |
+| Dashboard approval on restarts/re-embeds/model delete; 15-min approval expiry | ADR-0094 (Maximum Autonomy self-healing & tuning, clean-session prompt-injection barrier, Async Approval Inbox) |
+| 9 core reviews (`GATE_VERSION` 0.6.0); 45-family `FAM_RE`; unbudgeted TS/PHP & missing shell mutation harness | ADR-0095 (10th core review `maintainability-review`, `GATE_VERSION` `0.7.0`, 70-family `FAM_RE`, `StrykerJS`/`Infection` budgets + shell mutation harness) |
+| 96-gap register (`Part 19`) | ADR-0096 (232-gap register covering all 136 real-world hardening gaps in Release 1) |

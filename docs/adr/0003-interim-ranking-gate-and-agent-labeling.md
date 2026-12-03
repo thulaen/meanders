@@ -1,6 +1,6 @@
 # ADR-0003: Interim ranking gate and agent-made labels
 
-Status: Accepted
+Status: Accepted (amended in part by ADR-0091 — ranking gates active in Release 1)
 Date: 2026-12-01
 Decided by: Owner (thulaen); the labeling safeguards below were proposed by an agent and were approved by the owner on 2026-12-02 (ADR-0029)
 

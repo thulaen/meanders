@@ -1,6 +1,6 @@
 # ADR-0082: Method record traceability in the readiness check
 
-Status: Accepted
+Status: Accepted (amended in part by ADR-0091 and ADR-0095 — 70 method families in FAM_RE)
 Date: 2026-12-03
 Decided by: Owner (thulaen), who accepted ADR-0082 and approved the hook edit on 2026-12-03. Drafted by an agent.
 
