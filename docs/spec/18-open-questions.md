@@ -111,7 +111,7 @@ the recommendation is what the agents do. Rows Y, Z and AA changed later and say
 
 | Item | Where | Recommendation | Status |
 |---|---|---|---|
-| C6.9 and C19.9 retry, late-approval and plan-expiry setting ownership | C6.9, C19.9, part 9, part 27 | Keep the method records' `retry.max_tries`, `retry.late_approval_hours`, `planning.late_approval_recheck_hours` and `planning.plan_expiry_hours` for now; align the records, part 9 and part 27 before code that implements them | Owner decided 2026-12-03 (ADR-0083); to close before code |
+| Method record setting ownership (C6.9, C13.1, C13.4, C18.10, C19.2–C19.4, C19.6–C19.9, C20.5) | C6.9, C13.1, C13.4, C18.10, C19.2–C19.4, C19.6–C19.9, C20.5, part 9, part 2, part 5, part 8, part 27 | Keep the method records' names and limits for now; align the records with part 9, part 2, part 5, part 8 and part 27 before code that implements them | Owner decided 2026-12-03 (ADR-0083, ADR-0084); to close before code that implements C6.9, C13.1, C13.4, C18.10, C19.2–C19.4, C19.6–C19.9 or C20.5 |
 
 ### Status after ADR-0029 to ADR-0042
 
@@ -124,7 +124,7 @@ preview). ADR-0037 to ADR-0040 add the 28 review skills, `ganitevolve`, the
 `Domain-Reviews:` hook check and the `GanitEvolve:` hook check. The
 performance-review skill already says 13 GB, so that edit is done.
 
-Under ADR-0031 the earlier items that blocked code are closed: the traceability files and the closing of their findings (ADR-0041), and the readiness check with its hook changes (ADR-0042). The readiness script is the first code to write, test first, and the rest of phase 1 follows once its hooks are installed. The retry setting ownership item in Current items above is the one open exception; it must close before code that implements C6.9 or C19.9.
+Under ADR-0031 the earlier items that blocked code are closed: the traceability files and the closing of their findings (ADR-0041), and the readiness check with its hook changes (ADR-0042). The readiness script is the first code to write, test first, and the rest of phase 1 follows once its hooks are installed. The method setting ownership item in Current items above is the one open exception; ADR-0084 narrows it to code that implements C6.9, C13.1, C13.4, C18.10, C19.2–C19.4, C19.6–C19.9 or C20.5.
 
 One more item must close before the Dagger pipeline is built, not before code:
 the acceptance test that Dagger runs inside a rootless sandbox (part 23,

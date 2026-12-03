@@ -1,6 +1,6 @@
 # ADR-0031: Specification readiness before any code
 
-Status: Accepted
+Status: Accepted (superseded in part by ADR-0084 for the method setting ownership item)
 Date: 2026-12-02
 Decided by: Owner (thulaen)
 

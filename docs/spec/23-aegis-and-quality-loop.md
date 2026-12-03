@@ -399,7 +399,8 @@ list their waivers.
 ### Closed before code
 
 These items are open elsewhere and must close before any code, under ADR-0031.
-Part 18 lists the same item. The Java vendor, the signing method, the L16
+ADR-0084 narrows this rule for the method setting ownership item, which gates
+only the method code it names. Part 18 lists the same item. The Java vendor, the signing method, the L16
 sibling-link question and the rewording of "proposed" method records are closed
 (ADR-0035, ADR-0029). The edit of the performance-review skill from 12 GB to
 13 GB is done, and the `Domain-Reviews:` and `GanitEvolve:` hook checks are

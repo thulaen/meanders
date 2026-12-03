@@ -22,10 +22,9 @@ Part: [C6](../../methods/C6-cannibalization.md)
 
 ## Findings
 
-* C6.9 names `retry.max_tries` and `retry.late_approval_hours`, C19.9 names
-  `planning.late_approval_recheck_hours` (and its `planning.plan_expiry_hours`
-  duplicates `ledger.plan.expiry_hours`), while part 9 states the same rules
-  with `ledger.dup.max_tries` and `ledger.plan.late_approval_hours` and part 27
-  gives those names wider ranges. ADR-0083 keeps each method record's names and
-  limits for now; one owner and one range must be chosen before C6.9 or C19.9
-  code, and part 18 tracks that item.
+* C6.9 states `retry.max_tries` and `retry.late_approval_hours`, which
+  duplicate part 9's `ledger.dup.max_tries` and
+  `ledger.plan.late_approval_hours`. ADR-0083 and ADR-0084 keep the C6.9
+  record's names and limits for now; one owner and one range must be chosen
+  before code that implements C6.9. Part 18 and CROSS-PART.md track the full
+  cross-family list of method-record setting ownership conflicts.
