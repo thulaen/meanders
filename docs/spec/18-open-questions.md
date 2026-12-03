@@ -1,8 +1,8 @@
 # Open questions
 
 Status: Approved by the owner on 2026-12-02 (amended parts reviewed and
-approved 2026-12-02; the retry setting ownership row was added by ADR-0083
-on 2026-12-03)
+approved 2026-12-02; the method setting ownership row added by ADR-0083/0084
+was permanently closed by ADR-0090 on 2026-12-03)
 Part: 18 of the Meanders specification
 Related: [handoff brief](../handoff-brief.md), [ADR index](../adr/README.md),
 [specification index](README.md), [part 19](19-gap-traceability.md)
@@ -109,11 +109,14 @@ the recommendation is what the agents do. Rows Y, Z and AA changed later and say
 
 ### Current items to close before code
 
+None. The method-record setting ownership row below is closed permanently by
+ADR-0090 (2026-12-03) and retained here as history:
+
 | Item | Where | Recommendation | Status |
 |---|---|---|---|
-| Method record setting ownership (C6.9, C13.1, C13.4, C18.10, C19.2–C19.4, C19.6–C19.9, C20.5) | C6.9, C13.1, C13.4, C18.10, C19.2–C19.4, C19.6–C19.9, C20.5, part 9, part 2, part 5, part 8, part 27 | Keep the method records' names and limits for now; align the records with part 9, part 2, part 5, part 8 and part 27 before code that implements them | Owner decided 2026-12-03 (ADR-0083, ADR-0084); to close before code that implements C6.9, C13.1, C13.4, C18.10, C19.2–C19.4, C19.6–C19.9 or C20.5 |
+| Method record setting ownership (C6.9, C13.1, C13.4, C18.10, C19.2–C19.4, C19.6–C19.9, C20.5) | C6.9, C13.1, C13.4, C18.10, C19.2–C19.4, C19.6–C19.9, C20.5, part 9, part 2, part 5, part 8, part 27 | Align the 12 method records to single canonical settings owned by parts 2, 5, 8, 9 and tighten Part 27 allowed ranges to plugin-tested safety limits | Closed by ADR-0090 (2026-12-03); supersedes ADR-0083 and ADR-0084 |
 
-### Status after ADR-0029 to ADR-0042
+### Status after ADR-0029 to ADR-0090
 
 All rows A to AI above were accepted by ADR-0029. The backup target (row Y) is
 resolved: the second machine, `{BACKUP_HOST}`, holds backups, the cold tier and a git
@@ -121,10 +124,15 @@ mirror (ADR-0034, no network-attached storage). The rows for the Java vendor
 (Z), the signing method (AA) and the L16 sibling-link question are resolved by
 ADR-0035. ADR-0036 amends ADR-0025 (13 GB, the math library split and Java 25
 preview). ADR-0037 to ADR-0040 add the 28 review skills, `ganitevolve`, the
-`Domain-Reviews:` hook check and the `GanitEvolve:` hook check. The
-performance-review skill already says 13 GB, so that edit is done.
+`Domain-Reviews:` hook check and the `GanitEvolve:` hook check (extended by
+ADR-0085 and ADR-0086). The performance-review skill already says 13 GB, so that
+edit is done.
 
-Under ADR-0031 the earlier items that blocked code are closed: the traceability files and the closing of their findings (ADR-0041), and the readiness check with its hook changes (ADR-0042). The readiness script is the first code to write, test first, and the rest of phase 1 follows once its hooks are installed. The method setting ownership item in Current items above is the one open exception; ADR-0084 narrows it to code that implements C6.9, C13.1, C13.4, C18.10, C19.2–C19.4, C19.6–C19.9 or C20.5.
+Under ADR-0031 every item that blocked code is closed: the traceability files
+and their findings (ADR-0041, ADR-0082), the readiness check with its hook
+changes (ADR-0042), and all 12 method-record setting ownership conflicts
+(ADR-0090). Zero open conflicts or exceptions remain anywhere in the
+specification.
 
 One more item must close before the Dagger pipeline is built, not before code:
 the acceptance test that Dagger runs inside a rootless sandbox (part 23,

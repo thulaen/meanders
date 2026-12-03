@@ -170,8 +170,9 @@ defines the limits for every weight and setting in the catalog. Nine methods are
   Data inside the window is marked provisional.
 * **Sources:** C18.10; ADR-0018.
 * **Clean-room note:** Not applicable. This is the owner's own design.
-* **Settings:** `guard.fresh.gsc_lag_days` (default 3, limits 3 to 10),
-  `guard.fresh.ga4_lag_days` (default 2, limits 1 to 5).
+* **Settings:** `guard.fresh.gsc_lag_days` (owned by part 9) and
+  `guard.fresh.ga4_lag_days` (owned by part 5), both indexed in part 27
+  (ADR-0090).
 * **Weight:** none (rule).
 * **Tests:** a decision using yesterday's Search Console data is delayed; the
   same decision with data older than the lag passes; the Search Console lag

@@ -90,10 +90,9 @@ outcome data exists.
   because positions on thin data are too noisy to trust.
 * **Source:** `autopilot.md` sections 5, 9.1, and 14.
 * **Clean-room note:** Not applicable. The method is the owner's own design.
-* **Settings:** `opportunity.window_days` (default 90, limits 28 to 90),
-  `opportunity.data_lag_days` (default 3, limits 3 to 7; a longer lag is
-  stricter), `opportunity.min_impressions` (default 20, limits 20 to 100; a
-  higher floor is stricter).
+* **Settings:** `ledger.pull.days`, `guard.fresh.gsc_lag_days`, and
+  `ledger.candidate.min_impressions` (owned by part 9 and indexed in part 27;
+  ADR-0090). Longer lags and higher impression floors are stricter.
 * **Weight:** none (rule).
 * **Tests:** a page with 19 impressions is skipped. A page with 20
   impressions enters the pool. Data from the last 2 days is excluded by the
@@ -163,9 +162,10 @@ outcome data exists.
   date a page comes off spacing or hold.
 * **Source:** `autopilot.md` sections 7, 9.4, 14, and 15.
 * **Clean-room note:** Not applicable.
-* **Settings:** `opportunity.max_articles_per_run` (default 4, limits 1 to
-  4; fewer is stricter), `opportunity.throttled_max_articles` (default 2,
-  limits 1 to 2).
+* **Settings:** `ledger.tier.t1_pos`, `ledger.tier.t2_pos`,
+  `ledger.tier.t4_pos`, `ledger.run.max_articles`, and
+  `ledger.throttle.max_articles` (owned by part 9 and indexed in part 27;
+  ADR-0090). Fewer articles per run is stricter.
 * **Weight:** none (rule).
 * **Tests:** when 4 Tier 1 pages exist across 4 topic groups, all 4 slots are
   Tier 1 and no Tier 2 page is used. Within Tier 1, a page at position 9

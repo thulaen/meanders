@@ -560,10 +560,10 @@ exists yet):
   skipping a slot always beats writing a thin or overlapping article.
 * **Source:** the plugin's `autopilot.md`, sections 7, 10, 12 and 14.
 * **Clean-room note:** Not applicable.
-* **Settings:** `retry.max_tries` (default 3, limits 1 to 3, so it never goes
-  beyond the plugin's three),
-  `retry.late_approval_hours` (default 24, limits 1 to 24, so the re-check
-  never starts later than the plugin's 24 hours).
+* **Settings:** `ledger.dup.max_tries` and `ledger.plan.late_approval_hours`
+  (owned by part 9 and indexed in part 27; ADR-0090). Both keep plugin-tested
+  limits so retry counts never exceed the plugin rule and late-approval
+  re-checks never start later than the plugin window.
 * **Weight:** none (rule).
 * **Tests:** at the default, the fourth target for one page is never tried.
   A lower limit only reduces tries. No setting

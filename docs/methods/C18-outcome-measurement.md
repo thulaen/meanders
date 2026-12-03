@@ -243,9 +243,10 @@ can switch a measurement off (ADR-0017). Only the owner can, for safety
   C18.10 only marks data provisional. M1.9 enforces the block on decisions
   that use it.
 * **Clean-room note:** Not applicable. This is the owner's own design.
-* **Settings:** `c18.window_weeks` (default 6, limits 4 to 8),
-  `c18.lag_days_gsc` (default 3, limits 3 to 5),
-  `c18.lag_days_ga4` (default 2, limits 1 to 3).
+* **Settings:** `evidence.did.window_weeks` (owned by part 8),
+  `guard.fresh.gsc_lag_days` (owned by part 9 / M1.9), and
+  `guard.fresh.ga4_lag_days` (owned by part 5 / M1.9), all indexed in part 27
+  (ADR-0090).
 * **Weight:** none (measurement).
 * **Tests:** a day inside the lag window stays provisional; the window closes
   on the configured day; a late Search Console revision updates the stored

@@ -40,7 +40,7 @@ idea only. M2.10 is a rule based on ADR-0003, approved in ADR-0029.
   wanted power, the effect size and the error rate. Meanders computes it with
   its own routine and its own defaults.
 * **Settings:** `evidence.sample.power` (default 0.8, limits 0.7 to 0.99),
-  `evidence.sample.min_pages` (default 30, limits 10 to 1,000).
+  `evidence.sample.min_pages` (owned by part 8 and indexed in part 27).
 * **Weight:** none (rule).
 * **Tests:** a set below the computed size returns "not enough data"; the
   size grows when the effect to detect shrinks.
@@ -96,7 +96,8 @@ idea only. M2.10 is a rule based on ADR-0003, approved in ADR-0029.
 * **Clean-room note:** The published idea compares the before-and-after change
   of a treated group with that of a control group. Meanders matches pages with
   its own rules (topic, traffic, age) and uses the M1.5 spike filter.
-* **Settings:** `evidence.did.window_weeks` (default 6, limits 4 to 8; it follows `c18.window_weeks` and may not differ from it),
+* **Settings:** `evidence.did.window_weeks` (owned by part 8 and indexed in
+  part 27; shared with C18.10 per ADR-0090),
   `evidence.did.min_controls` (default 10 per treated page group, limits 3 to
   100).
 * **Weight:** none (rule).

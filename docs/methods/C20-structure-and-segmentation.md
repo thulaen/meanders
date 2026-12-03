@@ -135,12 +135,12 @@ until outcome data exists.
   (https://doi.org/10.1145/188490.188589).
 * **Clean-room note:** Standard overlapping passage-window construction in
   Java aligned to sentence boundaries (Apache OpenNLP).
-* **Settings:** `chunking.max_tokens` (default 8192, limits 512 to 8192),
-  `chunking.overlap_sentences` (default 2, limits 1 to 5).
+* **Settings:** `chunking.max_tokens` (owned by part 2 and indexed in part 27;
+  ADR-0090), `chunking.overlap_sentences` (default 2, limits 1 to 5).
 * **Weight:** start 0.10, floor 0.03, ceiling 0.18, share cap 0.22.
   Guarantees clean bounded inputs for embedding and OpenSearch indexing.
-* **Tests:** a 12,000-token post splits into overlapping chunks each ≤ 8192
-  tokens without cutting mid-sentence.
+* **Tests:** a 12,000-token post splits into overlapping chunks each at most
+  `chunking.max_tokens` without cutting mid-sentence.
 * **Verified:** 2026-12-02.
 
 ### C20.6 Late chunking over 8k-token context

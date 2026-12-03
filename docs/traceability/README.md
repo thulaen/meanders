@@ -7,9 +7,13 @@ Each specification part has one file here, named like the part
 
 ## Identifier
 
-`REQ-<part>-<number>`, for example `REQ-04-012`. The part is two digits (use
-`A` for Appendix A: `REQ-A-001`). Numbers start at 001 in reading order and are
-never reused. A removed requirement keeps its row, and its Requirement cell starts with `Withdrawn:`.
+* Specification parts use `REQ-<part>-<number>`, for example `REQ-04-012`. The
+  part is two digits (use `A` for Appendix A: `REQ-A-001`).
+* Method families under `docs/traceability/methods/` use
+  `REQ-<family id>-<NNN>`, for example `REQ-C6-001`, `REQ-L12-004`, or
+  `REQ-M1-002` (ADR-0082).
+* Numbers start at 001 in reading order and are never reused. A removed
+  requirement keeps its row, and its Requirement cell starts with `Withdrawn:`.
 
 ## Row format
 
@@ -34,9 +38,11 @@ so the owner can see which ones the author added.
 * One row per requirement. No two rows say the same thing (no duplication).
 * Rows that conflict with another part or an ADR are not written down. They are
   reported in the commit message and fixed in the specification first.
-* Method records (`docs/methods/`) already carry `Tests` and settings. Their
-  requirements are one row per method family (45 rows) in `07-methods-framework.md`
-  and link to the family file, whose per-method `Tests` fields are the test cases.
+* Method records (`docs/methods/`) have one traceability file per family under
+  `docs/traceability/methods/` (45 files, 540 per-method `REQ-<family id>-<NNN>`
+  rows; ADR-0082). The earlier 45 summary rows `REQ-07-051` through `REQ-07-095`
+  in `07-methods-framework.md` are marked `Withdrawn:` so every method
+  requirement has a single authoritative ID.
 
 ## Findings
 

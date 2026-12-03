@@ -24,7 +24,8 @@ Related: [part 1](01-context-goals-non-goals.md),
 [ADR-0074](../adr/0074-single-source-of-truth-for-specification.md),
 [ADR-0076](../adr/0076-single-balanced-profile-and-budget-decisions.md),
 [ADR-0079](../adr/0079-staged-weekend-suites-on-the-dell.md),
-[ADR-0080](../adr/0080-weekend-run-window-on-demand-stages-and-priority.md)
+[ADR-0080](../adr/0080-weekend-run-window-on-demand-stages-and-priority.md),
+[ADR-0090](../adr/0090-close-method-setting-ownership-conflicts.md)
 
 ## Purpose
 
@@ -87,7 +88,7 @@ R14 (without implementing it in hooks).
 | `storage.free_warn_pct` | 4 | 20 | 10 to 40 | percent free | Owner | No | proposed |
 | `storage.free_stop_pct` | 4 | 8 | 5 to 30 | percent free | Owner | No | proposed |
 | `storage.free_hard_pct` | 4 | 3 | 2 to 15 | percent free | Owner | No | proposed |
-| `guard.fresh.ga4_lag_days` | 5 | 2 | 1 to 7 | days | Owner | No | proposed |
+| `guard.fresh.ga4_lag_days` | 5 | 2 | 1 to 3 | days | Owner | No | approved (ADR-0090) |
 | `retention.rendered_text_days` | 5 | 90 | 30 to 365 | days | Owner | No | proposed |
 | `retention.rejected_raw_days` | 5 | 30 | 7 to 90 | days | Owner | No | proposed |
 | `crawl.concurrency` | 5 | 1 | 1 to 4 | concurrent requests | Owner | No | proposed |
@@ -135,10 +136,10 @@ R14 (without implementing it in hooks).
 | `ranking.interleaving_eval` | 8 | off | on or off | flag | Owner | No | stated (feature flag, ADR-0028) |
 | `ranking.rlaif_judge` | 8 | off | on or off | flag | Owner | No | stated (feature flag, ADR-0028) |
 | `ranking.reasoning_cascade` | 8 | off | on or off | flag | Owner | No | stated (feature flag, ADR-0028) |
-| `guard.fresh.gsc_lag_days` | 9 | 3 | 2 to 7 | days | Owner | No | proposed |
-| `ledger.run.max_articles` | 9 | 4 | 1 to 10 | articles | Owner | No | proposed |
-| `ledger.pull.days` | 9 | 90 | 28 to 180 | days | Owner | No | proposed |
-| `ledger.candidate.min_impressions` | 9 | 20 | 1 to 1000 | impressions | Owner | No | proposed |
+| `guard.fresh.gsc_lag_days` | 9 | 3 | 3 to 5 | days | Owner | No | approved (ADR-0090) |
+| `ledger.run.max_articles` | 9 | 4 | 1 to 4 | articles | Owner | No | approved (ADR-0090) |
+| `ledger.pull.days` | 9 | 90 | 28 to 90 | days | Owner | No | approved (ADR-0090) |
+| `ledger.candidate.min_impressions` | 9 | 20 | 20 to 100 | impressions | Owner | No | approved (ADR-0090) |
 | `ledger.link.max_per_run` | 9 | 1 | 1 to 3 | links per page | Owner | No | proposed |
 | `ledger.link.min_gap_days` | 9 | 7 | 1 to 30 | days | Owner | No | proposed (the plugin rule is one link per page per 7 days, read as a 7-day gap) |
 | `ledger.link.max_30_days` | 9 | 4 | 1 to 10 | links per page | Owner | No | proposed |
@@ -146,33 +147,33 @@ R14 (without implementing it in hooks).
 | `ledger.link.total_min` | 9 | 1 | 0 to 5 | links per article | Owner | No | proposed |
 | `ledger.link.total_max` | 9 | 2 | 1 to 10 | links per article | Owner | No | proposed |
 | `ledger.anchor.close_max_30` | 9 | 1 | 1 to 5 | anchors per page | Owner | No | proposed |
-| `ledger.support.spacing_days` | 9 | 14 | 7 to 60 | days | Owner | No | proposed |
-| `ledger.support.round1_max` | 9 | 3 | 1 to 10 | articles | Owner | No | proposed |
-| `ledger.support.hold_weeks` | 9 | 8 | 2 to 26 | weeks | Owner | No | proposed |
-| `ledger.support.graduate_position` | 9 | 7 | 1 to 20 | search position | Owner | No | proposed |
-| `ledger.support.improve_places` | 9 | 3 | 1 to 10 | positions | Owner | No | proposed |
-| `ledger.support.round2_max` | 9 | 2 | 1 to 10 | articles | Owner | No | proposed |
-| `ledger.plan.expiry_hours` | 9 | 48 | 12 to 168 | hours | Owner | No | proposed |
-| `ledger.plan.late_approval_hours` | 9 | 24 | 1 to 168 | hours | Owner | No | proposed |
+| `ledger.support.spacing_days` | 9 | 14 | 14 to 30 | days | Owner | No | approved (ADR-0090) |
+| `ledger.support.round1_max` | 9 | 3 | 1 to 3 | articles | Owner | No | approved (ADR-0090) |
+| `ledger.support.hold_weeks` | 9 | 8 | 8 to 16 | weeks | Owner | No | approved (ADR-0090) |
+| `ledger.support.graduate_position` | 9 | 7 | 1 to 7 | search position | Owner | No | approved (ADR-0090) |
+| `ledger.support.improve_places` | 9 | 3 | 3 to 10 | positions | Owner | No | approved (ADR-0090) |
+| `ledger.support.round2_max` | 9 | 2 | 1 to 2 | articles | Owner | No | approved (ADR-0090) |
+| `ledger.plan.expiry_hours` | 9 | 48 | 24 to 48 | hours | Owner | No | approved (ADR-0090) |
+| `ledger.plan.late_approval_hours` | 9 | 24 | 12 to 24 | hours | Owner | No | approved (ADR-0090) |
 | `ledger.check.pub_max` | 9 | 8 | 1 to 50 | rows | Owner | No | proposed |
 | `ledger.check.rank_max` | 9 | 10 | 1 to 100 | pages | Owner | No | proposed |
-| `ledger.check.rank_age_days` | 9 | 14 | 7 to 60 | days | Owner | No | proposed |
-| `ledger.check.index_days` | 9 | 28 | 14 to 90 | days | Owner | No | proposed |
+| `ledger.check.rank_age_days` | 9 | 14 | 7 to 14 | days | Owner | No | approved (ADR-0090) |
+| `ledger.check.index_days` | 9 | 28 | 28 to 42 | days | Owner | No | approved (ADR-0090) |
 | `ledger.check.index_max` | 9 | 10 | 1 to 100 | rows | Owner | No | proposed |
-| `ledger.group.demote_min` | 9 | 5 | 2 to 20 | articles | Owner | No | proposed |
-| `ledger.group.demote_ratio` | 9 | 0.20 | 0.05 to 0.50 | ratio | Owner | No | proposed |
+| `ledger.group.demote_min` | 9 | 5 | 3 to 5 | articles | Owner | No | approved (ADR-0090) |
+| `ledger.group.demote_ratio` | 9 | 0.20 | 0.20 to 0.40 | ratio | Owner | No | approved (ADR-0090) |
 | `ledger.group.demote_age_weeks` | 9 | 6 | 6 to 12 | weeks | Owner | No | approved (ADR-0090) |
 | `ledger.tier.t1_pos` | 9 | 8 | 2 to 20 | search position | Owner | No | proposed |
 | `ledger.tier.t2_pos` | 9 | 31 | 21 to 100 | search position | Owner | No | proposed |
 | `ledger.tier.t4_pos` | 9 | 1 | 1 to 3 | search position | Owner | No | proposed |
-| `ledger.throttle.ratio` | 9 | 0.30 | 0.10 to 0.90 | ratio | Owner | No | proposed |
-| `ledger.throttle.window_days` | 9 | 60 | 14 to 180 | days | Owner | No | proposed |
-| `ledger.throttle.max_articles` | 9 | 2 | 0 to 10 | articles | Owner | No | proposed |
-| `ledger.publish.not_found_days` | 9 | 42 | 14 to 120 | days | Owner | No | proposed |
+| `ledger.throttle.ratio` | 9 | 0.30 | 0.15 to 0.30 | ratio | Owner | No | approved (ADR-0090) |
+| `ledger.throttle.window_days` | 9 | 60 | 30 to 60 | days | Owner | No | approved (ADR-0090) |
+| `ledger.throttle.max_articles` | 9 | 2 | 1 to 2 | articles | Owner | No | approved (ADR-0090) |
+| `ledger.publish.not_found_days` | 9 | 42 | 28 to 42 | days | Owner | No | approved (ADR-0090) |
 | `ledger.publish.min_age_days` | 9 | 3 | 1 to 14 | days | Owner | No | proposed |
 | `ledger.publish.max_searches` | 9 | 8 | 1 to 50 | searches | Owner | No | proposed |
 | `ledger.read.days` | 9 | 120 | 30 to 365 | days | Owner | No | proposed |
-| `ledger.dup.max_tries` | 9 | 3 | 1 to 10 | tries | Owner | No | proposed |
+| `ledger.dup.max_tries` | 9 | 3 | 1 to 3 | tries | Owner | No | approved (ADR-0090) |
 | `addon.poll.interval_minutes` | 10 | 5 | 1 to 60 | minutes | Owner | No | proposed |
 | `addon.request.max_body_kib` | 10 | 1024 | 64 to 8192 | KiB | Owner | No | proposed |
 | `addon.request.max_per_minute` | 10 | 60 | 10 to 600 | requests per minute per endpoint | Owner | No | proposed |

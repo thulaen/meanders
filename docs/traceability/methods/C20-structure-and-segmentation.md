@@ -22,6 +22,4 @@ Part: [C20](../../methods/C20-structure-and-segmentation.md)
 
 ## Findings
 
-* C20.5 states `chunking.max_tokens`, which part 2 owns and part 27 registers with a
-  different value and limits. ADR-0084 keeps the C20 record's name for now;
-  the ownership must be aligned before code that implements C20.5.
+None. All findings are closed (ADR-0090).

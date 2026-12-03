@@ -88,10 +88,9 @@ value needs a new owner decision.
   to `Normal` when that share reaches 20%.
 * **Source:** `autopilot.md` section 6, step 6.
 * **Clean-room note:** Not applicable.
-* **Settings:** `planning.group_health_min_articles` (default 5, limits 3 to
-  5), `planning.group_health_age_weeks` (default 6, limits 6 to 12),
-  `planning.group_health_min_impression_share` (default 0.20, limits 0.20 to
-  0.40; a higher floor is stricter).
+* **Settings:** `ledger.group.demote_min`, `ledger.group.demote_age_weeks`,
+  and `ledger.group.demote_ratio` (owned by part 9 and indexed in part 27;
+  ADR-0090). A higher impression-share floor is stricter.
 * **Weight:** none (rule).
 * **Tests:** a group with 5 published 6-week-old articles and 0 with
   impressions becomes `Low`. Once 1 of 5 (20%) gets impressions, it returns
@@ -111,9 +110,9 @@ value needs a new owner decision.
     link to a `Holding` page within L11 velocity limits.
 * **Source:** `autopilot.md` section 8.
 * **Clean-room note:** Not applicable.
-* **Settings:** `planning.support_spacing_days` (default 14, limits 14 to
-  30; longer spacing is stricter), `planning.round1_max_supports` (default 3,
-  limits 1 to 3), `planning.hold_weeks` (default 8, limits 8 to 16).
+* **Settings:** `ledger.support.spacing_days`, `ledger.support.round1_max`,
+  and `ledger.support.hold_weeks` (owned by part 9 and indexed in part 27;
+  ADR-0090). Longer spacing is stricter.
 * **Weight:** none (rule).
 * **Tests:** a Support article 10 days after the previous one is blocked.
   After the 3rd Round 1 Support article, state becomes `Holding` for 8 weeks
@@ -135,10 +134,9 @@ value needs a new owner decision.
   the owner explicitly names it.
 * **Source:** `autopilot.md` sections 8 and 14.
 * **Clean-room note:** Not applicable.
-* **Settings:** `planning.graduate_max_pos` (default 7, limits 1 to 7),
-  `planning.advance_min_gain_places` (default 3, limits 3 to 10; requiring
-  more gain is stricter), `planning.round2_max_supports` (default 2, limits 1
-  to 2).
+* **Settings:** `ledger.support.graduate_position`,
+  `ledger.support.improve_places`, and `ledger.support.round2_max` (owned by
+  part 9 and indexed in part 27; ADR-0090). Requiring more gain is stricter.
 * **Weight:** none (rule).
 * **Tests:** a page moving from position 12 to 6 graduates. Moving from 18 to
   14 advances to Round 2. Moving from 18 to 17 retires.
@@ -177,8 +175,10 @@ value needs a new owner decision.
   for 30 days.
 * **Source:** `autopilot.md` sections 6 step 2 and 14.
 * **Clean-room note:** Not applicable.
-* **Settings:** `planning.not_found_expiry_days` (default 42, limits 28 to
-  42), `planning.not_found_velocity_hold_days` (default 30, limits 30 to 60).
+* **Settings:** `ledger.publish.not_found_days` and
+  `ledger.publish.min_age_days` (owned by part 9 and indexed in part 27;
+  ADR-0090), `planning.not_found_velocity_hold_days` (default 30, limits 30 to
+  60).
 * **Weight:** none (rule).
 * **Tests:** a `Written` row matching a new thread title becomes `Published`.
   A retitled thread matches by target search with the retitled note. A
@@ -193,8 +193,8 @@ value needs a new owner decision.
   `Last checked`, and recounts `Links in last 30 days` from the ledger.
 * **Source:** `autopilot.md` section 6, step 3.
 * **Clean-room note:** Not applicable.
-* **Settings:** `planning.ranking_recheck_days` (default 14, limits 7 to 14;
-  more frequent rechecks are stricter).
+* **Settings:** `ledger.check.rank_age_days` (owned by part 9 and indexed in
+  part 27; ADR-0090). More frequent rechecks are stricter.
 * **Weight:** none (rule).
 * **Tests:** a page last checked 15 days ago is refreshed and its 30-day link
   count is recomputed. A page checked 5 days ago is skipped.
@@ -211,10 +211,9 @@ value needs a new owner decision.
   C13.4) and reports the figures.
 * **Source:** `autopilot.md` section 6, step 5.
 * **Clean-room note:** Not applicable.
-* **Settings:** `planning.index_check_wait_days` (default 28, limits 28 to
-  42), `planning.throttle_window_days` (default 60, limits 30 to 60),
-  `planning.throttle_not_indexed_share` (default 0.30, limits 0.15 to 0.30; a
-  lower threshold throttles earlier).
+* **Settings:** `ledger.check.index_days`, `ledger.throttle.window_days`, and
+  `ledger.throttle.ratio` (owned by part 9 and indexed in part 27; ADR-0090).
+  A lower threshold throttles earlier.
 * **Weight:** none (rule).
 * **Tests:** a published article with 0 impressions after 28 days becomes
   `Not indexed`. When 4 of 10 checked articles in 60 days are `Not indexed`
@@ -233,8 +232,9 @@ value needs a new owner decision.
   without creating a new plan.
 * **Source:** `autopilot.md` sections 6 step 4 and 14.
 * **Clean-room note:** Not applicable.
-* **Settings:** `planning.plan_expiry_hours` (default 48, limits 24 to 48),
-  `planning.late_approval_recheck_hours` (default 24, limits 12 to 24).
+* **Settings:** `ledger.plan.expiry_hours` and
+  `ledger.plan.late_approval_hours` (owned by part 9 and indexed in part 27;
+  ADR-0090).
 * **Weight:** none (rule).
 * **Tests:** a 49-hour-old `Planned` row becomes `Expired plan`. A 25-hour
   late approval triggers a full re-check. A 10-hour-old `Planned` row is

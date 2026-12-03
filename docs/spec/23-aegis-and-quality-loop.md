@@ -577,13 +577,14 @@ list their waivers.
 
 ### Closed before code
 
-These items are open elsewhere and must close before any code, under ADR-0031.
-ADR-0084 narrows this rule for the method setting ownership item, which gates
-only the method code it names. Part 18 lists the same item. The Java vendor, the signing method, the L16
-sibling-link question and the rewording of "proposed" method records are closed
-(ADR-0035, ADR-0029). The edit of the performance-review skill from 12 GB to
-13 GB is done, and the `Domain-Reviews:` and `GanitEvolve:` hook checks are
-approved and in place (ADR-0039, ADR-0040).
+Every pre-code blocker under ADR-0031 is closed. The Java vendor, the signing
+method, the L16 sibling-link question and the rewording of "proposed" method
+records are closed (ADR-0035, ADR-0029). The edit of the performance-review
+skill from 12 GB to 13 GB is done, and the `Domain-Reviews:` and `GanitEvolve:`
+hook checks are approved and in place (ADR-0039, ADR-0040, ADR-0085, ADR-0086).
+All 12 method-record setting ownership conflicts formerly tracked under ADR-0083
+and ADR-0084 are permanently closed by ADR-0090 (part 18, `CROSS-PART.md`), so
+zero open conflicts remain anywhere in the specification.
 
 Closed: requirement identifiers and traceability files for parts 1 to 23
 and Appendix A, and the closing of their findings with the owner's batch of defaults (ADR-0041).

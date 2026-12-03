@@ -223,7 +223,7 @@ weights are proposals until outcome data exists.
 * **Settings:** `rerank.list.window` (default 8, limits 4 to 20),
   `rerank.list.stride` (default 4, limits 2 to 10).
 * **Weight:** start 0.10, floor 0.03, ceiling 0.18, share cap 0.22. Runs in
-  the overnight window only.
+  the heavy window only (ADR-0078).
 * **Tests:** an unparseable model answer leaves the input order and logs a
   parse failure; every candidate appears exactly once in the output.
 * **Verified:** 2026-12-02.
