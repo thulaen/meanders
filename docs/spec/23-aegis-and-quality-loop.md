@@ -94,11 +94,11 @@ is also sent as an `aegis.gate.result` event once Aegis exists. Until then the s
 
 | Rule | Check | Applies to |
 |---|---|---|
-| R1 Format | Every traceability file except `README.md`, `OWNER-DECISIONS.md`, `CROSS-PART.md` and `overlaps-reviewed.md` has the exact header `| ID | Requirement | Section | Test cases | Edge cases | Code |` (a different header, such as `| id |`, fails instead of being skipped). Every traceability row has six cells. IDs match `REQ-<NN or A>-<NNN>`, are unique in the whole tree and rise in each file. A withdrawn row keeps its ID and its Requirement cell starts with `Withdrawn:` | traceability files |
+| R1 Format | Every traceability file except `README.md`, `OWNER-DECISIONS.md`, `CROSS-PART.md` and `overlaps-reviewed.md` has the exact header `| ID | Requirement | Section | Test cases | Edge cases | Code |` (a different header, such as `| id |`, fails instead of being skipped). Every traceability row has six cells. Spec traceability files (`docs/traceability/NN-*.md` and `appendix-a-patent-research.md`) use IDs matching `REQ-<NN or A>-<NNN>`; method traceability files (`docs/traceability/methods/<family>.md`, ADR-0082) use IDs matching `REQ-<family id>-<NNN>` where `<family id>` matches the file's family prefix (`C1`–`C20`, `L1`–`L20`, `M1`–`M5`). All IDs are unique in the whole tree and rise in each file. A withdrawn row keeps its ID and its Requirement cell starts with `Withdrawn:` | traceability files |
 | R2 Completeness | Test cases and Edge cases are not empty, `none`, `-` or `TBD` (a withdrawn row is exempt) | traceability files |
 | R3 No open questions | Each spec part contains an `## Open questions` section whose first line starts `Open questions: none` or `None`. Method files are exempt (their weights are approved by ADR-0029) | spec parts |
 | R4 Duplicates and overlaps | The Requirement cell is normalized (ASCII letters are folded to lower case; ASCII letters, digits and every byte of a non-ASCII character are kept as they are, so an em dash or a curly quote is a word character and `Ü` is not folded to `ü`; every other character is a separator; one space). Two rows with identical normalized text fail. Otherwise one pass builds an index from each word 5-gram to its rows, and two rows whose 5-gram sets have a Jaccard overlap of 0.9 or more fail (a row of fewer than 5 words compares exactly only) unless the pair is listed with a reason in `docs/traceability/overlaps-reviewed.md` | traceability files |
-| R5 Section link | Each item of the Section cell (split at `;` and `,`) is a case-insensitive substring of a heading of the part, so every requirement points at a real section | traceability files |
+| R5 Section link | Each item of the Section cell (split at `;` and `,`) is a case-insensitive substring of a heading of the paired spec part (`docs/spec/`) or method family file (`docs/methods/`, ADR-0082), so every requirement points at a real section. For a method traceability file, every method heading (`### <family>.<number> ...`) in the paired family file must be matched by at least one non-withdrawn row, and a method traceability file whose paired `docs/methods/<family>.md` file is missing fails R5 | traceability files |
 | R6 Part status | The status line of every part starts with `Approved`, `Amended, pending owner review` or `Draft for owner review` (at pre-commit); in a commit that cites requirements (R7), the status of each cited part starts with `Approved`. An amendment to a part is approved by the owner, recorded in an ADR, before code cites it | spec parts |
 | R7 Spec trailer | A staged change to code, tests, hooks, skills or `lefthook.yml` (in commits after the baseline, below) has one `Spec: REQ-...` trailer (comma-separated IDs). Every ID exists, is not withdrawn and sits in an approved part (R6). Documentation-only commits need no trailer | commit |
 | R8 Annotation | Every staged file (a deleted code file is skipped) of a type in the comment table below contains at least one comment `REQ: REQ-xx-nnn` naming a cited ID, and every annotated ID is cited in the trailer. Other files (Markdown, skills, JSON) are exempt from R8 and are covered by R7 and R11 | commit |
@@ -136,6 +136,13 @@ case, run by the `readiness-tests` hook and in Tier 2):
 16. Speed: the staged mode finishes under 10 seconds on the full tree.
 17. The script itself passes the Tier 1 rules (no Python, 400 lines, 80
     characters) and contains no secret or private detail (ADR-0019).
+18. Method traceability (ADR-0082): a valid `docs/traceability/methods/M1-guardrails.md`
+    file with `REQ-M1-001` passes alongside existing `REQ-01-001` spec files;
+    a wrong family ID (`REQ-C1-001` inside `M1-guardrails.md`), a non-heading
+    `Section` cell, a descending ID within a family, a duplicate ID across
+    families, a missing paired family file in `docs/methods/`, and a method
+    heading with no non-withdrawn row each fail; a withdrawn method row keeps
+    its ID and passes R2 while not satisfying method-heading coverage.
 
 **Comment syntax for R8.** `// REQ: ...` in `.java`, `.ts`, `.tsx`, `.php` and `.gradle`; `/* REQ: ... */` in `.css`; `-- REQ: ...` in `.sql`; `# REQ: ...` in `.sh`, `.yml`, `.yaml`, `.rego`, `Dockerfile*` and `GATE_VERSION`. A file type that is not in this list has no annotation and is exempt from R8, but R7 still applies to it. A new annotated type needs a new row here (a hook-owned change under R11).
 
