@@ -49,8 +49,9 @@ Antigravity and others). The source of truth is `docs/handoff-brief.md`.
 12. Remind the owner in chat about maintenance and quality assurance when the
     application is running, and whenever a scan, gate run or waiver is overdue
     (part 23).
-13. Talk to the owner in plain English. Avoid unnecessary jargon, and explain
-    technical terms simply whenever you must use them.
+13. Talk to the owner in basic, plain English, followed by simple plain-English
+    examples. Avoid unnecessary jargon, and explain technical terms simply
+    whenever you must use them.
 
 ## Mandatory reviews and autonomous skills
 
