@@ -1,9 +1,9 @@
 # ADR-0085: Review receipts bound to the staged patch, with a CI backstop
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-03
-Decided by: Owner choice of 2026-12-03 (receipt plus CI backstop, path-triggered
-domain reviews, no local signing for now). Drafted by the build agent.
+Decided by: Owner on 2026-12-03 (accepted ADR-0085 and approved hook edits).
+Drafted by the build agent.
 
 ## Context
 
