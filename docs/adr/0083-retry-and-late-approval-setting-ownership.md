@@ -1,8 +1,8 @@
 # ADR-0083: Retry, late-approval and plan-expiry setting ownership
 
-Status: Accepted (superseded in part by ADR-0084 for the expanded method setting ownership item)
+Status: Accepted (extended by ADR-0084)
 Date: 2026-12-03
-Decided by: Owner (thulaen), who answered the build agent's question on
+Decided by: Owner, who answered the build agent's question on
 2026-12-03. Drafted by the build agent.
 
 ## Context

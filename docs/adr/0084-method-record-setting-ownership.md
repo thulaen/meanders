@@ -2,7 +2,7 @@
 
 Status: Accepted
 Date: 2026-12-03
-Decided by: Owner (thulaen), who answered the build agent's questions on
+Decided by: Owner, who answered the build agent's questions on
 2026-12-03. Drafted by the build agent.
 
 ## Context
