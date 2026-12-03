@@ -224,6 +224,185 @@ until the hooks are installed the spec-compliance review checks these rules by
 hand. The baseline is the commit that accepts ADR-0042, which exists before the
 installing commit, so the file records a commit that already exists.
 
+### Review receipts and CI backstop specification (ADR-0085)
+
+This section specifies the diff-bound review receipt system, its commit and push
+hooks, and the Tier 3 Dagger CI backstop defined in ADR-0085 (amending ADR-0039
+in part). No hook, skill or script is changed until the owner accepts ADR-0085
+and approves the hook edit (ADR-0031, R11).
+
+**Components and constraints.**
+
+* `tools/hooks/review-receipt.sh` is a bash, awk, grep and sed helper (no
+  Python, at most 400 lines, 80 characters per line; ADR-0069) providing four
+  subcommands: `key`, `required`, `init`/`record`, and `verify-commit`.
+* `tools/hooks/check-commit-msg.sh` calls `review-receipt.sh` to enforce the
+  receipt on every non-exempt commit and write the trailers.
+* `tools/hooks/check-push.sh` calls `review-receipt.sh verify-commit` on every
+  non-exempt outgoing commit.
+* The Tier 3 Dagger pipeline (ADR-0033, GitHub Actions) calls the same
+  `review-receipt.sh verify-commit` on every newly pushed commit on `main`.
+* `tools/hooks/GATE_VERSION` adds `0.5.0` as the active version while keeping
+  prior accepted versions for historical commits.
+
+**Patch key (`review-receipt.sh key`).**
+
+* Base commit: `HEAD` for a normal staged commit; `HEAD^` when `MEANDERS_AMEND=1`
+  is set (or the empty tree `git hash-object -t tree /dev/null` when amending a
+  root commit that has no `HEAD^`, or on an initial root commit with no `HEAD`).
+  For an existing commit `<sha>`, the base is `<sha>^1` (or the empty tree when
+  `<sha>` is a root commit).
+* Text patch ID: `git diff --cached -U0 --full-index <base> | git patch-id --stable | awk '{print $1}'`
+  (or `git diff -U0 --full-index <base> <sha>` for an existing commit).
+  `--full-index` keeps binary `index` headers invariant to `core.abbrev`
+  differences between local and CI clones.
+* Non-text suffix: from `git diff --raw --no-abbrev` (with `--cached` for staged
+  changes), select entries that carry non-text changes (binary files, mode-only
+  changes, empty new files, or pure `R100` renames), format each as
+  `<status> <new_mode> <new_blob> <path>`, sort with `LC_ALL=C sort`, and take
+  the first 12 hex characters of its SHA-256 hash.
+* Combined key:
+  * Both empty: empty key (rejected as an empty diff).
+  * Text patch ID only: `<patch-id>`.
+  * Non-text suffix only: `nontext-<12-hex>`.
+  * Both present: `<patch-id>-<12-hex>`.
+* Whitespace-only edits after review keep the patch ID (`git patch-id --stable`
+  ignores whitespace); this is accepted by ADR-0085.
+
+**Required skill set (`review-receipt.sh required`).**
+
+* Always required: the 9 core skills (`code`, `performance`, `architecture`,
+  `security`, `tdd`, `observability`, `qa`, `docs`, `adversarial`) plus the 2
+  always-required domain skills (`privacy-redaction`, `aegis-lessons`).
+* Path-triggered domain skills: the ADR-0039 path matrix evaluated over
+  NUL-separated, lower-cased changed paths.
+* Unmatched code file amendment (ADR-0085): any `*.java`, `*.ts`, `*.tsx` or
+  `*.php` file that triggers no domain skill through the ADR-0039 matrix (for
+  example a `*.ts` file outside `src/`, `backend/` and `frontend/`) adds
+  `spec-compliance` and `api-contract`.
+* `ganitevolve` stays outside the receipt skill set and keeps ADR-0040.
+* Short skill names map deterministically to `.claude/skills/<dir>/SKILL.md`
+  (`docs` maps to `documentation-review`; every other short name `<x>` maps to
+  `<x>-review`). Missing `SKILL.md` fails closed.
+
+**Receipt schema and storage (`review-receipt.sh init` / `record`).**
+
+* Directory: `${MEANDERS_RECEIPT_DIR:-/srv/data/meanders/review-receipts}`
+  (always on `/srv/data`, outside the repository). Missing or unreadable
+  directory fails closed.
+* File path: `<receipt-dir>/<patch-key>.receipt`.
+* Fixed allowlist line-oriented format (no JSON parser or Python required):
+  * `schema=1`
+  * `patch_key=<patch-key>`
+  * `author_session=<id>` (matches `^[A-Za-z0-9._-]{1,64}$`)
+  * One line per skill: `skill=<name>|<64-hex-sha256>|<PASS|FAIL>|<session-id>`
+* Holds no secrets, owner details, free-form prose or Aegis data (ADR-0019,
+  ADR-0030). Any unknown key, malformed line, or missing header fails closed.
+* `init` reads `--author-session <id>` or `MEANDERS_AUTHOR_SESSION` and writes
+  the header for the current staged patch key. `record` takes `--skill <name>`,
+  `--verdict <PASS|FAIL>`, and `--session <id>`, hashes the current `SKILL.md`
+  with `sha256sum`, and writes or replaces that skill's line in the receipt.
+
+**Commit gate (`check-commit-msg.sh`).**
+
+* Runs after all pre-commit hooks finish re-staging files; `commit -a` and
+  `--only` use the index seen by the hook.
+* Pipeline Revert and Merge commits keep the ADR-0039 exemption. Non-pipeline
+  merge commits are not exempt and require a receipt over their first-parent
+  diff.
+* Without `MEANDERS_AMEND=1`, the hook diffs against `HEAD` (or empty tree for
+  a root commit) and fails closed on amend rather than guessing.
+* Verifies: (1) non-empty patch key, (2) readable, schema-valid receipt for that
+  patch key, (3) every required core and domain skill is present with `PASS`,
+  (4) every recorded `SKILL.md` SHA-256 equals the current file, (5) the
+  `adversarial` session ID is non-empty and differs from `author_session`, and
+  (6) the commit message's `Reviews:` and `Domain-Reviews:` lines match the
+  required skills in the receipt.
+* Strips any existing `Review-Receipt:` and `Review-Skills:` lines from the
+  message (never trusting stale or hand-typed values) and appends one fresh pair
+  in the same trailer paragraph as `Gates-Passed:`:
+  * `Review-Receipt: <patch-key>`
+  * `Review-Skills: <skill>:<first-12-hex-sha256>,...` (sorted by skill name).
+
+**Push gate (`check-push.sh`) and Tier 3 CI backstop.**
+
+* `review-receipt.sh verify-commit <sha>` recomputes the commit's patch key
+  against `<sha>^1` (or empty tree for a root commit) and its required skills
+  from its paths.
+* Pipeline Revert and Merge commits keep the ADR-0039 exemption at push and CI.
+* Rejects if the diff is empty, `Review-Receipt:` is missing or does not match
+  the recomputed patch key, or `Review-Skills:` is missing any required skill
+  name. CI and push check skill names only (not `SKILL.md` hashes), so an
+  upstream edit to a `SKILL.md` never fails a conflict-free rebased commit.
+* On failure in Tier 3 Dagger CI, the pipeline logs and counts the failure and
+  opens a P0 issue (ADR-0032); pushed history is never rewritten.
+* Residual risk (ADR-0085): without local signing, a bad-faith agent could
+  hand-type consistent trailers and pass push and CI. CI detects honest
+  omission and inconsistent trailers, not forged verdicts.
+
+**Transition rule.** Unpushed commits created before the hook change carry no
+`Review-Receipt:` trailer and fail `check-push.sh`. Push any pending commits
+before installing the updated hook, or generate receipts for them before push.
+
+**Test cases (ADR-0085).**
+
+1. Valid receipt with every required skill `PASS`: commit succeeds and both
+   trailers are added in the `Gates-Passed` paragraph.
+2. Missing receipt: commit fails, naming missing skills.
+3. Changed line edited after review: patch key changes, commit fails.
+4. Any required skill with verdict `FAIL`: commit fails.
+5. `SKILL.md` edited after receipt recorded: hash mismatch, commit fails.
+6. `adversarial` session ID equals `author_session`: commit fails.
+7. `Review-Receipt` trailer differs from commit patch key: push fails.
+8. Docs-only commit touching `docs/methods/*` requires `privacy-redaction`,
+   `aegis-lessons`, `clean-room-ip` and `policy-guardrail`.
+9. `*.java` file requires the three ADR-0039 Java skills plus always-required.
+10. CI: commit whose `Review-Skills` omits a path-required skill fails and
+    triggers P0 reporting.
+11. Conflict-free rebase onto upstream commit that edited a `SKILL.md` passes
+    push and CI (skill names checked, not hashes).
+12. Conflict-free `git pull --rebase` onto upstream edits near changed lines
+    keeps the zero-context patch key valid and push passes.
+13. `MEANDERS_AMEND=1 git commit --amend` changing only the message keeps the
+    patch key against `HEAD^` (or empty tree for root) and passes; amending
+    without `MEANDERS_AMEND=1` fails closed.
+14. `Reviews:` or `Domain-Reviews:` disagrees with receipt: commit fails.
+15. `MEANDERS_AMEND=1 git commit --amend` changing the diff computes the key
+    against `HEAD^` (or empty tree for root), replaces old trailers, and push
+    and CI pass.
+16. Message with stale or duplicate `Review-Receipt` or `Review-Skills` lines
+    ends with one clean pair.
+17. Hand-typed `Review-Receipt` with no receipt file: commit fails.
+18. `*.ts` file outside `src/`, `backend/` and `frontend/` requires
+    `spec-compliance` and `api-contract`.
+19. Binary-only, empty-file, mode-only, or pure-rename commit gets a
+    deterministic non-empty key (`--full-index` + `--raw --no-abbrev` suffix)
+    invariant to `core.abbrev` and passes with a receipt.
+20. Non-pipeline merge commit with a receipt over its first-parent diff passes;
+    without a receipt it fails.
+
+**Edge cases (ADR-0085).**
+
+1. Empty staged diff (including `--allow-empty`): empty patch key, rejected at
+   commit, push, and CI (except exempt pipeline Revert/Merge). Root commits
+   diff against the empty tree.
+2. Rebase resolving a conflict changes changed lines and patch key, requiring
+   a fresh review.
+3. Pipeline Revert and Merge commits keep the exemption at commit, push and CI.
+4. Missing `SKILL.md` or newly added skill after receipt creation: commit
+   rejects as stale.
+5. Missing or unreadable receipt directory, or malformed receipt line: fails
+   closed.
+6. Hand-edited local receipt: commit hook accepts it; CI patch-key and
+   skill-name recompute is the backstop (stated residual risk).
+7. Identical changed lines in two commits share a patch key (accepted).
+8. Whitespace-only edit after review keeps the patch ID (accepted).
+9. `commit -a` and `--only` use the hook's staged index.
+10. Binary-only, empty-file, mode-only, or pure-rename commit produces a
+    deterministic non-empty key invariant to `core.abbrev`.
+11. Pre-hook unpushed commits lack trailers and fail push until pushed before
+    activation or reviewed.
+
 ### Aegis components
 
 | Component | What it is |
