@@ -1,6 +1,6 @@
 # Idempotency, locking and state machines
 
-Status: Draft for owner review (ADR-0074, ADR-0075)
+Status: Approved by the owner on 2026-12-03 (ADR-0074, ADR-0075, ADR-0081)
 Part: 26 of the Meanders specification
 Related: [part 3](03-architecture.md), [part 22](22-operations-and-reliability.md),
 [part 25](25-module-topology-and-drift-control.md),

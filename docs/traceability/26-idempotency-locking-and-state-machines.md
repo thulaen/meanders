@@ -1,6 +1,6 @@
 # Traceability: part 26, Idempotency, locking and state machines
 
-Status: Draft with its part (ADR-0074, ADR-0075) (format: [README](README.md))
+Status: Approved with its part (ADR-0074, ADR-0075, ADR-0081) (format: [README](README.md))
 Part: [26](../spec/26-idempotency-locking-and-state-machines.md)
 
 ## Requirements

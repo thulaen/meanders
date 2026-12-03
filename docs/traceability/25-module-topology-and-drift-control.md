@@ -1,6 +1,6 @@
 # Traceability: part 25, Module topology and drift control
 
-Status: Draft with its part (ADR-0074, ADR-0075) (format: [README](README.md))
+Status: Approved with its part (ADR-0074, ADR-0075, ADR-0081) (format: [README](README.md))
 Part: [25](../spec/25-module-topology-and-drift-control.md)
 
 ## Requirements

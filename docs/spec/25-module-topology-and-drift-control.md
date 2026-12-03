@@ -1,6 +1,6 @@
 # Module topology and drift control
 
-Status: Draft for owner review (ADR-0074, ADR-0075)
+Status: Approved by the owner on 2026-12-03 (ADR-0074, ADR-0075, ADR-0081)
 Part: 25 of the Meanders specification
 Related: [part 3](03-architecture.md), [part 15](15-quality-gates.md),
 [part 22](22-operations-and-reliability.md), [part 34](34-operating-profile-and-resource-budget.md),

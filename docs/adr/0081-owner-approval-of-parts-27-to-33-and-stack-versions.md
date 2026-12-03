@@ -15,8 +15,8 @@ this and found that part 33 locked versions that no ADR records.
 
 1. **Approval.** The owner confirmed on 2026-12-03 that parts 27 to 33 are
    approved, on condition that the findings of the cross-part review are fixed
-   in the same series of commits. Parts 25 and 26 stay Draft until the owner
-   approves them.
+   in the same series of commits. The owner also approved parts 25 and 26
+   on 2026-12-03, so no part is Draft.
 2. **Part 34.** The owner approved part 34 on 2026-12-02 ("Approve, do part
    25"). That approval covers its per-service table and its pause list.
 3. **Locked versions.** The owner chose these versions, which part 33 owns:
