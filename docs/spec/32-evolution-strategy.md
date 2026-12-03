@@ -1,6 +1,6 @@
 # Evolution strategy
 
-Status: Approved by the owner on 2026-12-03 (ADR-0077, ADR-0087, ADR-0088)
+Status: Approved by the owner on 2026-12-03 (ADR-0077, ADR-0087, ADR-0088, ADR-0096)
 Part: 32 of the Meanders specification
 Related: [part 2](02-domain-model-and-glossary.md), [part 3](03-architecture.md),
 [part 4](04-infrastructure.md), [part 6](06-language-and-retrieval.md),
@@ -210,8 +210,28 @@ with zero regressions:
 * **Approval files:** Deterministic ledger plans, BBCode AST round-trips,
   XenForo protocol payloads, and MCP response shapes match committed golden
   files.
-* **Performance and memory benchmarks:** JMH latency (p50/p95) and cgroup
-  memory use stay within part 16 and part 34 limits.
+* **Performance, memory, and cross-CPU SIMD benchmarks (Gap 141 / #45):** JMH
+  latency (p50/p95) and cgroup memory use stay within part 16 and part 34
+  limits. Quantized `llama.cpp` and ONNX embedding/reranker parity across CPU
+  SIMD instruction sets (for example AVX2 -> AVX-512/VNNI during Runbook 11)
+  validates cosine delta `<= 1e-4` and identical top-K rank order rather than
+  brittle bit-exact float equality.
+* **Monthly declarative partitioning on infinite-retention tables (Gap 148 /
+  #52):** Daily GSC, GA4, and Bing `(page, query, day)` metric tables plus
+  `audit_log` use PostgreSQL `PARTITION BY RANGE` monthly partitions with
+  automated pre-creation of future partitions so B-tree indexes stay compact
+  inside `shared_buffers`.
+* **Startup model-weight SHA-256 verification (Gap 180 / #84):** `llm-embed`,
+  `llm-rerank`, and `onnx` verify pinned SHA-256 digests of local GGUF and ONNX
+  weight files on disk before reporting readiness green, catching silent bit-rot.
+* **N-1 Flyway rollback CI gate (Gap 210 / #114):** Tier 2/3 CI applies new
+  expand migrations and executes the previous release's contract suite against
+  the migrated schema to prove rollback safety mechanically.
+* **Fast XenForo security-patch harness & add-on Safe Read-Only Mode (Gap 223 /
+  #127):** If `{FORUM_ROOT}` receives an urgent XenForo patch above the tested
+  minor version, the add-on automatically enters Safe Read-Only Mode (pausing
+  post edits gracefully without breaking the forum) until the 10-minute
+  `xenforo-test` upgrade smoke command certifies the new patch version.
 
 ## 8. Apache AGE knowledge graph evolution (ADR-0010, ADR-0053)
 

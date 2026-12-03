@@ -1,6 +1,6 @@
 # Operating profile and resource budget
 
-Status: Approved by the owner on 2026-12-03 (ADR-0076, ADR-0078, ADR-0079, ADR-0087)
+Status: Approved by the owner on 2026-12-03 (ADR-0076, ADR-0078, ADR-0079, ADR-0087, ADR-0092, ADR-0093, ADR-0096)
 Part: 34 of the Meanders specification
 Related: [part 4](04-infrastructure.md), [part 14](14-reliability-and-operations.md),
 [part 22](22-operations-and-reliability.md), [part 23](23-aegis-and-quality-loop.md),
@@ -12,7 +12,10 @@ Related: [part 4](04-infrastructure.md), [part 14](14-reliability-and-operations
 [ADR-0078](../adr/0078-balanced-profile-states-and-l12-9-model.md),
 [ADR-0079](../adr/0079-staged-weekend-suites-on-the-dell.md),
 [ADR-0080](../adr/0080-weekend-run-window-on-demand-stages-and-priority.md),
-[ADR-0087](../adr/0087-heavy-worker-modes-and-budget-alignment.md)
+[ADR-0087](../adr/0087-heavy-worker-modes-and-budget-alignment.md),
+[ADR-0092](../adr/0092-stanford-corenlp-and-two-speed-chunking.md),
+[ADR-0093](../adr/0093-grafana-lgtm-observability-and-agent-diagnostic-mcp.md),
+[ADR-0096](../adr/0096-136-hardening-and-real-world-gaps-in-release-1.md)
 
 ## Purpose
 
@@ -32,29 +35,34 @@ changes this part and its proof, never a limit alone.
 | `resources.heavy_job_ceiling_gb` | 3.0 | Largest worker job in the heavy window (see the proof) |
 | `resources.test_stage_ceiling_gb` | 2.4 | Largest weekend test stage, all containers and JVMs together (ADR-0079) |
 | `scheduler.admission_headroom_pct` | 10 | Runtime guard on measured use (part 4, scheduler) |
+| `resources.agent_active_pause_extra_jobs` | true | Pause optional extra-container day jobs on 16 GB hosts (`resources.cap_gb < 20.0`) while a local coding agent is active (Gap 139 / #43) |
 
 One resource profile exists: `balanced` (ADR-0076). It has two states, day and
 heavy window (ADR-0078). The degradation ladder of ADR-0055 runs in both.
 
 ## Day state
 
-All services run. Limits in MB, with 1 GB = 1024 MB shown in GB for reading.
+All 16 always-on services run (ADR-0093 adds dedicated `loki` and `tempo` funded
+by trimming `postgres` and `opensearch` with zero net change to `L`). Limits in
+MB, with 1 GB = 1024 MB shown in GB for reading.
 
 | Service | Limit (GB) | Inside the limit |
 |---|---|---|
-| `postgres` | 1.8 | `shared_buffers` 512 MB, `work_mem` 8 MB, `maintenance_work_mem` 128 MB, `autovacuum_work_mem` 64 MB, 20 connections, `temp_file_limit` 2 GB |
-| `opensearch` | 2.0 | heap 1024 MB (min = max), `MaxDirectMemorySize` 256 MB, the rest is reclaimable page cache |
+| `postgres` | 1.6 | `shared_buffers` 512 MB, `work_mem` 8 MB, `maintenance_work_mem` 128 MB, `autovacuum_work_mem` 64 MB, 20 connections, `temp_file_limit` 2 GB (`1,638 MB` limit vs `1,418 MB` worst case = `220 MB` margin, ADR-0093) |
+| `opensearch` | 1.8 | heap 1024 MB (min = max), `MaxDirectMemorySize` 256 MB, `mode: on_disk` binary-quantized HNSW vectors (Gap 138 / #42), logs moved to `loki`, rest is reclaimable page cache (ADR-0093) |
 | `kafka` | 0.8 | heap 384 MB, metaspace 64 MB, direct 64 MB |
 | `app` | 1.5 | heap 1024 MB, metaspace 192 MB, direct 128 MB, code cache 96 MB, stacks 64 MB, native 32 MB |
 | `worker` | 1.3 | heap 640 MB, metaspace 160 MB, direct 96 MB, code cache 64 MB, stacks 32 MB, native 339 MB |
 | `temporal` | 0.5 | Go memory limit 400 MB |
-| `llm-embed` | 0.8 | weights about 460 MB (quantized 0.6B), context 1024 tokens, key-value cache about 112 MB, buffers about 100 MB |
+| `llm-embed` | 0.8 | weights about 460 MB (quantized 0.6B), daytime context strictly `1024` tokens with exact Qwen BPE overlapping chunks (ADR-0092, Gap 136 / #40), key-value cache about 112 MB, buffers about 100 MB |
 | `llm-rerank` | 0.8 | same layout as `llm-embed` |
 | `onnx` | 0.6 | models at most 350 MB, two intra-op threads, arena capped |
 | `opa` | 0.15 | Go memory limit 120 MB |
 | `grafana` | 0.25 | Go memory limit 200 MB |
 | `prometheus` | 0.25 | retention by size (part 4 setting) |
 | `otel-collector` | 0.1 | memory limiter at 70 percent |
+| `loki` | 0.2 | single-binary monolithic mode, Go `GOMEMLIMIT=160MiB`, TSDB local store on `{DATA_ROOT}` (ADR-0093) |
+| `tempo` | 0.2 | single-binary monolithic mode, Go `GOMEMLIMIT=160MiB`, local block store on `{DATA_ROOT}` (ADR-0093) |
 | `aegis` | 0.4 | heap 192 MB, metaspace 96 MB, direct 32 MB, code cache 32 MB, stacks 16 MB, native 32 MB |
 | **Always-on total** | **11.25** | |
 
@@ -62,22 +70,26 @@ The worker serves the online lookups moved from the app (GraphRAG, plan
 verifier, episodic memory; about 0.3 GB) in both states (ADR-0076). Isolated
 Z3 SMT plan verification (ADR-0054) runs sequentially inside the worker's
 339 MB day native allowance (capped at 256 MB native RSS with
-`policy.smt.timeout_ms`).
+`policy.smt.timeout_ms`). Optional `pyroscope` runs strictly as an expanded-host
+Compose override when `resources.cap_gb >= 20.0` (ADR-0093, ADR-0075).
 
 ## Heavy-window state
 
 Inside the quiet hours of part 4 (and the weekend run, part 23), when
 `resources.cap_gb < 20.0`, the scheduler stops `grafana`, `prometheus` and
-`aegis`. Stopped, not paused: a paused container keeps its memory. On an
-expanded host (`resources.cap_gb >= 20.0`, ADR-0087), those three services stay
-running because `L + J + H <= C` holds without stopping them. The worker
-restarts with one of two mutually exclusive 3.7 GB heavy overrides (ADR-0087):
+`aegis`. Stopped, not paused: a paused container keeps its memory. **`loki`,
+`tempo`, and `otel-collector` remain running 24/7 in every state** (ADR-0093)
+because `loki` (`0.20 GB`) and `tempo` (`0.20 GB`) sit inside the `9.05 GB`
+always-on base. On an expanded host (`resources.cap_gb >= 20.0`, ADR-0087),
+`grafana`, `prometheus`, and `aegis` also stay running because `L + J + H <= C`
+holds without stopping them. The worker restarts with one of two mutually
+exclusive 3.7 GB heavy overrides (ADR-0087, ADR-0092):
 
 | Service | Limit (GB) | Inside the limit |
 |---|---|---|
-| `postgres`, `opensearch`, `kafka`, `app`, `temporal`, `llm-embed`, `llm-rerank`, `onnx`, `opa`, `otel-collector` | as in the day state, total 9.05 | |
-| `worker` (Heavy-JVM override) | 3.7 | heap 2560 MB, metaspace 160 MB, direct 128 MB, code cache 64 MB, stacks 32 MB, native 845 MB (3,789 MB total; Java / XGBoost4J / Smile jobs) |
-| `worker` (Heavy-Native-AI override) | 3.7 | heap 512 MB (307 MB online lookup stubs + 205 MB orchestration), metaspace 128 MB, direct 96 MB, code cache 48 MB, stacks 32 MB, native 2,972 MB (3,788 MB total; sequential `llama.cpp` C++ jobs) |
+| `postgres` (1.6), `opensearch` (1.8), `kafka` (0.8), `app` (1.5), `temporal` (0.5), `llm-embed` (0.8), `llm-rerank` (0.8), `onnx` (0.6), `opa` (0.15), `otel-collector` (0.1), `loki` (0.2), `tempo` (0.2) | as in the day state, total 9.05 | `loki` and `tempo` stay active 24/7 (ADR-0093) |
+| `worker` (Heavy-JVM override) | 3.7 | heap 2560 MB (`307 MB` online lookups + `<= 2,253 MB` job heap for staged Stanford CoreNLP passes `<= 1,100 MB` / `<= 1,600 MB`, two-speed `L21`–`L30`/`M6`–`M20` graph pre-compute, XGBoost4J, Smile), metaspace 160 MB, direct 128 MB, code cache 64 MB, stacks 32 MB, native 845 MB (3,789 MB total) |
+| `worker` (Heavy-Native-AI override) | 3.7 | heap 512 MB (307 MB online lookup stubs + 205 MB orchestration), metaspace 128 MB, direct 96 MB, code cache 48 MB, stacks 32 MB, native 2,972 MB (3,788 MB total; sequential `llama.cpp` C++ jobs including `8,192`-token late chunking `C20.6` at ~1.20 GB RSS, ADR-0092) |
 | **Total (either override)** | **12.75** | |
 
 In **Heavy-JVM mode**, the largest job is the worker limit minus the online
@@ -144,10 +156,33 @@ non-reclaimable memory plus the cache each service is allowed to keep.
 * PostgreSQL worst case: `shared_buffers` 512 MB + 20 sessions at 2 sort nodes of
   `work_mem` 8 MB (320 MB) + `maintenance_work_mem` 128 MB + three autovacuum
   workers at 64 MB (192 MB) + session overhead 200 MB + WAL buffers and
-  postmaster 66 MB = 1418 MB, below the 1843 MB limit.
+  postmaster 66 MB = 1418 MB, leaving 220 MB margin below the 1638 MB (`1.6 GB`)
+  limit (ADR-0093).
+* OpenSearch off-heap vector safety (Gap 138 / #42): OpenSearch 3 HNSW vector
+  indexes configure `mode: on_disk` with binary quantization in RAM so blue/green
+  double-index swaps (part 32) never exceed the `1.8 GB` container limit.
+* Rootless Docker CI cgroup binding & host limits (Gap 140 / #44, Gap 163 / #67,
+  Gap 166 / #70): Rootless CI Docker (`user-<uid>.slice`) is explicitly assigned
+  to the shared budgeted extra-job cgroup slice so CI containers never allocate
+  RAM outside `resources.cap_gb`; Ubuntu host swap (`/swap.img`) is disabled
+  (`swapoff`, verified in Stage B0.5); every container sets `pids_limit`; and
+  Stage B0.5 verifies `vm.max_map_count >= 262144`, `nofile`, and cgroup v2
+  `Delegate=memory cpu pids`.
+* Active local coding-agent headroom (Gap 139 / #43): On a 16 GB host
+  (`resources.cap_gb < 20.0`), when `resources.agent_active_pause_extra_jobs` is
+  `true` and a local coding agent session is detected, the scheduler pauses
+  optional extra-container day jobs (`J`) to protect the OS and coding agent
+  from whole-host memory exhaustion.
+* Apache AGE traversal cap & Virtual-Thread connection hygiene (Gap 149 / #53,
+  Gap 153 / #57): Cypher hop depth is capped at `<= 3` so graph traversals stay
+  within `work_mem = 8 MB`, and ArchUnit bans `@Transactional` across HTTP/RPC
+  calls plus unbounded jOOQ `fetch()` / `SELECT` without `LIMIT` (Gap 217 / #121)
+  ahead of HikariCP bulkheads.
 * Model containers cap the context size, so the key-value cache cannot grow
   beyond its row. Weights plus cache plus buffers is about 672 MB (or 736 MB
   including ADR-0064's 64 MB LoRA adapter serving overhead) against 819 MB.
+  Long posts (`> 1024` tokens) run `8,192`-token late chunking (`C20.6`)
+  exclusively inside `Heavy-Native-AI` (`<= 2.90 GB` native RSS, ADR-0092).
 
 ## Kernel settings
 
@@ -261,6 +296,18 @@ non-reclaimable memory plus the cache each service is allowed to keep.
 14. Set `resources.cap_gb` to `24.0` on an expanded host, expect `grafana`,
     `prometheus`, and `aegis` to stay running during the heavy window while
     `L + J + H <= C` holds (REQ-34-018).
+15. Enter the heavy window on a 13.0 GB host, expect `loki` (`0.2 GB`) and
+    `tempo` (`0.2 GB`) to remain running inside the `9.05 GB` base while
+    `postgres` (`1.6 GB`) and `opensearch` (`1.8 GB`) stay within limit and
+    total equals `12.75 GB` (`<= 13.00 GB` with headroom) (REQ-34-019).
+16. Run staged Stanford CoreNLP Pass 1 (`<= 1,100 MB`) and Pass 2 (`<= 1,600 MB`)
+    inside `Heavy-JVM` (`-Xmx2560m`) alongside `307 MB` online lookups, and run
+    `8,192`-token late chunking inside `Heavy-Native-AI`, expect zero OOMs and
+    daytime `llm-embed` strictly capped at `1,024` tokens / `0.80 GB` (REQ-34-020).
+17. Run a blue/green OpenSearch vector swap with `mode: on_disk` binary
+    quantization, verify rootless Docker runs inside the budgeted extra-job
+    cgroup slice with host swap disabled, and verify optional extra-container
+    day jobs pause when a local coding agent is active on a 16 GB host (REQ-34-021).
 
 ## Edge cases
 

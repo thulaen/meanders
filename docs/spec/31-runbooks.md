@@ -1,6 +1,6 @@
 # Runbooks
 
-Status: Approved by the owner on 2026-12-03 (ADR-0023, ADR-0075, ADR-0088)
+Status: Approved by the owner on 2026-12-03 (ADR-0023, ADR-0075, ADR-0088, ADR-0093, ADR-0096)
 Part: 31 of the Meanders specification
 Related: [part 4](04-infrastructure.md), [part 10](10-xenforo-add-on.md),
 [part 13](13-security-and-privacy.md),
@@ -20,12 +20,13 @@ Related: [part 4](04-infrastructure.md), [part 10](10-xenforo-add-on.md),
 
 ## Purpose
 
-This part owns the eleven operational runbooks for running, recovering, and
-moving the single Docker Compose project (ADR-0023, ADR-0075): start, stop,
-update with rollback, restore from backup, restore drill, disk full, OOM,
-window stuck, dead-letter handling, key rotation, and moving the Compose stack
-to another PC. Memory limits live in part 34, probes and alerts live in
-part 30, and evolution rules live in part 32.
+This part owns the twelve operational runbooks for running, recovering, and
+moving the single Docker Compose project (ADR-0023, ADR-0075, ADR-0096): start,
+stop, update with rollback, restore from backup, restore drill, disk full, OOM,
+window stuck, dead-letter handling, key rotation, moving the Compose stack to
+another PC, and bulk URL-structure migration plus annual cold-OS bootstrap.
+Memory limits live in part 34, probes and alerts live in part 30, and evolution
+rules live in part 32.
 
 ## Runbook rules
 
@@ -43,8 +44,12 @@ part 30, and evolution rules live in part 32.
    free space, the environment file is readable (mode `0600`), and the parent
    cgroup limit matches `resources.cap_gb` (part 34).
 2. **Start:** Run `docker compose up -d` from the Compose project directory.
-3. **Verify:** Wait for all 14 services in day state to pass their readiness
-   probes (part 30) and confirm `meanders.degradation.level == 0`.
+3. **Verify:** Wait for all 16 services in day state (including 24/7 `loki` and
+   `tempo`, ADR-0093) to pass their readiness probes (part 30) and confirm
+   `meanders.degradation.level == 0`.
+4. **Emergency local freeze (Gap 181 / #85):** If the dashboard is unreachable
+   during an incident, run `meanders-ctl freeze-forum` on the Dell to halt all
+   outbound pushes, polls, and crawls toward `{FORUM_ROOT}` immediately.
 
 ## 2. Stop the stack
 
@@ -61,10 +66,13 @@ part 30, and evolution rules live in part 32.
 1. **Pre-update backup:** Trigger an on-demand pgBackRest incremental backup to
    `{BACKUP_HOST}` and confirm `DONE` state (part 26). Record the current
    pinned image digests.
-2. **Apply update:** Pull the new signed images (part 16), run
-   `docker compose up -d --remove-orphans`, and verify expand-only Flyway
-   migrations succeed (part 32).
-3. **Verify:** Confirm all 14 readiness probes turn green within 3 minutes and
+2. **Apply update:** Pull the new signed images (part 16; offline tarballs on
+   `{BACKUP_HOST}` serve as fallback per Gap 177 / #81). If the pinned
+   `temporal` server image upgrades, run `temporal-sql-tool` against `temporal`
+   and `temporal_visibility` after the pre-update backup and before starting the
+   new container (Gap 159 / #63). Run `docker compose up -d --remove-orphans`,
+   and verify expand-only Flyway migrations succeed (part 32).
+3. **Verify:** Confirm all 16 readiness probes turn green within 3 minutes and
    run the smoke check (health endpoint + read-only query).
 4. **Rollback (if verification fails):** Restore the previous pinned image
    digests in the Compose override, run `docker compose up -d`, and confirm
@@ -86,11 +94,20 @@ part 30, and evolution rules live in part 32.
    dead-source-PC recovery for Runbook 11), run the one-shot audited
    `operations` drive-rebind command (Runbook 11 step 4) before starting
    writer services. Then start the remaining services (`docker compose up -d`).
-4. **Reindex check:** Run post-restore verification (part 28). If PostgreSQL
-   watermarks are ahead of OpenSearch, keep search in degraded banner mode and
-   trigger a full reindex into a new versioned index behind the alias (part 32).
-5. **Verify:** Confirm all readiness probes green, zero orphaned leases, and
-   record the restore in `audit_log`.
+4. **Reindex, tombstone replay, and `{FORUM_ROOT}` split-brain reconciliation
+   (Gaps 160, 173, 178 / #64, #77, #82):** Run post-restore verification
+   (part 28):
+   * Replay all PostgreSQL privacy deletion tombstones across PostgreSQL,
+     restored OpenSearch snapshots, and Parquet archives before opening ports.
+   * Automatically re-index the up-to-24-hour delta between PostgreSQL PITR and
+     the daily OpenSearch vector snapshot and prune orphaned vectors from
+     rolled-back transactions before `app` marks itself ready.
+   * Execute the `bridge <-> add-on` reconciliation handshake comparing
+     placed-link IDs between the Dell and live `{FORUM_ROOT}` so links placed
+     during the RPO gap (or reverted on `{FORUM_ROOT}`) reconcile cleanly before
+     resuming suggestion pushes.
+5. **Verify:** Confirm all 16 readiness probes green, zero orphaned leases,
+   reconciled placed-link state, and record the restore in `audit_log`.
 
 ## 5. Restore drill (Tier 4 quarterly)
 
@@ -108,14 +125,22 @@ part 30, and evolution rules live in part 32.
 
 1. **Assess:** Run `df -h {DATA_ROOT}` and `du -sh {DATA_ROOT}/*` to identify
    the largest consumer (Docker build cache, old Testcontainers images, JFR
-   dumps, OpenSearch logs, or WAL archive backlog).
+   dumps, `loki` logs, `tempo` traces, or WAL archive backlog).
 2. **Reclaim safely:**
    * Prune unused Docker images older than 7 days (`docker image prune`,
      ADR-0011).
-   * Confirm pgBackRest WAL archiving to `{BACKUP_HOST}` is succeeding so
-     PostgreSQL can recycle WAL segments.
-   * Verify log and metric retention janitors (`logs.retention_days`,
-     `metrics.retention_days`) are running.
+   * Verify the local `pg_wal` spool stayed within `postgres.wal.max_local_gb`
+     (part 4), confirm pgBackRest WAL archiving to `{BACKUP_HOST}` is
+     succeeding, and reset the archive circuit breaker once caught up
+     (Gap 147 / #51).
+   * Verify log, trace, and metric retention janitors (`logs.retention_days`,
+     `logs.retention_size_gb`, `traces.retention_days`,
+     `traces.retention_size_gb`, `metrics.retention_days`,
+     `docker.log.max_size_mb`) are running and check inode usage (`df -i`,
+     `storage.inode_warn_pct`, Gap 171 / #75).
+   * If OpenSearch crossed `opensearch.watermark.flood_stage_pct` (part 4),
+     clear `index.blocks.read_only_allow_delete` automatically once free space
+     recovers (Gap 155 / #59).
 3. **Recover:** If PostgreSQL entered `StorageError.DiskFull` (part 28),
    restart `app` and `worker` after free space exceeds `storage.free_warn_pct` (part 4) and run
    startup reconciliation (part 14).
@@ -132,7 +157,10 @@ part 30, and evolution rules live in part 32.
    `postgres` and `app` remained healthy.
 4. **Remediate:** Do not raise a container limit ad hoc. If a job exceeded its
    budget, requeue it for the heavy window or split it; if a service limit is
-   too small, update part 34 and its arithmetic proof first (ADR-0076).
+   too small, update part 34 and its arithmetic proof first (ADR-0076). If
+   repeated unexplained native `SIGSEGV` crashes or PostgreSQL checksum errors
+   occur on non-ECC desktop RAM, run a host memory diagnostic check (`memtester`
+   / MemTest86+) before treating the fault as a software defect (Gap 172 / #76).
 
 ## 8. Window transition stuck (`WindowTransitionStuck`)
 
@@ -169,11 +197,16 @@ part 30, and evolution rules live in part 32.
 
 1. **Generate new secret:** Rotate the target credential (XenForo API key,
    add-on Ed25519 signing key pair per part 10 and ADR-0088, Google OAuth
-   token, or Bing API key) at the provider or add-on ACP.
+   token, Bing API key, local TLS leaf certificate, or database envelope KEK
+   wrapping OAuth/pgBackRest DEKs per Gap 184 / #88) at the provider or add-on
+   ACP.
 2. **Update encrypted settings:** Write the new credential (or Ed25519 private
    signing key; the add-on holds only the current and previous public
-   verification keys during rotation, part 10) to the encrypted settings store /
-   environment file outside the repository (ADR-0019).
+   verification keys during rotation, part 10; KEK rotation re-wraps existing
+   DEKs in place without invalidating stored OAuth refresh tokens) to the
+   encrypted settings store / environment file outside the repository
+   (ADR-0019), and confirm the offline break-glass kit (Gap 176 / #80) is
+   updated when master keys change.
 3. **Reload or restart:** For dynamic credentials, trigger reload via the
    `settings` module; for environment-injected secrets, recreate only the
    affected container (`docker compose up -d <service>`).
@@ -204,18 +237,38 @@ part 30, and evolution rules live in part 32.
 5. **Start remaining services on target PC:** Run `docker compose up -d` on the
    target PC.
 6. **Verify:**
-   * Confirm all 14 services pass their readiness probes (part 30) and the
+   * Confirm all 16 services pass their readiness probes (part 30) and the
      `storage` drive-UUID check is green.
    * Confirm PostgreSQL row counts, latest sync watermark, and OpenSearch
-     alias match the pre-move snapshot.
+     alias match the pre-move snapshot, and verify golden regression parity
+     within the cross-CPU SIMD epsilon (`<= 1e-4` cosine delta, rank-order
+     stability, part 32, Gap 141 / #45).
    * Confirm `{BACKUP_HOST}` SSH connectivity and run one verification backup.
    * Only after verification passes, retire or archive the source PC copy.
+
+## 12. Bulk URL-structure migration & annual cold-OS bootstrap (Gaps 229, 232 / #133, #136)
+
+* **Bulk URL-structure migration (`{FORUM_ROOT}` friendly URL / path / subforum
+  reorganization, Gap 229 / #133):** Pause link pushes, load the atomic
+  `old_canonical_url -> new_canonical_url` map, dry-run verify 100% coverage
+  against live `{FORUM_ROOT}` 301 headers, rewrite references atomically across
+  `ledger`, `linkgraph`, `placed_link`, GSC/GA4 history lookup tables, and
+  OpenSearch aliases in one versioned migration job, and resume sync without
+  60,000-page churn.
+* **Annual Clean-OS Cold Bootstrap rehearsal (Gap 232 / #136):** Once per year,
+  execute Stage B0.5 host scripts + Runbook 11 against a blank Ubuntu VM/scratch
+  environment to prove zero undocumented manual Linux tweaks accumulated on the
+  Dell.
+* **Executable runbook verification gate (Gap 219 / #123):** Tier 4 extracts
+  and executes command blocks from Runbooks 1–12 against a scratch Compose
+  environment in Stage B4/B5 so emergency commands never go stale.
 
 ## Test cases
 
 1. Execute Runbook 1 (Start) and Runbook 2 (Stop) against the Compose stack;
-   expect all 14 readiness probes green on start and clean drain within
-   `lifecycle.shutdown_timeout_seconds` on stop (REQ-31-001).
+   expect all 16 readiness probes green on start (including 24/7 `loki` and
+   `tempo`, ADR-0093) and clean drain within `lifecycle.shutdown_timeout_seconds`
+   on stop (REQ-31-001).
 2. Execute Runbook 3 (Update with rollback) with an intentionally failing
    smoke check on the new image; expect rollback to previous digest and green
    readiness with zero data loss (REQ-31-002).
@@ -234,9 +287,9 @@ part 30, and evolution rules live in part 32.
    `{DATA_ROOT}` and the environment file to a second directory/host with a new
    filesystem UUID, verifying that starting writers before UUID re-bind fails
    closed per part 4, then running step 4 (`postgres` + one-shot `operations`
-   drive-rebind CLI) followed by `docker compose up -d`; expect all 14 probes
-   green, `storage` drive-UUID check green, and identical watermarks
-   (REQ-31-007).
+   drive-rebind CLI) followed by `docker compose up -d`; expect all 16 probes
+   green, `storage` drive-UUID check green, cross-CPU SIMD parity within
+   epsilon, and identical watermarks (REQ-31-007).
 
 ## Edge cases
 

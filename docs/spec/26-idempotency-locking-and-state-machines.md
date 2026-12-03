@@ -1,6 +1,6 @@
 # Idempotency, locking and state machines
 
-Status: Approved by the owner on 2026-12-03 (ADR-0074, ADR-0075, ADR-0081, ADR-0088)
+Status: Approved by the owner on 2026-12-03 (ADR-0074, ADR-0075, ADR-0081, ADR-0088, ADR-0096)
 Part: 26 of the Meanders specification
 Related: [part 3](03-architecture.md), [part 22](22-operations-and-reliability.md),
 [part 25](25-module-topology-and-drift-control.md),
@@ -98,6 +98,23 @@ module.
   network call.
 * **Order.** A transaction locks rows in ascending key order, so two
   transactions cannot deadlock on the same set.
+* **Temporal `ContinueAsNew`, encrypted `PayloadCodec`, and high-churn table
+  hygiene (Gaps 150, 157–158 / #54, #61–#62):**
+  * Long-running backfill, CoreNLP enrichment, and re-embedding workflows MUST
+    call Temporal `ContinueAsNew` every `temporal.continue_as_new_batch` items
+    (default 500) so workflow history never approaches Temporal's 50,000-event
+    / 50 MB ceiling.
+  * Every Temporal client/worker wraps activity inputs, outputs, and failure
+    details in an encrypted and redacted `PayloadCodec` so post snippets or
+    deleted user text never persist in plaintext inside Temporal's PostgreSQL
+    `executions` / `history_node` tables.
+  * High-churn `jobs` lease tables and `outbox` publication tables configure
+    `fillfactor = 80` and aggressive fixed-tuple per-table autovacuum settings
+    so 20-second lease heartbeats and outbox completions never cause dead-tuple
+    table bloat.
+  * Every pooled PostgreSQL connection checkout/return resets `ROLE` and
+    `search_path` cleanly (including Apache AGE `ag_catalog`, Gap 153 / #57)
+    even after uncaught exceptions.
 * **Deadlock.** A deadlock error retries the whole transaction once. This is a
   database retry, not a Resilience4j retry, and it does not count against the
   retry budget. A second failure is a transient failure of part 22 item 3.
@@ -270,9 +287,9 @@ The `jobs` module owns the lease table, the lease job lifecycle and the
 idempotency key record, and exposes them through its `api`. The settings it
 adds are `idempotency.record_retention_days` (30), `lease.claim_batch` (1),
 `lease.duration_seconds` (60), `lease.heartbeat_seconds` (20),
-`pagination.default_size` (100) and `pagination.max_size` (1000). Part 27
-lists their ranges. All values are initial estimates to measure in
-the walking skeleton.
+`pagination.default_size` (100), `pagination.max_size` (1000), and
+`temporal.continue_as_new_batch` (500). Part 27 lists their ranges. All values
+are initial estimates to measure in the walking skeleton.
 
 ## Open questions
 

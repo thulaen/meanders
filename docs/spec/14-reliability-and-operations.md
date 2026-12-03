@@ -1,6 +1,6 @@
 # Reliability and operations
 
-Status: Approved by the owner on 2026-12-02 (amended parts reviewed and approved 2026-12-02)
+Status: Approved by the owner on 2026-12-03 (ADR-0044, ADR-0055, ADR-0087, ADR-0093, ADR-0096)
 Part: 14 of the Meanders specification
 Related: [part 4](04-infrastructure.md), [part 12](12-dashboard-and-design-system.md),
 [part 13](13-security-and-privacy.md),
@@ -98,22 +98,32 @@ restore-on-a-scratch-machine drill is a Tier 4 check (ADR-0023).
   reads them there. OpenSearch holds no metrics. High-cardinality labels such as
   page ids, tokens and error text are forbidden.
 * **Logs.** Structured JSON logs with `site_id`, trace id, module and a stable
-  event code. Sensitive data is never logged. Logs go to OpenSearch, with a
-  14-day retention setting (`logs.retention_days`). A log sampling rule limits noisy events.
-* **Traces.** OpenTelemetry traces with a sampling rate setting (`traces.sampling_rate_pct`, default 10
-  percent, always on for errors and slow requests). The web SDK joins browser
-  and server traces.
+  event code. Sensitive data is never logged. Logs go via `otel-collector` to
+  dedicated `loki` (24/7, ADR-0093), bounded by `logs.retention_days` (default
+  14 days) and `logs.retention_size_gb` (part 4). A log sampling rule limits
+  noisy events.
+* **Traces.** OpenTelemetry traces go via `otel-collector` to dedicated `tempo`
+  (24/7, ADR-0093), bounded by `traces.retention_days` and
+  `traces.retention_size_gb` (part 4), with a sampling rate setting
+  (`traces.sampling_rate_pct`, default 10 percent, always on for errors and
+  slow requests). The web SDK joins browser and server traces.
 * **Profiling.** Java Flight Recorder with event streaming at under one percent
-  overhead. A dump on demand attaches to an incident.
-* **Slow queries.** `pg_stat_statements` and `auto_explain` (gap 88) record slow
-  queries, and a Tier 2 check fails on N+1 patterns.
-* **Disk share.** OpenSearch holds logs and traces inside the budget of part 4,
-  and Prometheus holds metrics inside its own limit. A size limit and retention
-  keep each from growing past its share of disk, and the indexes roll over.
-* **Grafana stack.** Grafana, Prometheus and an OpenTelemetry collector run on the
-  Dell (part 4). Metrics go to Prometheus, and logs and traces go to OpenSearch. Errors and slow spans are
-  grouped by fingerprint and sent to Aegis (part 23, ADR-0034). No Python error
-  tracker is used.
+  overhead. A dump on demand attaches to an incident and exposes a redacted
+  summary via MCP (part 30).
+* **Slow queries & session timeouts (Gaps 88, 151 / #55):** `pg_stat_statements`
+  and `auto_explain` record slow queries, a Tier 2 check fails on N+1 patterns,
+  and PostgreSQL enforces `postgres.statement_timeout_ms` (default 30000 ms),
+  `postgres.lock_timeout_ms` (default 5000 ms), and
+  `postgres.idle_in_transaction_timeout_ms` (default 60000 ms) alongside XID
+  wraparound-age alerts (part 30).
+* **Disk share.** `loki`, `tempo`, and `prometheus` each hold their own bounded
+  local storage under `{DATA_ROOT}` inside the retention caps of part 4, so
+  OpenSearch holds only search and vector indexes (ADR-0093).
+* **Grafana LGTM stack.** Grafana, Prometheus, `loki`, `tempo`, and
+  `otel-collector` run on the Dell (part 4, ADR-0093). Metrics go to Prometheus,
+  logs to `loki`, and traces to `tempo` with full Exemplar -> Trace -> Log
+  cross-linking. Errors and slow spans are grouped by fingerprint and sent to
+  Aegis (part 23, ADR-0034). No Python error tracker is used.
 * **Dashboards and alerts.** Alerts are on symptoms (objectives and error
   budgets), not on every cause. Each alert says what it means and what to do.
   Alert fatigue is a tracked metric: alerts per week and the share that led to
@@ -177,10 +187,28 @@ The Dell is always on and runs heavy suites, so the host has its own checks:
   check afterward.
 * **Time and certificates.** Time sync is checked, and certificate expiry raises
   an alert before it happens.
-* **Power.** A power plan is recorded. A UPS is recommended for a machine that
-  holds the only copy of the live data between backups.
-* **Second machine.** `{BACKUP_HOST}` holds backups, the cold tier and a git mirror. Its
-  free space, SSH reachability and last backup age are monitored.
+* **Power & automated UPS shutdown (Gap 162 / #66):** A power plan and BIOS
+  power-return rule are recorded. A UPS daemon (`nut` or `apcupsd`) wired to
+  Runbook 2 executes a clean `worker` drain and `docker compose down` on low
+  battery before battery exhaustion can abruptly cut PostgreSQL or OpenSearch.
+* **CPU thermal & throttle monitoring (Gap 169 / #73):** Linux `hwmon` CPU
+  package temperatures and thermal throttle counters feed `operations` alerts
+  whenever temperature exceeds `host.cpu.temp_warn_c` (default 85 C) during
+  multi-hour heavy AI or NLP runs.
+* **Post-restore OpenSearch delta catch-up & Dell <-> `{FORUM_ROOT}`
+  reconciliation (Gaps 160, 173 / #64, #77):** Before `app` reports ready after
+  a restore (Runbook 4), startup reconciliation automatically re-indexes the up
+  to 24-hour delta between PostgreSQL PITR and the daily OpenSearch vector
+  snapshot (pruning orphaned vectors from rolled-back transactions), replays
+  privacy deletion tombstones across PostgreSQL, OpenSearch, and Parquet
+  (Gap 178 / #82), and runs the `bridge <-> add-on` placed-link reconciliation
+  handshake against live `{FORUM_ROOT}` to resolve any post-restore split-brain.
+* **Second machine & dead-man's switch (Gap 220 / #124):** `{BACKUP_HOST}`
+  holds append-only backups, pinned offline container image tarballs and
+  Sigstore trust roots (Gap 177 / #81), the cold tier, and a git mirror. Its
+  free space, SSH reachability, and last backup age are monitored, and
+  `{BACKUP_HOST}` plus the add-on ACP banner provide an external private
+  dead-man's switch if the Dell goes silent for over 24 hours.
 
 ### Red trunk notice (ADR-0016)
 
@@ -201,7 +229,7 @@ prove automatic rollback, and a check that migrations are expand-then-contract.
 
 Part 13 (Privacy) states the rule that telemetry stays on the home network.
 This part implements it: all telemetry goes to the local collector, then to
-Prometheus for metrics and OpenSearch for logs and traces. Version checks and advisory feeds are outbound pulls of public data that
+Prometheus for metrics, `loki` for logs, and `tempo` for traces (ADR-0093). Version checks and advisory feeds are outbound pulls of public data that
 carry no identifying content.
 
 ### Windows MCP bridge signing (gap 38)

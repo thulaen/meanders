@@ -1,6 +1,6 @@
 # Security and privacy
 
-Status: Approved by the owner on 2026-12-02
+Status: Approved by the owner on 2026-12-03 (ADR-0094, ADR-0096)
 Part: 13 of the Meanders specification
 Related: [part 3](03-architecture.md), [part 5](05-data-and-integrations.md),
 [part 10](10-xenforo-add-on.md), [part 11](11-mcp-toolkit-and-policy.md),
@@ -66,6 +66,13 @@ reaches out to a forum server on the internet. The repository is public
   rotation reminder setting.
 * **Scanning.** gitleaks runs on the staged diff (Tier 1), and secret scanning
   with push protection runs on the whole history delta (Tier 3).
+* **Envelope encryption key rotation (Gap 184 / #88):** Stored OAuth refresh
+  tokens and pgBackRest cipher secrets use envelope encryption (KEK wrapping
+  per-record DEK) so rotating the KEK in Runbook 10 re-wraps DEKs atomically
+  without re-authenticating Google/Bing OAuth tokens.
+* **Offline break-glass recovery kit (Gap 176 / #80):** The `age` master key,
+  pgBackRest cipher key, and printed Runbook 4 are stored in an offline escrow
+  outside the Dell and verified during every quarterly Runbook 5 drill.
 * **Leak checks.** A test seeds a canary secret and asserts that it appears in
   no log, trace, diagnostic bundle, error response or front-end bundle.
 
@@ -129,7 +136,7 @@ has one home.
 
 | Threat | Control | Negative test | Tier |
 |---|---|---|---|
-| Forum or web text carries instructions | Text is data. Crawled text is never passed to a tool as an instruction. MCP mutation tools stay behind tiers and owner approval | Planted instruction text changes nothing | 2 |
+| Forum or web text carries instructions | Text is data. Crawled text is never passed to a tool as an instruction. Sessions reading raw forum text set `untrusted_text_read`, blocking live MCP mutations unless issued from a clean session or confirmed via Async Approval Inbox (ADR-0094) | Planted instruction text changes nothing and tainted mutation calls fail closed | 2 |
 | SSRF through the crawler or a submitted URL | Fixed origin allowlist, no private or loopback addresses, safe redirect handling, Tika resource limits | Loopback, private range and redirect injection are rejected | 2 |
 | Replay or spoof of a suggestion | Signing, body limit, nonce, timestamp window, re-read of committed state (part 10) | Duplicate and spoofed requests change nothing | 2 |
 | RLS bypass | See Authorization and row-level security | Missing scope fails closed | 2 |
@@ -154,8 +161,38 @@ in Tier 3, and full runs in Tier 4. A crash or a hang fails the gate.
 
 ### Supply chain (gaps 77 to 80)
 
-* **Locked dependencies.** Gradle dependency locking and pnpm and Composer lock
-  files are committed. A change to a lock file is reviewed like code.
+* **Locked dependencies & supply-chain cool-off (Gap 192 / #96):** Gradle
+  dependency locking and pnpm and Composer lock files are committed. A change to
+  a lock file is reviewed like code. pnpm and Composer run with
+  `ignore-scripts=true` (disabling arbitrary postinstall scripts), and
+  dependency bumps enforce a minimum publication cool-off age of
+  `supply_chain.min_package_age_days` (default 7 days; emergency verified CVE
+  overrides require an explicit owner note).
+* **Model weight & OS container license gate (Gap 218 / #122):** Tier 4 verifies
+  both container OS packages and Hugging Face model-card / tokenizer license
+  metadata against GPL-3.0-or-later compatibility (`ADR-0019`, `ADR-0021`) by
+  pinned license-manifest hash, blocking CC-BY-NC or incompatible weight cards.
+* **Indirect prompt-injection barrier (Gap 182 / #86, ADR-0094):** MCP read
+  tools returning raw untrusted forum text taint the calling agent session
+  (`untrusted_text_read`), blocking direct state-changing `Tune` or remediation
+  mutations unless issued from a clean session or accompanied by a hash-bound
+  owner confirmation token from the Async Approval Inbox (part 11).
+* **Encoding-aware repo privacy scanner & OAuth log scrubbing (Gaps 193–194 /
+  #97–#98):** The Tier 1 privacy hook decodes Base64, URL-encoded (`%XX`),
+  Punycode (`xn--`), and embedded SVG/text metadata before scanning against the
+  local ADR-0019 blocklist. HTTP access logs and OpenTelemetry URL spans strip
+  OAuth loopback `code=` and `state=` query parameters before emission.
+* **Crawler SSRF protection on every redirect hop (Gap 191 / #95):** `crawl`
+  pins DNS resolution per hop and rejects every RFC-1918, loopback, link-local,
+  and IPv6 ULA target across all 3xx redirects.
+* **Dashboard CSP & WebAuthn Passkey (Gap 190 / #94):** The dashboard enforces
+  strict CSP (`script-src 'self'; object-src 'none'`, blocking `javascript:`
+  URIs) against stored XSS from forum content and supports OS/hardware Passkey
+  (WebAuthn) alongside TOTP.
+* **First-boot enrollment token (Gap 201 / #105):** Initial owner password and
+  TOTP enrollment require a one-time enrollment token printed only to the local
+  Dell console log, completing only after one verified 6-digit TOTP code and
+  recovery-code download confirmation.
 * **SBOM.** CycloneDX SBOMs for every release artifact and image.
 * **Provenance.** Signed build provenance following SLSA, with Sigstore, for
   every release (part 16).

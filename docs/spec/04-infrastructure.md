@@ -1,6 +1,6 @@
 # Infrastructure
 
-Status: Approved by the owner on 2026-12-02 (amended parts reviewed and approved 2026-12-02)
+Status: Approved by the owner on 2026-12-03 (ADR-0026, ADR-0093, ADR-0096)
 Part: 4 of the Meanders specification
 Related: [part 3](03-architecture.md), [part 14](14-reliability-and-operations.md),
 [part 22](22-operations-and-reliability.md),
@@ -57,14 +57,19 @@ decisions in ADR-0026.
 | `grafana` | Pinned official image | yes |
 | `prometheus` | Pinned official image | yes |
 | `otel-collector` | Pinned official OpenTelemetry Collector image | yes |
+| `loki` | Pinned official Grafana Loki image (single-binary monolithic TSDB, ADR-0093) | yes (24/7) |
+| `tempo` | Pinned official Grafana Tempo image (single-binary monolithic local blocks, ADR-0093) | yes (24/7) |
 | `aegis` | Built from the repository (part 23) | yes |
+| `pyroscope` | Pinned official Grafana Pyroscope image (expanded host `resources.cap_gb >= 20.0` only, ADR-0093) | optional override |
 | `xenforo-test` | PHP, MariaDB and nginx for the test forum | profile `testing` |
 | `ci-runner` | Self-hosted GitHub Actions runner that calls the Dagger pipeline (ADR-0033) | profile `ci` |
 | `gpu-worker` | Worker with GPU access | profile `gpu` (later) |
 | `crawl` | Headless browser for pages that need rendering (part 5), 1.0 GB estimate | job, admitted by the scheduler |
 | `backup` | pgBackRest and archive tools (see Backups below), 0.5 GB estimate | job, admitted by the scheduler |
 
-Fourteen services are always on, and their limits live in [part 34](34-operating-profile-and-resource-budget.md). The
+Sixteen services are always on in the day state (fourteen core services plus
+24/7 `loki` and `tempo`, ADR-0093), and their limits live in
+[part 34](34-operating-profile-and-resource-budget.md). The
 `crawl` and `backup` containers are jobs that the scheduler admits against
 measured use (part 34), and they are not in the always-on total.
 
@@ -98,7 +103,78 @@ exceed the Postgres limit.
 Prometheus keeps metrics for the setting `metrics.retention_days` (default 15
 days) and at most the size `metrics.retention_size_gb` (default 2 GB on disk),
 and the oldest data goes first when either limit is reached (confirmed by the
-owner in ADR-0041).
+owner in ADR-0041). Dedicated `loki` logs cap disk use at `logs.retention_size_gb`
+(default 4 GB, paired with `logs.retention_days` in part 14), and dedicated
+`tempo` traces keep `traces.retention_days` (default 14 days) and at most
+`traces.retention_size_gb` (default 2 GB on disk) (ADR-0093).
+
+### Data engine, Linux host, and network hardening (ADR-0096)
+
+* **PostgreSQL WAL spool cap and archive circuit breaker (Gap 147 / #51):**
+  When `{BACKUP_HOST}` is unreachable or powered off, `archive_command` writes
+  to a bounded local spool capped at `postgres.wal.max_local_gb` (default 8 GB);
+  crossing the cap trips the archive circuit breaker, pauses non-critical batch
+  writes, and fires a P1 alert so unarchived `pg_wal` segments can never exhaust
+  `{DATA_ROOT}`. PostgreSQL initializes with `data_checksums = on` (Gap 152 /
+  #56), and `pgBackRest` verifies page checksums during weekly backups.
+* **OpenSearch single-node green health & watermark alignment (Gaps 154–155 /
+  #58–#59):** All single-node index templates set `number_of_replicas: 0`
+  (scaling automatically when multi-node is configured later) so healthy cluster
+  status is cleanly `green`. OpenSearch disk watermarks are explicitly aligned
+  with `storage.free_hard_pct`: `opensearch.watermark.low_pct` (default 80
+  percent), `opensearch.watermark.high_pct` (default 92 percent), and
+  `opensearch.watermark.flood_stage_pct` (default 97 percent), with automatic
+  `read_only_allow_delete` recovery in Runbook 6.
+* **Kafka 4.x KRaft retention and power-loss fsync (Gap 156 / #60):** Kafka
+  enforces `kafka.log.retention_hours` (default 168 hours, covering a long
+  weekend while `aegis` is stopped) and `kafka.log.retention_bytes_gb` (default
+  4 GB) with explicit single-node KRaft fsync flush guarantees so acknowledged
+  outbox events cannot vanish on sudden power loss.
+* **Unmounted `{DATA_ROOT}` boot-drive guard & host hardening (Gaps 161, 163–168,
+  170–171 / #65, #67–#72, #74–#75):**
+  * `docker.service` requires `RequiresMountsFor={DATA_ROOT}` and the underlying
+    empty mount directory is marked immutable (`chattr +i`) so Docker can never
+    write to the OS boot SSD if `{DATA_ROOT}` fails to unlock/mount at boot.
+  * `docker.service` orders after `time-sync.target` (`chrony` NTP sync verified
+    before starting containers, protecting OAuth `iat/exp`, TLS, and Ed25519
+    replay windows against CMOS clock drift).
+  * Docker Engine `daemon.json` configures `json-file` log rotation with
+    `docker.log.max_size_mb` (default 50 MB) and `docker.log.max_files` (default
+    3 files).
+  * `{DATA_ROOT}` mounts with `noatime`, enables weekly `fstrim.timer`, disables
+    Ubuntu host swap (`/swap.img` `swapoff`), disables surprise `02:00`
+    `unattended-upgrades` reboots (gating OS reboots through maintenance
+    notices), and monitors filesystem inode utilization against
+    `storage.inode_warn_pct` (default 80 percent) alongside gigabyte free space.
+  * Quiet-hours windows (`scheduler.quiet_hours_start`, `scheduler.quiet_hours_end`)
+    handle Daylight Saving Time (DST) transitions explicitly via fixed UTC
+    elapsed duration matching the configured start-to-end span rather than
+    local wall-clock jumps so spring-forward never truncates a heavy window and
+    fall-back never triggers a double transition.
+* **Container hardening, zero-internet `internal: true` network, and backup
+  safety (Gaps 174–175, 185, 188–189 / #78–#79, #89, #92–#93):**
+  * All services run with `cap_drop: [ALL]`, `read_only: true` root filesystem
+    (with explicit tmpfs/bind mounts), `no-new-privileges: true`, default
+    seccomp profile, and `pids_limit`.
+  * Backend, AI, database, and observability services (`postgres`, `opensearch`,
+    `kafka`, `temporal`, `llm-embed`, `llm-rerank`, `onnx`, `opa`, `prometheus`,
+    `grafana`, `otel-collector`, `loki`, `tempo`, `aegis`) attach strictly to an
+    `internal: true` Docker network with zero outbound internet route; only the
+    dedicated outbound connector network reaches external APIs (enforcing Gap 42
+    at the kernel firewall layer).
+  * Local short-lived TLS leaf certificates renew automatically before expiry,
+    and Windows `mcp-remote` clients trust the private root CA via
+    `NODE_EXTRA_CA_CERTS`.
+  * `{BACKUP_HOST}` restricts the Dell's SSH key to append-only `pgbackrest`
+    commands (`{BACKUP_HOST}` performs retention pruning locally so a Dell-side
+    error cannot wipe remote history), and supports periodic `age`-encrypted
+    off-site / rotated offline 3rd copies (3-2-1 rule) preserving 16+ month
+    historical Search Console data.
+* **Apache AGE vs PostgreSQL CVE decoupling (Gap 224 / #128):** A custom image
+  rebuild pipeline builds Apache AGE against each pinned PostgreSQL 19 minor
+  security release; if AGE lags an urgent PostgreSQL CVE fix, the verified
+  cutover trigger switches `knowledge` cleanly to Part 6/32's relational +
+  JGraphT fallback so security patching is never delayed.
 
 A Tier 3 memory test measures real use under load (part 34). The owner can
 change limits in host settings within the floors that M1.8 enforces, and part 34
@@ -229,9 +305,10 @@ based on weighted work units and measured service times.
 
 * `app` and `worker` expose Actuator liveness and readiness probes.
   Readiness fails while migrations run or a dependency is down.
-* `postgres` uses `pg_isready`. `opensearch` uses cluster health at yellow or
-  better. `kafka` uses a broker API check. `temporal` uses its health endpoint.
-  The model servers use their `/health` endpoint.
+* `postgres` uses `pg_isready`. `opensearch` uses cluster health at `green`
+  (single-node templates set `number_of_replicas: 0`, Gap 154 / #58). `kafka`
+  uses a broker API check. `temporal` uses its health endpoint. `loki` and
+  `tempo` use `/ready` (ADR-0093). The model servers use their `/health` endpoint.
 * Compose `depends_on` waits for `service_healthy`. Each check has an
   interval, a timeout and a start period that are settings.
 * A failing check marks the stack degraded on the dashboard. It never restarts
@@ -239,11 +316,13 @@ based on weighted work units and measured service times.
 
 ### Network layout
 
-* One internal Compose network holds all services. In production only `app` publishes a port,
-  bound to the Dell's home-network address and to 127.0.0.1 (the Google
-  connection of part 5 redirects to localhost), with TLS (part 13). The only
-  other published port is the password-protected test forum in the `testing`
-  profile, reachable from the home network.
+* An `internal: true` zero-egress Compose network holds backend, database, AI,
+  and observability services, while only dedicated outbound connectors attach to
+  the external connector network (Gap 189 / #93). In production only `app`
+  publishes a port, bound to the Dell's home-network address and to 127.0.0.1
+  (the Google connection of part 5 redirects to localhost), with TLS (part 13).
+  The only other published port is the password-protected test forum in the
+  `testing` profile, reachable from the home network.
 * The MCP endpoint and the dashboard share the application port and use
   different paths, both behind Spring Security.
 * The XenForo bridge needs no inbound path from the internet (ADR-0004). The

@@ -1,6 +1,6 @@
 # Configuration registry
 
-Status: Approved by the owner on 2026-12-03 (ADR-0074)
+Status: Approved by the owner on 2026-12-03 (ADR-0074, ADR-0090, ADR-0093, ADR-0096)
 Part: 27 of the Meanders specification
 Related: [part 1](01-context-goals-non-goals.md),
 [part 2](02-domain-model-and-glossary.md), [part 3](03-architecture.md),
@@ -83,6 +83,18 @@ R14 (without implementing it in hooks).
 | `worker.clock_skew_max_seconds` | 3 | 2 | 1 to 30 | seconds | Operator | No | proposed |
 | `metrics.retention_days` | 4 | 15 | 7 to 90 | days | Owner | Yes | approved |
 | `metrics.retention_size_gb` | 4 | 2 | 1 to 10 | GB | Owner | Yes | approved |
+| `logs.retention_size_gb` | 4 | 4 | 1 to 32 | GB | Owner | Yes | approved (ADR-0093) |
+| `traces.retention_days` | 4 | 14 | 7 to 90 | days | Owner | Yes | approved (ADR-0093) |
+| `traces.retention_size_gb` | 4 | 2 | 1 to 16 | GB | Owner | Yes | approved (ADR-0093) |
+| `postgres.wal.max_local_gb` | 4 | 8 | 2 to 32 | GB | Owner | No | approved (ADR-0096) |
+| `opensearch.watermark.low_pct` | 4 | 80 | 70 to 90 | percent | Owner | No | approved (ADR-0096) |
+| `opensearch.watermark.high_pct` | 4 | 92 | 85 to 95 | percent | Owner | No | approved (ADR-0096) |
+| `opensearch.watermark.flood_stage_pct` | 4 | 97 | 90 to 98 | percent | Owner | No | approved (ADR-0096) |
+| `kafka.log.retention_hours` | 4 | 168 | 48 to 336 | hours | Owner | Yes | approved (ADR-0096) |
+| `kafka.log.retention_bytes_gb` | 4 | 4 | 1 to 16 | GB | Owner | Yes | approved (ADR-0096) |
+| `docker.log.max_size_mb` | 4 | 50 | 10 to 200 | MB | Owner | Yes | approved (ADR-0096) |
+| `docker.log.max_files` | 4 | 3 | 2 to 10 | files | Owner | Yes | approved (ADR-0096) |
+| `storage.inode_warn_pct` | 4 | 80 | 70 to 95 | percent | Owner | No | approved (ADR-0096) |
 | `scheduler.quiet_hours_start` | 4 | 01:00 | 00:00 to 23:59 | local wall time | Owner | No | proposed |
 | `scheduler.quiet_hours_end` | 4 | 06:00 | 00:00 to 23:59 | local wall time | Owner | No | proposed |
 | `storage.free_warn_pct` | 4 | 20 | 10 to 40 | percent free | Owner | No | proposed |
@@ -193,7 +205,12 @@ R14 (without implementing it in hooks).
 | `security.recovery_codes.count` | 13 | 10 | 8 to 20 | codes | Owner (ADR) | No | proposed |
 | `security.recovery_codes.length` | 13 | 20 | 16 to 64 | characters | Owner (ADR) | No | proposed |
 | `security.recovery_codes.warn_below` | 13 | 3 | 1 to 5 | codes | Owner | No | proposed |
+| `supply_chain.min_package_age_days` | 13 | 7 | 3 to 30 | days | Owner | No | approved (ADR-0096) |
 | `reliability.degradation.thresholds_pct` | 14 | `[75, 82, 88, 93]` | four ascending integers in 50 to 98 | percent | Owner | No | approved |
+| `postgres.statement_timeout_ms` | 14 | 30000 | 5000 to 120000 | milliseconds | Owner | No | approved (ADR-0096) |
+| `postgres.lock_timeout_ms` | 14 | 5000 | 1000 to 30000 | milliseconds | Owner | No | approved (ADR-0096) |
+| `postgres.idle_in_transaction_timeout_ms` | 14 | 60000 | 10000 to 300000 | milliseconds | Owner | No | approved (ADR-0096) |
+| `host.cpu.temp_warn_c` | 14 | 85 | 70 to 95 | C | Owner | No | approved (ADR-0096) |
 | `logs.retention_days` | 14 | 14 | 7 to 90 | days | Owner | No | approved |
 | `traces.sampling_rate_pct` | 14 | 10 | 1 to 100 | percent | Operator | No | approved |
 | `checkpoint.retention_days` | 14 | 30 | 7 to 90 | days | Owner | No | approved (kept together with `checkpoint.retention_min_runs`, see the rules below the table) |
@@ -230,6 +247,7 @@ R14 (without implementing it in hooks).
 | `lease.heartbeat_seconds` | 26 | 20 | 5 to 100 | seconds | Operator | No | approved |
 | `pagination.default_size` | 26 | 100 | 10 to 250 | rows | Operator | No | approved |
 | `pagination.max_size` | 26 | 1000 | 100 to 5000 | rows | Owner | No | approved |
+| `temporal.continue_as_new_batch` | 26 | 500 | 100 to 2000 | items | Owner | No | approved (ADR-0096) |
 | `integration.http.connect_timeout_ms` | 28 | 3000 | 500 to 15000 | milliseconds | Operator | No | proposed |
 | `integration.http.read_timeout_ms` | 28 | 15000 | 1000 to 60000 | milliseconds | Operator | No | proposed |
 | `integration.model.read_timeout_ms` | 28 | 30000 | 5000 to 60000 | milliseconds | Owner | No | proposed |
@@ -245,6 +263,7 @@ R14 (without implementing it in hooks).
 | `resources.heavy_job_ceiling_gb` | 34 | 3.0 | 1.5 to 8.0 | GB | Owner (ADR) | Yes | approved |
 | `resources.test_stage_ceiling_gb` | 34 | 2.4 | 1.0 to 6.0 | GB | Owner (ADR) | Yes | approved |
 | `scheduler.admission_headroom_pct` | 34 | 10 | 5 to 25 | percent | Owner | No | approved (bounded further by the admission invariant below) |
+| `resources.agent_active_pause_extra_jobs` | 34 | true | true or false | boolean | Owner | No | approved (ADR-0096) |
 
 Meaning rules for rows that need more than a range:
 
@@ -320,6 +339,9 @@ Cross-field invariants validated at startup:
 * `retry.delays_seconds` must be ascending and have `retry.max_attempts` minus
   one entries.
 * `reliability.degradation.thresholds_pct` must be strictly ascending.
+* `opensearch.watermark.low_pct` must be strictly less than
+  `opensearch.watermark.high_pct`, which must be strictly less than
+  `opensearch.watermark.flood_stage_pct` (ADR-0096).
 
 ## Single source of truth owner table
 
@@ -341,8 +363,8 @@ Cross-field invariants validated at startup:
 | Trunk rules, mandatory reviews, documentation standard, and ownership expiry | 17 | 15, 20, 23, 27 |
 | Ledger planning rules and thresholds (`ledger.*`) and the Search Console lag window | 9 | 5, 7, 8, 11, 27 |
 | Retry classes, retry budget, derivation key, fencing token, and scheduler class shares | 22 | 3, 14, 25, 26, 28 |
-| Degradation ladder thresholds, checkpoint retention and hysteresis, log and trace retention, and Aegis lessons cache | 14 | 3, 4, 15, 22, 23, 30, 31, 34 |
-| Metrics retention, storage free-space levels, and quiet hours | 4 | 14, 30, 31, 34 |
+| Degradation ladder thresholds, checkpoint retention and hysteresis, `logs.retention_days`, `traces.sampling_rate_pct`, PostgreSQL session timeouts, host CPU thermal threshold, and Aegis lessons cache | 14 | 3, 4, 15, 22, 23, 30, 31, 34 |
+| Metrics retention, `logs.retention_size_gb`, trace retention (`traces.retention_*`), WAL spool cap, OpenSearch watermarks, Kafka retention, Docker log rotation, storage free-space/inode levels, and quiet hours | 4 | 14, 30, 31, 34 |
 | Holdout share | 1 | 7, 8 |
 | Chunk size settings | 2 | 5, 6 |
 | Worker clock skew and Temporal closed-workflow retention | 3 | 4, 22, 25 |
@@ -352,7 +374,7 @@ Cross-field invariants validated at startup:
 | Ranking, evaluation, evidence, and click-model settings | 8 | 4, 6, 7, 10, 21 |
 | XenForo add-on limits and health thresholds | 10 | 4, 5, 8 |
 | MCP approval expiry and policy verification settings | 11 | 4, 5, 8, 23 |
-| Recovery code settings | 13 | 11, 14, 22 |
+| Recovery code settings and supply-chain package cool-off age | 13 | 11, 14, 22, 33 |
 | Temporal knowledge graph decay, world model rollouts, and synthetic data settings | 21 | 6, 8, 23 |
 
 ## Readiness rule R14 specification
