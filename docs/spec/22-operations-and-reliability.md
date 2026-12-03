@@ -19,7 +19,9 @@ Resilience4j fault injection. This part adds 12 ideas, or extensions of ideas, t
 
 All settings below are starting values. They are proposals until measured
 (ADR-0017 applies the same rule to method weights), and none is hardcoded
-(rule 8): each lives in settings with a default, a floor and a ceiling.
+(rule 8): each lives in settings with a default, a floor and a ceiling indexed
+in [part 27](27-configuration-registry.md) (ADR-0074). Memory limits live only
+in [part 34](34-operating-profile-and-resource-budget.md).
 
 ## Goals and non-goals
 

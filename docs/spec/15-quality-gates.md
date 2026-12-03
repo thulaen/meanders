@@ -124,7 +124,7 @@ result that the row reads (item 38).
 | 17 | Unclear handoff state | 2 | Contract tests for job and workflow states, documentation review | Every state is named and tested |
 | 18 | Security vulnerabilities | 2 | FindSecBugs, Psalm taint, OWASP Dependency-Check; CodeQL (3) | No finding above the set severity |
 | 19 | Performance regressions | 3 | JMH against baseline, p50 and p95 limits | Within limits (release gate 6) |
-| 20 | Memory issues plus OOM risks | 3 | Memory tests under the 13 GB budget, leak detectors | Within budget |
+| 20 | Memory issues plus OOM risks | 3 | Memory tests under the memory cap (`resources.cap_gb`, part 34, REQ-34-001), leak detectors | Within budget |
 | 21 | Backward compatibility breaks | 2 | OpenAPI diff, schema diff, settings migration tests; upgrade suite (4) | Compatible |
 | 22 | Schema or data integrity risks | 2 | Flyway on a fresh database, constraint and RLS tests | Pass |
 | 23 | Concurrency and race conditions | 3 | Concurrency tests, jqwik, thread-safety rules, virtual-thread pinning checks | Pass |

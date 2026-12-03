@@ -152,7 +152,7 @@ Gatling tests drive the application and the MCP endpoint with realistic mixes.
 Capacity uses weighted work units with p50, p95 and p99 service times, and the
 dashboard shows an honest drain estimate, or "No finite drain estimate at
 current capacity" with the limiting resource. A load test at twice the expected
-load must stay within the memory cap of 13 GB (ADR-0034, part 4).
+load must stay within the memory cap (`resources.cap_gb`, part 34, REQ-34-001).
 
 ### Test data (gap 52)
 
@@ -250,7 +250,7 @@ If a dedicated bridge is built later, it follows part 16 for signing. The
 
 ### Adaptive degradation ladder (ADR-0055)
 
-* Under the 13 GB memory cap (ADR-0034), the scheduler enforces a five-step
+* Under the memory cap (`resources.cap_gb`, part 34, REQ-34-001), the scheduler enforces a five-step
   degradation ladder (`L0_FULL`, `L1_DEFER_OVERNIGHT`, `L2_REDUCE_CANDIDATES`,
   `L3_READ_ONLY_CORE`, `L4_EMERGENCY_SHED`) triggered by configurable cgroup
   memory thresholds (`reliability.degradation.thresholds_pct`, default

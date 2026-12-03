@@ -23,8 +23,10 @@ The brief fixes these rules:
   requests.
 * Every commit passes nine reviews, including documentation commits.
 * Every quality gate hard-blocks at its tier.
-* Writing follows the Google developer documentation style, and every
-  significant decision gets an architecture decision record (ADR).
+* Writing follows the Google developer documentation style, every
+  significant decision gets an architecture decision record (ADR), and every
+  constraint or setting cites its single owner in [part 27](27-configuration-registry.md)
+  (ADR-0074) rather than restating values.
 
 This part turns those rules into procedures that an agent can follow without
 guessing. It covers gap 56 (coordination between build agents on a shared
