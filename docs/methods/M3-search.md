@@ -1,9 +1,9 @@
 # Family M3: search
 
-Status: Approved by the owner on 2026-12-02 (ADR-0029, ADR-0073)
+Status: Approved by the owner on 2026-12-03 (ADR-0029, ADR-0073, ADR-0091)
 Part of: [method catalog](README.md),
 [Appendix A](../spec/appendix-a-patent-research.md)
-Verified: 2026-12-02
+Verified: 2026-12-03
 
 ## Purpose
 
@@ -13,13 +13,36 @@ informed after the fact). M3 and M4 are peers. M3 acts on settings, and M4
 acts on traffic and placements. M1 limits what M3 may propose, M2 decides
 whether its evidence is strong enough, and M5 times its runs.
 
-Meta-algorithms control settings and actions. They are not scored link
-methods, so they have no weights and no ADR-0017 weight table. M3 searches
+Under ADR-0091, the nine search and calibration methods (M3.1 to M3.6 and
+M3.8 to M3.10) carry bounded autopilot weights (`floor > 0`, ceiling, share
+cap) inside the M3 search ensemble while M3.7 (Constraint-aware search
+enforcing M1.1/M1.2 bounds) stays a hard rule (`none (rule)`). M3 searches
 only inside the bounds that M1.1 defines. It can never propose a weight of
 zero, one outside its floor and ceiling, or the switching off of a method
-(ADR-0017). Eight methods (M3.1, M3.2, M3.3, M3.5, M3.6, M3.8, M3.9, M3.10) are paper-inspired,
-implemented clean-room in Java from the published idea only. Two (M3.4, M3.7)
-are design records.
+(ADR-0017). Eight methods (M3.1, M3.2, M3.3, M3.5, M3.6, M3.8, M3.9, M3.10)
+are paper-inspired, implemented clean-room in Java from the published idea
+only. Two (M3.4, M3.7) are design records.
+
+## Weight balance (ADR-0017, ADR-0091)
+
+M3.7 is a hard rule (`Weight: none (rule)`). The nine search and calibration
+methods (M3.1 to M3.6, M3.8 to M3.10) have proposed starting weights that sum
+to 1.00, each with a floor above zero, a ceiling, and a share cap. No method
+can be set to zero or switched off by an agent or meta-algorithm; only the
+owner can, for safety (M1.10). M1 guardrails always outrank M3 weights.
+
+| ID | Method | Origin | Start | Floor | Ceiling | Share cap |
+|---|---|---|---|---|---|---|
+| M3.1 | Tree-structured Parzen search | Paper-inspired (Bergstra et al. 2011) | 0.15 | 0.05 | 0.26 | 0.30 |
+| M3.2 | Held-out evaluation | Paper-inspired (Jarvelin & Kekalainen 2002) | 0.14 | 0.04 | 0.24 | 0.28 |
+| M3.3 | Successive halving | Paper-inspired (Jamieson & Talwalkar 2016) | 0.11 | 0.04 | 0.20 | 0.24 |
+| M3.4 | Warm start | Owner-designed (Appendix A) | 0.10 | 0.03 | 0.18 | 0.22 |
+| M3.5 | Coordinate search | Paper-inspired (Wright 2015) | 0.10 | 0.03 | 0.18 | 0.22 |
+| M3.6 | Multi-objective search | Paper-inspired (Deb et al. 2002) | 0.12 | 0.04 | 0.22 | 0.26 |
+| M3.7 | Constraint-aware search | Owner-designed (M1.1/M1.2 rule) | none (rule) | - | - | - |
+| M3.8 | Weight regularization | Paper-inspired (Tibshirani 1996) | 0.10 | 0.03 | 0.18 | 0.22 |
+| M3.9 | Threshold calibration | Paper-inspired (Guo et al. 2017) | 0.10 | 0.03 | 0.18 | 0.22 |
+| M3.10 | Feature selection | Paper-inspired (Guyon & Elisseeff 2003) | 0.08 | 0.03 | 0.16 | 0.20 |
 
 The 0.95 nDCG@10 target in M3.2 applies once the labeled set reaches its
 minimum size (Appendix A). Until then M3.2 reports scores without a pass or
@@ -51,7 +74,7 @@ fail.
 * **Settings:** `search.tpe.trials_per_cycle` (default 40, limits 10 to 500),
   `search.tpe.good_fraction` (default 0.25, limits 0.1 to 0.5),
   `search.tpe.startup_trials` (default 20 random, limits 5 to 100).
-* **Weight:** none (rule).
+* **Weight:** start 0.15, floor 0.05, ceiling 0.26, share cap 0.30.
 * **Tests:** on a known test function it beats random search in a fixed
   number of trials; every proposal lies inside M1.1 bounds; a fixed seed
   repeats the trials.
@@ -72,7 +95,7 @@ fail.
   held-out split rule (split by source post, never by single link).
 * **Settings:** `search.eval.holdout_fraction` (default 0.2, limits 0.1 to
   0.4), `search.eval.target_ndcg` (default 0.95, limits 0.5 to 1.0).
-* **Weight:** none (rule).
+* **Weight:** start 0.14, floor 0.04, ceiling 0.24, share cap 0.28.
 * **Tests:** a perfect ranking scores 1.0; the split never puts links of one
   source post on both sides; below the labeled-set minimum the report has no
   pass or fail.
@@ -99,7 +122,7 @@ fail.
 * **Settings:** `search.halving.rate` (default 2, limits 2 to 4),
   `search.halving.min_budget` (default 0.1 of the held-out set, limits 0.02 to
   0.5).
-* **Weight:** none (rule).
+* **Weight:** start 0.11, floor 0.04, ceiling 0.20, share cap 0.24.
 * **Tests:** with a known best trial it survives to the end; the total budget
   never exceeds the cycle budget.
 * **Verified:** 2026-12-02.
@@ -114,7 +137,7 @@ fail.
 * **Clean-room note:** Not applicable. This is the owner's own design.
 * **Settings:** `search.warm.history_cycles` (default 12, limits 0 to 104),
   `search.warm.profile` (default "max_search_budget", values "max_search_budget" and "none").
-* **Weight:** none (rule).
+* **Weight:** start 0.10, floor 0.03, ceiling 0.18, share cap 0.22.
 * **Tests:** the first trials of a cycle include the profile and the best past
   settings; with `history_cycles` 0 only the profile is used.
 * **Verified:** 2026-12-02.
@@ -132,7 +155,7 @@ fail.
   own cycle order, set by M5.1.
 * **Settings:** `search.coord.order` (default "by last gain", values "by last
   gain" and "round robin").
-* **Weight:** none (rule).
+* **Weight:** start 0.10, floor 0.03, ceiling 0.18, share cap 0.22.
 * **Tests:** within a trial only the chosen family differs from the champion;
   every family is visited within a full round.
 * **Verified:** 2026-12-02.
@@ -153,7 +176,7 @@ fail.
 * **Settings:** `search.moo.objectives` (default "clicks,impressions,
   engagement,accept_rate"), `search.moo.pick_rule` (default "accept rate
   first", values "accept rate first" and "equal").
-* **Weight:** none (rule).
+* **Weight:** start 0.12, floor 0.04, ceiling 0.22, share cap 0.26.
 * **Tests:** a trial worse on every goal is dropped; a trial better on one
   goal and worse on another is kept.
 * **Verified:** 2026-12-02.
@@ -187,7 +210,7 @@ fail.
   never toward zero (ADR-0017), so the sparsity effect of the paper is not
   used.
 * **Settings:** `search.reg.strength` (default 0.1, limits 0.0 to 1.0).
-* **Weight:** none (rule).
+* **Weight:** start 0.10, floor 0.03, ceiling 0.18, share cap 0.22.
 * **Tests:** with no data the weights equal the defaults; with strong data
   they move; no weight reaches its floor because of the pull alone.
 * **Verified:** 2026-12-02.
@@ -206,7 +229,7 @@ fail.
   and checks it with its own error measure.
 * **Settings:** `search.calib.bins` (default 10, limits 5 to 30),
   `search.calib.max_error` (default 0.05, limits 0.01 to 0.2).
-* **Weight:** none (rule).
+* **Weight:** start 0.10, floor 0.03, ceiling 0.18, share cap 0.22.
 * **Tests:** an overconfident score set is pulled toward the observed rate;
   a calibrated set stays unchanged; error above the limit raises an alert.
 * **Verified:** 2026-12-02.
@@ -226,7 +249,7 @@ fail.
   every feature that the L13.10 contract marks as required.
 * **Settings:** `search.features.min_gain` (default 0.002 nDCG@10, limits
   0.0005 to 0.02).
-* **Weight:** none (rule).
+* **Weight:** start 0.08, floor 0.03, ceiling 0.16, share cap 0.20.
 * **Tests:** a feature with no effect is dropped; a required feature is never
   dropped; dropping a feature never switches off a method.
 * **Verified:** 2026-12-02.
@@ -238,7 +261,11 @@ methods in the family, so they are stated once here.
 
 * **Feature flag:** named `methods.m3.<number>` (for example
   `methods.m3.1`). It exists only while the method is not built, and it
-  defaults to off. After the method is built, the flag is removed.
+  defaults to off. After the method is built, the flag is removed and weighted
+  methods (M3.1 to M3.6, M3.8 to M3.10) remain bounded inside their `Weight
+  balance` floor, ceiling, and share-cap band while M3.7 stays a hard rule
+  (ADR-0017, ADR-0091; only the owner may disable a method for safety via
+  M1.10).
 * **Telemetry:** each method reports the number of trials, the duration (p50
   and p95), the best held-out nDCG@10 and Precision@6, and the number of
   proposals clamped by M1.

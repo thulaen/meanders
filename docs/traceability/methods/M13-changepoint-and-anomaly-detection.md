@@ -1,0 +1,25 @@
+# Traceability: family M13, changepoint and anomaly detection
+
+Status: Approved 2026-12-03 with its part (ADR-0082, ADR-0091) (format: [README](../README.md))
+Part: [M13](../../methods/M13-changepoint-and-anomaly-detection.md)
+
+## Requirements
+
+| ID | Requirement | Section | Test cases | Edge cases | Code |
+|---|---|---|---|---|---|
+| REQ-M13-001 | M13.1 runs two-sided tabular CUSUM shift detection (`m13.cusum.slack_k`, `m13.cusum.limit_h`) on daily KPI residuals. | M13.1 Two-sided CUSUM shift detector | Sustained -1.5 sigma drop triggers alarm within 6 days; stationary noise stays below `m13.cusum.limit_h`. | Zero baseline std dev falls back to minimum variance floor cleanly (derived). | none yet |
+| REQ-M13-002 | M13.2 runs bounded-memory Bayesian Online Changepoint Detection (`m13.bocpd.hazard_lambda`, `m13.bocpd.max_run_length`) on daily ingest. | M13.2 Bayesian online changepoint (BOCPD) | Injected mean or variance regime shift concentrates posterior mass onto short run lengths (`r_t <= 3`). | Run length past `m13.bocpd.max_run_length` prunes tail mass cleanly while summing to 1.0 (derived). | none yet |
+| REQ-M13-003 | M13.3 segments historical KPI series via linear-time PELT (`m13.pelt.min_seg_len`, `m13.pelt.penalty_scale`) during `Heavy-JVM`. | M13.3 Pruned exact linear segmentation (PELT) | Recovers two planted mean shifts in 200-day series and yields zero false splits on stationary series. | Series shorter than `2 * m13.pelt.min_seg_len` returns single unsplit regime cleanly (derived). | none yet |
+| REQ-M13-004 | M13.4 monitors gradual quality drift via Roberts EWMA control charts (`m13.ewma.lambda`, `m13.ewma.sigma_limit`). | M13.4 EWMA small-drift control chart | Persistent +0.6 sigma drift crosses control band while isolated single-day noise stays inside. | Initial warm-up steps use exact finite-time EWMA variance formula (derived). | none yet |
+| REQ-M13-005 | M13.5 computes log-domain Shiryaev-Roberts quickest detection (`m13.sr.log_threshold`, `m13.sr.target_shift_sigma`) feeding M1.3 rollback guards. | M13.5 Shiryaev-Roberts quickest detection | Fires faster than naive sliding windows after -1.5 sigma shift while holding synthetic false alarms below target. | Extreme log-likelihood ratio handled in log-sum-exp form without overflow (derived). | none yet |
+| REQ-M13-006 | M13.6 runs Fearnhead-Rigaill outlier-robust biweight changepoint segmentation (`m13.rcpt.biweight_k`, `m13.rcpt.penalty_beta`) during `Heavy-JVM`. | M13.6 Outlier-robust biweight changepoint | Single 20-sigma spike yields zero changepoints; true permanent level shift is detected accurately. | Constant series returns zero changepoints cleanly (derived). | none yet |
+| REQ-M13-007 | M13.7 scores multivariate daily telemetry snapshots via seeded Isolation Forest (`m13.iforest.num_trees`, `m13.iforest.anomaly_score_cap`). | M13.7 Isolation Forest multivariate anomaly | Corner multivariate outlier exceeds `m13.iforest.anomaly_score_cap`; in-distribution days stay well below. | Constant feature dimension skipped during split selection cleanly (derived). | none yet |
+| REQ-M13-008 | M13.8 flags local peer-group density anomalies via Local Outlier Factor (`m13.lof.k_neighbors`, `m13.lof.score_threshold`). | M13.8 Local Outlier Factor density check | Outlier near tight low-variance cluster yields LOF > threshold while inliers stay near 1.0. | Identical duplicate neighbors apply positive distance epsilon without divide-by-zero (derived). | none yet |
+| REQ-M13-009 | M13.9 detects regression-slope structural breaks via Bai-Perron sup-F tests (`m13.bp.max_breaks`, `m13.bp.trim_fraction`) during `Heavy-JVM`. | M13.9 Multiple linear structural-break test | Mid-year feature-to-click slope sign flip flagged even with flat overall mean clicks. | Short series below trim feasibility returns insufficient-data verdict cleanly (derived). | none yet |
+| REQ-M13-010 | M13.10 runs nonparametric RBF-kernel offline changepoint segmentation (`m13.kcpd.penalty_lambda`, `m13.kcpd.min_seg_days`) during `Heavy-JVM`. | M13.10 Penalized kernel offline segmentation | Detects pure variance doubling with constant mean inside 120-day multivariate series. | Series shorter than `2 * m13.kcpd.min_seg_days` returns single segment cleanly (derived). | none yet |
+| REQ-M13-011 | Each M13 method is gated by OpenFeature flag `methods.m13.<number>` (default off while unbuilt) and removed once built so no agent or meta-algorithm can switch it off (ADR-0017, ADR-0091). | Feature flags and telemetry | Unbuilt method with flag off does not execute; built method has flag removed and enforces positive floor weight (derived). | Flag left past removal date fails Tier 2 flag-expiry gate (derived). | none yet |
+| REQ-M13-012 | Each M13 method emits telemetry for calls, runtime p50/p95, changepoint/anomaly alert counts, false-alarm ratio, and memory under `resources.cap_gb`. | Feature flags and telemetry | Execute M13 detection pipeline and verify all telemetry metrics are emitted (derived). | High-cardinality page IDs excluded from metric tags (derived). | none yet |
+
+## Findings
+
+None. All findings are closed.

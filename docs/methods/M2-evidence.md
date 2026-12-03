@@ -1,9 +1,9 @@
 # Family M2: evidence
 
-Status: Approved by the owner on 2026-12-02 (ADR-0029, ADR-0073)
+Status: Approved by the owner on 2026-12-03 (ADR-0029, ADR-0073, ADR-0091)
 Part of: [method catalog](README.md),
 [Appendix A](../spec/appendix-a-patent-research.md)
-Verified: 2026-12-02
+Verified: 2026-12-03
 
 ## Purpose
 
@@ -12,11 +12,34 @@ from M3 (search) and M4 (allocation) when the evidence is too weak, and it
 supplies the lift estimates that C18 measures feed into. M1 can veto or
 reverse M2's decisions. M5 only times them.
 
-Meta-algorithms control settings and actions. They are not scored link
-methods, so they have no weights and no ADR-0017 weight table. Nine methods
-(M2.1 to M2.9) are paper-inspired or follow a standard statistical text, and
-are implemented clean-room in Java (Hipparchus, ADR-0018) from the published
-idea only. M2.10 is a rule based on ADR-0003, approved in ADR-0029.
+Under ADR-0091, the nine statistical evidence methods (M2.1 to M2.9) carry
+bounded autopilot weights (`floor > 0`, ceiling, share cap) inside the M2
+evidence ensemble while M2.10 (ADR-0003 label quality audit) stays a hard rule
+(`none (rule)`). Nine methods (M2.1 to M2.9) are paper-inspired or follow a
+standard statistical text, and are implemented clean-room in Java (Hipparchus,
+ADR-0018) from the published idea only. M2.10 is a rule based on ADR-0003,
+approved in ADR-0029.
+
+## Weight balance (ADR-0017, ADR-0091)
+
+M2.10 is a hard rule (`Weight: none (rule)`). The nine statistical evidence
+methods (M2.1 to M2.9) have proposed starting weights that sum to 1.00, each
+with a floor above zero, a ceiling, and a share cap. No method can be set to
+zero or switched off by an agent or meta-algorithm; only the owner can, for
+safety (M1.10). M1 guardrails always outrank M2 weights.
+
+| ID | Method | Origin | Start | Floor | Ceiling | Share cap |
+|---|---|---|---|---|---|---|
+| M2.1 | Minimum sample size | Paper-inspired (Cohen 1988) | 0.12 | 0.04 | 0.22 | 0.26 |
+| M2.2 | Significance testing | Paper-inspired (Smucker et al. 2007) | 0.14 | 0.04 | 0.24 | 0.28 |
+| M2.3 | Effect size floor | Paper-inspired (Cohen 1988) | 0.10 | 0.03 | 0.18 | 0.22 |
+| M2.4 | Difference in differences | Paper-inspired (Card & Krueger 1994) | 0.14 | 0.04 | 0.24 | 0.28 |
+| M2.5 | Bayesian time-series lift | Paper-inspired (Brodersen et al. 2015) | 0.12 | 0.04 | 0.22 | 0.26 |
+| M2.6 | Seasonality adjustment | Paper-inspired (Cleveland et al. 1990) | 0.10 | 0.03 | 0.18 | 0.22 |
+| M2.7 | Confound detection | Paper-inspired (Taylor & Letham 2018) | 0.09 | 0.03 | 0.17 | 0.21 |
+| M2.8 | Multiple-testing control | Paper-inspired (Benjamini & Hochberg 1995) | 0.10 | 0.03 | 0.18 | 0.22 |
+| M2.9 | Drift detection | Paper-inspired (Gama et al. 2014) | 0.09 | 0.03 | 0.17 | 0.21 |
+| M2.10 | Label quality audit | Owner-designed (ADR-0003) | none (rule) | - | - | - |
 
 ## What M2 may not do
 
@@ -41,7 +64,7 @@ idea only. M2.10 is a rule based on ADR-0003, approved in ADR-0029.
   its own routine and its own defaults.
 * **Settings:** `evidence.sample.power` (default 0.8, limits 0.7 to 0.99),
   `evidence.sample.min_pages` (owned by part 8 and indexed in part 27).
-* **Weight:** none (rule).
+* **Weight:** start 0.12, floor 0.04, ceiling 0.22, share cap 0.26.
 * **Tests:** a set below the computed size returns "not enough data"; the
   size grows when the effect to detect shrinks.
 * **Verified:** 2026-12-02.
@@ -60,7 +83,7 @@ idea only. M2.10 is a rule based on ADR-0003, approved in ADR-0029.
   resample count and its own handling of ties.
 * **Settings:** `evidence.sig.alpha` (default 0.05, limits 0.001 to 0.1),
   `evidence.sig.resamples` (default 10,000, limits 1,000 to 100,000).
-* **Weight:** none (rule).
+* **Weight:** start 0.14, floor 0.04, ceiling 0.24, share cap 0.28.
 * **Tests:** identical systems give a p-value near 1; a large known gain gives
   a p-value below alpha; a fixed seed repeats the result.
 * **Verified:** 2026-12-02.
@@ -77,7 +100,7 @@ idea only. M2.10 is a rule based on ADR-0003, approved in ADR-0029.
 * **Settings:** `evidence.effect.min_ndcg_gain` (default 0.005, limits 0.001 to
   0.05), `evidence.effect.min_click_gain` (default 0.02 relative, limits 0.005
   to 0.2).
-* **Weight:** none (rule).
+* **Weight:** start 0.10, floor 0.03, ceiling 0.18, share cap 0.22.
 * **Tests:** a significant gain below the floor is reported as "too small to
   act on"; a gain above both passes.
 * **Verified:** 2026-12-02.
@@ -100,7 +123,7 @@ idea only. M2.10 is a rule based on ADR-0003, approved in ADR-0029.
   part 27; shared with C18.10 per ADR-0090),
   `evidence.did.min_controls` (default 10 per treated page group, limits 3 to
   100).
-* **Weight:** none (rule).
+* **Weight:** start 0.14, floor 0.04, ceiling 0.24, share cap 0.28.
 * **Tests:** a synthetic change with a known lift is recovered within a
   tolerance; with no change the estimate is near zero; fewer controls than the
   limit returns "not enough data".
@@ -119,7 +142,7 @@ idea only. M2.10 is a rule based on ADR-0003, approved in ADR-0029.
   happened without the change. Meanders uses its own model in Java and its own
   control series.
 * **Settings:** `evidence.bsts.draws` (default 2,000, limits 500 to 20,000).
-* **Weight:** none (rule).
+* **Weight:** start 0.12, floor 0.04, ceiling 0.22, share cap 0.26.
 * **Tests:** a known injected lift is recovered with the true value inside the
   credible interval; a flat series gives an interval around zero.
 * **Verified:** 2026-12-02.
@@ -137,7 +160,7 @@ idea only. M2.10 is a rule based on ADR-0003, approved in ADR-0029.
   smoothing settings and its own weekly and yearly periods.
 * **Settings:** `evidence.season.periods` (default "7,365", values: a list of
   day counts), `evidence.season.min_cycles` (default 2, limits 2 to 5).
-* **Weight:** none (rule).
+* **Weight:** start 0.10, floor 0.03, ceiling 0.18, share cap 0.22.
 * **Tests:** a series with a weekly cycle and no trend leaves a flat
   remainder; a series shorter than the minimum cycles is left unadjusted and
   marked.
@@ -157,7 +180,7 @@ idea only. M2.10 is a rule based on ADR-0003, approved in ADR-0029.
   event list, and it takes no code from the paper's software.
 * **Settings:** `evidence.confound.residual_multiple` (default 4 times the
   median absolute deviation, limits 3 to 10).
-* **Weight:** none (rule).
+* **Weight:** start 0.09, floor 0.03, ceiling 0.17, share cap 0.21.
 * **Tests:** a day with an injected spike is flagged; an ordinary day is not;
   a listed holiday is flagged.
 * **Verified:** 2026-12-02.
@@ -174,7 +197,7 @@ idea only. M2.10 is a rule based on ADR-0003, approved in ADR-0029.
 * **Clean-room note:** The published idea is a step-up rule on sorted
   p-values. Meanders writes its own routine and its own handling of ties.
 * **Settings:** `evidence.fdr.level` (default 0.1, limits 0.01 to 0.2).
-* **Weight:** none (rule).
+* **Weight:** start 0.10, floor 0.03, ceiling 0.18, share cap 0.22.
 * **Tests:** with all null results few are kept; a clear signal among nulls
   is kept; the output is the same for any order of input.
 * **Verified:** 2026-12-02.
@@ -195,7 +218,7 @@ idea only. M2.10 is a rule based on ADR-0003, approved in ADR-0029.
 * **Settings:** `evidence.drift.reference_days` (default 60, limits 14 to 365),
   `evidence.drift.recent_days` (default 14, limits 3 to 60),
   `evidence.drift.threshold` (default 0.2, limits 0.05 to 0.6).
-* **Weight:** none (rule).
+* **Weight:** start 0.09, floor 0.03, ceiling 0.17, share cap 0.21.
 * **Tests:** two samples from one source give no alert; a shifted sample
   gives an alert; windows with too little data return "not enough data".
 * **Verified:** 2026-12-02.
@@ -227,7 +250,10 @@ methods in the family, so they are stated once here.
 
 * **Feature flag:** named `methods.m2.<number>` (for example
   `methods.m2.1`). It exists only while the method is not built, and it
-  defaults to off. After the method is built, the flag is removed.
+  defaults to off. After the method is built, the flag is removed and weighted
+  methods (M2.1 to M2.9) remain bounded inside their `Weight balance` floor,
+  ceiling, and share-cap band while M2.10 stays a hard rule (ADR-0017,
+  ADR-0091; only the owner may disable a method for safety via M1.10).
 * **Telemetry:** each method reports the number of checks, the duration (p50
   and p95), the number of "not enough data" results, and the number of
   actions it blocked.

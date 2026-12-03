@@ -1,0 +1,25 @@
+# Traceability: family M6, Bayesian inference
+
+Status: Approved 2026-12-03 with its part (ADR-0082, ADR-0091) (format: [README](../README.md))
+Part: [M6](../../methods/M6-bayesian-inference.md)
+
+## Requirements
+
+| ID | Requirement | Section | Test cases | Edge cases | Code |
+|---|---|---|---|---|---|
+| REQ-M6-001 | M6.1 shrinks per-section CTR and acceptance estimates via Empirical Bayes James-Stein (`m6.eb.min_groups`, `m6.eb.shrinkage_floor`). | M6.1 Empirical Bayes James-Stein shrinkage | Small section (n=3) shrinks tightly toward global mean while large section (n=500) stays near sample mean. | Fewer than `m6.eb.min_groups` sections falls back to weak pooled prior cleanly (derived). | none yet |
+| REQ-M6-002 | M6.2 fits mean-field variational posteriors maximizing ELBO (`m6.vi.max_iters`, `m6.vi.elbo_tol`) during `Heavy-JVM`. | M6.2 Variational posterior approximation | ELBO rises monotonically across iterations and recovers Gaussian-conjugate posterior means within tolerance. | Flat zero-variance observations terminate cleanly on iteration 1 without NaN (derived). | none yet |
+| REQ-M6-003 | M6.3 computes multi-chain Gelman-Rubin R-hat (`m6.rhat.num_chains`, `m6.rhat.max_threshold`) and blocks unconverged promotion evidence. | M6.3 Multi-chain R-hat convergence diagnostic | Well-mixed identical chains yield R-hat near 1.0; stuck diverging chains exceed threshold and fail convergence. | Constant zero-variance chain triggers failure rather than divide-by-zero (derived). | none yet |
+| REQ-M6-004 | M6.4 runs bounded-depth adaptive NUTS sampling (`m6.nuts.max_tree_depth`, `m6.nuts.target_accept`) with fixed seed during `Heavy-JVM`. | M6.4 Adaptive No-U-Turn Hamiltonian sampler | Recovers correlated 2D Gaussian mean and covariance within Monte Carlo error with fixed-seed determinism. | Divergent leapfrog trajectory flags diagnostic warning and shrinks step size safely (derived). | none yet |
+| REQ-M6-005 | M6.5 evaluates models via Pareto-smoothed importance sampling LOO-CV (`m6.psis.k_warn_threshold`, `m6.psis.min_draws`). | M6.5 Pareto-smoothed leave-one-out check | Overfitted model loses to parsimonious model on ELPD; injected extreme outlier elevates Pareto k. | Fewer draws than `m6.psis.min_draws` returns insufficient-draws warning cleanly (derived). | none yet |
+| REQ-M6-006 | M6.6 computes Kass-Raftery marginal-likelihood Bayes factors (`m6.bf.min_log_bf`, `m6.bf.prior_scale`) comparing challenger vs. champion. | M6.6 Bayes factor model comparison | Zero-effect sample favors null model; strong positive lift exceeds `m6.bf.min_log_bf`. | Extreme log-likelihood values evaluated in log-space without underflow/overflow (derived). | none yet |
+| REQ-M6-007 | M6.7 computes second-order Laplace posterior mode approximations (`m6.laplace.newton_iters`, `m6.laplace.hessian_ridge`) for fast daytime checks. | M6.7 Laplace posterior mode approximation | Matches exact Beta-Binomial posterior moments within tight error tolerance. | Near-singular Hessian stabilized cleanly by `m6.laplace.hessian_ridge` (derived). | none yet |
+| REQ-M6-008 | M6.8 tunes regularization hyperparameters via MacKay Type-II marginal evidence (`m6.evidence.max_outer_iters`, `m6.evidence.alpha_min`). | M6.8 Bayesian evidence interpolation prior | Selects stronger regularization on noisy small datasets and lighter regularization on large clean datasets. | Zero-signal dataset clamps alpha cleanly at positive bound without divergence (derived). | none yet |
+| REQ-M6-009 | M6.9 evaluates Bayesian model fit against effective complexity via DIC (`m6.dic.min_delta`, `m6.dic.max_effective_params`). | M6.9 Deviance information complexity check | Adding 10 irrelevant noise parameters worsens DIC despite slight training log-likelihood bump. | Effective complexity exceeding `m6.dic.max_effective_params` flags over-parameterization (derived). | none yet |
+| REQ-M6-010 | M6.10 runs seeded posterior predictive discrepancy audits (`m6.ppc.replications`, `m6.ppc.extreme_tail_alpha`) to halt misspecified models. | M6.10 Posterior predictive discrepancy audit | Gaussian model fit to heavily bimodal data fails tail check; well-specified model passes cleanly. | All-identical replicated statistics handled safely without degenerate p-value (derived). | none yet |
+| REQ-M6-011 | Each M6 method is gated by OpenFeature flag `methods.m6.<number>` (default off while unbuilt) and removed once built so no agent or meta-algorithm can switch it off (ADR-0017, ADR-0091). | Feature flags and telemetry | Unbuilt method with flag off does not execute; built method has flag removed and enforces positive floor weight (derived). | Flag left past removal date fails Tier 2 flag-expiry gate (derived). | none yet |
+| REQ-M6-012 | Each M6 method emits telemetry for calls, `Heavy-JVM` posterior runtime, R-hat failures, Pareto-k warnings, model rejections, and memory under `resources.cap_gb`. | Feature flags and telemetry | Execute M6 inference pipeline and verify all telemetry metrics are emitted (derived). | High-cardinality page IDs excluded from metric tags (derived). | none yet |
+
+## Findings
+
+None. All findings are closed.

@@ -1,6 +1,6 @@
 # Traceability: family M1, guardrails
 
-Status: Approved with its part (ADR-0029, ADR-0073, ADR-0082) (format: [README](../README.md))
+Status: Approved 2026-12-03 with its part (ADR-0029, ADR-0073, ADR-0082, ADR-0091) (format: [README](../README.md))
 Part: [M1](../../methods/M1-guardrails.md)
 
 ## Requirements

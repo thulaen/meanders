@@ -1,22 +1,25 @@
 # Family M1: guardrails
 
-Status: Approved by the owner on 2026-12-02 (ADR-0029, ADR-0073)
+Status: Approved by the owner on 2026-12-03 (ADR-0029, ADR-0073, ADR-0091)
 Part of: [method catalog](README.md),
 [Appendix A](../spec/appendix-a-patent-research.md)
-Verified: 2026-12-02
+Verified: 2026-12-03
 
 ## Purpose
 
 M1 holds the hard limits, the safety checks and the rollback for everything
 that tunes or changes Meanders. It is the top meta-algorithm layer: it can
-veto or reverse any action from M2 to M5. Its own actions are exempt from M5
+veto or reverse any action from M2 to M20. Its own actions are exempt from M5
 cooldowns and scheduling, so a rollback or the owner safety switch never
 waits (Appendix A).
 
-Meta-algorithms control settings and actions. They are not scored link
-methods, so they have no weights and no ADR-0017 weight table. Instead, M1.1
-defines the limits for every weight and setting in the catalog. Nine methods are design records and one (M1.5) is paper-inspired. The design records come from the owner's decisions
-(ADR-0017, ADR-0018, ADR-0020) and the brief's guardrails.
+Under ADR-0091, while weighted methods in M2 to M4 and all extended families
+M6 to M20 carry bounded autopilot weights, M1 remains strictly a pure hard-
+veto rule family with no weight table (`none (rule)`): no weight can ever
+outvote an M1 guardrail. Instead, M1.1 defines the limits for every weight and
+setting in the 70-family catalog. Nine methods are design records and one
+(M1.5) is paper-inspired. The design records come from the owner's decisions
+(ADR-0017, ADR-0018, ADR-0020, ADR-0091) and the brief's guardrails.
 
 ## What M1 may not do
 

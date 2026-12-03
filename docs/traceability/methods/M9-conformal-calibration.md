@@ -1,0 +1,25 @@
+# Traceability: family M9, conformal calibration
+
+Status: Approved 2026-12-03 with its part (ADR-0082, ADR-0091) (format: [README](../README.md))
+Part: [M9](../../methods/M9-conformal-calibration.md)
+
+## Requirements
+
+| ID | Requirement | Section | Test cases | Edge cases | Code |
+|---|---|---|---|---|---|
+| REQ-M9-001 | M9.1 computes finite-sample split-conformal prediction intervals (`m9.split.alpha`, `m9.split.min_calib_size`). | M9.1 Split-conformal prediction intervals | Empirical coverage on exchangeable skewed synthetic data meets or exceeds `1 - m9.split.alpha`. | Calibration slice below `m9.split.min_calib_size` returns conservative full-range fallback (derived). | none yet |
+| REQ-M9-002 | M9.2 runs conformalized quantile regression (`m9.cqr.alpha`, `m9.cqr.min_width_floor`) for heteroscedastic traffic tiers. | M9.2 Conformalized quantile regression (CQR) | Narrower intervals on low-noise strata and wider on high-noise strata while preserving overall coverage. | Crossing raw quantile estimates sorted safely before conformity scoring (derived). | none yet |
+| REQ-M9-003 | M9.3 applies density-ratio weighted conformal prediction under covariate shift (`m9.shift.max_weight_ratio`, `m9.shift.alpha`). | M9.3 Covariate-shift weighted conformal guard | Maintains target coverage under synthetic covariate shift where unweighted split conformal under-covers. | Extreme density ratio clamped cleanly at `m9.shift.max_weight_ratio` (derived). | none yet |
+| REQ-M9-004 | M9.4 updates effective miscoverage target online via Adaptive Conformal Inference (`m9.aci.step_gamma`, `m9.aci.target_alpha`). | M9.4 Adaptive online conformal tracking (ACI) | After injected variance jump, alpha_t tightens to restore empirical coverage toward target. | Effective alpha_t clamped strictly inside `[0.001, 0.999]` cleanly (derived). | none yet |
+| REQ-M9-005 | M9.5 builds regularized adaptive prediction sets (`m9.raps.k_reg`, `m9.raps.lambda_penalty`) for C5/C4 multi-class outputs. | M9.5 Regularized adaptive prediction sets (RAPS) | Clear single-intent queries yield size-1 sets; ambiguous queries yield size-2 sets meeting target coverage. | Unseen low-confidence query still includes top-1 label so prediction set is never empty (derived). | none yet |
+| REQ-M9-006 | M9.6 computes Jackknife+ / CV+ small-sample predictive bands (`m9.jplus.cv_folds`, `m9.jplus.alpha`) during `Heavy-JVM`. | M9.6 Jackknife+ small-sample predictive band | Achieves tighter bands than split conformal on 60-sample skewed data while preserving coverage. | Dataset smaller than `m9.jplus.cv_folds` falls back to leave-one-out cleanly (derived). | none yet |
+| REQ-M9-007 | M9.7 calibrates monotone threshold families via distribution-free RCPS (`m9.rcps.risk_alpha`, `m9.rcps.confidence_delta`). | M9.7 Distribution-free risk-controlling sets | Out-of-sample false-positive loss stays below `m9.rcps.risk_alpha` at confidence `1 - delta`. | No threshold meets target risk returns strictest conservative threshold with alert (derived). | none yet |
+| REQ-M9-008 | M9.8 applies exponentially decay-weighted non-exchangeable conformal quantiles (`m9.nex.decay_rho`, `m9.nex.alpha`). | M9.8 Non-exchangeable decay-weighted conformal | Recent residuals outweigh year-old residuals and adapt promptly after synthetic variance shift. | Single historical residual returns bounded fallback interval without index error (derived). | none yet |
+| REQ-M9-009 | M9.9 enforces class-conditional Mondrian conformal coverage (`m9.mondrian.min_class_calib`, `m9.mondrian.class_alpha`). | M9.9 Least-ambiguous class-conditional sets | Minority class achieves target coverage independently of majority class size. | Rare class below `m9.mondrian.min_class_calib` backs off conservatively to pooled quantile with flag (derived). | none yet |
+| REQ-M9-010 | M9.10 audits conformal p-value uniformity (`m9.audit.window_size`, `m9.audit.ks_alpha`) to trigger recalibration on coverage drift. | M9.10 Nonconformity p-value calibration audit | Uniform conformal p-values pass; systematically overconfident predictions trigger recalibration alarm. | Fewer observations than `m9.audit.window_size` defers alarm until window fills (derived). | none yet |
+| REQ-M9-011 | Each M9 method is gated by OpenFeature flag `methods.m9.<number>` (default off while unbuilt) and removed once built so no agent or meta-algorithm can switch it off (ADR-0017, ADR-0091). | Feature flags and telemetry | Unbuilt method with flag off does not execute; built method has flag removed and enforces positive floor weight (derived). | Flag left past removal date fails Tier 2 flag-expiry gate (derived). | none yet |
+| REQ-M9-012 | Each M9 method emits telemetry for calls, calibration p50/p95 runtime, empirical vs. nominal coverage gap, interval width, recalibration counts, and memory under `resources.cap_gb`. | Feature flags and telemetry | Execute M9 calibration cycle and verify all telemetry metrics are emitted (derived). | High-cardinality page IDs excluded from metric tags (derived). | none yet |
+
+## Findings
+
+None. All findings are closed.

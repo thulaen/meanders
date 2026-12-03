@@ -1,0 +1,25 @@
+# Traceability: family M7, sequential and bandit tuning
+
+Status: Approved 2026-12-03 with its part (ADR-0082, ADR-0091) (format: [README](../README.md))
+Part: [M7](../../methods/M7-sequential-and-bandit-tuning.md)
+
+## Requirements
+
+| ID | Requirement | Section | Test cases | Edge cases | Code |
+|---|---|---|---|---|---|
+| REQ-M7-001 | M7.1 allocates shares via Beta-Bernoulli Thompson posterior sampling (`m7.ts.prior_alpha`, `m7.ts.min_arm_share`) with fixed seed and ADR-0017 positive floors. | M7.1 Beta-Bernoulli Thompson posterior sampling | Arm with 80% accept rate earns more placements than 40% arm while weaker arm stays >= `m7.ts.min_arm_share`. | Single active arm receives share 1.0 cleanly (derived). | none yet |
+| REQ-M7-002 | M7.2 computes deterministic UCB1 optimistic allocation indices (`m7.ucb1.exploration_c`, `m7.ucb1.reward_cap`). | M7.2 Finite-time UCB1 optimistic allocation | Identical history returns exact same arm ranking; under-sampled arm boosted until confidence narrows. | Unpulled arm with n=0 scheduled first without divide-by-zero (derived). | none yet |
+| REQ-M7-003 | M7.3 runs disjoint linear contextual LinUCB (`m7.linucb.alpha`, `m7.linucb.ridge_lambda`) over page-level context features. | M7.3 Disjoint linear contextual bandit (LinUCB) | Arm A routed to long guides and Arm B to short replies when each dominates its context while preserving floors. | Missing optional context feature imputed to standardized 0.0 cleanly (derived). | none yet |
+| REQ-M7-004 | M7.4 updates adversarial EXP3 multiplicative weights (`m7.exp3.gamma_explore`, `m7.exp3.eta_scale`) for non-i.i.d. shock resilience. | M7.4 Adversarial exponential-weight bandit (EXP3) | Mid-run arm reversal triggers rapid recovery without any arm dropping below `gamma / K`. | Log-weight shifting prevents exponential overflow on long horizons (derived). | none yet |
+| REQ-M7-005 | M7.5 applies non-stationary discounted UCB (`m7.ducb.discount_gamma`, `m7.ducb.bonus_scale`) over rolling daily outcomes. | M7.5 Non-stationary discounted UCB allocation | After Arm B overtakes Arm A past a breakpoint, discounted UCB switches faster than undiscounted UCB1. | Zero effective discounted count falls back to safe optimistic ceiling cleanly (derived). | none yet |
+| REQ-M7-006 | M7.6 computes deterministic Bayes-UCB posterior quantiles (`m7.bayesucb.quantile_c`, `m7.bayesucb.horizon_floor`). | M7.6 Bayesian quantile upper confidence bound | Posterior quantile narrows monotonically with sample size and repeats deterministically for fixed inputs. | Extreme quantile probability clamped strictly below 1.0 to avoid infinite inverse CDF (derived). | none yet |
+| REQ-M7-007 | M7.7 runs linear contextual Thompson sampling (`m7.lints.noise_v`, `m7.lints.prior_precision`) with seeded Cholesky draws for delayed batches. | M7.7 Linear contextual Thompson sampling | Outperforms non-contextual sampling on delayed weekly batch contextual benchmark. | Singular feature matrix stabilized cleanly by `m7.lints.prior_precision` (derived). | none yet |
+| REQ-M7-008 | M7.8 applies temperature-damped empirical-prior Thompson tuning (`m7.empts.posterior_temp`, `m7.empts.l2_reg`) under reporting lag. | M7.8 Empirical-prior regularized Thompson tuning | Lowering `m7.empts.posterior_temp` concentrates share onto leading arm while preserving positive floor. | Zero prior trials returns uniform share across arms cleanly (derived). | none yet |
+| REQ-M7-009 | M7.9 computes information-directed exploration ratios (`m7.ids.mc_particles`, `m7.ids.info_floor`) during `Heavy-JVM`. | M7.9 Information-directed exploration sampling | Between equal-regret arms, allocates more exploration to arm reducing optimal-arm entropy more. | Zero information gain clamped cleanly at `m7.ids.info_floor` without divide-by-zero (derived). | none yet |
+| REQ-M7-010 | M7.10 schedules fixed-budget best-arm identification (`m7.bai.cycle_budget`, `m7.bai.min_phase_samples`) while keeping eliminated arms at positive floor share. | M7.10 Fixed-budget best-arm identification | Identifies clearly superior synthetic arm by cycle end while keeping every tested arm above positive floor. | Budget smaller than `arms * min_phase_samples` scales phases gracefully without negative counts (derived). | none yet |
+| REQ-M7-011 | Each M7 method is gated by OpenFeature flag `methods.m7.<number>` (default off while unbuilt) and removed once built so no agent or meta-algorithm can switch it off (ADR-0017, ADR-0091). | Feature flags and telemetry | Unbuilt method with flag off does not execute; built method has flag removed and enforces positive floor weight (derived). | Flag left past removal date fails Tier 2 flag-expiry gate (derived). | none yet |
+| REQ-M7-012 | Each M7 method emits telemetry for calls, allocation p50/p95 latency, per-arm share, floor-clamp counts, pseudo-regret, and memory under `resources.cap_gb`. | Feature flags and telemetry | Execute M7 allocation cycle and verify all telemetry metrics are emitted (derived). | High-cardinality page IDs excluded from metric tags (derived). | none yet |
+
+## Findings
+
+None. All findings are closed.

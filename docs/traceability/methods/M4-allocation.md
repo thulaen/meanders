@@ -1,6 +1,6 @@
 # Traceability: family M4, allocation
 
-Status: Approved with its part (ADR-0029, ADR-0073, ADR-0082) (format: [README](../README.md))
+Status: Approved 2026-12-03 with its part (ADR-0029, ADR-0073, ADR-0082, ADR-0091) (format: [README](../README.md))
 Part: [M4](../../methods/M4-allocation.md)
 
 ## Requirements
@@ -17,5 +17,5 @@ Part: [M4](../../methods/M4-allocation.md)
 | REQ-M4-008 | M4.8 paces placements across a cycle using `alloc.pace.curve` and `alloc.pace.daily_cap_fraction` while preserving all L11 limits. | M4.8 Budget pacing | No day exceeds the daily cap; sum over the cycle matches the budget; L11 limits still hold. | Cycle budget is smaller than one placement per day, expect fractional days floored cleanly without exceeding total (derived). | none yet |
 | REQ-M4-009 | M4.9 decays exploration share over rounds using `alloc.decay.half_life_rounds` down to a strictly positive `alloc.decay.floor` (ADR-0017). | M4.9 Exploration decay | Exploration share falls with rounds and stops at the floor; floor is never zero. | Round count is zero, expect initial exploration share without NaN (derived). | none yet |
 | REQ-M4-010 | M4.10 reserves `alloc.holdout.share` of pages (balanced by M4.4, refreshed every `alloc.holdout.refresh_weeks`) untouched by tuned configurations as a control for M2 lift estimates. | M4.10 Holdout reserve | Holdout page gets no new placement from tuned options; share matches setting; holdout is balanced by M4.4. | Forum has fewer pages than needed for one holdout page, expect empty holdout logged as "not enough data" (derived). | none yet |
-| REQ-M4-011 | Each M4 method is gated by an OpenFeature flag `methods.m4.<number>` (default off while unbuilt) that is removed once the method is built. | Feature flags and telemetry | Unbuilt method with flag off does not execute; built method has its flag removed (derived). | Flag left past its removal date fails Tier 2 flag-expiry gate (derived). | none yet |
+| REQ-M4-011 | Each M4 method is gated by an OpenFeature flag `methods.m4.<number>` (default off while unbuilt) that is removed once the method is built, and M4.1, M4.2, M4.4, M4.5, M4.8, and M4.9 enforce positive ADR-0017/ADR-0091 bounded weights summing to 1.00 while M4.3, M4.6, M4.7, and M4.10 stay hard rules. | Feature flags and telemetry | Unbuilt method with flag off does not execute; built method has its flag removed and weighted M4 methods stay inside floor/ceiling/share-cap bounds (derived). | Flag left past its removal date fails Tier 2 flag-expiry gate (derived). | none yet |
 | REQ-M4-012 | Each M4 method emits telemetry reporting allocation count, p50 and p95 duration, share per option, minimum-share intervention count, and promotion and rollback counts. | Feature flags and telemetry | Execute M4 allocation and verify allocation count, shares, and intervention counters increment (derived). | High-cardinality page IDs are excluded from metric tags (derived). | none yet |

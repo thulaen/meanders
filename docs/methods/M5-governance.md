@@ -1,21 +1,23 @@
 # Family M5: governance
 
-Status: Approved by the owner on 2026-12-02 (ADR-0029, ADR-0073)
+Status: Approved by the owner on 2026-12-03 (ADR-0029, ADR-0073, ADR-0091)
 Part of: [method catalog](README.md),
 [Appendix A](../spec/appendix-a-patent-research.md)
-Verified: 2026-12-02
+Verified: 2026-12-03
 
 ## Purpose
 
 M5 orders and times the other meta-algorithms: priorities, cooldowns,
 conflicts and reporting. It gates the timing and order of actions from M2 to
-M4. It can pause an action or report one (conflict records, balance reports),
-but it never changes the content or direction of a decision. M1 actions are
-exempt from M5 cooldowns and scheduling, so a rollback or the owner safety
-switch never waits (Appendix A).
+M4 and extended families M6 to M20. It can pause an action or report one
+(conflict records, balance reports), but it never changes the content or
+direction of a decision. M1 actions are exempt from M5 cooldowns and
+scheduling, so a rollback or the owner safety switch never waits (Appendix A).
 
-Meta-algorithms control settings and actions. They are not scored link
-methods, so they have no weights and no ADR-0017 weight table. All ten
+Under ADR-0091, while weighted methods in M2 to M4 and all extended families
+M6 to M20 carry bounded autopilot weights, M5 remains strictly a pure timing
+and audit rule family with no weight table (`none (rule)`): no weight can ever
+bypass cooldowns, conflict records, or reproducibility logging. All ten
 methods are design records. They come from Appendix A, the brief and ADR-0020
 (fully automatic, no owner approval gate, no freezes), so no paper is cited
 and no clean-room rule applies.

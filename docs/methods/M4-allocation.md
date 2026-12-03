@@ -1,9 +1,9 @@
 # Family M4: allocation
 
-Status: Approved by the owner on 2026-12-02 (ADR-0029, ADR-0073)
+Status: Approved by the owner on 2026-12-03 (ADR-0029, ADR-0073, ADR-0091)
 Part of: [method catalog](README.md),
 [Appendix A](../spec/appendix-a-patent-research.md)
-Verified: 2026-12-02
+Verified: 2026-12-03
 
 ## Purpose
 
@@ -14,11 +14,36 @@ placements between the options that exist. M1 sets the minimum shares and can
 reverse a promotion, M2 decides whether the evidence supports a shift, and M5
 times it.
 
-Meta-algorithms control settings and actions. They are not scored link
-methods, so they have no weights and no ADR-0017 weight table. Instead, M4
-gives every option a minimum share above zero (ADR-0017), so no option is
-ever starved. Four methods (M4.1, M4.2, M4.5 and M4.9) are paper-inspired. M4.4 pairs a
-design record with a textbook idea. The others are design records.
+Under ADR-0091, the six allocation and pacing scoring methods (M4.1, M4.2,
+M4.4, M4.5, M4.8, M4.9) carry bounded autopilot weights (`floor > 0`, ceiling,
+share cap) inside the M4 allocation ensemble while M4.3 (page-level split),
+M4.6 (shadow mode), M4.7 (champion/challenger release gates), and M4.10
+(holdout reserve) remain hard experiment/release rules (`none (rule)`). M4
+also gives every option a minimum share above zero (ADR-0017), so no option is
+ever starved. Four methods (M4.1, M4.2, M4.5 and M4.9) are paper-inspired.
+M4.4 pairs a design record with a textbook idea. The others are design records.
+
+## Weight balance (ADR-0017, ADR-0091)
+
+M4.3, M4.6, M4.7, and M4.10 are hard rules (`Weight: none (rule)`). The six
+allocation and pacing methods (M4.1, M4.2, M4.4, M4.5, M4.8, M4.9) have
+proposed starting weights that sum to 1.00, each with a floor above zero, a
+ceiling, and a share cap. No method can be set to zero or switched off by an
+agent or meta-algorithm; only the owner can, for safety (M1.10). M1 guardrails
+always outrank M4 weights.
+
+| ID | Method | Origin | Start | Floor | Ceiling | Share cap |
+|---|---|---|---|---|---|---|
+| M4.1 | Thompson sampling | Paper-inspired (Chapelle & Li 2011) | 0.22 | 0.07 | 0.34 | 0.38 |
+| M4.2 | Upper confidence allocation | Paper-inspired (Auer et al. 2002) | 0.18 | 0.06 | 0.30 | 0.34 |
+| M4.3 | Page-level split assignment | Owner-designed (handoff brief) | none (rule) | - | - | - |
+| M4.4 | Stratified assignment | Paper-inspired / design (Imbens & Rubin 2015) | 0.15 | 0.05 | 0.26 | 0.30 |
+| M4.5 | Interleaving | Paper-inspired (Chapelle et al. 2012) | 0.18 | 0.06 | 0.30 | 0.34 |
+| M4.6 | Shadow mode | Owner-designed (release practice) | none (rule) | - | - | - |
+| M4.7 | Champion and challenger | Owner-designed (ADR-0020) | none (rule) | - | - | - |
+| M4.8 | Budget pacing | Owner-designed (L11) | 0.14 | 0.04 | 0.24 | 0.28 |
+| M4.9 | Exploration decay | Paper-inspired (Auer et al. 2002) | 0.13 | 0.04 | 0.24 | 0.28 |
+| M4.10 | Holdout reserve | Owner-designed (brief evaluation) | none (rule) | - | - | - |
 
 L19 explores single candidates inside one configuration. M4 allocates between
 whole configurations. M4.5 compares two whole rankers by mixing their lists,
@@ -50,7 +75,7 @@ and L19.9 mixes explored items into one list for learning.
 * **Settings:** `alloc.ts.min_share` (default 0.1 per option, limits 0.02 to
   0.3; the effective share is the smaller of the setting and 1 divided by the
   number of options), `alloc.ts.prior_strength` (default 2, limits 1 to 20).
-* **Weight:** none (rule).
+* **Weight:** start 0.22, floor 0.07, ceiling 0.34, share cap 0.38.
 * **Tests:** a clearly better option gets the larger share; no option falls
   below the minimum; a fixed seed repeats the split.
 * **Verified:** 2026-12-02.
@@ -71,7 +96,7 @@ and L19.9 mixes explored items into one list for learning.
 * **Settings:** `alloc.ucb.scale` (default 0.5, limits 0.1 to 2.0),
   `alloc.method` (default "thompson", values "thompson" and "ucb"; only M3 or
   the owner changes it, and it never turns allocation off).
-* **Weight:** none (rule).
+* **Weight:** start 0.18, floor 0.06, ceiling 0.30, share cap 0.34.
 * **Tests:** the same inputs give the same split; an untried option is tried
   within a fixed number of rounds; no option falls below the minimum.
 * **Verified:** 2026-12-02.
@@ -105,7 +130,7 @@ and L19.9 mixes explored items into one list for learning.
 * **Settings:** `alloc.strata.dimensions` (default "topic,traffic,age"),
   `alloc.strata.max_imbalance` (default 0.1 standardized difference, limits
   0.01 to 0.3).
-* **Weight:** none (rule).
+* **Weight:** start 0.15, floor 0.05, ceiling 0.26, share cap 0.30.
 * **Tests:** after assignment each stratum is balanced within the limit; a
   stratum with one page is merged with its neighbor.
 * **Verified:** 2026-12-02.
@@ -126,7 +151,7 @@ and L19.9 mixes explored items into one list for learning.
 * **Settings:** `alloc.interleave.method` (default "team draft", values "team
   draft" and "balanced"), `alloc.interleave.min_lists` (default 200, limits
   50 to 10,000).
-* **Weight:** none (rule).
+* **Weight:** start 0.18, floor 0.06, ceiling 0.30, share cap 0.34.
 * **Tests:** two identical rankers tie; a clearly better ranker wins; each
   mixed list holds no vetoed candidate.
 * **Verified:** 2026-12-02.
@@ -173,7 +198,7 @@ and L19.9 mixes explored items into one list for learning.
 * **Settings:** `alloc.pace.curve` (default "even", values "even" and "front
   light"), `alloc.pace.daily_cap_fraction` (default 0.2 of the cycle budget,
   limits 0.05 to 1.0).
-* **Weight:** none (rule).
+* **Weight:** start 0.14, floor 0.04, ceiling 0.24, share cap 0.28.
 * **Tests:** no day exceeds the cap; the sum over the cycle matches the budget;
   L11 limits still hold.
 * **Verified:** 2026-12-02.
@@ -193,7 +218,7 @@ and L19.9 mixes explored items into one list for learning.
   above zero (ADR-0017).
 * **Settings:** `alloc.decay.half_life_rounds` (default 200, limits 20 to
   5,000), `alloc.decay.floor` (default 0.05, limits 0.01 to 0.2).
-* **Weight:** none (rule).
+* **Weight:** start 0.13, floor 0.04, ceiling 0.24, share cap 0.28.
 * **Tests:** the exploration share falls with rounds and stops at the floor;
   the floor is never zero.
 * **Verified:** 2026-12-02.
@@ -220,7 +245,11 @@ methods in the family, so they are stated once here.
 
 * **Feature flag:** named `methods.m4.<number>` (for example
   `methods.m4.1`). It exists only while the method is not built, and it
-  defaults to off. After the method is built, the flag is removed.
+  defaults to off. After the method is built, the flag is removed and weighted
+  methods (M4.1, M4.2, M4.4, M4.5, M4.8, M4.9) remain bounded inside their
+  `Weight balance` floor, ceiling, and share-cap band while M4.3, M4.6, M4.7,
+  and M4.10 stay hard rules (ADR-0017, ADR-0091; only the owner may disable a
+  method for safety via M1.10).
 * **Telemetry:** each method reports the number of allocations, the duration
   (p50 and p95), the share per option, the number of minimum-share
   interventions, and the number of promotions and rollbacks.

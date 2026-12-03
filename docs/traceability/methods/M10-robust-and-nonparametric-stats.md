@@ -1,0 +1,25 @@
+# Traceability: family M10, robust and nonparametric stats
+
+Status: Approved 2026-12-03 with its part (ADR-0082, ADR-0091) (format: [README](../README.md))
+Part: [M10](../../methods/M10-robust-and-nonparametric-stats.md)
+
+## Requirements
+
+| ID | Requirement | Section | Test cases | Edge cases | Code |
+|---|---|---|---|---|---|
+| REQ-M10-001 | M10.1 computes iteratively reweighted Huber M-estimator lift location (`m10.huber.delta_k`, `m10.huber.max_iters`) scaled by MAD. | M10.1 Huber M-estimator robust lift location | Injecting 100x outlier on 1 of 50 pages shifts Huber estimate minimally vs. arithmetic mean. | Zero-MAD constant sample returns exact sample median without divide-by-zero (derived). | none yet |
+| REQ-M10-002 | M10.2 applies Tukey redescending biweight filtering (`m10.tukey.cutoff_c`, `m10.tukey.max_iters`) to zero out gross traffic anomalies. | M10.2 Tukey biweight redescending outlier filter | Corrupted 1,000x spike receives weight 0.0 while clean inlier pages retain near-1.0 weight. | All points equidistant returns exact median cleanly (derived). | none yet |
+| REQ-M10-003 | M10.3 runs paired Wilcoxon signed-rank lift tests (`m10.wilcoxon.alpha`, `m10.wilcoxon.min_nonzero_pairs`) on matched pages. | M10.3 Paired Wilcoxon signed-rank lift test | Consistent positive shifts across 20 skewed pages yield p < alpha; symmetric zero-shift yields p near 0.5. | Fewer than `m10.wilcoxon.min_nonzero_pairs` returns insufficient-data verdict (derived). | none yet |
+| REQ-M10-004 | M10.4 runs unpaired Mann-Whitney rank-sum stochastic-dominance tests (`m10.mw.alpha`, `m10.mw.min_group_size`). | M10.4 Mann-Whitney stochastic-dominance test | Treated pages shifted up +10% pass significance; identical distributions fail to reject null. | Tied ranks apply exact tie-variance correction without NaN (derived). | none yet |
+| REQ-M10-005 | M10.5 computes seeded cluster-bootstrap percentile confidence bands (`m10.boot.resamples`, `m10.boot.conf_level`) over whole source threads. | M10.5 Nonparametric bootstrap confidence band | Fixed seed repeats exact band; skewed synthetic population mean falls inside 95% band at nominal rate. | Single-cluster sample returns degenerate point band with low-sample warning (derived). | none yet |
+| REQ-M10-006 | M10.6 applies Benjamini-Hochberg step-up FDR adjustment (`m10.fdr.q_level`, `m10.fdr.min_batch_tests`) across simultaneous family hypotheses. | M10.6 Benjamini-Hochberg multi-test FDR guard | 50 pure-null p-values yield near-zero discoveries; 3 true signals among 47 nulls are retained cleanly. | Single test (`n=1`) passes raw p-value directly without index error (derived). | none yet |
+| REQ-M10-007 | M10.7 checks Kendall tau-b rank concordance (`m10.kendall.min_tau`, `m10.kendall.top_k`) between challenger and champion lists. | M10.7 Kendall rank-order stability check | Identical lists yield +1.0; reversed yield -1.0; scrambled list below `m10.kendall.min_tau` flags instability. | All-tied constant scores return 0.0 without divide-by-zero (derived). | none yet |
+| REQ-M10-008 | M10.8 computes Hodges-Lehmann pairwise-difference pseudomedian lift (`m10.hl.max_exact_n`, `m10.hl.min_effect_floor`). | M10.8 Hodges-Lehmann pseudomedian effect size | Recovers constant +0.05 shift exactly despite 15% corrupted outliers. | Sample larger than `m10.hl.max_exact_n` switches to seeded pairwise subsampling cleanly (derived). | none yet |
+| REQ-M10-009 | M10.9 computes Theil-Sen median-slope trend estimates (`m10.tsen.min_points`, `m10.tsen.flat_slope_eps`) over weekly KPIs. | M10.9 Theil-Sen median-slope trend estimator | Recovers slope +2.0 accurately despite 2 of 12 weeks corrupted by 50x spikes. | Fewer than `m10.tsen.min_points` returns insufficient-history verdict (derived). | none yet |
+| REQ-M10-010 | M10.10 runs seeded least-median-of-squares high-breakdown regression (`m10.lms.subsamples`, `m10.lms.inlier_z_cap`) during `Heavy-JVM`. | M10.10 Least-median-of-squares high-breakdown fit | Recovers true linear trend despite 35% corrupted leverage outliers. | Collinear elemental subsample skipped safely and resampled within budget (derived). | none yet |
+| REQ-M10-011 | Each M10 method is gated by OpenFeature flag `methods.m10.<number>` (default off while unbuilt) and removed once built so no agent or meta-algorithm can switch it off (ADR-0017, ADR-0091). | Feature flags and telemetry | Unbuilt method with flag off does not execute; built method has flag removed and enforces positive floor weight (derived). | Flag left past removal date fails Tier 2 flag-expiry gate (derived). | none yet |
+| REQ-M10-012 | Each M10 method emits telemetry for calls, runtime p50/p95, outlier down-weight fraction, FDR rejection rate, Kendall stability, and memory under `resources.cap_gb`. | Feature flags and telemetry | Execute M10 robust-stats pipeline and verify all telemetry metrics are emitted (derived). | High-cardinality page IDs excluded from metric tags (derived). | none yet |
+
+## Findings
+
+None. All findings are closed.

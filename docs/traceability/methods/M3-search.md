@@ -1,6 +1,6 @@
 # Traceability: family M3, search
 
-Status: Approved with its part (ADR-0029, ADR-0073, ADR-0082) (format: [README](../README.md))
+Status: Approved 2026-12-03 with its part (ADR-0029, ADR-0073, ADR-0082, ADR-0091) (format: [README](../README.md))
 Part: [M3](../../methods/M3-search.md)
 
 ## Requirements
@@ -17,5 +17,5 @@ Part: [M3](../../methods/M3-search.md)
 | REQ-M3-008 | M3.8 shrinks proposed weights toward family default weights (never toward zero, ADR-0017) with strength `search.reg.strength`, pulling harder when evidence is weaker. | M3.8 Weight regularization | With no data weights equal defaults; with strong data they move; no weight reaches its floor from pull alone. | `search.reg.strength` set to 0.0, expect unregularized bounded weights (derived). | none yet |
 | REQ-M3-009 | M3.9 calibrates score thresholds on held-out decisions using `search.calib.bins` and alerts when calibration error exceeds `search.calib.max_error`. | M3.9 Threshold calibration | Overconfident score set is pulled toward observed rate; calibrated set stays unchanged; error above limit raises an alert. | Calibration bin is empty, expect bin skipped without NaN (derived). | none yet |
 | REQ-M3-010 | M3.10 adds and drops model features on the held-out set using `search.features.min_gain` while preserving all L13.10 required features and never switching off a method (ADR-0017). | M3.10 Feature selection | Feature with no effect is dropped; required feature is never dropped; dropping a feature never switches off a method. | All optional features fall below `min_gain`, expect required feature set retained (derived). | none yet |
-| REQ-M3-011 | Each M3 method is gated by an OpenFeature flag `methods.m3.<number>` (default off while unbuilt) that is removed once the method is built. | Feature flags and telemetry | Unbuilt method with flag off does not execute; built method has its flag removed (derived). | Flag left past its removal date fails Tier 2 flag-expiry gate (derived). | none yet |
+| REQ-M3-011 | Each M3 method is gated by an OpenFeature flag `methods.m3.<number>` (default off while unbuilt) that is removed once the method is built, and M3.1-M3.6 and M3.8-M3.10 enforce positive ADR-0017/ADR-0091 bounded weights summing to 1.00 while M3.7 stays a hard rule. | Feature flags and telemetry | Unbuilt method with flag off does not execute; built method has its flag removed and weighted M3 methods stay inside floor/ceiling/share-cap bounds (derived). | Flag left past its removal date fails Tier 2 flag-expiry gate (derived). | none yet |
 | REQ-M3-012 | Each M3 method emits telemetry reporting trial count, p50 and p95 duration, best held-out nDCG@10 and Precision@6, and M1 clamp count. | Feature flags and telemetry | Execute M3 search cycle and verify trial count, duration quantiles, and held-out metrics increment (derived). | Cycle with zero completed trials still emits duration and zero counts without error (derived). | none yet |
