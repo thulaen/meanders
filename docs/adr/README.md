@@ -91,6 +91,7 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0082 | Method record traceability in the readiness check |
 | 0083 | Retry, late-approval and plan-expiry setting ownership |
 | 0084 | Method record setting ownership |
+| 0085 | Review receipts bound to the staged patch, with a CI backstop |
 
 ## Where these decisions supersede the brief
 
