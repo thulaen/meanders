@@ -147,8 +147,9 @@ defines the limits for every weight and setting in the catalog. Nine methods are
 ### M1.8 Resource guard
 
 * **Origin:** design record (brief 13 GB cap, ADR-0023).
-* **What it does:** Blocks or delays jobs that would push memory past the 12
-  GB cap, and keeps the heaviest jobs from running together.
+* **What it does:** Blocks or delays jobs that would push memory past the
+  memory cap (`resources.cap_gb`, part 34), and keeps the heaviest jobs from
+  running together.
 * **Sources:** the handoff brief (memory budget); ADR-0023.
 * **Clean-room note:** Not applicable. This is the owner's own design.
 * **Settings:** `guard.resource.memory_cap_mb` (default 13312, limits 4096 to

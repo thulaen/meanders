@@ -22,4 +22,4 @@ Part: [M1](../../methods/M1-guardrails.md)
 
 ## Findings
 
-* In `docs/methods/M1-guardrails.md` (M1.8 Resource guard), "What it does" still says "12 GB cap" while Origin says "13 GB cap" and Settings uses `13312` MB (part 34 owns `resources.cap_gb`). Flagged for owner review; not altered here.
+None. All findings are closed.
