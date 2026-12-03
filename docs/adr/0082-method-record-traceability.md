@@ -42,6 +42,12 @@ code and tests to their method records.
    edge cases (`REQ-23-081` to `REQ-23-083`). Hook implementation follows only
    after the owner accepts this ADR.
 
+Clarification (owner-approved 2026-12-03): when a family record states one
+feature-flag naming scheme and one telemetry contract for all its methods, the
+family traceability file has one combined feature-flag row and one combined
+telemetry row, because the record states them once. A method with its own
+distinct flag or telemetry item still gets its own row.
+
 ## Alternatives considered
 
 * Flat files in `docs/traceability/method-<family>.md`: mixes 45 method files

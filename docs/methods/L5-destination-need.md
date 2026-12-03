@@ -209,8 +209,8 @@ until outcome data exists.
 
 * **Origin:** paper-inspired (Haveliwala 2002).
 * **What it does:** Applies a smooth saturation penalty to pages that
-  already sit in the top 3 for their best search and exceed the cluster's
-  upper-quartile in-degree, redirecting link budget to pages with real need.
+  already sit in the top 3 for their best search and whose in-degree exceeds
+  `need.saturation_in_degree`, redirecting link budget to pages with real need.
 * **Sources:** Taher H. Haveliwala, *Topic-Sensitive PageRank*, WWW 2002
   (https://doi.org/10.1145/511446.511513).
 * **Clean-room note:** Computes logistic saturation dampening in Java over

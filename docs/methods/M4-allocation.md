@@ -150,12 +150,13 @@ and L19.9 mixes explored items into one list for learning.
 
 * **Origin:** design record (ADR-0020).
 * **What it does:** Promotes a challenger automatically after it passes the
-  release gates and shadow mode. M1 can reverse the promotion. The previous
-  champion stays available for rollback.
+  release gates and shadow mode (M4.6, at least `alloc.shadow.min_days`). M1
+  can reverse the promotion. The previous champion stays available for
+  rollback.
 * **Sources:** ADR-0020; the handoff brief (release gates).
 * **Clean-room note:** Not applicable. This is the owner's own design.
-* **Settings:** `alloc.promote.min_shadow_days` (default 7, limits 1 to 60),
-  `alloc.promote.keep_previous` (default 3 versions, limits 1 to 20).
+* **Settings:** `alloc.promote.keep_previous` (default 3 versions, limits 1 to
+  20). The minimum shadow period is `alloc.shadow.min_days` (M4.6).
 * **Weight:** none (rule).
 * **Tests:** a challenger that fails any gate is not promoted; a promoted
   challenger can be rolled back by M1.3; the previous version is kept.
