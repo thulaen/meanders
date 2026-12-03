@@ -5,6 +5,7 @@
 # REQ: REQ-23-068
 # REQ: REQ-23-070
 # REQ: REQ-23-073
+# REQ: REQ-23-092
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 . "$here/readiness-lib.sh"
@@ -17,7 +18,7 @@ fi
 export PATH="$RT_BIN:$PATH"
 
 REV="Reviews: code,performance,architecture,security,tdd"
-REV="${REV},observability,qa,docs,adversarial"
+REV="${REV},observability,qa,docs,maintainability,adversarial"
 DOM="Domain-Reviews: privacy-redaction,aegis-lessons"
 DOMH="${DOM},spec-compliance"
 

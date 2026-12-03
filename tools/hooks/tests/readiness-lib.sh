@@ -1,6 +1,7 @@
 # Shared helpers for the readiness tests. Sourced, never run alone.
 # REQ: REQ-23-063
 # REQ: REQ-23-070
+# REQ: REQ-23-092
 # Every fixture is a small git repository under a scratch directory that
 # lives on /srv/data (TMPDIR) and is removed on exit.
 
@@ -160,7 +161,8 @@ rt_make_ev() { # [RUN_ID] [TREE_REF]
   "reviews": {
     "code": "PASS", "performance": "PASS", "architecture": "PASS",
     "security": "PASS", "tdd": "PASS", "observability": "PASS",
-    "qa": "PASS", "docs": "PASS", "adversarial": "PASS",
+    "qa": "PASS", "docs": "PASS", "maintainability": "PASS",
+    "adversarial": "PASS",
     "privacy-redaction": "PASS", "aegis-lessons": "PASS",
     "spec-compliance": "PASS", "concurrency-idempotency": "PASS",
     "resilience-fault": "PASS", "caching-consistency": "PASS",

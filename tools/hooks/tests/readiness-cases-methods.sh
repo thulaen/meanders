@@ -2,6 +2,7 @@
 # REQ: REQ-23-081
 # REQ: REQ-23-082
 # REQ: REQ-23-083
+# REQ: REQ-23-092
 # Sourced by test-readiness.sh.
 
 mfx() {
@@ -109,3 +110,90 @@ sed -i 's/^Status: Approved.*/Status: Draft for owner review/' \
   "$FX/docs/methods/M1-guardrails.md"
 g add docs/methods/M1-guardrails.md
 tm "ADR-0082 citing draft method file fails R6" 1 'R6 .*not Approved'
+
+# ADR-0095 70-family FAM_RE bounds: L30 and M20 pass; L31 and M21 fail.
+mfx
+cat > "$FX/docs/methods/L30-equilibrium.md" <<'EOF'
+# Family L30: equilibrium
+
+Status: Approved by the owner on 2026-12-03 (ADR-0091)
+
+### L30.1 Nash routing
+
+Balances link paths.
+EOF
+cat > "$FX/docs/traceability/methods/L30-equilibrium.md" <<'EOF'
+# Traceability: family L30
+
+Status: Approved with its part (ADR-0091)
+
+| ID | Requirement | Section | Test cases | Edge cases | Code |
+|---|---|---|---|---|---|
+| REQ-L30-001 | Nash balance. | L30.1 Nash routing | T1. | E1. | none yet |
+EOF
+cat > "$FX/docs/methods/M20-stacking.md" <<'EOF'
+# Family M20: stacking
+
+Status: Approved by the owner on 2026-12-03 (ADR-0091)
+
+### M20.1 Super learner
+
+Stacks meta weights.
+EOF
+cat > "$FX/docs/traceability/methods/M20-stacking.md" <<'EOF'
+# Traceability: family M20
+
+Status: Approved with its part (ADR-0091)
+
+| ID | Requirement | Section | Test cases | Edge cases | Code |
+|---|---|---|---|---|---|
+| REQ-M20-001 | Stacks weights. | M20.1 Super learner | T1. | E1. | none yet |
+EOF
+g add docs/methods/L30-equilibrium.md docs/methods/M20-stacking.md \
+  docs/traceability/methods/L30-equilibrium.md \
+  docs/traceability/methods/M20-stacking.md
+t "ADR-0095 L30 and M20 method traceability pass" 0
+
+mfx
+cat > "$FX/docs/methods/L31-overflow.md" <<'EOF'
+# Family L31: overflow
+
+Status: Approved by the owner on 2026-12-03 (ADR-0091)
+
+### L31.1 Bad
+
+Bad.
+EOF
+cat > "$FX/docs/traceability/methods/L31-overflow.md" <<'EOF'
+# Traceability: family L31
+
+Status: Approved with its part (ADR-0091)
+
+| ID | Requirement | Section | Test cases | Edge cases | Code |
+|---|---|---|---|---|---|
+| REQ-L31-001 | Out of range. | L31.1 Bad | T1. | E1. | none yet |
+EOF
+g add docs/methods/L31-overflow.md docs/traceability/methods/L31-overflow.md
+t "ADR-0095 L31 rejected by FAM_RE" 1 'R1 '
+
+mfx
+cat > "$FX/docs/methods/M21-overflow.md" <<'EOF'
+# Family M21: overflow
+
+Status: Approved by the owner on 2026-12-03 (ADR-0091)
+
+### M21.1 Bad
+
+Bad.
+EOF
+cat > "$FX/docs/traceability/methods/M21-overflow.md" <<'EOF'
+# Traceability: family M21
+
+Status: Approved with its part (ADR-0091)
+
+| ID | Requirement | Section | Test cases | Edge cases | Code |
+|---|---|---|---|---|---|
+| REQ-M21-001 | Out of range. | M21.1 Bad | T1. | E1. | none yet |
+EOF
+g add docs/methods/M21-overflow.md docs/traceability/methods/M21-overflow.md
+t "ADR-0095 M21 rejected by FAM_RE" 1 'R1 '

@@ -6,10 +6,12 @@
 # REQ: REQ-23-087
 # REQ: REQ-23-088
 # REQ: REQ-23-091
+# REQ: REQ-23-092
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
-CORE="code performance architecture security tdd observability qa docs"
-CORE="$CORE adversarial"
+CORE_06="code performance architecture security tdd observability qa docs"
+CORE_06="$CORE_06 adversarial"
+CORE="${CORE_06% adversarial} maintainability adversarial"
 EMPTY_B1="e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
 EMPTY_B2="473a0f4c3be8a93681a267e3b1e9a7dcda1185436fe141f7749120a303721813"
 
@@ -131,8 +133,8 @@ compute_key() { # [COMMIT_SHA]
   fi
 }
 
-compute_required() { # [COMMIT_SHA] [domain_only]
-  local sha=${1:-} dom_only=${2:-0} base f lf req dhit
+compute_required() { # [COMMIT_SHA] [domain_only] [core_set]
+  local sha=${1:-} dom_only=${2:-0} cset=${3:-$CORE} base f lf req dhit
   local -a dargs=() files=()
   if [ -n "$sha" ]; then
     git rev-parse -q --verify "${sha}^{commit}" >/dev/null 2>&1 \
@@ -184,7 +186,7 @@ compute_required() { # [COMMIT_SHA] [domain_only]
   if [ "$dom_only" = "1" ]; then
     printf '%s\n' $req | LC_ALL=C sort -u
   else
-    printf '%s\n' $CORE $req | LC_ALL=C sort -u
+    printf '%s\n' $cset $req | LC_ALL=C sort -u
   fi
 }
 
@@ -351,7 +353,15 @@ cmd_verify_commit() {
   skills=$(printf '%s\n' "$msg" | sed -n 's/^Review-Skills:[[:space:]]*//p' \
     | head -1 | tr -d '[:blank:]')
   [ -n "$skills" ] || die "commit $sha missing Review-Skills trailer"
-  need=$(compute_required "$sha" 0)
+  local gver cset="$CORE"
+  gver=$(printf '%s\n' "$msg" \
+    | sed -n 's/^Gates-Passed:[[:space:]]*commit@//p' \
+    | head -1 | tr -d '[:blank:]')
+  [ -n "$gver" ] || die "commit $sha missing Gates-Passed trailer"
+  case "$gver" in
+    0.[1-6]|0.[1-6].0) cset="$CORE_06" ;;
+  esac
+  need=$(compute_required "$sha" 0 "$cset")
   while IFS= read -r s; do
     [ -z "$s" ] && continue
     printf ',%s,' "$skills" | grep -Eq ",${s}:[0-9a-f]{12}," \

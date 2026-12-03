@@ -5,12 +5,13 @@
 # REQ: REQ-23-089
 # REQ: REQ-23-090
 # REQ: REQ-23-091
+# REQ: REQ-23-092
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 . "$here/readiness-lib.sh"
 
 REV="Reviews: code,performance,architecture,security,tdd"
-REV="${REV},observability,qa,docs,adversarial"
+REV="${REV},observability,qa,docs,maintainability,adversarial"
 DOM="Domain-Reviews: privacy-redaction,aegis-lessons"
 
 mk_ev() { # RUNID MODE EXTRA_JQ
@@ -29,7 +30,8 @@ mk_ev() { # RUNID MODE EXTRA_JQ
   "reviews": {
     "code": "PASS", "performance": "PASS", "architecture": "PASS",
     "security": "PASS", "tdd": "PASS", "observability": "PASS",
-    "qa": "PASS", "docs": "PASS", "adversarial": "PASS",
+    "qa": "PASS", "docs": "PASS", "maintainability": "PASS",
+    "adversarial": "PASS",
     "privacy-redaction": "PASS", "aegis-lessons": "PASS",
     "spec-compliance": "PASS", "concurrency-idempotency": "PASS",
     "resilience-fault": "PASS", "caching-consistency": "PASS",
@@ -342,5 +344,35 @@ RC=0; [ -n "$OUT" ] && RC=1
 expect "h5 approved @SuppressWarnings allowed" 0
 truth "h5 anti-cheating-tests scopes Thread.sleep to code extensions" \
   grep -qF 'tests/**/*.{java,ts,tsx,php}' "$FX/lefthook.yml"
+
+# 6. ADR-0095 mutation-killing tests: 73-char subject, single-word skipped,
+# missing domain review, and 70-family FAM_RE bounds.
+new_fx; printf 'x\n' > "$FX/docs/note.md"; g add docs/note.md; rt_make_rcpt
+s73="docs(spec): aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+msg "$s73" "$REV" "$DOM"
+OUT=$(cd "$FX" && MEANDERS_RECEIPT_DIR="$RDIR" \
+  tools/hooks/check-commit-msg.sh "$MSG" 2>&1); RC=$?
+expect "h6 73-char subject rejected" 1 'over 72'
+msg "docs: ok" "$REV" "Domain-Reviews: privacy-redaction"
+OUT=$(cd "$FX" && MEANDERS_RECEIPT_DIR="$RDIR" \
+  tools/hooks/check-commit-msg.sh "$MSG" 2>&1); RC=$?
+expect "h6 missing domain review rejected" 1 'Domain-Reviews missing'
+setup_java; rt_make_rcpt
+msg "feat(b): s" "$REV" "$DOM" "Spec: REQ-01-002" "GanitEvolve: skipped"
+OUT=$(cd "$FX" && MEANDERS_RECEIPT_DIR="$RDIR" \
+  tools/hooks/check-commit-msg.sh "$MSG" 2>&1); RC=$?
+expect "h6 single-word GanitEvolve skipped rejected" 1 'forbidden'
+( . "$FX/tools/hooks/readiness/common.sh"
+  printf '%s' "REQ-L30-001" | grep -Eq "^${ID_RE}\$" ) && RC=0 || RC=1
+expect "h6 FAM_RE accepts L30" 0
+( . "$FX/tools/hooks/readiness/common.sh"
+  printf '%s' "REQ-M20-001" | grep -Eq "^${ID_RE}\$" ) && RC=0 || RC=1
+expect "h6 FAM_RE accepts M20" 0
+( . "$FX/tools/hooks/readiness/common.sh"
+  printf '%s' "REQ-L31-001" | grep -Eq "^${ID_RE}\$" ) && RC=0 || RC=1
+expect "h6 FAM_RE rejects L31" 1
+( . "$FX/tools/hooks/readiness/common.sh"
+  printf '%s' "REQ-M21-001" | grep -Eq "^${ID_RE}\$" ) && RC=0 || RC=1
+expect "h6 FAM_RE rejects M21" 1
 
 rt_summary "test-r13-r14-hooks"

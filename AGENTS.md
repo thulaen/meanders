@@ -60,19 +60,19 @@ Appendix A) plus accepted ADRs in `docs/adr/`, which supersede
 
 ## Mandatory reviews, review receipts, readiness, and GanitEvolve
 
-All skills under `.claude/skills/` (currently 28 review skills in ADR-0037 plus
-`ganitevolve` in ADR-0038; expanding to 29 review skills with
-`maintainability-review` when `Owner-Approval: ADR-0095` bumps `GATE_VERSION`
-to `0.7.0`) are run autonomously by **every agent** (Claude Code, Antigravity,
-and others); never ask the owner to run them manually.
+All skills under `.claude/skills/` (all 29 review skills in ADR-0037 and
+ADR-0095 plus `ganitevolve` in ADR-0038; 30 skill directories total) are run
+autonomously by **every agent** (Claude Code, Antigravity, and others); never
+ask the owner to run them manually.
 
 ### 1. Reviews and diff-bound receipts (ADR-0039, ADR-0085, ADR-0095)
 
-Before every commit to `main`, including documentation commits, run all **nine**
-currently installed `0.6.0` core reviews in `.claude/skills/` (`code-review`,
-`performance-review`, `architecture-review`, `security-review`, `tdd-review`,
+Before every commit to `main`, including documentation commits, run all **ten**
+core reviews in `.claude/skills/` (`code-review`, `performance-review`,
+`architecture-review`, `security-review`, `tdd-review`,
 `observability-review`, `qa-review`, `documentation-review`,
-`adversarial-review`) plus every path-required domain review reported by:
+`maintainability-review`, `adversarial-review`) plus every path-required domain
+review reported by:
 
 ```bash
 bash tools/hooks/review-receipt.sh required --domain-only
@@ -134,15 +134,15 @@ matching `git write-tree`, and carry `GanitEvolve: <run-id>`:
 
 <why this change exists>
 
-Reviews: code,performance,architecture,security,tdd,observability,qa,docs,adversarial
+Reviews: code,performance,architecture,security,tdd,observability,qa,docs,maintainability,adversarial
 Domain-Reviews: privacy-redaction,aegis-lessons[,<path-required domain skills>]
 Spec: REQ-...                   # required for code/test/hook/skill commits
 GanitEvolve: <run-id>           # required for code and hook script commits
 Owner-Approval: ADR-<NNNN>      # required for hook/skill/lefthook commits
 ```
 
-Once `Owner-Approval: ADR-0095` activates `GATE_VERSION` `0.7.0`, add
-`maintainability` before `adversarial` in `Reviews:`.
+Historical commits stamped `commit@0.6.0` or earlier remain verified against
+the pre-`0.7.0` nine-skill core set during `verify-commit` (ADR-0095).
 
 The commit-msg hook appends `Gates-Passed: commit@<version>`,
 `Review-Receipt: <patch-key>`, and `Review-Skills: ...`.

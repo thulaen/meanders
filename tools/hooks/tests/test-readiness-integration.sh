@@ -6,16 +6,17 @@
 # REQ: REQ-23-068
 # REQ: REQ-23-070
 # REQ: REQ-23-073
+# REQ: REQ-23-092
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 . "$here/readiness-lib.sh"
 
 REV="Reviews: code,performance,architecture,security,tdd"
-REV="${REV},observability,qa,docs,adversarial"
+REV="${REV},observability,qa,docs,maintainability,adversarial"
 DOM_SH="Domain-Reviews: privacy-redaction,aegis-lessons"
 DOM_J="${DOM_SH},spec-compliance,concurrency-idempotency"
 DOM_J="${DOM_J},resilience-fault,caching-consistency"
-GATE="Gates-Passed: commit@0.6.0"
+GATE="Gates-Passed: commit@0.7.0"
 
 hmsg() { # SUBJECT LINES...: a message with the review record
   local s=$1

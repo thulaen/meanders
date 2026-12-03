@@ -4,6 +4,7 @@
 # REQ: REQ-23-073
 # REQ: REQ-23-081
 # REQ: REQ-23-091
+# REQ: REQ-23-092
 # Reads the staged index (or one commit's tree), never the working tree.
 # A violation prints one line: readiness: <rule> <file>:<line> <message>.
 # The functions below exit 2 only when called from the main shell; inside
@@ -173,5 +174,5 @@ marker_of() { # PATH: regex of the comment opener for the file type
     *) printf '' ;;
   esac
 }
-FAM_RE='C([1-9]|1[0-9]|20)|L([1-9]|1[0-9]|20)|M[1-5]'
+FAM_RE='C([1-9]|1[0-9]|20)|L([1-9]|[12][0-9]|30)|M([1-9]|1[0-9]|20)'
 ID_RE="REQ-(([0-9][0-9])|A|${FAM_RE})-[0-9][0-9][0-9]"

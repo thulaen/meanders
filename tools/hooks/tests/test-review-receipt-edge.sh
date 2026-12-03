@@ -5,6 +5,7 @@
 # REQ: REQ-23-086
 # REQ: REQ-23-087
 # REQ: REQ-23-088
+# REQ: REQ-23-092
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../.." && pwd)
@@ -16,7 +17,7 @@ for v in $(env | sed -n 's/^\(GIT_[A-Z_]*\)=.*/\1/p'); do unset "$v"; done
 
 pass=0; fail=0; fx_n=0
 REV="Reviews: code,performance,architecture,security,tdd"
-REV="${REV},observability,qa,docs,adversarial"
+REV="${REV},observability,qa,docs,maintainability,adversarial"
 DOM="Domain-Reviews: privacy-redaction,aegis-lessons"
 
 check() { # NAME WANT_RC [GREP_PAT]

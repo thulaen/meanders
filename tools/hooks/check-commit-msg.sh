@@ -3,6 +3,7 @@
 # Revert and Merge subjects skip review only for genuine pipeline commits.
 # REQ: REQ-23-087
 # REQ: REQ-23-091
+# REQ: REQ-23-092
 set -eu
 msg_file=$1
 here=$(cd "$(dirname "$0")" && pwd)
@@ -30,11 +31,11 @@ if [ "${#subject}" -gt 72 ]; then
   exit 1
 fi
 want="code,performance,architecture,security,tdd"
-want="${want},observability,qa,docs,adversarial"
+want="${want},observability,qa,docs,maintainability,adversarial"
 if ! tr -d '\r' < "$msg_file" | grep -Eq "^Reviews: ${want}[[:space:]]*\$"
 then
   echo "commit-msg: missing line 'Reviews: ${want}'" >&2
-  echo "(no trailing spaces). Run all nine core reviews first." >&2
+  echo "(no trailing spaces). Run all ten core reviews first." >&2
   exit 1
 fi
 req=$("${here}/review-receipt.sh" required --domain-only)

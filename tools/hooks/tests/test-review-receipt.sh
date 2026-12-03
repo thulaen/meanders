@@ -5,6 +5,7 @@
 # REQ: REQ-23-086
 # REQ: REQ-23-087
 # REQ: REQ-23-088
+# REQ: REQ-23-092
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../.." && pwd)
@@ -16,7 +17,7 @@ for v in $(env | sed -n 's/^\(GIT_[A-Z_]*\)=.*/\1/p'); do unset "$v"; done
 
 pass=0; fail=0; fx_n=0
 REV="Reviews: code,performance,architecture,security,tdd"
-REV="${REV},observability,qa,docs,adversarial"
+REV="${REV},observability,qa,docs,maintainability,adversarial"
 DOM="Domain-Reviews: privacy-redaction,aegis-lessons"
 
 check() { # NAME WANT_RC [GREP_PAT]
@@ -126,7 +127,7 @@ check "T1 valid receipt accepted" 0
 OUT=$(g log -1 --format=%B); RC=0
 check "T1 Review-Receipt added" 0 '^Review-Receipt: '
 check "T1 Review-Skills added" 0 '^Review-Skills: '
-check "T1 Gates-Passed 0.6.0 added" 0 '^Gates-Passed: commit@0\.6\.0$'
+check "T1 Gates-Passed 0.7.0 added" 0 '^Gates-Passed: commit@0\.7\.0$'
 run_push "$(g rev-parse HEAD)" "$(git -C "$REM" rev-parse main)"
 check "T1 valid commit passes push" 0
 run_vcommit "$(g rev-parse HEAD)"
@@ -362,6 +363,37 @@ g revert --no-commit HEAD >/dev/null 2>&1
 write_msg 'Revert "docs: bad"' "This reverts commit $orig."
 run_cmsg
 check "E3 genuine pipeline revert exempt at commit" 0
+
+# T22 (ADR-0095): 10th review maintainability and 0.6.0 -> 0.7.0 verify-commit.
+new_repo
+printf 'm1\n' > "$FX/notes.md"; g add notes.md
+record_all
+REV9="Reviews: code,performance,architecture,security,tdd"
+REV9="${REV9},observability,qa,docs,adversarial"
+write_msg "docs: old nine tokens" "$REV9" "$DOM"
+run_cmsg
+check "T22 missing maintainability rejected at commit" 1 'maintainability'
+k=$(cd "$FX" && tools/hooks/review-receipt.sh key)
+sk9="code:aaaaaaaaaaaa,performance:bbbbbbbbbbbb,architecture:cccccccccccc"
+sk9="${sk9},security:dddddddddddd,tdd:eeeeeeeeeeee,observability:ffffffffffff"
+sk9="${sk9},qa:111111111111,docs:222222222222,adversarial:333333333333"
+sk9="${sk9},privacy-redaction:444444444444,aegis-lessons:555555555555"
+write_msg "docs: legacy 0.6.0 commit" "$REV9" "$DOM" \
+  "Gates-Passed: commit@0.6.0" "Review-Receipt: $k" "Review-Skills: $sk9"
+g commit -q --no-verify -F "$MSG"
+run_vcommit "$(g rev-parse HEAD)"
+check "T22 verify-commit accepts commit@0.6.0 with 9 core" 0
+printf 'm2\n' > "$FX/notes.md"; g add notes.md
+k2=$(cd "$FX" && tools/hooks/review-receipt.sh key)
+write_msg "docs: bad 0.7.0 commit" "$REV" "$DOM" \
+  "Gates-Passed: commit@0.7.0" "Review-Receipt: $k2" "Review-Skills: $sk9"
+g commit -q --no-verify -F "$MSG"; run_vcommit "$(g rev-parse HEAD)"
+check "T22 verify-commit rejects 0.7.0 missing maintainability" 1 \
+  'maintainability'
+write_msg "docs: no gate trailer" "$REV" "$DOM" \
+  "Review-Receipt: $k2" "Review-Skills: $sk9,maintainability:666666666666"
+g commit -q --amend --no-verify -F "$MSG"; run_vcommit "$(g rev-parse HEAD)"
+check "T22 verify-commit rejects missing Gates-Passed" 1 'Gates-Passed'
 
 printf 'test-review-receipt: %s passed, %s failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]
