@@ -171,10 +171,8 @@ user names.
 
 A Tier 2 test reads the weight table of every family that has scoring or
 weighted meta methods (`C1`–`C20` scoring families, `L1`–`L30` scoring families,
-weighted `M2`–`M4` methods, and `M6`–`M20`, ADR-0091; `docs/methods/M2–M4`
-receive their ADR-0091 bounded weight tables alongside the `L21`–`L30` and
-`M6`–`M20` catalog commits immediately after `Owner-Approval: ADR-0095` expands
-`FAM_RE` to 70 families) and checks ADR-0017:
+weighted `M2`–`M4` methods, and `M6`–`M20`; all 70 families installed under
+`docs/methods/` per ADR-0091 and ADR-0095) and checks ADR-0017:
 starting weights sum to 1.00, every floor is above zero, every starting weight
 is inside its floor and ceiling, and every share cap is at least its ceiling. A
 pure rule/measurement family (`C9`, `C18`, `C19`, `L10`, `M1` hard guardrails,
@@ -201,10 +199,9 @@ fails Tier 2.
 ### Cross-cutting forum and SEO method guards (ADR-0096)
 
 Four forum-scale quality guards live directly in their owning method families
-and are verified across `contentmethods` and `linkmethods` (per-method catalog
-records under `docs/methods/` for these guards and the 25 new ADR-0091 families
-`L21`–`L30` and `M6`–`M20` land in the catalog commits immediately after
-`Owner-Approval: ADR-0095` expands `FAM_RE` to 70 families):
+and are verified across `contentmethods` and `linkmethods` (all per-method
+catalog records under `docs/methods/` for these guards and all 25 ADR-0091
+families `L21`–`L30` and `M6`–`M20` are installed and approved):
 
 * **Mega-thread splitter radar (Gap 119 / #23, `C19`/`C20`):** Flags
   mega-threads containing recurring, distinct subtopic clusters that perform

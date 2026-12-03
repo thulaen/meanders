@@ -33,7 +33,7 @@ to them.
 | 14 | [Reliability and operations](14-reliability-and-operations.md) | Backups, RPO and RTO, SLOs, 24/7 Grafana LGTM observability, fault injection. | Approved 2026-12-03 |
 | 15 | [Quality gates](15-quality-gates.md) | Tier table placing every item of the owner's list, adapted NASA rules, MC/DC, 4-language mutation testing. | Approved 2026-12-03 |
 | 16 | [Release](16-release.md) | The seven gates (all seven active in Release 1, ADR-0091), signing, SBOM, provenance. | Approved 2026-12-03 |
-| 17 | [Process and documentation](17-process-and-documentation.md) | Trunk rules, mandatory core reviews (9 in `0.6.0`; 10 in `0.7.0+` per ADR-0095), agent coordination, documentation standard. | Approved 2026-12-03 |
+| 17 | [Process and documentation](17-process-and-documentation.md) | Trunk rules, all 10 mandatory core reviews (`0.7.0`, ADR-0095), agent coordination, documentation standard. | Approved 2026-12-03 |
 | 18 | [Open questions](18-open-questions.md) | Each decision and action with zero open questions (ADR-0029, ADR-0090, ADR-0091–ADR-0096). | Approved 2026-12-03 |
 | 19 | [Gap traceability](19-gap-traceability.md) | Table mapping all 232 gaps (96 initial + 136 Release 1 hardening gaps from ADR-0096) to the parts that cover them. | Approved 2026-12-03 |
 | 20 | [Bootstrap](20-bootstrap.md) | The review skills and hooks built under ADR-0015, ADR-0085, ADR-0086, and ADR-0095. | Approved 2026-12-03 |
@@ -51,7 +51,7 @@ to them.
 | 32 | [Evolution strategy](32-evolution-strategy.md) | Expand/contract migrations, search index blue/green aliases, `modelhub` registry, event upcasters, `/api/v1` policy, flag lifecycle, golden suite, and v2–v4 upgradability contracts (ADR-0077, ADR-0088, ADR-0096). | Approved 2026-12-03 |
 | 33 | [Build order and maintenance](33-build-order-and-maintenance.md) | Build stages B0, B0.5, and B1–B5 with exit gates, authoritative stack version table, walking-skeleton measurement plan, and maintenance calendar (ADR-0021, ADR-0022, ADR-0081, ADR-0089, ADR-0091–ADR-0096). | Approved 2026-12-03 |
 | 34 | [Operating profile and resource budget](34-operating-profile-and-resource-budget.md) | One balanced profile, per-service limits, `Heavy-JVM` and `Heavy-Native-AI` worker overrides, the arithmetic proof under `resources.cap_gb`, and the heavy-window transition (ADR-0076, ADR-0078, ADR-0087, ADR-0092, ADR-0093, ADR-0096). | Approved 2026-12-03 |
-| A | [Patent research](appendix-a-patent-research.md) | Family list and verified primary sources (45 families installed today; expanding to 70 method families / 700 methods per ADR-0091 immediately after ADR-0095 updates `FAM_RE`). | Approved 2026-12-03 (ADR-0017, ADR-0029, ADR-0091, ADR-0095) |
+| A | [Patent research](appendix-a-patent-research.md) | Family list and verified primary sources (all 70 method families / 700 methods installed and approved per ADR-0017, ADR-0029, ADR-0091, ADR-0095). | Approved 2026-12-03 (ADR-0017, ADR-0029, ADR-0091, ADR-0095) |
 
 Each part is added in its own reviewed commit.
 

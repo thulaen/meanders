@@ -1,0 +1,25 @@
+# Traceability: family M17, multi-objective Pareto balancing
+
+Status: Approved 2026-12-03 with its part (ADR-0082, ADR-0091) (format: [README](../README.md))
+Part: [M17](../../methods/M17-multi-objective-pareto-balancing.md)
+
+## Requirements
+
+| ID | Requirement | Section | Test cases | Edge cases | Code |
+|---|---|---|---|---|---|
+| REQ-M17-001 | M17.1 computes exact dominated hypervolume (`m17.hv.nadir_margin`, `m17.hv.archive_cap`) over 2-to-4 objective Pareto archives. | M17.1 Hypervolume Pareto-front quality metric | Adding strictly dominating point raises hypervolume; adding dominated point leaves it unchanged. | Empty archive returns 0.0 hypervolume cleanly (derived). | none yet |
+| REQ-M17-002 | M17.2 runs augmented Chebyshev MOEA/D decomposition (`m17.moead.num_vectors`, `m17.moead.aug_rho`) to explore convex and non-convex fronts. | M17.2 Chebyshev decomposition scalarizer (MOEA/D) | Recovers interior points on non-convex Pareto front where linear weighted sums jump to endpoints. | Single objective reduces cleanly to scalar optimization (derived). | none yet |
+| REQ-M17-003 | M17.3 ranks candidate archives via fast non-dominated sorting and crowding distance (`m17.nsga2.max_fronts`, `m17.nsga2.preserve_extremes`). | M17.3 Non-dominated crowding-distance sorting | Front-1 points are mutually non-dominated and boundary extremes keep maximum crowding priority. | Identical objective range (`max == min`) skips division safely without NaN (derived). | none yet |
+| REQ-M17-004 | M17.4 runs seeded surrogate-assisted ParEGO scalarization (`m17.parego.aug_rho`, `m17.parego.surrogate_candidates`) during `Heavy-JVM`. | M17.4 Surrogate-assisted ParEGO scalarization | Beats random search on hypervolume within 30 trials on synthetic 2-objective benchmark. | Fewer than 5 initial points uses seeded Latin hypercube exploration cleanly (derived). | none yet |
+| REQ-M17-005 | M17.5 scores candidates via Quasi-Monte Carlo Expected Hypervolume Improvement (`m17.ehvi.mc_samples`, `m17.ehvi.min_gain_eps`). | M17.5 Expected hypervolume improvement (EHVI) | Point in unexplored frontier gap scores higher EHVI than already-dominated high-variance point. | Zero predictive variance evaluates deterministic exact hypervolume gain (derived). | none yet |
+| REQ-M17-006 | M17.6 preserves many-objective niche diversity via NSGA-III reference directions (`m17.nsga3.divisions_p`, `m17.nsga3.max_objectives`). | M17.6 Reference-point many-objective (NSGA-III) | Preserves uniform niche coverage across all 4 objective axes on synthetic 4D simplex front. | Degenerate intercept axis falls back safely to observed max objective value (derived). | none yet |
+| REQ-M17-007 | M17.7 enforces Ehrgott epsilon-constraint and lexicographic floors (`m17.eps.accept_rate_floor`, `m17.eps.lex_tie_tol`). | M17.7 Epsilon-constraint & lexicographic bounds | Rejects high-click candidate below `m17.eps.accept_rate_floor` in favor of compliant candidate. | Zero candidates meet floor retains incumbent champion and alerts M5.9 (derived). | none yet |
+| REQ-M17-008 | M17.8 prunes full archives by exclusive hypervolume contribution (`m17.ibea.kappa_scale`, `m17.ibea.min_contrib_eps`). | M17.8 Indicator-based dominance archive (IBEA) | Between two nearly identical points, prunes one before touching isolated high-contribution points. | Archive below `m17.hv.archive_cap` keeps all non-dominated members intact (derived). | none yet |
+| REQ-M17-009 | M17.9 constructs scale-invariant Normal-Boundary Intersection rays (`m17.nbi.ray_count`, `m17.nbi.scale_floor`) over normalized objective hulls. | M17.9 Normal-boundary intersection frontier sweep | Scaling one objective by 1,000x yields identical normalized Pareto frontier selection. | Near-zero objective span clamped cleanly by `m17.nbi.scale_floor` (derived). | none yet |
+| REQ-M17-010 | M17.10 selects the final compromise challenger via normalized utopia knee-point distance (`m17.knee.lp_norm`, `m17.knee.priority_weight_accept`). | M17.10 Normalized knee-point compromise selector | Picks balanced knee point on convex bow frontier rather than extreme single-metric corner. | Single-point Pareto front returns that single point deterministically (derived). | none yet |
+| REQ-M17-011 | Each M17 method is gated by OpenFeature flag `methods.m17.<number>` (default off while unbuilt) and removed once built so no agent or meta-algorithm can switch it off (ADR-0017, ADR-0091). | Feature flags and telemetry | Unbuilt method with flag off does not execute; built method has flag removed and enforces positive floor weight (derived). | Flag left past removal date fails Tier 2 flag-expiry gate (derived). | none yet |
+| REQ-M17-012 | Each M17 method emits telemetry for calls, `Heavy-JVM` p50/p95 duration, archive hypervolume, front size, epsilon rejections, and memory under `resources.cap_gb`. | Feature flags and telemetry | Execute M17 Pareto balancing and verify all telemetry metrics are emitted (derived). | High-cardinality page IDs excluded from metric tags (derived). | none yet |
+
+## Findings
+
+None. All findings are closed.

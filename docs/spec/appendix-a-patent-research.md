@@ -20,11 +20,10 @@ adding 150 mathematical and statistical meta-algorithms, with bounded weights on
 weighted `M2`–`M4` methods and `M6`–`M20`, keeping `M1` and `M5` as hard
 vetoes). Every method is "patent-inspired and clean-room". Under ADR-0014, the
 owner approves the family names and scope before researching each method from
-primary sources. The first 45 families (450 methods) are already approved in
-`docs/methods/` (ADR-0017, ADR-0029); the 25 new ADR-0091 families
-(`L21`–`L30`, `M6`–`M20`) and bounded `M2`–`M4` weight-table updates land in
-`docs/methods/` immediately after `Owner-Approval: ADR-0095` expands `FAM_RE`
-to 70 families.
+primary sources. The first 45 families (450 methods) were approved in ADR-0017 and ADR-0029,
+and all 25 new ADR-0091 families (`L21`–`L30`, `M6`–`M20`) plus bounded
+`M2`–`M4` weight-table updates are now installed and approved in
+`docs/methods/` under `0.7.0` (`FAM_RE` expanded to 70 families by ADR-0095).
 
 This document records that family map, which the owner approved (initial 45
 families: ADR-0017 and ADR-0029; 700-method expansion to 70 families: ADR-0091;
@@ -126,9 +125,12 @@ submits for checking through MCP tools.
 | C19 | Topic planning and rotation | Topic groups, rotation, support rounds, spacing and page states. Also the decision methods on the ledger: record states (planned, written, published, expired plan, not found), publication and index checks, group health, and handling of concurrent runs and lost plans. Part 9 specifies the ledger data and workflow, and C19 holds its methods. Also the indexing throttle (fewer articles when new ones stop getting indexed) and the postponement of graduate, retire and advance (page states, not methods) decisions during a core update (M1.4 supplies the update dates). Ported autopilot rules. |
 | C20 | Structure and segmentation | Splitting long posts at topic shifts, chunking for embeddings, and extracting snippets. |
 
-### Internal-linking method families (20 initial; expanding to 30 with L21–L30 per ADR-0091)
+### Internal-linking method families (30 families, 300 methods: L1–L30)
 
-Linking methods find, rank, place and judge internal links on the forum. `L1`–`L20` are installed in `docs/methods/`; `L21`–`L30` (30 Biology: `L21`–`L23`, 30 Physics: `L24`–`L26`, 20 Law: `L27`–`L28`, 20 Game Theory: `L29`–`L30`; ADR-0091) land immediately after `Owner-Approval: ADR-0095` expands `FAM_RE` to 70 families.
+Linking methods find, rank, place and judge internal links on the forum. All
+30 families (`L1`–`L30`: `L1`–`L20` plus 30 Biology `L21`–`L23`, 30 Physics
+`L24`–`L26`, 20 Law `L27`–`L28`, and 20 Game Theory `L29`–`L30`; ADR-0091)
+are installed and approved in `docs/methods/`.
 
 | # | Family | Scope |
 |---|---|---|
@@ -163,18 +165,18 @@ Linking methods find, rank, place and judge internal links on the forum. `L1`–
 | L29 | Cooperative and auction allocation (Game Theory, ADR-0091) | Shapley value link attribution, VCG/second-price slot allocation, core-stable coalition routing, and fair-division link budgets. |
 | L30 | Equilibrium and evolutionary dynamics (Game Theory, ADR-0091) | Nash/Wardrop traffic equilibrium, replicator dynamics over anchor-target pairs, mechanism-design anti-spam incentives, and evolutionary stability. |
 
-### Meta-algorithm layers (50 initial in M1–M5; expanding to 200 with M6–M20 per ADR-0091)
+### Meta-algorithm layers (20 families, 200 methods: M1–M20)
 
-Meta-algorithms tune and adjust the methods (`M1`–`M5` are installed in
-`docs/methods/`; `M6`–`M20`, comprising 150 mathematical and statistical
-meta-algorithms spanning Bayesian inference, bandits, causal checks, conformal
-calibration, robust stats, information theory/optimal transport, state-space
-control, changepoint/anomaly detection, survival/decay, extreme-value bounds,
-convex solvers, Pareto balancing, stochastic control, spectral/matrix methods,
-and meta-learning/stacking, plus bounded ADR-0017 weight tables for weighted
-`M2`–`M4` methods land immediately after `Owner-Approval: ADR-0095` expands
-`FAM_RE` to 70 families; `M1` guardrails and `M5` governance remain
-un-overridable hard vetoes). To keep them from undoing each
+Meta-algorithms tune and adjust the methods (all 20 families `M1`–`M20` are
+installed and approved in `docs/methods/`: `M1`–`M5` plus `M6`–`M20`,
+comprising 150 mathematical and statistical meta-algorithms spanning Bayesian
+inference, bandits, causal checks, conformal calibration, robust stats,
+information theory/optimal transport, state-space control, changepoint/anomaly
+detection, survival/decay, extreme-value bounds, convex solvers, Pareto
+balancing, stochastic control, spectral/matrix methods, and
+meta-learning/stacking, with bounded ADR-0017 weight tables on weighted
+`M2`–`M4` methods and `M6`–`M20`, while `M1` guardrails and `M5` governance
+remain un-overridable hard vetoes; ADR-0091). To keep them from undoing each
 other, they sit in five layers with a strict order of authority. Layers are
 numbered, and a lower-numbered layer has more authority. M5 is the exception:
 it has authority over timing only, not over decisions. Within a layer, each
@@ -449,11 +451,11 @@ begins. The research order is:
 4. L2 to L8 and the remaining L10 methods (done).
 5. C18, L12 to L16, L18 to L20 and the initial M1 to M5 layers (done).
 6. Remaining researched methods of the step 1 families (done in ADR-0029).
-7. Post-`FAM_RE` ADR-0091 expansion (immediately after `Owner-Approval:
-   ADR-0095` expands `FAM_RE` to 70 families): `L21`–`L30` (100 cross-pollination
-   linking methods), `M6`–`M20` (150 math/stats meta-algorithms), bounded
-   ADR-0017 weight tables for weighted `M2`–`M4` methods, and ADR-0096 gap
-   records on existing families.
+7. Post-`FAM_RE` ADR-0091 expansion (`L21`–`L30` 100 cross-pollination linking
+   methods, `M6`–`M20` 150 math/stats meta-algorithms, bounded ADR-0017 weight
+   tables for weighted `M2`–`M4` methods, and ADR-0092/ADR-0096 gap records on
+   existing families; done under `0.7.0` after `Owner-Approval: ADR-0095`
+   expanded `FAM_RE` to 70 families).
 
 ## Alternatives considered
 

@@ -1,0 +1,25 @@
+# Traceability: family M15, extreme-value and tail-risk bounds
+
+Status: Approved 2026-12-03 with its part (ADR-0082, ADR-0091) (format: [README](../README.md))
+Part: [M15](../../methods/M15-extreme-value-and-tail-risk-bounds.md)
+
+## Requirements
+
+| ID | Requirement | Section | Test cases | Edge cases | Code |
+|---|---|---|---|---|---|
+| REQ-M15-001 | M15.1 computes CVaR expected-shortfall drawdown across worst topic clusters (`m15.cvar.tail_alpha`, `m15.cvar.max_drawdown_cap`). | M15.1 Conditional Value-at-Risk (CVaR) drawdown | Candidate hurting worst 5% of clusters by -25% breaches cap even with positive global mean. | All clusters gain positively yields 0.0 drawdown cleanly (derived). | none yet |
+| REQ-M15-002 | M15.2 fits peaks-over-threshold Generalized Pareto tail models (`m15.gpd.threshold_quantile`, `m15.gpd.min_exceedances`). | M15.2 Peaks-over-threshold GPD tail model | Recovers positive shape xi > 0 on synthetic Pareto exceedances and near-zero xi on exponential tails. | Fewer than `m15.gpd.min_exceedances` returns insufficient-tail flag cleanly (derived). | none yet |
+| REQ-M15-003 | M15.3 selects GPD exceedance thresholds via Balkema-de Haan mean-residual-life linearity (`m15.mrl.grid_points`, `m15.mrl.linearity_r2_min`). | M15.3 Exceedance-threshold selection diagnostic | Picks stable threshold inside true Pareto tail of Gaussian-bulk plus Pareto-tail mixture. | Constant loss array falls back to default quantile without NaN (derived). | none yet |
+| REQ-M15-004 | M15.4 fits Fisher-Tippett GEV block-maxima distributions (`m15.gev.block_days`, `m15.gev.min_blocks`) during `Heavy-JVM`. | M15.4 Generalized Extreme Value block maxima | Recovers Gumbel xi near 0 on exponential maxima and Frechet xi > 0 on Pareto maxima. | Fewer than `m15.gev.min_blocks` returns insufficient-blocks flag cleanly (derived). | none yet |
+| REQ-M15-005 | M15.5 estimates heavy-tail power-law exponents via Hill estimator (`m15.hill.top_k_fraction`, `m15.hill.heavy_tail_alpha_cap`). | M15.5 Hill heavy-tail power-law index | Estimates alpha near 1.5 on Pareto(1.5) impressions and flags heavy-tail regime below cap. | Zero or negative observations filtered cleanly before log ratio (derived). | none yet |
+| REQ-M15-006 | M15.6 computes finite-sample Hoeffding concentration bounds (`m15.hoeffding.delta`, `m15.hoeffding.range_cap`) for bounded KPIs. | M15.6 Hoeffding bounded-sum concentration guard | Half-width shrinks as O(1/sqrt(n)) and covers true Bernoulli mean above `1 - delta` across simulations. | Sample size n=0 returns full `[0, range_cap]` bound without divide-by-zero (derived). | none yet |
+| REQ-M15-007 | M15.7 fits covariate-aware Davison-Smith Poisson-GPD exceedances (`m15.potreg.max_covariates`, `m15.potreg.l2_penalty`) during `Heavy-JVM`. | M15.7 Covariate-aware threshold exceedance fit | Log-scale covariate accurately separates high-season vs. low-season tail dispersion. | Zero active covariates reduces cleanly to stationary GPD M15.2 (derived). | none yet |
+| REQ-M15-008 | M15.8 computes asymmetric profile-likelihood return-level confidence bounds (`m15.return.horizon_periods`, `m15.return.conf_level`). | M15.8 Return-level profile-likelihood bound | Upper profile-likelihood bound is strictly wider than lower bound on right-skewed GPD samples. | Flat profile likelihood caps cleanly at finite upper domain limit (derived). | none yet |
+| REQ-M15-009 | M15.9 classifies KPIs into Gnedenko extreme-value tail domains (`m15.domain.zero_margin`, `m15.domain.min_samples`). | M15.9 Max-domain tail-type classification | Classifies Uniform[0,1] as Weibull, Exponential as Gumbel, and Pareto(2) as Frechet. | Sample below `m15.domain.min_samples` defaults conservatively to heavy-tail Frechet (derived). | none yet |
+| REQ-M15-010 | M15.10 bounds leave-one-page-out metric sensitivity via McDiarmid stability (`m15.mcdiarmid.delta`, `m15.mcdiarmid.max_single_page_share`). | M15.10 McDiarmid bounded-difference stability | Metric dominated 50% by one mega-thread breaches cap and triggers stability warning. | Single-page cohort flags insufficient diversity rather than silent pass (derived). | none yet |
+| REQ-M15-011 | Each M15 method is gated by OpenFeature flag `methods.m15.<number>` (default off while unbuilt) and removed once built so no agent or meta-algorithm can switch it off (ADR-0017, ADR-0091). | Feature flags and telemetry | Unbuilt method with flag off does not execute; built method has flag removed and enforces positive floor weight (derived). | Flag left past removal date fails Tier 2 flag-expiry gate (derived). | none yet |
+| REQ-M15-012 | Each M15 method emits telemetry for calls, `Heavy-JVM` p50/p95 runtime, CVaR drawdowns, GPD exceedances, Hill flags, and memory under `resources.cap_gb`. | Feature flags and telemetry | Execute M15 tail-risk pipeline and verify all telemetry metrics are emitted (derived). | High-cardinality page IDs excluded from metric tags (derived). | none yet |
+
+## Findings
+
+None. All findings are closed.

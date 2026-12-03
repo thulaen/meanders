@@ -22,9 +22,9 @@ skills, the adversarial subagent definition, `AGENTS.md`, the Claude Code
 blocking hook and the Lefthook configuration first. This part documents what
 was built, so the specification describes every file that the repository
 holds. The exception ended when the owner approved the specification (ADR-0029),
-and ADR-0031 allows no exceptions now. This part covers the installed `0.6.0`
-bootstrap files and the owner-approved ADR-0095 (`0.7.0`) hook/skill upgrade
-landing next under `Owner-Approval: ADR-0095`. No project code is covered.
+and ADR-0031 allows no exceptions now. This part covers the installed `0.7.0`
+bootstrap files (including the ADR-0095 tenth core review, 70-family `FAM_RE`,
+and `mutate-hooks.sh`). No project code is covered.
 
 ## Goals and non-goals
 
@@ -47,7 +47,7 @@ landing next under `Owner-Approval: ADR-0095`. No project code is covered.
 | Path | Purpose |
 |---|---|
 | `AGENTS.md` | Rules for every agent, the review record format and privacy rules. Antigravity reads it |
-| `.claude/skills/<name>/SKILL.md` | The core review skills (currently nine in `0.6.0`; expanding to ten with `maintainability-review` in the ADR-0095 `0.7.0` commit), the 19 domain review skills (ADR-0037), and `ganitevolve` (ADR-0038). 29 skill directories installed in `0.6.0`, becoming 30 in `0.7.0` |
+| `.claude/skills/<name>/SKILL.md` | The ten core review skills (including `maintainability-review` in installed `0.7.0`, ADR-0095), the 19 domain review skills (ADR-0037), and `ganitevolve` (ADR-0038). 30 skill directories installed in `0.7.0` |
 | `.claude/agents/adversarial-reviewer.md` | The subagent definition for the adversarial review. It is instructed not to edit and has no Edit or Write tool. It keeps Bash, which `git diff --cached` needs, so the control is the blocking hook and tier 3, not the tool list |
 | `.claude/settings.json` | Registers the blocking hook for Bash calls |
 | `.claude/hooks/block-unsafe-git.sh` | Blocks `--no-verify`, force and `-f` pushes, history rewrites of pushed commits, Python and WSL commands |
@@ -59,7 +59,7 @@ landing next under `Owner-Approval: ADR-0095`. No project code is covered.
 | `tools/hooks/review-receipt.sh` | Diff-bound review receipt helper (`key`, `required`, `init`, `record`, `verify-commit`; ADR-0085) |
 | `tools/hooks/GATE_VERSION` | The accepted gate versions, one per line. The last line is the version that new trailers carry |
 | `tools/hooks/PIPELINE_AUTHORS` | Author emails of the pipeline account that may write genuine `Revert "` and `Merge ` subjects. Empty until the pipeline exists |
-| `tools/hooks/tests/` | Full shell test suite (`run-all.sh`) covering the blocking hook, readiness rules R1–R14, review receipts, push SHA-256 handling, `check-staged.sh`, and `check-commit-msg.sh`, joined by deterministic shell mutation harness `mutate-hooks.sh` in the ADR-0095 `0.7.0` commit |
+| `tools/hooks/tests/` | Full shell test suite (`run-all.sh`) covering the blocking hook, readiness rules R1–R14, review receipts, push SHA-256 handling, `check-staged.sh`, and `check-commit-msg.sh`, plus deterministic shell mutation harness `mutate-hooks.sh` (installed in `0.7.0`, ADR-0095) |
 
 ### How the hooks work
 
@@ -67,9 +67,8 @@ landing next under `Owner-Approval: ADR-0095`. No project code is covered.
   check, `check-readiness.sh --staged`, and `tools/hooks/tests/run-all.sh` when
   hook files change.
 * **Commit message.** `check-commit-msg.sh` requires a conventional-commit
-  subject of at most 72 characters, the `Reviews:` line (nine core tokens in
-  installed `0.6.0`; all ten core tokens including `maintainability` once
-  `Owner-Approval: ADR-0095` activates `0.7.0`), a `Domain-Reviews:` line
+  subject of at most 72 characters, the `Reviews:` line (all ten core tokens
+  including `maintainability` in installed `0.7.0`; ADR-0095), a `Domain-Reviews:` line
   that names `privacy-redaction`, `aegis-lessons` and every domain review the
   staged paths require (ADR-0039, ADR-0085, ADR-0088), a verified staged review
   receipt (ADR-0085), and a zero-skip `GanitEvolve: <run-id>` line when the
@@ -157,15 +156,14 @@ staged-checks script skips `reference/` for that reason.
   tier placement.
 * **Observability.** Hook failures print the reason on standard error.
 * **Rollout.** The bootstrap files, ADR-0042/ADR-0085 review-receipt hooks,
-  and ADR-0086 upgrades (R13/R14, zero-skip `GanitEvolve`, 300-line class cap,
-  `pipeline/*` and `.kts` triggers, full `run-all.sh` in `lefthook.yml`, and
-  `GATE_VERSION` `0.6.0`) are installed. The ADR-0095 upgrades (tenth core
-  review `maintainability-review`, 30th skill directory, 70-family `FAM_RE`,
-  version-aware `verify-commit`, `tools/hooks/tests/mutate-hooks.sh`, and
-  `GATE_VERSION` `0.7.0`) land next under `Owner-Approval: ADR-0095`. The three
-  remaining steps of the path to the full gates (pending Tier 1 tools in B0.5,
-  pipeline account, future gate versions) are tracked as REQ-20-017 to
-  REQ-20-019.
+  ADR-0086 upgrades (R13/R14, zero-skip `GanitEvolve`, 300-line class cap,
+  `pipeline/*` and `.kts` triggers, full `run-all.sh` in `lefthook.yml`), and
+  ADR-0095 upgrades (tenth core review `maintainability-review`, 30th skill
+  directory, 70-family `FAM_RE`, version-aware `verify-commit`,
+  `tools/hooks/tests/mutate-hooks.sh`, and `GATE_VERSION` `0.7.0`) are all
+  installed. The three remaining steps of the path to the full gates (pending
+  Tier 1 tools in B0.5, pipeline account, future gate versions) are tracked as
+  REQ-20-017 to REQ-20-019.
 
 ## Open questions
 

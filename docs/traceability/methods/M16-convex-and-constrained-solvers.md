@@ -1,0 +1,25 @@
+# Traceability: family M16, convex and constrained solvers
+
+Status: Approved 2026-12-03 with its part (ADR-0082, ADR-0091) (format: [README](../README.md))
+Part: [M16](../../methods/M16-convex-and-constrained-solvers.md)
+
+## Requirements
+
+| ID | Requirement | Section | Test cases | Edge cases | Code |
+|---|---|---|---|---|---|
+| REQ-M16-001 | M16.1 projects proposed family weight vectors onto the bounded unit simplex (`m16.proj.tol`, `m16.proj.max_bisect_iters`) respecting M1.1 floors and ceilings. | M16.1 Exact bounded-simplex Euclidean projection | Projected vector always satisfies sum=1.0 within tol and `floor <= w_i <= min(ceiling, share_cap)`. | Infeasible box bounds (`sum(floor) > 1` or `sum(cap) < 1`) rejected with typed error (derived). | none yet |
+| REQ-M16-002 | M16.2 solves constrained simplex updates via projection-free Frank-Wolfe (`m16.fw.max_iters`, `m16.fw.line_search_steps`). | M16.2 Frank-Wolfe projection-free simplex step | Every iterate stays feasible and objective drops monotonically on convex quadratic benchmark. | Zero gradient terminates cleanly on iteration 1 with incumbent weights (derived). | none yet |
+| REQ-M16-003 | M16.3 coordinates multi-family constrained tuning via parallel ADMM splitting (`m16.admm.rho`, `m16.admm.primal_tol`) during `Heavy-JVM`. | M16.3 ADMM multi-family consensus splitting | Primal and dual residuals fall below tol and match centralized optimum on multi-block quadratic problem. | Single-family problem solves identically without dual oscillation (derived). | none yet |
+| REQ-M16-004 | M16.4 accelerates smooth convex updates with Nesterov momentum and adaptive restart (`m16.nesterov.step_size`, `m16.nesterov.max_iters`). | M16.4 Nesterov accelerated gradient descent | Hits target accuracy in strictly fewer iterations than standard projected gradient on ill-conditioned bowl. | Overshoot momentum resets automatically upon gradient-direction sign flip (derived). | none yet |
+| REQ-M16-005 | M16.5 runs FISTA proximal shrinkage centered on incumbent champion weights (`m16.fista.l1_anchor_lambda`, `m16.fista.backtrack_beta`), never shrinking toward zero. | M16.5 Fast iterative proximal shrinkage (FISTA) | Irrelevant coordinates stay at champion weight while high-gradient coordinates move inside M1.1 bounds. | Zero `l1_anchor_lambda` reduces cleanly to accelerated projected gradient (derived). | none yet |
+| REQ-M16-006 | M16.6 runs entropic mirror descent on the positive weight simplex (`m16.mirror.eta`, `m16.mirror.max_iters`). | M16.6 Entropic mirror descent on the simplex | Keeps strictly positive weights at every step and beats Euclidean gradient on high-dimensional simplex. | Large gradient shifted by max value before exp() to avoid overflow (derived). | none yet |
+| REQ-M16-007 | M16.7 optimizes continuous box-constrained calibration settings via L-BFGS-B (`m16.lbfgsb.history_m`, `m16.lbfgsb.grad_tol`). | M16.7 Bound-constrained L-BFGS-B quasi-Newton | Solves box-constrained Rosenbrock benchmark within grad_tol without leaving `[l, u]`. | Curvature condition `s^T y <= 0` skips Hessian pair safely without NaN (derived). | none yet |
+| REQ-M16-008 | M16.8 provides modular Moreau-verified proximal regularizer operators (`m16.prox.step_gamma`, `m16.prox.group_penalty`). | M16.8 Proximal-operator regularizer toolkit | Satisfies Moreau identity to machine precision across all registered operators. | Zero group norm avoids divide-by-zero in group soft-thresholding (derived). | none yet |
+| REQ-M16-009 | M16.9 certifies Frank-Wolfe convergence via duality-gap early stopping (`m16.gap.epsilon_stop`, `m16.gap.check_interval`). | M16.9 Frank-Wolfe duality-gap stopping guard | Duality gap stays non-negative on convex objectives and halts once below `m16.gap.epsilon_stop`. | Non-convex noisy gradient clamps negative numerical noise cleanly to 0.0 (derived). | none yet |
+| REQ-M16-010 | M16.10 keeps iterates smoothly inside safe bounds via log-barrier interior-point steps (`m16.ipm.barrier_mu_start`, `m16.ipm.barrier_shrink`). | M16.10 Interior-point log-barrier safe solver | Barrier iterates stay strictly inside `(floor, ceiling)` and converge cleanly as mu shrinks. | Fixed-width setting (`floor == ceiling`) excluded from barrier log cleanly (derived). | none yet |
+| REQ-M16-011 | Each M16 method is gated by OpenFeature flag `methods.m16.<number>` (default off while unbuilt) and removed once built so no agent or meta-algorithm can switch it off (ADR-0017, ADR-0091). | Feature flags and telemetry | Unbuilt method with flag off does not execute; built method has flag removed and enforces positive floor weight (derived). | Flag left past removal date fails Tier 2 flag-expiry gate (derived). | none yet |
+| REQ-M16-012 | Each M16 method emits telemetry for calls, solve p50/p95 duration, iterations, duality gap, feasibility residual, and memory under `resources.cap_gb`. | Feature flags and telemetry | Execute M16 solver suite and verify all telemetry metrics are emitted (derived). | High-cardinality page IDs excluded from metric tags (derived). | none yet |
+
+## Findings
+
+None. All findings are closed.

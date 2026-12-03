@@ -1,12 +1,15 @@
 # Method catalog
 
-This directory holds the records for the 200 content methods, the 200
-internal-linking methods and the 50 meta-algorithms. It follows
-[Appendix A](../spec/appendix-a-patent-research.md), [ADR-0014](../adr/0014-patent-research-process.md)
-and [ADR-0017](../adr/0017-method-catalog-approval-and-balance.md).
+This directory holds the records for all **700 methods across 70 families**
+(200 content methods in `C1`–`C20`, 300 internal-linking methods in `L1`–`L30`,
+and 200 meta-algorithms in `M1`–`M20`; ADR-0091). It follows
+[Appendix A](../spec/appendix-a-patent-research.md),
+[ADR-0014](../adr/0014-patent-research-process.md),
+[ADR-0017](../adr/0017-method-catalog-approval-and-balance.md), and
+[ADR-0091](../adr/0091-700-method-catalog-bounded-weights-and-two-speed-execution.md).
 
-One file holds one family of 10 methods. Each family is added in its own
-reviewed commit. The files are specifications, not code.
+One file holds one family of 10 methods. The files are specifications, not
+code.
 
 ## Rules
 
@@ -53,8 +56,11 @@ Feature flags apply only while a method is not built (ADR-0017).
 
 ## Status
 
-The owner approved the whole catalog on 2026-12-02 (ADR-0029). Records that say
-"proposed" are approved from that date.
+The owner approved the initial 45 families on 2026-12-02 (ADR-0029, ADR-0073)
+and the 700-method / 70-family Release 1 expansion (`L21`–`L30`, `M6`–`M20`,
+and bounded `M2`–`M4` weight tables) on 2026-12-03 (ADR-0091, ADR-0092,
+ADR-0096). Records that say "proposed" in the initial 45 families are approved
+from 2026-12-02.
 
 | Family | File | Status |
 |---|---|---|
@@ -98,14 +104,42 @@ The owner approved the whole catalog on 2026-12-02 (ADR-0029). Records that say
 | L18 Feedback learning | [L18-feedback-learning.md](L18-feedback-learning.md) | Approved (ADR-0073): 9 researched methods and 1 rule (L18.10), approved in ADR-0029 |
 | L19 Exploration and cold start | [L19-exploration-and-cold-start.md](L19-exploration-and-cold-start.md) | Approved (ADR-0073): 9 researched methods and 1 rule (L19.10), approved in ADR-0029 |
 | L20 Explanation | [L20-explanation.md](L20-explanation.md) | Approved (ADR-0073): 9 researched methods and 1 rule (L20.10), approved in ADR-0029 |
-| M1 Guardrails | [M1-guardrails.md](M1-guardrails.md) | Approved (ADR-0073): 9 design records and 1 researched method (M1.5) |
-| M2 Evidence | [M2-evidence.md](M2-evidence.md) | Approved (ADR-0073): 9 researched methods and 1 rule (M2.10), approved in ADR-0029 |
-| M3 Search | [M3-search.md](M3-search.md) | Approved (ADR-0073): 8 researched methods and 2 design records |
-| M4 Allocation | [M4-allocation.md](M4-allocation.md) | Approved (ADR-0073): 4 researched methods, 1 mixed record and 5 design records |
-| M5 Governance | [M5-governance.md](M5-governance.md) | Approved (ADR-0073): 10 design records |
+| L21 Foraging and pheromone trails (Biology) | [L21-foraging-and-pheromone-trails.md](L21-foraging-and-pheromone-trails.md) | Approved (ADR-0091): 10 researched methods (paper-inspired, clean-room, bounded weights) |
+| L22 Ecology and homeostasis (Biology) | [L22-ecology-and-homeostasis.md](L22-ecology-and-homeostasis.md) | Approved (ADR-0091): 10 researched methods (paper-inspired, clean-room, bounded weights) |
+| L23 Neuro-vascular morphogenesis (Biology) | [L23-neuro-vascular-morphogenesis.md](L23-neuro-vascular-morphogenesis.md) | Approved (ADR-0091): 10 researched methods (paper-inspired, clean-room, bounded weights) |
+| L24 Diffusion and thermodynamics (Physics) | [L24-diffusion-and-thermodynamics.md](L24-diffusion-and-thermodynamics.md) | Approved (ADR-0091): 10 researched methods (9 paper-inspired, 1 patent-inspired, clean-room, bounded weights) |
+| L25 Fields, gravity and mechanics (Physics) | [L25-fields-gravity-and-mechanics.md](L25-fields-gravity-and-mechanics.md) | Approved (ADR-0091): 10 researched methods (paper-inspired, clean-room, bounded weights) |
+| L26 Waves, optics and percolation (Physics) | [L26-waves-optics-and-percolation.md](L26-waves-optics-and-percolation.md) | Approved (ADR-0091): 10 researched methods (paper-inspired, clean-room, bounded weights) |
+| L27 Precedent and citation authority (Law) | [L27-precedent-and-citation-authority.md](L27-precedent-and-citation-authority.md) | Approved (ADR-0091): 10 researched methods (8 paper-inspired, 2 patent-inspired, clean-room, bounded weights) |
+| L28 Evidence, burden and statutory structure (Law) | [L28-evidence-burden-and-statutory-structure.md](L28-evidence-burden-and-statutory-structure.md) | Approved (ADR-0091): 10 researched methods (paper-inspired, clean-room, bounded weights) |
+| L29 Cooperative and auction allocation (Game Theory) | [L29-cooperative-and-auction-allocation.md](L29-cooperative-and-auction-allocation.md) | Approved (ADR-0091): 10 researched methods (paper-inspired, clean-room, bounded weights) |
+| L30 Equilibrium and evolutionary dynamics (Game Theory) | [L30-equilibrium-and-evolutionary-dynamics.md](L30-equilibrium-and-evolutionary-dynamics.md) | Approved (ADR-0091): 10 researched methods (paper-inspired, clean-room, bounded weights) |
+| M1 Guardrails | [M1-guardrails.md](M1-guardrails.md) | Approved (ADR-0073, ADR-0091): 9 design records and 1 researched method (M1.5); un-overridable hard veto layer |
+| M2 Evidence | [M2-evidence.md](M2-evidence.md) | Approved (ADR-0073, ADR-0091): 9 weighted researched methods (M2.1-M2.9) and 1 hard rule (M2.10) |
+| M3 Search | [M3-search.md](M3-search.md) | Approved (ADR-0073, ADR-0091): 9 weighted methods (M3.1-M3.6, M3.8-M3.10) and 1 hard rule (M3.7) |
+| M4 Allocation | [M4-allocation.md](M4-allocation.md) | Approved (ADR-0073, ADR-0091): 6 weighted methods (M4.1, M4.2, M4.4, M4.5, M4.8, M4.9) and 4 hard rules (M4.3, M4.6, M4.7, M4.10) |
+| M5 Governance | [M5-governance.md](M5-governance.md) | Approved (ADR-0073, ADR-0091): 10 design records; un-overridable timing and audit rule layer |
+| M6 Bayesian inference | [M6-bayesian-inference.md](M6-bayesian-inference.md) | Approved (ADR-0091, M2 Evidence): 10 researched methods (paper-inspired, clean-room, bounded weights) |
+| M7 Sequential and bandit tuning | [M7-sequential-and-bandit-tuning.md](M7-sequential-and-bandit-tuning.md) | Approved (ADR-0091, M4 Allocation): 10 researched methods (paper-inspired, clean-room, bounded weights) |
+| M8 Causal and counterfactual checks | [M8-causal-and-counterfactual-checks.md](M8-causal-and-counterfactual-checks.md) | Approved (ADR-0091, M2 Evidence): 10 researched methods (paper-inspired, clean-room, bounded weights) |
+| M9 Conformal calibration | [M9-conformal-calibration.md](M9-conformal-calibration.md) | Approved (ADR-0091, M2 Evidence): 10 researched methods (paper-inspired, clean-room, bounded weights) |
+| M10 Robust and nonparametric stats | [M10-robust-and-nonparametric-stats.md](M10-robust-and-nonparametric-stats.md) | Approved (ADR-0091, M2 Evidence): 10 researched methods (paper-inspired, clean-room, bounded weights) |
+| M11 Information theory and optimal transport | [M11-information-theory-and-optimal-transport.md](M11-information-theory-and-optimal-transport.md) | Approved (ADR-0091, M3 Search): 10 researched methods (paper-inspired, clean-room, bounded weights) |
+| M12 Time-series and state-space control | [M12-time-series-and-state-space-control.md](M12-time-series-and-state-space-control.md) | Approved (ADR-0091, M2 Evidence): 10 researched methods (paper-inspired, clean-room, bounded weights) |
+| M13 Changepoint and anomaly detection | [M13-changepoint-and-anomaly-detection.md](M13-changepoint-and-anomaly-detection.md) | Approved (ADR-0091, M2 Evidence): 10 researched methods (paper-inspired, clean-room, bounded weights) |
+| M14 Survival and decay analysis | [M14-survival-and-decay-analysis.md](M14-survival-and-decay-analysis.md) | Approved (ADR-0091, M2 Evidence): 10 researched methods (paper-inspired, clean-room, bounded weights) |
+| M15 Extreme-value and tail-risk bounds | [M15-extreme-value-and-tail-risk-bounds.md](M15-extreme-value-and-tail-risk-bounds.md) | Approved (ADR-0091, M2 Evidence): 10 researched methods (paper-inspired, clean-room, bounded weights) |
+| M16 Convex and constrained solvers | [M16-convex-and-constrained-solvers.md](M16-convex-and-constrained-solvers.md) | Approved (ADR-0091, M3 Search): 10 researched methods (paper-inspired, clean-room, bounded weights) |
+| M17 Multi-objective Pareto balancing | [M17-multi-objective-pareto-balancing.md](M17-multi-objective-pareto-balancing.md) | Approved (ADR-0091, M3 Search): 10 researched methods (paper-inspired, clean-room, bounded weights) |
+| M18 Stochastic control and optimal stopping | [M18-stochastic-control-and-optimal-stopping.md](M18-stochastic-control-and-optimal-stopping.md) | Approved (ADR-0091, M4 Allocation): 10 researched methods (paper-inspired, clean-room, bounded weights) |
+| M19 Spectral and matrix methods | [M19-spectral-and-matrix-methods.md](M19-spectral-and-matrix-methods.md) | Approved (ADR-0091, M3 Search): 10 researched methods (paper-inspired, clean-room, bounded weights) |
+| M20 Meta-learning and ensemble stacking | [M20-meta-learning-and-ensemble-stacking.md](M20-meta-learning-and-ensemble-stacking.md) | Approved (ADR-0091, M3 Search): 10 researched methods (paper-inspired, clean-room, bounded weights) |
 
-All 45 family files now exist. The 49 method slots in the partly ported
-families (C1, C6, C8, C10, C11, C12, C13, C14, C17, L9, L11 and L17) were
-researched in Appendix A step 6. Two of them (C1.10 and C6.10) were agent
-proposals with a source and are approved (ADR-0029). The optional sibling-link
-mesh that L10 assigns to L16 is a setting of L16.10 (ADR-0035).
+All **70 family files (700 methods: 200 C + 300 L + 200 M)** now exist and are
+approved for Release 1 (ADR-0029, ADR-0073, ADR-0091). The 49 method slots in
+the partly ported initial families (C1, C6, C8, C10, C11, C12, C13, C14, C17,
+L9, L11 and L17) were researched in Appendix A step 6; two of them (C1.10 and
+C6.10) were agent proposals with a source and are approved (ADR-0029). The
+optional sibling-link mesh that L10 assigns to L16 is a setting of L16.10
+(ADR-0035). Existing families `C6`, `C14`, `C19`, `C20`, `L3`, `L8`, `L9`, and
+`L16` also carry the ADR-0092 and ADR-0096 hardening updates.

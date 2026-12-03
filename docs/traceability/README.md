@@ -39,10 +39,11 @@ so the owner can see which ones the author added.
 * Rows that conflict with another part or an ADR are not written down. They are
   reported in the commit message and fixed in the specification first.
 * Method records (`docs/methods/`) have one traceability file per family under
-  `docs/traceability/methods/` (45 files, 540 per-method `REQ-<family id>-<NNN>`
-  rows; ADR-0082). The earlier 45 summary rows `REQ-07-051` through `REQ-07-095`
-  in `07-methods-framework.md` are marked `Withdrawn:` so every method
-  requirement has a single authoritative ID.
+  `docs/traceability/methods/` (70 files, 840 per-method `REQ-<family id>-<NNN>`
+  rows covering all 700 methods across `C1`–`C20`, `L1`–`L30`, and `M1`–`M20`;
+  ADR-0082, ADR-0091, ADR-0095). The earlier 45 summary rows `REQ-07-051`
+  through `REQ-07-095` in `07-methods-framework.md` are marked `Withdrawn:` so
+  every method requirement has a single authoritative ID.
 
 ## Findings
 

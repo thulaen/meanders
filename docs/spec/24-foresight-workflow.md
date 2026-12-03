@@ -52,9 +52,9 @@ A `GanitEvolve` run writes
 holds site names, secrets, or private details (ADR-0019).
 
 Required JSON schema (flat top-level keys parseable by bash/awk without
-Python; `"maintainability": "PASS"` in `reviews` applies once `Owner-Approval:
-ADR-0095` activates `GATE_VERSION` `0.7.0`, while `0.6.0` uses the nine core
-keys):
+Python; all ten core review keys including `"maintainability": "PASS"` are
+required in installed `GATE_VERSION` `0.7.0`, while historical `0.6.0` runs
+used the nine pre-`0.7.0` core keys):
 
 ```json
 {

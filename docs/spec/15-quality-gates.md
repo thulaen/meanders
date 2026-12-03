@@ -181,10 +181,10 @@ result that the row reads (item 38).
   (ADR-0031, part 23).
 * **Fuzzing** of every parser of outside data: short runs in Tier 3, full in
   Tier 4 (part 13).
-* **Commit message** in conventional-commit format with all mandatory core
-  reviews in `Reviews:` (9 core tokens in currently installed `0.6.0`; all 10
-  core tokens adding `maintainability` once `Owner-Approval: ADR-0095` activates
-  `GATE_VERSION` `0.7.0`) and verified patch-bound receipt (part 17, ADR-0085).
+* **Commit message** in conventional-commit format with all ten mandatory core
+  reviews in `Reviews:` (including `maintainability` in installed
+  `GATE_VERSION` `0.7.0`, ADR-0095) and verified patch-bound receipt (part 17,
+  ADR-0085).
 * **Extended verification gates (ADR-0096, Gaps 208–219 / #112–#123):**
   * **PHP version parity:** Composer `config.platform.php` targets live
     `{FORUM_ROOT}` minimum PHP alongside local PHP 8.5+ gates; shared

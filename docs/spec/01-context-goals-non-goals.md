@@ -145,10 +145,9 @@ that Meanders supported, compared with similar pages that it did not touch.
 * Real site names, domains, hosts, audience countries and languages and the
   forum's topic list never enter the repository (ADR-0019). The repository
   holds placeholders such as `{SITE_DOMAIN}` and `{FORUM_ROOT}`.
-* Trunk-based development with mandatory core reviews (nine in installed `0.6.0`,
-  expanding to ten adding `maintainability` once `Owner-Approval: ADR-0095`
-  activates `0.7.0`) plus path-required domain reviews on every commit (part 17,
-  ADR-0095).
+* Trunk-based development with all ten mandatory core reviews (adding
+  `maintainability` in `GATE_VERSION` `0.7.0`; ADR-0095) plus path-required
+  domain reviews on every commit (part 17, ADR-0095).
 
 ### Roles
 

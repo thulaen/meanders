@@ -124,15 +124,16 @@ ADR-0035. ADR-0036 amends ADR-0025 (13 GB, the math library split and Java 25
 preview). ADR-0037 to ADR-0040 add the 28 review skills, `ganitevolve`, the
 `Domain-Reviews:` hook check and the `GanitEvolve:` hook check (extended by
 ADR-0085 and ADR-0086). ADR-0091 through ADR-0096 record the owner's 10-decision
-design interview: consolidating all 700 methods (`200 C + 300 L + 200 M`, expanding
-the catalog from 45 to 70 families once ADR-0095 updates `FAM_RE`) into Release 1,
-staged `Heavy-JVM` Stanford CoreNLP and two-speed 1k/8k chunking (ADR-0092),
-24/7 Grafana LGTM inside `resources.cap_gb` plus the Agent Diagnostic MCP
-Toolkit (ADR-0093), maximum autonomy with clean-session prompt-injection barrier
-and Async Approval Inbox (ADR-0094), the 10th core review (`maintainability-review`,
-29 review skills / 30 skill directories, `GATE_VERSION` `0.7.0`, and
-`mutate-hooks.sh` landing next under `Owner-Approval: ADR-0095`), and all 136
-Release 1 hardening gaps (`Gaps 97–232`, ADR-0096). The performance-review skill
+design interview: consolidating all 700 methods (`200 C + 300 L + 200 M`,
+all 70 families installed under `docs/methods/` after ADR-0095 expanded
+`FAM_RE`) into Release 1, staged `Heavy-JVM` Stanford CoreNLP and two-speed
+1k/8k chunking (ADR-0092), 24/7 Grafana LGTM inside `resources.cap_gb` plus
+the Agent Diagnostic MCP Toolkit (ADR-0093), maximum autonomy with
+clean-session prompt-injection barrier and Async Approval Inbox (ADR-0094),
+the 10th core review (`maintainability-review`, 29 review skills / 30 skill
+directories, `GATE_VERSION` `0.7.0`, and `mutate-hooks.sh` installed under
+`Owner-Approval: ADR-0095`), and all 136 Release 1 hardening gaps (`Gaps
+97–232`, ADR-0096). The performance-review skill
 already says 13 GB, so that edit is done.
 
 Under ADR-0031 every item that blocked code is closed: the traceability files

@@ -1,0 +1,25 @@
+# Traceability: family M14, survival and decay analysis
+
+Status: Approved 2026-12-03 with its part (ADR-0082, ADR-0091) (format: [README](../README.md))
+Part: [M14](../../methods/M14-survival-and-decay-analysis.md)
+
+## Requirements
+
+| ID | Requirement | Section | Test cases | Edge cases | Code |
+|---|---|---|---|---|---|
+| REQ-M14-001 | M14.1 computes Kaplan-Meier right-censored survival curves with Greenwood variance (`m14.km.min_at_risk`, `m14.km.conf_level`). | M14.1 Kaplan-Meier right-censored survival curve | Matches exact textbook product-limit probabilities on 10-subject censored fixture without biasing censored rows. | All subjects right-censored yields flat survival 1.0 cleanly (derived). | none yet |
+| REQ-M14-002 | M14.2 fits regularized Cox proportional-hazards decay models (`m14.cox.l2_ridge`, `m14.cox.max_iters`) during `Heavy-JVM`. | M14.2 Cox proportional-hazards decay regressor | Recovers true positive hazard-ratio covariate on synthetic censored survival data within SE tolerance. | Monotone separation stabilized cleanly by `m14.cox.l2_ridge` (derived). | none yet |
+| REQ-M14-003 | M14.3 computes Nelson-Aalen cumulative hazard curves and smoothed hazard rates (`m14.na.smooth_bandwidth_days`, `m14.na.min_events`). | M14.3 Nelson-Aalen cumulative hazard estimator | Cumulative hazard increases monotonically at event times and stays flat across censored-only intervals. | Fewer than `m14.na.min_events` returns insufficient-events flag cleanly (derived). | none yet |
+| REQ-M14-004 | M14.4 fits censored two-parameter Weibull half-life distributions per section (`m14.weibull.min_uncensored`, `m14.weibull.shape_bounds_max`). | M14.4 Weibull accelerated-failure half-life fit | Recovers shape k > 1.5 on aging data and k < 0.8 on infant-mortality data accurately. | Uncensored events below `m14.weibull.min_uncensored` falls back to site-wide prior (derived). | none yet |
+| REQ-M14-005 | M14.5 estimates Fine-Gray competing-risk cumulative incidence (`m14.fg.max_risks`, `m14.fg.censor_weight_floor`) across C19 transitions. | M14.5 Fine-Gray competing-risk subdistribution | Summed cumulative incidences across all competing risks never exceed 1.0 on any synthetic cohort. | Censoring probability floor prevents weight explosion in late tail (derived). | none yet |
+| REQ-M14-006 | M14.6 runs Mantel-Haenszel log-rank cohort survival tests (`m14.logrank.alpha`, `m14.logrank.min_events_total`). | M14.6 Mantel-Haenszel log-rank cohort test | Identical hazard cohorts yield non-significant statistic; 2x faster graduation cohort yields p < alpha. | Zero variance at single tied event time handled without divide-by-zero (derived). | none yet |
+| REQ-M14-007 | M14.7 applies Prentice early-weighted right-censored rank tests (`m14.prentice.weight_rho`, `m14.prentice.alpha`). | M14.7 Prentice early-weighted censored rank test | Detects early-horizon hazard separation more powerfully than unweighted log-rank under valid null Type-I error. | `m14.prentice.weight_rho` equal to 0 reduces exactly to standard log-rank (derived). | none yet |
+| REQ-M14-008 | M14.8 models recurrent thread-level events with WLW cluster-robust sandwich covariance (`m14.wlw.max_events_per_page`, `m14.wlw.min_clusters`). | M14.8 Marginal recurrent-event failure model | Sandwich SEs expand properly under positively correlated within-thread recurrent events vs. naive SEs. | Page with more than `m14.wlw.max_events_per_page` capped cleanly per stratum (derived). | none yet |
+| REQ-M14-009 | M14.9 trains seeded Random Survival Forests (`m14.rsf.num_trees`, `m14.rsf.min_node_events`) during `Heavy-JVM` for nonlinear decay hazards. | M14.9 Random survival forest nonlinear hazard | Beats linear Cox C-index on synthetic XOR-interaction survival data with fixed-seed determinism. | Terminal node below `m14.rsf.min_node_events` stops splitting cleanly (derived). | none yet |
+| REQ-M14-010 | M14.10 audits survival calibration via Aalen martingale residuals (`m14.mart.max_abs_mean_resid`, `m14.mart.min_audit_pages`). | M14.10 Martingale-residual hazard fit diagnostic | Well-calibrated predictions yield near-zero mean residual; underestimated decay triggers audit flag. | Fewer than `m14.mart.min_audit_pages` defers calibration alarm cleanly (derived). | none yet |
+| REQ-M14-011 | Each M14 method is gated by OpenFeature flag `methods.m14.<number>` (default off while unbuilt) and removed once built so no agent or meta-algorithm can switch it off (ADR-0017, ADR-0091). | Feature flags and telemetry | Unbuilt method with flag off does not execute; built method has flag removed and enforces positive floor weight (derived). | Flag left past removal date fails Tier 2 flag-expiry gate (derived). | none yet |
+| REQ-M14-012 | Each M14 method emits telemetry for calls, `Heavy-JVM` fit p50/p95 runtime, Harrell C-index, median category half-life, and memory under `resources.cap_gb`. | Feature flags and telemetry | Execute M14 survival pipeline and verify all telemetry metrics are emitted (derived). | High-cardinality page IDs excluded from metric tags (derived). | none yet |
+
+## Findings
+
+None. All findings are closed.

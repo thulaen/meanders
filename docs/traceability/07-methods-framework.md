@@ -108,10 +108,8 @@ Format: [README](README.md)
 
 ## Findings
 
-None open in this part; catalog alignment pending the post-`FAM_RE` commits. The
-original 45 summary rows (`REQ-07-051` through `REQ-07-095`) are marked
-`Withdrawn:` because per-method traceability lives in
-`docs/traceability/methods/` (ADR-0082), which expands from 45 to 70 family
-files (`L21`–`L30`, `M6`–`M20`; ADR-0091) and adds ADR-0091 bounded weight
-tables to `docs/methods/M2-evidence.md`, `M3-search.md`, and `M4-allocation.md`
-immediately after `Owner-Approval: ADR-0095` expands `FAM_RE` to 70 families.
+None. All findings are closed. The original 45 summary rows (`REQ-07-051`
+through `REQ-07-095`) are marked `Withdrawn:` because per-method traceability
+lives in `docs/traceability/methods/` (70 family files, 840 rows covering all
+700 methods across `C1`–`C20`, `L1`–`L30`, and `M1`–`M20`, plus ADR-0091
+bounded weight tables on `M2`–`M4`; ADR-0082, ADR-0091, ADR-0095).
