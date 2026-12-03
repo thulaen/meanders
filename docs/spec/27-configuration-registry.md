@@ -258,11 +258,40 @@ Meaning rules for rows that need more than a range:
   wall times in the site time zone (part 23).
 * **Quiet hours.** The two quiet-hour settings are site-time-zone wall times,
   and a window may cross midnight (part 4).
-* **Feature flags.** A flag row has the default `off`. The lifecycle, owner and
-  removal date of a flag are in part 32. Method flags
-  `methods.<family>.<number>` follow part 7 and are not listed here.
+* **Feature flags.** Every OpenFeature flag stays default `off` (`REQ-27-008`)
+  and follows the `INTRODUCE -> VERIFY -> GRADUATE_AND_REMOVE` lifecycle of
+  part 32 (never shipping default `on`). The table below registers the owner
+  module, purpose, M1.10 kill-switch handoff, and mandatory removal milestone
+  for all 21 OpenFeature flags. Method flags `methods.<family>.<number>` follow
+  part 7 and are not listed here.
 * **Retry delays.** `retry.delays_seconds` has one delay for each retry, so its
   length is `retry.max_attempts` minus one.
+
+### Feature flag registry metadata (ADR-0028, part 32)
+
+| Flag | Owner module / service | Purpose | M1.10 kill switch required? | Removal milestone (`removal_date` set at build stage start) |
+|---|---|---|---|---|
+| `knowledge.rotate_embeddings` | `knowledge` | Roll out RotatE KG embeddings (ADR-0045) | Yes | Release 3 + 1 release |
+| `knowledge.complex_embeddings` | `knowledge` | Roll out ComplEx KG embeddings (ADR-0045) | Yes | Release 3 + 1 release |
+| `knowledge.temporal_graph` | `knowledge` | Roll out bitemporal AGE edges (ADR-0053) | No (schema feature) | Release 2 + 1 release |
+| `knowledge.graphrag` | `knowledge` | Roll out GraphRAG summaries and search (ADR-0060) | Yes | Release 3 + 1 release |
+| `retrieval.lora_continual_learning` | `retrieval` | Roll out LoRA adapter continual learning (ADR-0064) | Yes | Release 3 + 1 release |
+| `retrieval.sparse_asymmetric` | `retrieval` | Roll out asymmetric learned sparse batch mode (ADR-0052) | Yes | Release 2 + 1 release |
+| `methods.synthesis_loop` | `meta` | Roll out self-improving method synthesis (ADR-0059) | Yes | Release 3 + 1 release |
+| `ranking.conformal_prediction` | `ranking` | Roll out split conformal prediction sets (ADR-0046) | Yes | Release 3 + 1 release |
+| `ranking.active_learning` | `ranking` | Roll out uncertainty/diversity labeling acquisition (ADR-0047) | Yes | Release 3 + 1 release |
+| `ranking.position_bias_ips` | `ranking` | Roll out IPS position-bias click weights (ADR-0048) | Yes | Release 3 + 1 release |
+| `ranking.pareto_autotuner` | `ranking` | Roll out multi-objective Pareto autotuner (ADR-0051) | Yes | Release 3 + 1 release |
+| `ranking.interleaving_eval` | `ranking` | Roll out blind team-draft interleaving (ADR-0057) | Yes | Release 3 + 1 release |
+| `ranking.rlaif_judge` | `ranking` | Roll out local RLAIF judge harness (ADR-0062) | Yes | Release 3 + 1 release |
+| `ranking.reasoning_cascade` | `ranking` | Roll out budgeted reasoning cascade (ADR-0061) | Yes | Release 3 + 1 release |
+| `policy.smt_invariants` | `policy` | Roll out Z3 SMT plan verification (ADR-0054) | No (safety gate) | Release 2 + 1 release |
+| `policy.owner_preference_model` | `policy` | Roll out per-site preference proposals (ADR-0056) | Yes | Release 3 + 1 release |
+| `policy.process_reward_verifier` | `policy` | Roll out plan process reward verifier (ADR-0063) | Yes | Release 3 + 1 release |
+| `search_model.world_model_mcts` | `searchmodel` | Roll out world model and MCTS planning (ADR-0058) | Yes | Release 3 + 1 release |
+| `search_model.synthetic_cold_start` | `searchmodel` | Roll out calibrated synthetic cold-start data (ADR-0065) | Yes | Release 3 + 1 release |
+| `aegis.episodic_memory` | `aegis` | Roll out agentic episodic memory (ADR-0066) | Yes | Release 2 + 1 release |
+| `aegis.self_healing_loop` | `operations` | Roll out Temporal self-healing playbooks (ADR-0068, ADR-0087) | Yes | Release 2 + 1 release |
 
 Cross-field invariants validated at startup:
 
@@ -396,8 +425,10 @@ Exemptions for R14:
     accepted ADR states, expect them to be equal for every row, and expect
     every row to have a Range status of `approved`, `stated` or `proposed`
     (REQ-27-007).
-15. Load the registry, expect every row with the unit `flag` to have the default
-    `off` and the range `on or off` (REQ-27-008).
+15. Load the registry, expect every row with the unit `flag` (all 21 flags) to
+    have the default `off`, the range `on or off`, and a 1:1 matching row in
+    the Feature flag registry metadata table naming its owner, purpose, M1.10
+    kill-switch requirement, and removal milestone (REQ-27-008).
 16. Give one job four successful checkpoints that are all older than
     `checkpoint.retention_days`, expect the latest `checkpoint.retention_min_runs`
     of them to be kept and the rest to be eligible for deletion

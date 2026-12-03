@@ -1,20 +1,22 @@
 # Runbooks
 
-Status: Approved by the owner on 2026-12-03 (ADR-0023, ADR-0075)
+Status: Approved by the owner on 2026-12-03 (ADR-0023, ADR-0075, ADR-0088)
 Part: 31 of the Meanders specification
-Related: [part 4](04-infrastructure.md), [part 13](13-security-and-privacy.md),
+Related: [part 4](04-infrastructure.md), [part 10](10-xenforo-add-on.md),
+[part 13](13-security-and-privacy.md),
 [part 14](14-reliability-and-operations.md),
 [part 22](22-operations-and-reliability.md),
 [part 25](25-module-topology-and-drift-control.md),
 [part 26](26-idempotency-locking-and-state-machines.md),
 [part 27](27-configuration-registry.md), [part 28](28-failure-analysis.md),
-[part 30](30-observability-contract.md), part 32,
+[part 30](30-observability-contract.md), [part 32](32-evolution-strategy.md),
 [part 34](34-operating-profile-and-resource-budget.md),
 [ADR-0019](../adr/0019-license-and-site-privacy.md),
 [ADR-0023](../adr/0023-docker-compose-deployment.md),
 [ADR-0034](../adr/0034-dell-cap-observability-and-backup-host-role.md),
 [ADR-0074](../adr/0074-single-source-of-truth-for-specification.md),
-[ADR-0075](../adr/0075-single-compose-project-and-queue-scope-rules.md)
+[ADR-0075](../adr/0075-single-compose-project-and-queue-scope-rules.md),
+[ADR-0088](../adr/0088-modular-monolith-topology-outbox-and-repo-layout.md)
 
 ## Purpose
 
@@ -66,8 +68,11 @@ part 30, and evolution rules live in part 32.
    run the smoke check (health endpoint + read-only query).
 4. **Rollback (if verification fails):** Restore the previous pinned image
    digests in the Compose override, run `docker compose up -d`, and confirm
-   readiness green. Because migrations follow expand/contract (ADR-0077), the
-   previous application version runs safely against the expanded schema.
+   readiness green. Because migrations follow expand/contract and Flyway
+   configures `ignoreMigrationPatterns("*:future")` (part 32, ADR-0077), the
+   previous application version passes startup validation and runs safely
+   against the expanded schema. If an OpenSearch alias swapped during the
+   update, replay deletion tombstones before swapping back (part 32).
 
 ## 4. Restore from backup
 
@@ -76,8 +81,11 @@ part 30, and evolution rules live in part 32.
 2. **Restore PostgreSQL:** Run `pgbackrest --stanza=meanders restore` from
    `{BACKUP_HOST}` (or target point-in-time recovery timestamp) into
    `{DATA_ROOT}/postgres`.
-3. **Start and reconcile:** Start `postgres` first, verify `SELECT 1` and
-   checksums, then start the remaining services (`docker compose up -d`).
+3. **Start and reconcile:** Start `postgres` first and verify `SELECT 1` and
+   checksums. If restoring onto a replacement drive or new host (including
+   dead-source-PC recovery for Runbook 11), run the one-shot audited
+   `operations` drive-rebind command (Runbook 11 step 4) before starting
+   writer services. Then start the remaining services (`docker compose up -d`).
 4. **Reindex check:** Run post-restore verification (part 28). If PostgreSQL
    watermarks are ahead of OpenSearch, keep search in degraded banner mode and
    trigger a full reindex into a new versioned index behind the alias (part 32).
@@ -137,9 +145,11 @@ part 30, and evolution rules live in part 32.
      `aegis` container states match the target state, restart `worker` with the
      matching day or heavy override, and let the scheduler resume from the
      first incomplete step (part 34).
-   * If `FAILED`: read the incident, fix the failed step, and set the row to
-     `IDLE` by an owner action in the dashboard (part 26), then request the
-     transition again.
+   * If `FAILED`: read the incident, fix the failed step, and trigger
+     `FAILED -> LEAVING -> IDLE` recovery via an owner action in the dashboard
+     (part 26), which reconciles container states (`worker` in day override and
+     `aegis`, `prometheus`, `grafana` running per part 34) before returning to
+     `IDLE`, then request the transition again.
 3. **Verify:** Confirm transition reaches `ACTIVE` or `IDLE` and parent cgroup
    memory stays within `resources.cap_gb` (part 34).
 
@@ -158,14 +168,18 @@ part 30, and evolution rules live in part 32.
 ## 10. Key rotation (`AuthFailureBurst` or scheduled)
 
 1. **Generate new secret:** Rotate the target credential (XenForo API key,
-   add-on HMAC secret, Google OAuth token, or Bing API key) at the provider.
-2. **Update encrypted settings:** Write the new credential to the encrypted
-   settings store / environment file outside the repository (ADR-0019).
+   add-on Ed25519 signing key pair per part 10 and ADR-0088, Google OAuth
+   token, or Bing API key) at the provider or add-on ACP.
+2. **Update encrypted settings:** Write the new credential (or Ed25519 private
+   signing key; the add-on holds only the current and previous public
+   verification keys during rotation, part 10) to the encrypted settings store /
+   environment file outside the repository (ADR-0019).
 3. **Reload or restart:** For dynamic credentials, trigger reload via the
    `settings` module; for environment-injected secrets, recreate only the
    affected container (`docker compose up -d <service>`).
 4. **Verify:** Run the integration health check, confirm `AuthFailureBurst`
-   clears, and record the rotation in `audit_log`.
+   clears, remove the retired previous Ed25519 public key from the add-on once
+   in-flight batches drain, and record the rotation in `audit_log`.
 
 ## 11. Move the Compose stack to another PC (ADR-0075)
 
@@ -179,9 +193,19 @@ part 30, and evolution rules live in part 32.
      preserving permissions and ownership) and verify file checksums.
    * Copy the single Compose file, override files, and the environment file
      (mode `0600`) to the target PC.
-4. **Start on target PC:** Run `docker compose up -d` on the target PC.
-5. **Verify:**
-   * Confirm all 14 services pass their readiness probes (part 30).
+4. **Re-bind target filesystem UUID (part 4 drive identity):**
+   * Start `postgres` alone (`docker compose up -d postgres`) and confirm
+     `SELECT 1`.
+   * Run the one-shot audited `operations` drive-rebind CLI invocation
+     (`docker compose run --rm --no-deps app ...`), which updates the target
+     PC's `{DATA_ROOT}` filesystem UUID via `storage.api` and logs the re-bind
+     via `observability.api` in `audit_log` (preventing part 4's drive-UUID
+     write lockout on startup).
+5. **Start remaining services on target PC:** Run `docker compose up -d` on the
+   target PC.
+6. **Verify:**
+   * Confirm all 14 services pass their readiness probes (part 30) and the
+     `storage` drive-UUID check is green.
    * Confirm PostgreSQL row counts, latest sync watermark, and OpenSearch
      alias match the pre-move snapshot.
    * Confirm `{BACKUP_HOST}` SSH connectivity and run one verification backup.
@@ -207,27 +231,35 @@ part 30, and evolution rules live in part 32.
 6. Rotate a WireMock API key using Runbook 10; expect `AuthFailureBurst` to
    clear and `audit_log` to record the rotation (REQ-31-006).
 7. Execute Runbook 11 (Compose move) by stopping the stack, copying
-   `{DATA_ROOT}` and the environment file to a second directory/host, and
-   running `docker compose up -d`; expect all 14 probes green and identical
-   watermarks (REQ-31-007).
+   `{DATA_ROOT}` and the environment file to a second directory/host with a new
+   filesystem UUID, verifying that starting writers before UUID re-bind fails
+   closed per part 4, then running step 4 (`postgres` + one-shot `operations`
+   drive-rebind CLI) followed by `docker compose up -d`; expect all 14 probes
+   green, `storage` drive-UUID check green, and identical watermarks
+   (REQ-31-007).
 
 ## Edge cases
 
 * Source PC dies before Runbook 2 can run during a move: follow Runbook 4
-  (Restore from `{BACKUP_HOST}`) on the target PC instead of copying a dirty
-  `{DATA_ROOT}`.
+  (Restore from `{BACKUP_HOST}`) on the target PC — including its step 3
+  new-host drive-UUID re-bind — instead of copying a dirty `{DATA_ROOT}`.
+* Writer services start on a moved or replacement drive before running the
+  Runbook 11 step 4 drive-UUID re-bind: part 4's drive-identity check fails
+  closed, blocks writes, and raises a critical incident until re-bound.
 * `docker compose down -v` is typed by mistake: Compose files mark persistent
   volumes `external: true` or bind-mounted under `{DATA_ROOT}` so `-v` cannot
   delete production data.
 * Key rotation happens while a suggestion batch is in flight: the add-on
-  channel supports a short dual-key grace window or fails closed and resends
-  with a fresh nonce after both sides hold the new HMAC key.
+  channel holds both current and previous Ed25519 public verification keys
+  during the grace window (part 10), or fails closed and resends with a fresh
+  nonce after the new public key is installed.
 
 ## Module contract
 
 Owned by the `operations` module (`org.meanders.operations`), which exposes
 drain, backup, dead-letter replay, and window-recovery endpoints to the
-dashboard and MCP toolkit.
+dashboard and MCP toolkit, plus the one-shot drive-rebind CLI mode used in
+Runbooks 4 and 11.
 
 ## Open questions
 
