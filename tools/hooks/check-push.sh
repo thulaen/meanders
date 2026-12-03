@@ -5,6 +5,7 @@
 # whole tree passes it once per push (--all), see ADR-0042.
 # Fails closed when the range cannot be computed.
 # REQ: REQ-23-070
+# REQ: REQ-23-088
 set -eu
 here=$(dirname "$0")
 bad=0
@@ -41,6 +42,10 @@ while read -r _ local_sha _ remote_sha; do
     fi
     if ! "${here}/check-readiness.sh" --commit "$c" < /dev/null; then
       echo "pre-push: commit $c fails the readiness check." >&2
+      bad=1
+    fi
+    if ! "${here}/review-receipt.sh" verify-commit "$c" < /dev/null; then
+      echo "pre-push: commit $c fails the review receipt check." >&2
       bad=1
     fi
   done

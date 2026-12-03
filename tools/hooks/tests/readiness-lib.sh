@@ -115,9 +115,10 @@ rt_build_tpl() {
   { printf 'class Alpha {}\n'; ann // REQ-01-001; } > "$t/src/Alpha.java"
   { printf 'class AlphaTest {}\n'; ann // REQ-01-001; } \
     > "$t/src/test/AlphaTest.java"
+  cp -R "$RT_ROOT/.claude/skills/." "$t/.claude/skills/" 2>/dev/null
   printf '# Skill\n' > "$t/.claude/skills/x/SKILL.md"
-  cp "$h"/check-*.sh "$h/GATE_VERSION" "$h/PIPELINE_AUTHORS" \
-    "$t/tools/hooks/" 2>/dev/null
+  cp "$h"/check-*.sh "$h/review-receipt.sh" "$h/GATE_VERSION" \
+    "$h/PIPELINE_AUTHORS" "$t/tools/hooks/" 2>/dev/null
   cp -r "$h/readiness" "$t/tools/hooks/" 2>/dev/null
   rm -f "$t/tools/hooks/readiness/BASELINE"
   mkdir -p "$t/tools/hooks/readiness"
@@ -135,8 +136,31 @@ new_fx() {
   [ -d "$RT_WORK/tpl" ] || rt_build_tpl
   RT_N=$((RT_N + 1))
   FX=$RT_WORK/fx$RT_N
+  RDIR=$RT_WORK/rcpt$RT_N
+  mkdir -p "$RDIR"
   cp -a "$RT_WORK/tpl" "$FX"
   MSG=$FX/msg.txt
+}
+rt_make_rcpt() { # [amend]
+  local am=0 s ss
+  [ "${1:-}" = amend ] && am=1
+  (cd "$FX" && MEANDERS_AMEND=$am MEANDERS_RECEIPT_DIR="$RDIR" \
+    MEANDERS_AUTHOR_SESSION="fx-a" \
+    tools/hooks/review-receipt.sh init >/dev/null 2>&1) || return 0
+  for s in $(cd "$FX" && MEANDERS_AMEND=$am \
+    tools/hooks/review-receipt.sh required 2>/dev/null); do
+    ss="fx-r"; [ "$s" = adversarial ] && ss="fx-adv"
+    (cd "$FX" && MEANDERS_AMEND=$am MEANDERS_RECEIPT_DIR="$RDIR" \
+      tools/hooks/review-receipt.sh record --skill "$s" \
+      --verdict PASS --session "$ss" >/dev/null 2>&1) || true
+  done
+}
+rt_append_rcpt() {
+  local trl
+  rt_make_rcpt
+  trl=$(cd "$FX" && MEANDERS_RECEIPT_DIR="$RDIR" \
+    tools/hooks/review-receipt.sh verify-staged "" 2>/dev/null || true)
+  [ -n "$trl" ] && printf '%s\n' "$trl" >> "$MSG"
 }
 g() { git -C "$FX" "$@"; }
 

@@ -31,6 +31,9 @@ trim_config() {
 e2e_fx() { # [pipe]: real hooks and a bare remote; pipe adds an author
   new_fx
   [ "${1:-}" = pipe ] && pipe_author
+  mkdir -p "$FX/.claude" "$RT_WORK/rcpt$RT_N"
+  cp -R "$RT_ROOT/.claude/skills" "$FX/.claude/skills"
+  RDIR="$RT_WORK/rcpt$RT_N"
   REMOTE=$RT_WORK/remote$RT_N.git
   git init -q --bare -b main "$REMOTE"
   g remote add origin "$REMOTE"
@@ -38,9 +41,25 @@ e2e_fx() { # [pipe]: real hooks and a bare remote; pipe adds an author
   trim_config
   LOG=$(cd "$FX" && lefthook install 2>&1); LRC=$?
 }
+make_rcpt() { # [amend]
+  local am=0 s ss
+  [ "${1:-}" = amend ] && am=1
+  (cd "$FX" && MEANDERS_AMEND=$am MEANDERS_RECEIPT_DIR="$RDIR" \
+    MEANDERS_AUTHOR_SESSION="e2e-a" \
+    tools/hooks/review-receipt.sh init >/dev/null 2>&1) || return 0
+  for s in $(cd "$FX" && MEANDERS_AMEND=$am \
+    tools/hooks/review-receipt.sh required 2>/dev/null); do
+    ss="e2e-r"; [ "$s" = adversarial ] && ss="e2e-adv"
+    (cd "$FX" && MEANDERS_AMEND=$am MEANDERS_RECEIPT_DIR="$RDIR" \
+      tools/hooks/review-receipt.sh record --skill "$s" \
+      --verdict PASS --session "$ss" >/dev/null 2>&1) || true
+  done
+}
 hm() { msg "$1" "$REV" "${@:2}"; }
 ec() { # commit the staged change through the real hooks
-  OUT=$(cd "$FX" && git commit -q -F "$MSG" 2>&1); RC=$?
+  make_rcpt
+  OUT=$(cd "$FX" && MEANDERS_RECEIPT_DIR="$RDIR" \
+    git commit -q -F "$MSG" 2>&1); RC=$?
 }
 ep() { # push through the real pre-push hook
   OUT=$(cd "$FX" && git push origin main 2>&1); RC=$?
@@ -50,6 +69,14 @@ plain_commit() { # a commit that bypasses hooks by using plumbing
   tree=$(g write-tree)
   c=$(g commit-tree "$tree" -p HEAD -F "$MSG")
   g update-ref refs/heads/main "$c"
+}
+plain_commit_rcpt() {
+  local trl
+  make_rcpt
+  trl=$(cd "$FX" && MEANDERS_RECEIPT_DIR="$RDIR" \
+    tools/hooks/review-receipt.sh verify-staged "" 2>/dev/null || true)
+  [ -n "$trl" ] && printf '%s\n' "$trl" >> "$MSG"
+  plain_commit
 }
 head_is() { [ "$(g rev-parse HEAD)" = "$1" ]; }
 
@@ -143,14 +170,18 @@ truth "e8 the revert exists" test "$(g rev-list --count HEAD)" -eq 3
 # An amend through the real hooks is judged against HEAD^ (B3).
 e2e_fx; sgood; hm "feat(beta): add queue" "Spec: REQ-01-002" "$DOM"; ec
 printf 'more\n' >> "$FX/lib/beta.sh"; g add lib/beta.sh
-OUT=$(cd "$FX" && git commit -q --amend -F "$MSG" 2>&1); RC=$?
+make_rcpt amend
+OUT=$(cd "$FX" && MEANDERS_AMEND=1 MEANDERS_RECEIPT_DIR="$RDIR" \
+  git commit -q --amend -F "$MSG" 2>&1); RC=$?
 expect "e13 fixed-up amend with its updated row passes" 0
 truth "e13 the amend replaced the commit" \
   test "$(g rev-list --count HEAD)" -eq 2
 e2e_fx; sgood; hm "feat(beta): add queue" "$DOM"; plain_commit
 before=$(g rev-parse HEAD)
 hm "feat(beta): add queue, reworded" "$DOM"
-OUT=$(cd "$FX" && git commit -q --amend -F "$MSG" 2>&1); RC=$?
+make_rcpt amend
+OUT=$(cd "$FX" && MEANDERS_AMEND=1 MEANDERS_RECEIPT_DIR="$RDIR" \
+  git commit -q --amend -F "$MSG" 2>&1); RC=$?
 expect "e13 message-only amend of an untraced commit is rejected" 1 \
   'readiness: R7'
 truth "e13 the commit did not change" head_is "$before"
@@ -188,20 +219,20 @@ expect "e11 commit outside spec and traceability is not blocked" 0
 
 # Baseline: older history is not judged on push.
 e2e_fx; put src/Beta.java //; hm "feat(x): bad" "$DOM" \
-  "Gates-Passed: commit@0.4.0"; plain_commit
+  "Gates-Passed: commit@0.4.0"; plain_commit_rcpt
 g rev-parse HEAD > "$FX/tools/hooks/readiness/BASELINE"
 docs_change; hm "docs: note" "$DOM"; ec
 ep; expect "e12 history before the baseline is skipped" 0
 truth "e12 the remote has the new head" \
   test "$(git -C "$REMOTE" rev-parse main)" = "$(g rev-parse HEAD)"
 e2e_fx; put src/Beta.java //; hm "feat(x): bad" "$DOM" \
-  "Gates-Passed: commit@0.4.0"; plain_commit
+  "Gates-Passed: commit@0.4.0"; plain_commit_rcpt
 ep; expect "e12 without the baseline the same push is rejected" 1 'R7 '
 
 # Push: readiness runs on pipeline-author revert commits too (round 3).
 e2e_fx pipe; sgood
 hm "feat(beta): add queue" "Spec: REQ-01-002" "$DOM" \
-  "Gates-Passed: commit@0.4.0"; plain_commit; ep
+  "Gates-Passed: commit@0.4.0"; plain_commit_rcpt; ep
 good=$(g rev-parse HEAD)
 g config user.email ci@pipeline.fixture
 g revert --no-commit HEAD >/dev/null 2>&1
@@ -212,7 +243,7 @@ expect "e14 pipeline revert with extra code is rejected at push" 1 \
   'readiness: R7'
 e2e_fx pipe; sgood
 hm "feat(beta): add queue" "Spec: REQ-01-002" "$DOM" \
-  "Gates-Passed: commit@0.4.0"; plain_commit; ep
+  "Gates-Passed: commit@0.4.0"; plain_commit_rcpt; ep
 good=$(g rev-parse HEAD)
 g config user.email ci@pipeline.fixture
 g revert --no-commit HEAD >/dev/null 2>&1

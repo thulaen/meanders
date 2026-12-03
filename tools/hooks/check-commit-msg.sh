@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# commit-msg hook: conventional commit, review record, gate trailer.
+# commit-msg hook: conventional commit, review receipt, gate trailer.
 # Revert and Merge subjects skip the review record only for pipeline authors.
+# REQ: REQ-23-087
 set -eu
 msg_file=$1
-here=$(dirname "$0")
+here=$(cd "$(dirname "$0")" && pwd)
 subject=$(head -1 "$msg_file" | tr -d '\r')
 email=$(git config user.email || true)
 pipeline() {
@@ -33,52 +34,20 @@ then
   echo "(no trailing spaces). Run all nine core reviews first." >&2
   exit 1
 fi
-req="privacy-redaction aegis-lessons"
-add_req() {
-  case " $req " in *" $1 "*) ;; *) req="$req $1" ;; esac
-}
+req=$("${here}/review-receipt.sh" required --domain-only)
 need_ge=0
-while IFS= read -r f; do
+base="HEAD"
+if [ "${MEANDERS_AMEND:-0}" = "1" ]; then
+  if git rev-parse -q --verify 'HEAD^' >/dev/null 2>&1; then base="HEAD^"
+  else base=$(git hash-object -t tree /dev/null); fi
+elif ! git rev-parse -q --verify HEAD >/dev/null 2>&1; then
+  base=$(git hash-object -t tree /dev/null)
+fi
+while IFS= read -r -d '' f; do
   [ -z "$f" ] && continue
-  lf=${f,,}
-  case "$lf" in
-    *.java|*.ts|*.tsx|*.php) need_ge=1 ;;
-  esac
-  case "$lf" in
-    .claude/skills/*|tools/hooks/*|lefthook.yml|src/*|backend/*|\
-    frontend/*|xenforo/*)
-      add_req spec-compliance ;;&
-    docs/methods/*)
-      add_req clean-room-ip; add_req policy-guardrail ;;&
-    *.sql|*migration*|*flyway*|*jooq*)
-      add_req database-rls ;;&
-    *.java)
-      add_req concurrency-idempotency
-      add_req resilience-fault
-      add_req caching-consistency ;;&
-    *controller*|*openapi*|*kafka*|*mcp*)
-      add_req api-contract ;;&
-    *build.gradle*|*settings.gradle*|*gradle/*|*package.json|\
-    *pnpm-lock.yaml|*composer.json|*composer.lock)
-      add_req supply-chain-license ;;&
-    frontend/*|*.tsx|*.css)
-      add_req frontend-state
-      add_req accessibility-i18n
-      add_req operator-ux ;;&
-    xenforo/*|*.php)
-      add_req xenforo-addon ;;&
-    *rank*|*feature*|*eval*)
-      add_req ml-ranking-eval ;;&
-    *.rego|*opa*|*policy*)
-      add_req policy-guardrail ;;&
-    *storage*|*backup*|*pgbackrest*)
-      add_req storage-backup ;;&
-    *docker-compose*|*dockerfile*|*dagger/*|.github/*)
-      add_req container-deploy ;;&
-    *parser*|*bbcode*|*tika*|*fuzz*)
-      add_req fuzz-parser ;;
-  esac
-done < <(git diff --cached --name-only || true)
+  case "${f,,}" in *.java|*.ts|*.tsx|*.php) need_ge=1 ;; esac
+done < <(git diff --cached --name-only -z --no-renames "$base" 2>/dev/null \
+  || true)
 if [ "$need_ge" -eq 1 ]; then
   gline=$(tr -d '\r' < "$msg_file" \
     | sed -n 's/^GanitEvolve:[[:space:]]*//p' | head -1)
@@ -92,7 +61,8 @@ dline=$(tr -d '\r' < "$msg_file" | sed -n 's/^Domain-Reviews:[[:space:]]*//p' \
   | head -1 | tr -d '[:blank:]')
 if [ -z "$dline" ]; then
   echo "commit-msg: missing 'Domain-Reviews:' line (ADR-0039)." >&2
-  echo "Required for this diff: $(echo "$req" | tr ' ' ',')" >&2
+  echo "Required for this diff: $(printf '%s' "$req" | tr '\n' ',' \
+    | sed 's/,$//')" >&2
   exit 1
 fi
 missing=""
@@ -106,7 +76,13 @@ if [ -n "$missing" ]; then
   echo "commit-msg: Domain-Reviews missing: ${missing}" >&2
   exit 1
 fi
+trailers=$("${here}/review-receipt.sh" verify-staged "$dline")
+tmpf=$(mktemp "${msg_file}.XXXXXX")
+tr -d '\r' < "$msg_file" \
+  | grep -vE '^(Review-Receipt|Review-Skills):' > "$tmpf" || true
+mv "$tmpf" "$msg_file"
 ver=$(grep -vE '^[[:space:]]*(#|$)' "${here}/GATE_VERSION" | tail -1)
 if ! grep -q '^Gates-Passed:' "$msg_file"; then
   printf '\nGates-Passed: commit@%s\n' "$ver" >> "$msg_file"
 fi
+printf '%s\n' "$trailers" >> "$msg_file"

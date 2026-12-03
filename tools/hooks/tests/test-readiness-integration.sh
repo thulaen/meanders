@@ -15,14 +15,19 @@ REV="${REV},observability,qa,docs,adversarial"
 DOM_SH="Domain-Reviews: privacy-redaction,aegis-lessons"
 DOM_J="${DOM_SH},spec-compliance,concurrency-idempotency"
 DOM_J="${DOM_J},resilience-fault,caching-consistency"
-GATE="Gates-Passed: commit@0.4.0"
+GATE="Gates-Passed: commit@0.5.0"
 
 hmsg() { # SUBJECT LINES...: a message with the review record
   local s=$1
   shift
   msg "$s" "$REV" "$@"
 }
-cm() { OUT=$(cd "$FX" && tools/hooks/check-commit-msg.sh "$MSG" 2>&1); RC=$?; }
+cm() {
+  rt_make_rcpt
+  OUT=$(cd "$FX" && MEANDERS_RECEIPT_DIR="$RDIR" \
+    tools/hooks/check-commit-msg.sh "$MSG" 2>&1)
+  RC=$?
+}
 rm_() { ready --message "$MSG"; }
 both() { # run commit-msg, then readiness on the same message file
   cm; CRC=$RC; COUT=$OUT; rm_
@@ -34,6 +39,10 @@ push() { # LOCAL REMOTE: feed one ref line to the pre-push hook
   RC=$?
 }
 commit_with() { # commit the staged change with the current message file
+  if grep -q '^Gates-Passed:' "$MSG" && ! grep -q '^Review-Receipt:' "$MSG"
+  then
+    rt_append_rcpt
+  fi
   g commit -q -F "$MSG"
 }
 
