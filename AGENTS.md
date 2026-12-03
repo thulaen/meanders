@@ -60,15 +60,17 @@ Appendix A) plus accepted ADRs in `docs/adr/`, which supersede
 
 ## Mandatory reviews, review receipts, readiness, and GanitEvolve
 
-All skills under `.claude/skills/` (the 28 review skills in ADR-0037 and
-`ganitevolve` in ADR-0038) are run autonomously by **every agent** (Claude
-Code, Antigravity, and others) — never ask the owner to run them manually.
+All skills under `.claude/skills/` (currently 28 review skills in ADR-0037 plus
+`ganitevolve` in ADR-0038; expanding to 29 review skills with
+`maintainability-review` when `Owner-Approval: ADR-0095` bumps `GATE_VERSION`
+to `0.7.0`) are run autonomously by **every agent** (Claude Code, Antigravity,
+and others); never ask the owner to run them manually.
 
-### 1. Reviews and diff-bound receipts (ADR-0039, ADR-0085)
+### 1. Reviews and diff-bound receipts (ADR-0039, ADR-0085, ADR-0095)
 
-Before every commit to `main`, including documentation commits, run all nine
-core reviews in `.claude/skills/` (`code-review`, `performance-review`,
-`architecture-review`, `security-review`, `tdd-review`,
+Before every commit to `main`, including documentation commits, run all **nine**
+currently installed `0.6.0` core reviews in `.claude/skills/` (`code-review`,
+`performance-review`, `architecture-review`, `security-review`, `tdd-review`,
 `observability-review`, `qa-review`, `documentation-review`,
 `adversarial-review`) plus every path-required domain review reported by:
 
@@ -113,7 +115,7 @@ excluding `tools/hooks/tests/*`) must run `GanitEvolve`, write
 `${MEANDERS_EVIDENCE_DIR:-/srv/data/meanders/ganitevolve}/<run-id>/evidence.json`
 matching `git write-tree`, and carry `GanitEvolve: <run-id>`:
 
-* **Mode A (`"mode": "standard"` — Standard Evolution):** Required for
+* **Mode A (`"mode": "standard"`, Standard Evolution):** Required for
   non-algorithmic code (DTOs, config beans, SQL migrations, layout, CRUD,
   hook/tooling scripts). Evaluates at least 2–3 distinct candidate
   implementations and proves F1–F6 and F8 (tests green, zero surviving mutants,
@@ -138,6 +140,9 @@ Spec: REQ-...                   # required for code/test/hook/skill commits
 GanitEvolve: <run-id>           # required for code and hook script commits
 Owner-Approval: ADR-<NNNN>      # required for hook/skill/lefthook commits
 ```
+
+Once `Owner-Approval: ADR-0095` activates `GATE_VERSION` `0.7.0`, add
+`maintainability` before `adversarial` in `Reviews:`.
 
 The commit-msg hook appends `Gates-Passed: commit@<version>`,
 `Review-Receipt: <patch-key>`, and `Review-Skills: ...`.
@@ -169,9 +174,10 @@ Before writing code in any area, read its owning specification part:
   DoD, and weekend stages S1–S6.
 * **Part 30 (`docs/spec/30-observability-contract.md`):** Structured log/MDC
   fields, `IncidentKey`/`Redactor` contract, metrics, traces, probes, and JFR.
-* **Part 31 (`docs/spec/31-runbooks.md`):** Eleven operational runbooks
-  including Ed25519 rotation (Runbook 10) and Compose PC move with drive-UUID
-  re-bind (Runbooks 4 & 11).
+* **Part 31 (`docs/spec/31-runbooks.md`):** Twelve operational runbooks
+  including Ed25519/KEK rotation (Runbook 10), Compose PC move with drive-UUID
+  re-bind (Runbooks 4 & 11), and bulk URL migration + annual cold-OS bootstrap
+  (Runbook 12).
 * **Part 32 (`docs/spec/32-evolution-strategy.md`):** Expand/contract DB
   migrations, OpenSearch blue/green aliases, `modelhub` LoRA/base-model atomic
   pinning, Kafka/Temporal upcasters, `/api/v1` compatibility, and multi-site

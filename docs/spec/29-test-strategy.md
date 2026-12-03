@@ -169,7 +169,7 @@ and boundary/idempotency behavior before code is accepted (ADR-0031).
 
 | Level | Required evidence before marking done |
 |---|---|
-| Task | Spec requirement ID cited (`Spec: REQ-...`), code and test annotations present (R7–R10), all Tier 1 and Tier 2 gates pass at 100 percent (ADR-0032), real `GanitEvolve: <run-id>` (Mode A Standard or Mode B Ultra, zero skips, ADR-0086) verified by R13, all 10 core (including `maintainability-review`, ADR-0095) + applicable domain reviews passed (including fresh-subagent adversarial review) with verified patch-bound review receipt (ADR-0085) |
+| Task | Spec requirement ID cited (`Spec: REQ-...`), code and test annotations present (R7–R10), all Tier 1 and Tier 2 gates pass at 100 percent (ADR-0032), real `GanitEvolve: <run-id>` (Mode A Standard or Mode B Ultra, zero skips, ADR-0086) verified by R13, all mandatory core reviews (9 in installed `0.6.0`; 10 adding `maintainability-review` once `Owner-Approval: ADR-0095` activates `0.7.0`) + applicable domain reviews passed (including fresh-subagent adversarial review) with verified patch-bound review receipt (ADR-0085) |
 | Vertical slice | All BDD scenarios for the slice's journeys pass against real Testcontainers/WireMock, mutation gate passes, module diagrams regenerated if topology changed (part 25), zero open P0/P1 issues in the slice |
 | Build stage | All slices in the build stage (`B0`, `B0.5`, `B1`..`B5`) complete, build stage exit gate in part 33 passes, Tier 3 weekend stages green, Aegis (or GitHub Issues through B3) lessons updated |
 | Release | All seven release gates (part 16) pass, golden regression suite passes with zero regressions (part 32), Tier 4 restore drill and load test pass, SBOM and provenance signed |

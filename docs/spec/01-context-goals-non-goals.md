@@ -1,6 +1,6 @@
 # Context, goals and non-goals
 
-Status: Approved by the owner on 2026-12-02
+Status: Approved by the owner on 2026-12-03 (ADR-0001, ADR-0005, ADR-0006, ADR-0018, ADR-0020, ADR-0091, ADR-0096)
 Part: 1 of the Meanders specification
 Related: [ADR-0001](../adr/0001-first-release-scope.md),
 [ADR-0005](../adr/0005-no-dataforseo-in-meanders.md),
@@ -63,44 +63,49 @@ does not do.
   forum's own data and never states that a search engine uses a patent
   (ADR-0018).
 * The second project on another host is out of scope (ADR-0007).
+* No C# / .NET runtime (ADR-0091): the stack remains strictly Java SE 25 LTS,
+  TypeScript/React, and PHP 8 (XenForo add-on).
 
 ## Design
 
-### Scope by phase (ADR-0001)
+### Scope by build stage and Release 1 consolidation (ADR-0001, amended by ADR-0089 and ADR-0091)
 
-Release 1 is Phase 1 only. Later phases follow in order.
+Under ADR-0091, Release 1 consolidates the previously split Phases 1–3 into a
+single full Release 1 built strictly in stage order `B0 -> B0.5 -> B1 -> B2 ->
+B3 -> B4 -> B5` (part 33, ADR-0089). Every one of the **700 methods**
+(`200 C + 300 L + 200 M` across 70 families), the XenForo add-on, internal
+linking, learning-to-rank, autopilot tuning, Stanford CoreNLP (`ADR-0092`),
+24/7 Grafana LGTM observability (`ADR-0093`), and all 232 gaps (`ADR-0096`)
+ship active in Release 1 (unfinished items stay behind OpenFeature flags only
+during development before Release 1 launch).
 
-| Phase | Name | What it holds | Release |
-|---|---|---|---|
-| 1 | Foundation and insight | Settings and profiles, storage, XenForo and Google ingestion, embeddings and search, the ledger, the MCP toolkit, dashboard basics, the quality gates and the GA4 tagging convention | Release 1 |
-| 2 | Internal links | Link suggestions, the XenForo add-on, decision feedback and the link methods that do not depend on a learned ranker, as the owner orders them | Release 2 |
-| 3 | Ranking and tuning | The ranker, the autotuner, the methods engines for all 450 methods, the search model's forecasting, shadow mode and the ranking gates | Release 3 |
-
-The GA4 custom event and the link tagging convention are defined in Phase 1,
-so the Phase 2 add-on tags every link it places from its first release and
-GA4 history starts with the first placed link (ADR-0001).
-
-The step A to D phasing of the search model in part 21 (ADR-0020) fits inside
-these phases. Recording of Search Console, GA4 and crawl history starts in
-Phase 1, because the models can only learn from recorded history.
+| Historical phase | Consolidated Release 1 capability | Build stages (part 33) |
+|---|---|---|
+| 1 (Foundation & insight) | Settings/profiles, storage, XenForo/Google/Bing/CrUX/crawl ingestion, two-speed chunking + CoreNLP, hybrid search, ledger, MCP toolkit, dashboard, LGTM observability, quality gates | `B0.5`–`B5` (`ledger` in `B3`, quality gates `B0.5`–`B5`) |
+| 2 (Internal links) | Clean `data-meanders-*` XenForo add-on, UTF-8 byte offsets, decision feedback, `L1`–`L30` internal linking (including 100 cross-pollination biology/physics/law/game-theory methods) | `B3`–`B4` |
+| 3 (Ranking & tuning) | Full 700-method engines (`200 C + 300 L + 200 M`), learned ranker, bounded-weight autopilot (`M2`–`M4`, `M6`–`M20`) under `M1`/`M5` hard vetoes, search-model forecasting (`searchmodel` in `B2`), shadow mode, and ADR-0003 ranking gates | `B2`–`B5` |
 
 ### What release 1 delivers
 
-Release 1 replaces the parts of the plugin that depend on chat tools.
+Release 1 replaces every chat-limited workflow in the plugin and delivers the
+full 700-method autonomous linking, ranking, and observability platform:
 
 | Capability | What it replaces | Where specified |
 |---|---|---|
 | Ledger and duplicate checks through MCP | The Claude Sheet and browser forum search | Parts 9 and 11 |
-| Candidate lists from Search Console data | Windsor.ai connector | Parts 5 and 9 |
-| Semantic search over the whole forum | Browser forum search | Part 6 |
-| Dashboard with overview, pages, topic groups, opportunities, runs, health and settings | None | Part 12 |
-| Settings with limits, tooltips, versions and rollback | Plugin prompt edits | Parts 3 and 11 |
+| Candidate lists from Search Console + URL Inspection data | Windsor.ai connector | Parts 5 and 9 |
+| Semantic search + Stanford CoreNLP + knowledge graph | Browser forum search | Part 6 |
+| All 700 methods (`200 C + 300 L + 200 M`), XenForo add-on, ranker & autopilot | Manual linking and prompt-only heuristics | Parts 7, 8, 10, 21 |
+| Dashboard (WCAG 2.2 AA), Async Approval Inbox, Vacation Mode, Writer Brief & Draft Check | None | Part 12 |
+| Full 24/7 Grafana LGTM observability & Agent Diagnostic MCP Toolkit | None | Parts 11, 14, 30, 34 |
+| Settings with limits, tooltips, versions, What-If preview, and rollback | Plugin prompt edits | Parts 3, 11, 12 |
 | Recording of all outcome data from day one | Nothing | Parts 5 and 21 |
 
-Link suggestions, the add-on and the ranker wait for later phases. The
-ranking gates of ADR-0003 do not apply to release 1, because no ranking model
-exists yet. The performance and security gates of ADR-0002 apply to every
-release.
+Post-Release-1 evolution (`v2`, `v3`, `v4`: multi-site onboarding, remote GPU
+workers, expanded-host optional `pyroscope`) follows part 32 without breaking
+Release 1 schemas or contracts. Both the ranking gates of ADR-0003 and the
+performance and security gates of ADR-0002 apply to Release 1 because the
+learned ranker and all 700 methods ship active in Release 1 (ADR-0091).
 
 ### Success measure (gap 2)
 
@@ -117,10 +122,12 @@ that Meanders supported, compared with similar pages that it did not touch.
   has passed. The lift is not a release 1 acceptance condition.
 * **Supporting measures.** GA4 engagement rate and clicks on placed links,
   accept rate of suggestions, and rejections by reason.
-* **Release 1 acceptance.** Release 1 does not yet move rankings. It is
-  accepted when the plugin runs on Meanders' ledger and duplicate checks
-  without the Claude Sheet, the dashboard shows data with lineage, and all
-  tier 4 gates that apply to release 1 pass.
+* **Release 1 acceptance.** Release 1 is accepted when the plugin runs on
+  Meanders' ledger and duplicate checks without the Claude Sheet, all 700
+  methods, the learned ranker, the XenForo add-on, Stanford CoreNLP, and 24/7
+  Grafana LGTM observability are active and verified across stages `B1`–`B5`,
+  the dashboard shows all 14 pages with data lineage, and all Tier 4, ADR-0002,
+  and ADR-0003 gates pass (ADR-0091, ADR-0092, ADR-0093).
 * **Holdout.** M4.10 keeps a fixed share of pages untouched, so lift always
   has a control. The share is the setting `holdout.share_pct`, with a default of 5 percent of pages.
   Those pages get no new placements from tuned options (ADR-0029).
@@ -138,7 +145,10 @@ that Meanders supported, compared with similar pages that it did not touch.
 * Real site names, domains, hosts, audience countries and languages and the
   forum's topic list never enter the repository (ADR-0019). The repository
   holds placeholders such as `{SITE_DOMAIN}` and `{FORUM_ROOT}`.
-* Trunk-based development with nine reviews on every commit (part 17).
+* Trunk-based development with mandatory core reviews (nine in installed `0.6.0`,
+  expanding to ten adding `maintainability` once `Owner-Approval: ADR-0095`
+  activates `0.7.0`) plus path-required domain reviews on every commit (part 17,
+  ADR-0095).
 
 ### Roles
 
@@ -170,8 +180,9 @@ that Meanders supported, compared with similar pages that it did not touch.
   fits (part 15).
 * **Observability.** Each success measure has a dashboard number with data
   lineage (gap 59, part 12).
-* **Rollout.** Phases ship behind feature flags (OpenFeature). Unfinished
-  features stay hidden (part 17).
+* **Rollout.** Unfinished features stay hidden behind OpenFeature flags
+  (default off) during `B1`–`B4` development and graduate before Release 1
+  launch (part 17, part 32, ADR-0091).
 
 ## Open questions
 

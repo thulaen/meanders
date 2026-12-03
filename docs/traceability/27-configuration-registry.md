@@ -1,6 +1,6 @@
 # Traceability: part 27, Configuration registry
 
-Status: Approved with its part (ADR-0074) (format: [README](README.md))
+Status: Approved 2026-12-03 with its part (ADR-0074, ADR-0090, ADR-0092, ADR-0093, ADR-0094, ADR-0096) (format: [README](README.md))
 Part: [27](../spec/27-configuration-registry.md)
 
 ## Requirements

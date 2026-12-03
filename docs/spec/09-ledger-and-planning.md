@@ -286,7 +286,7 @@ a possible Meanders addition and is not part of the plugin's logic.
   never exceeds link velocity limits.
 * **Observability.** Run metrics: candidates found, excluded by reason, slots
   filled per tier, duplicates found, and time per step.
-* **Rollout.** Phase 1.
+* **Rollout.** Release 1 (Stage B3, ADR-0089, ADR-0091).
 
 ## Open questions
 

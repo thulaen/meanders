@@ -229,8 +229,9 @@ always require owner approval in the Async Approval Inbox.
 * Verification enforces a per-plan timeout (`policy.smt.timeout_ms`, default
   `2000`) and fails closed on `UNSAT` or `UNKNOWN`, returning an unsat-core
   diagnostic.
-* Gated by OpenFeature flag `policy.smt_invariants` (ADR-0028), off by default
-  until phase 2.
+* Gated during development by OpenFeature flag `policy.smt_invariants`
+  (ADR-0028, default off until graduating at Stage B3 exit per part 27 and
+  ADR-0091).
 
 ### Owner preference model (ADR-0056)
 
@@ -239,8 +240,9 @@ always require owner approval in the Async Approval Inbox.
 * After reaching `policy.preference.min_decisions` (default `20`), the model
   proposes updated per-site policy defaults for owner approval; it can never
   weaken hard safety invariants, SMT checks (ADR-0054), or `Dangerous` gates.
-* Gated by OpenFeature flag `policy.owner_preference_model` (ADR-0028), off by
-  default until phase 3.
+* Gated during development by OpenFeature flag `policy.owner_preference_model`
+  (ADR-0028, default off until graduating at Stage B3 exit per part 27 and
+  ADR-0091).
 
 ### Process reward verifier for plans (ADR-0063)
 
@@ -252,9 +254,10 @@ always require owner approval in the Async Approval Inbox.
 * The PRV never overrides an `UNSAT`/`UNKNOWN` SMT verdict; on symbolically valid
   plans, any step scoring below `policy.prv.min_step_score` (default `0.40`)
   halts admission and surfaces the flagged step to the owner.
-* Gated during rollout by OpenFeature flag `policy.process_reward_verifier`
-  (ADR-0028, off by default), with permanent kill switch in dashboard M1.10;
-  step scores retained 365 days.
+* Gated during development by OpenFeature flag `policy.process_reward_verifier`
+  (ADR-0028, default off until graduating at Stage B3 exit per part 27 and
+  ADR-0091), with permanent kill switch in dashboard M1.10; step scores
+  retained 365 days.
 
 ## Alternatives considered
 
@@ -274,9 +277,10 @@ always require owner approval in the Async Approval Inbox.
   bypass, stale version, replayed approval, cooldown and limit violations.
 * **Observability.** Calls per tool and client, latency p50 and p95, rejections
   by reason and approvals pending.
-* **Rollout.** Read and tune tools in phase 1. Dangerous tools arrive with
-  their dashboard approval screen, and stay behind a feature flag until it
-  exists.
+* **Rollout.** Read, tune, and Agent Diagnostic MCP tools plus `Dangerous`
+  tools and the Async Approval Inbox ship active in Release 1 (`Stage B4`,
+  ADR-0089, ADR-0091, ADR-0093, ADR-0094); `Dangerous` tools stay hidden behind
+  a development flag until the dashboard Async Approval Inbox screen exists.
 
 ## Open questions
 

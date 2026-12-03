@@ -1,6 +1,6 @@
 # Release
 
-Status: Approved by the owner on 2026-12-02 (amended parts reviewed and approved 2026-12-02)
+Status: Approved by the owner on 2026-12-03 (ADR-0002, ADR-0003, ADR-0027, ADR-0035, ADR-0091)
 Part: 16 of the Meanders specification
 Related: [part 4](04-infrastructure.md), [part 8](08-ranking-learning-evaluation.md),
 [part 13](13-security-and-privacy.md), [part 15](15-quality-gates.md),
@@ -54,9 +54,10 @@ calls the same functions as the commit, push and trunk tiers.
   creates the release.
 * **Versions** apply to the application, the add-on and the bridge (if built).
   Settings, API and event schemas have their own compatibility rules (part 3).
-* **Release phases** follow ADR-0001: release 1 is phase 1, then phases 2 and 3.
-  Pre-release tags mark release candidates. Releases are tied to phases, with
-  patch releases as needed (ADR-0029).
+* **Release cadence** follows ADR-0091 (amending ADR-0001): Release 1
+  consolidates Phases 1–3 across build stages `B0`–`B5` (part 33), followed by
+  `v2`–`v4` evolution (part 32). Pre-release tags mark release candidates, with
+  patch releases as needed (ADR-0029, ADR-0091).
 
 ### The seven gates
 
@@ -70,10 +71,12 @@ calls the same functions as the commit, push and trunk tiers.
 | 6 | Performance | No p50 or p95 regression beyond the limits, and the memory cap (`resources.cap_gb`, part 34) holds under load | Tier 4 result counts for the release. Tier 3 runs the same checks earlier |
 | 7 | Security | No known vulnerability above the set severity, an SBOM exists, and signed provenance verifies | Vulnerabilities and SBOM in Tier 4. Provenance in the release job, after signing and before the tag is published |
 
-Gates 2 and 3 do not apply to a release that contains no ranking model
-(release 1, part 1). The pipeline records "not applicable" with the reason and
-checks that no ranker is included. A release that ships any ranker, or changes
-its inputs, runs them.
+Because Release 1 ships the learned ranker and all 700 methods active
+(ADR-0091, part 1), **all seven gates (including gates 2 and 3) apply to
+Release 1**. Gates 2 and 3 may be recorded as `"not applicable"` (with reason
+and automated verification that no ranker is included) only on a future
+specialized release that contains no ranking model and changes none of its
+inputs. Any release that ships a ranker or changes its inputs runs gates 2 and 3.
 
 GPU checks run after a GPU worker exists (gap 41).
 
@@ -157,7 +160,7 @@ OpenJDK build with long-term updates, delivered inside the
 application image by the buildpack and as a Gradle toolchain on the runner. The
 toolchain is stored under `{DATA_ROOT}` (ADR-0013). The build verifies the
 vendor's checksum. The exact version is pinned in the repository's toolchain declaration by the
-commit that creates the build in phase 1. Later changes to the pinned version
+commit that provisions the toolchain in Stage B0.5 (part 33, ADR-0089). Later changes to the pinned version
 are reviewed commits, and the release record names the version.
 
 ### Start-up and size (gap 82)
@@ -180,8 +183,10 @@ checklist (part 12).
 
 ### First release
 
-Release 1 is phase 1 (ADR-0001). Its gates 2 and 3 are "not applicable", and
-the other five apply. The release record names this.
+Release 1 consolidates Phases 1–3 across `B0`–`B5` (ADR-0091, amending
+ADR-0001). Because Release 1 ships the learned ranker and all 700 methods
+active, **all seven gates apply** (including gates 2 and 3), and the release
+record records every gate result.
 
 ## Alternatives considered
 

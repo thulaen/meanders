@@ -239,9 +239,9 @@ fit a browser (part 12).
   closing `valid_to` on link removal or edit instead of deleting history
   (aligned with ADR-0044 `REQ-14-077`).
 * The `knowledge` module serves point-in-time queries and entity/edge trend
-  and decay signals to `search_model` (part 21) via its public API, gated by
-  OpenFeature flag `knowledge.temporal_graph` (ADR-0028), off by default until
-  phase 2.
+  and decay signals to `search_model` (part 21) via its public API, gated during
+  development by OpenFeature flag `knowledge.temporal_graph` (ADR-0028, default
+  off until graduating at Stage B2 exit per part 27 and ADR-0091).
 
 ### GraphRAG over the knowledge graph (ADR-0060)
 
@@ -291,8 +291,9 @@ fit a browser (part 12).
   quality threshold, and fuzz targets for the text parsers.
 * **Observability.** Each technique reports items per second, queue age and the
   error rate (part 14).
-* **Rollout.** Online techniques build first (phase 1). Overnight techniques
-  follow, and the GPU techniques wait.
+* **Rollout.** Online and heavy-window CPU/CoreNLP techniques build in Release 1
+  (`Stage B2`, ADR-0089, ADR-0091, ADR-0092); GPU-only techniques wait for a
+  future GPU worker (`v2+`, part 32).
 
 ## Open questions
 

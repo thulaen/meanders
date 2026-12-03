@@ -1,6 +1,6 @@
 # Traceability: part 7, methods framework
 
-Status: Approved with its part (ADR-0029) (format: [README](README.md))
+Status: Approved 2026-12-03 with its part (ADR-0029, ADR-0082, ADR-0091, ADR-0096) (format: [README](README.md))
 Spec: [07-methods-framework.md](../spec/07-methods-framework.md)
 Format: [README](README.md)
 
@@ -104,9 +104,14 @@ Format: [README](README.md)
 | REQ-07-096 | The `meta` module (coordinating `contentmethods` and `linkmethods`, ADR-0088) runs a heavy-window synthesis loop (`Heavy-Native-AI` worker override, chunked within `resources.heavy_job_ceiling_gb` and the `Heavy-Native-AI` pure-native RSS cap of part 34, ADR-0087) proposing candidate methods from Aegis patterns and the patent appendix, accepted only on paired bootstrap gain in simulation and 100% Tier 2 gates, gated by `methods.synthesis_loop` with permanent M1.10 kill switch (ADR-0059). | Self-improving method synthesis loop | Submit a candidate failing paired bootstrap gain or a Tier 2 gate and verify rejection without promotion (derived). | Candidate passing both gates is versioned with a migration note and clean-room provenance record (derived). | none yet |
 | REQ-07-097 | Rejected synthesis candidates are pruned after `methods.synthesis.rejected_retention_days` (default `90`) while accepted methods support instant version-pin rollback (ADR-0059). | Self-improving method synthesis loop | Roll back an accepted synthesized method to its prior version and verify deterministic restoration (derived). | Pruning job never deletes an active or accepted method record (derived). | none yet |
 | REQ-07-098 | All 700 methods (`C1`–`C20`, `L1`–`L30`, `M1`–`M20`) follow two-speed execution (`Heavy-JVM` whole-site pre-compute tables + live parallel `StructuredTaskScope`/Vector API scoring under 2s p95) and bounded autopilot weights (`floor > 0`, ceiling, share cap on `C`, `L`, `M2`–`M4` scoring/tuning methods, and `M6`–`M20`) while keeping `M1` guardrails and `M5` governance as un-overridable hard vetoes (ADR-0091). | Three kinds (700 methods across 70 families, ADR-0091), Two-speed execution for 700 methods | Benchmark all 300 linking methods over pre-computed lookup tables under 2s p95; attempt to outvote an `M1` guardrail or set any `M6`–`M20` weight to zero and verify hard rejection (derived). | Missing pre-computed table falls back gracefully with explicit `"not run"` reporting rather than zeroing weights (derived). | none yet |
+| REQ-07-099 | Cross-cutting forum/SEO method guards cover mega-thread splitter radar (`C19`/`C20`, Gap 119), healthy multi-thread SERP pack vs. flip-flop cannibalization separation (`C6`, Gap 127), site-wide exact-anchor repetition cap and phrase-boundary check (`L8`/`L9`, Gap 144), and tight 2- and 3-node link-loop/clique detection (`L3`/`L16`, Gap 145) (ADR-0096). | Cross-cutting forum and SEO method guards | Run unit/fixture suites for mega-thread subtopic split alerts, simultaneous SERP co-ranking without false cannibalization, exact-anchor cap exhaustion, and `A -> B -> C -> A` cycle penalty (derived). | A legitimate hub linking to a spoke and back across distinct sections is distinguished from a tight closed 3-node clique (derived). | none yet |
 
 ## Findings
 
-None. All findings are closed. The 45 summary rows (`REQ-07-051` through
-`REQ-07-095`) are marked `Withdrawn:` because per-method traceability lives in
-`docs/traceability/methods/` (ADR-0082).
+None open in this part; catalog alignment pending the post-`FAM_RE` commits. The
+original 45 summary rows (`REQ-07-051` through `REQ-07-095`) are marked
+`Withdrawn:` because per-method traceability lives in
+`docs/traceability/methods/` (ADR-0082), which expands from 45 to 70 family
+files (`L21`–`L30`, `M6`–`M20`; ADR-0091) and adds ADR-0091 bounded weight
+tables to `docs/methods/M2-evidence.md`, `M3-search.md`, and `M4-allocation.md`
+immediately after `Owner-Approval: ADR-0095` expands `FAM_RE` to 70 families.

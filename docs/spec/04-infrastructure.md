@@ -141,7 +141,10 @@ owner in ADR-0041). Dedicated `loki` logs cap disk use at `logs.retention_size_g
   * Docker Engine `daemon.json` configures `json-file` log rotation with
     `docker.log.max_size_mb` (default 50 MB) and `docker.log.max_files` (default
     3 files).
-  * `{DATA_ROOT}` mounts with `noatime`, enables weekly `fstrim.timer`, disables
+  * `{DATA_ROOT}` mounts with `noatime`, enables weekly `fstrim.timer`, tracks
+    NVMe/SATA Total Bytes Written (TBW) write-wear budget alongside SMART health
+    (part 14, alerting whenever cumulative wear or heavy-run write amplification
+    approaches the drive endurance budget; Gap 164 / #68), disables
     Ubuntu host swap (`/swap.img` `swapoff`), disables surprise `02:00`
     `unattended-upgrades` reboots (gating OS reboots through maintenance
     notices), and monitors filesystem inode utilization against

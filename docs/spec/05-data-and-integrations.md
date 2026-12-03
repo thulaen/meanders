@@ -300,7 +300,7 @@ The retention rules come from ADR-0020 item 5 and apply to every table:
 | Rendered page text | 90 days (`retention.rendered_text_days`), then a hash and diffs |
 | Decisions, ledger entries, audit events | Forever (audit has a setting for archive tier, never deletion) |
 | Rejected raw records | 30 days (`retention.rejected_raw_days`), a setting |
-| Logs and traces | 14 days in OpenSearch, a setting |
+| Logs and traces | Structured logs in 24/7 `loki` (`logs.retention_days`, part 14; `logs.retention_size_gb`, part 4) and traces in 24/7 `tempo` (`traces.retention_days`, `traces.retention_size_gb`, part 4; ADR-0093) |
 | Text and derived text data of deleted forum content | Removed at once when the sync finds the deletion. Aggregate numbers stay (part 13, gap 71) |
 | Test resources | Seven days, labeled only (ADR-0011) |
 
@@ -357,8 +357,9 @@ alias, as part 22 item 9 specifies. Vectors exist only in OpenSearch
   and a replay test for the sync workflows.
 * **Observability.** Each source reports last success, lag, rows received
   against caps, quota used and incidents.
-* **Rollout.** Phase 1 builds all sources. Each source stays behind a flag until it
-  passes its contract tests.
+* **Rollout.** Release 1 (Stage B2, ADR-0089, ADR-0091) builds all sources.
+  Each source stays behind a development flag until it passes its contract
+  tests.
 
 ## Open questions
 

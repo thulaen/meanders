@@ -249,8 +249,9 @@ case, run by the `readiness-tests` hook and in Tier 2):
    and `--all` once per push.
 3. `tools/hooks/GATE_VERSION`: `0.4.0` (ADR-0042), `0.5.0` (ADR-0085),
    `0.6.0` (ADR-0086), and `0.7.0` (ADR-0095).
-4. `tools/hooks/check-commit-msg.sh`: enforces ADR-0085/ADR-0095 review
-   receipts (all 10 core reviews including `maintainability`), rejects
+4. `tools/hooks/check-commit-msg.sh`: enforces ADR-0085 review receipts (9 core
+   reviews in installed `0.6.0`; all 10 core reviews adding `maintainability`
+   once `Owner-Approval: ADR-0095` activates `0.7.0`), rejects
    `GanitEvolve: skipped (plumbing)`, requires `GanitEvolve: <run-id>` on
    `*.java`, `*.ts`, `*.tsx`, `*.php`, and `tools/hooks/**/*.sh` (excluding
    `tools/hooks/tests/*`), and verifies genuine reverts on pipeline `Revert "`
@@ -367,12 +368,13 @@ and approves the hook edit (ADR-0031, R11).
 
 **Required skill set (`review-receipt.sh required`).**
 
-* Always required: the 10 core skills (`code`, `performance`, `architecture`,
-  `security`, `tdd`, `observability`, `qa`, `docs`, `maintainability`,
-  `adversarial`, ADR-0095) plus the 2 always-required domain skills
-  (`privacy-redaction`, `aegis-lessons`). Historical commits stamped
-  `Gates-Passed: commit@0.6.0` or earlier remain verified against the 9-skill
-  pre-`0.7.0` core set during `verify-commit` (ADR-0095).
+* Always required: the mandatory core skills (9 in currently installed `0.6.0`;
+  10 adding `maintainability` once `Owner-Approval: ADR-0095` activates
+  `GATE_VERSION` `0.7.0`: `code`, `performance`, `architecture`, `security`,
+  `tdd`, `observability`, `qa`, `docs`, `maintainability`, `adversarial`) plus
+  the 2 always-required domain skills (`privacy-redaction`, `aegis-lessons`).
+  Commits stamped `Gates-Passed: commit@0.6.0` or earlier remain verified
+  against the 9-skill pre-`0.7.0` core set during `verify-commit` (ADR-0095).
 * Path-triggered domain skills: the ADR-0039 path matrix evaluated over
   NUL-separated, lower-cased changed paths, extended with `pipeline/* ->
   container-deploy` (ADR-0086, ADR-0088).
@@ -549,7 +551,7 @@ timestamps.
 | Source | How it arrives |
 |---|---|
 | Quality gate failures | The Dagger pipeline posts the gate result and failing items |
-| The reviews (ten core and 19 domain, ADR-0037, ADR-0095) | Each review posts its findings, blocking or not |
+| The reviews (nine core + 19 domain in installed `0.6.0`; ten core + 19 domain once `Owner-Approval: ADR-0095` activates `0.7.0`, ADR-0037) | Each review posts its findings, blocking or not |
 | SpotBugs with FindSecBugs, PMD, CodeQL | Findings are imported after each run |
 | Grafana alerts | A webhook receives firing alerts, with flap suppression |
 | OpenTelemetry errors and slow spans | Grouped by fingerprint from the collector |
@@ -710,8 +712,9 @@ rootless sandbox with no host Docker socket mounted.
   redacted cross-session episodes (`defect_class`, `affected_paths`,
   `decision_summary`, `fix_outcome`, `lesson`, `skill_tags`) in PostgreSQL and
   OpenSearch (ADR-0052) for `aegis.episodic.retention_days` (default `365`).
-* Feeds the 29 review skills (10 core + 19 domain, ADR-0037, ADR-0095) and
-  `GanitEvolve` (ADR-0038) via Aegis's public API; unredacted data never enters
+* Feeds the review skills (28 in installed `0.6.0`: 9 core + 19 domain; 29 once
+  `Owner-Approval: ADR-0095` adds `maintainability-review` in `0.7.0`, ADR-0037)
+  and `GanitEvolve` (ADR-0038) via Aegis's public API; unredacted data never enters
   the repository (ADR-0019). Every Aegis lesson tags its owning spec part and
   library version so upgrades automatically flag affected lessons for staleness
   review (Gap 230 / #134).

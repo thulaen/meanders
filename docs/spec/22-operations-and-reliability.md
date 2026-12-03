@@ -1,6 +1,6 @@
 # Operations and reliability additions
 
-Status: Approved by the owner on 2026-12-02
+Status: Approved by the owner on 2026-12-03 (ADR-0024, ADR-0029, ADR-0091)
 Part: 22 of the Meanders specification
 Related: [ADR-0024](../adr/0024-ideas-from-the-retired-design-pack.md),
 [ADR-0004](../adr/0004-pull-based-forum-sync.md),
@@ -288,7 +288,7 @@ that needs SSH access and the age key (see the cross-part list). Each code works
 | Complete-read receipts for a writing assistant | Meanders never writes articles (ADR-0006) |
 | Article validation contract | Same reason; C9 already ports the rule checks |
 | Writer-facing MCP tools | Part 11 defines Meanders' own tools |
-| 224-method research registry | Replaced by the 450-method catalog (ADR-0017) |
+| 224-method research registry | Replaced by the 700-method catalog (ADR-0017, amended by ADR-0091) |
 | Competitor tracking | The owner removed it (ADR-0019) |
 | Embedding and reranker model choice | Resolved by part 6 and ADR-0076 (Qwen3-Embedding-0.6B and Qwen3-Reranker-0.6B) |
 

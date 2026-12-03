@@ -1,6 +1,6 @@
 # Process and documentation
 
-Status: Approved by the owner on 2026-12-02 (amended parts reviewed and approved 2026-12-02)
+Status: Approved by the owner on 2026-12-03 (ADR-0016, ADR-0037, ADR-0039, ADR-0085, ADR-0086, ADR-0095)
 Part: 17 of the Meanders specification
 Related: [ADR-0019](../adr/0019-license-and-site-privacy.md),
 [ADR-0029](../adr/0029-owner-approval-of-the-specification.md),
@@ -24,7 +24,10 @@ The brief fixes these rules:
 
 * Every agent works directly on `main`. There are no branches and no pull
   requests.
-* Every commit passes nine reviews, including documentation commits.
+* Every commit passes all mandatory core reviews (nine in installed `0.6.0`,
+  expanding to ten adding `maintainability` once `Owner-Approval: ADR-0095`
+  activates `0.7.0`) plus path-required domain reviews, including documentation
+  commits (ADR-0039, ADR-0095).
 * Every quality gate hard-blocks at its tier.
 * Writing follows the Google developer documentation style, every
   significant decision gets an architecture decision record (ADR), and every
@@ -113,7 +116,10 @@ overdue, agents tell the owner in chat what is due and what failed (part 23).
 
 ### Mandatory reviews
 
-Before every commit, an agent runs the nine core reviews in `.claude/skills/`:
+Before every commit (code and documentation), an agent runs the mandatory core
+reviews in `.claude/skills/` (the nine core reviews installed in `0.6.0` today,
+expanding to **ten core reviews** with `maintainability-review` once
+`Owner-Approval: ADR-0095` activates `0.7.0`; ADR-0037, amended by ADR-0095):
 
 | Review | Skill | Token in `Reviews:` |
 |---|---|---|
@@ -125,6 +131,7 @@ Before every commit, an agent runs the nine core reviews in `.claude/skills/`:
 | Logging and observability | `observability-review` | `observability` |
 | Quality assurance | `qa-review` | `qa` |
 | Documentation | `documentation-review` | `docs` |
+| Maintainability (14 clean-code principles + readability, scalability, rollback; activates in `0.7.0`, ADR-0095) | `maintainability-review` | `maintainability` |
 | Adversarial | `adversarial-review` | `adversarial` |
 
 Rules:
@@ -137,8 +144,10 @@ Rules:
   fix. Any change to the staged diff after a review invalidates that review,
   so every review reruns. The adversarial review always reruns with a fresh
   subagent. The same applies after an amend.
-* The `Reviews:` line lists all nine tokens in the table's order. The
-  commit-message hook rejects any other form.
+* The `Reviews:` line lists all mandatory core tokens in the table's order (9 tokens in currently installed `0.6.0`, see [Interim state of the process](#interim-state-of-the-process); all 10 tokens `code,performance,architecture,security,tdd,observability,qa,docs,maintainability,adversarial` once `Owner-Approval: ADR-0095` activates `0.7.0`). The
+  commit-message hook rejects any other form (commits stamped
+  `commit@0.6.0` or earlier remain verified against the pre-`0.7.0` nine-token
+  set during `verify-commit`, ADR-0095).
 * Severity: each skill reports `PASS` or `FAIL` with a count of blocking
   findings. A finding is blocking when it states something false, contradicts
   the brief or an accepted ADR, or makes a common, plausible action fail
@@ -149,11 +158,13 @@ Rules:
   and the paths of the brief and ADRs. The review doesn't use a separate
   provider or session (ADR-0016).
 
-#### Domain reviews, review receipts, and GanitEvolve (ADR-0037 to ADR-0040, ADR-0085, ADR-0086)
+#### Domain reviews, review receipts, and GanitEvolve (ADR-0037 to ADR-0040, ADR-0085, ADR-0086, ADR-0095)
 
-Beyond the nine reviews, `.claude/skills/` holds 19 domain review skills
-(ADR-0037) and the `ganitevolve` skill (ADR-0038). Agents run every
-applicable skill on their own, without waiting for the owner to ask.
+Beyond the mandatory core reviews, `.claude/skills/` holds 19 domain review
+skills (28 review skills total in currently installed `0.6.0`; 29 once
+`maintainability-review` lands under `Owner-Approval: ADR-0095`, ADR-0037) and
+the `ganitevolve` skill (ADR-0038). Agents run every applicable skill on their
+own, without waiting for the owner to ask.
 
 * **`Domain-Reviews:` line.** Every commit carries a
   `Domain-Reviews: <names>` line. The commit-message hook requires
@@ -199,7 +210,8 @@ Ownership expires. If the owner has no commit and no board update for a
 period set in the setting `process.ownership_expiry_days` (default 7 days), any agent may ask the project owner
 to reassign it. The project owner can reassign it at any time. A small fix
 that the owning agent hasn't answered within 24 hours may go ahead if it
-passes all nine reviews, and the commit body says so.
+passes all mandatory core reviews (nine in `0.6.0`; ten in `0.7.0+`) and
+required domain reviews, and the commit body says so.
 
 #### Task board
 
@@ -228,7 +240,8 @@ When `git pull --rebase` reports a conflict:
 1. Read both sides. Don't choose a side without reading it.
 2. If the other agent owns the file, keep their change and reapply yours on
    top. If you own it, keep yours and tell the other agent.
-3. Rerun tier 1 and all nine reviews, because resolving a conflict changes
+3. Rerun tier 1 and all mandatory core reviews (nine in `0.6.0`; ten in
+   `0.7.0+`) and required domain reviews, because resolving a conflict changes
    the diff. A rebase with no conflicts doesn't change your change, so it
    needs no new reviews, unless upstream changed a file that your diff
    references. Any edit after the rebase, such as renumbering an
@@ -259,7 +272,8 @@ its trailer or fails tier 3:
    as part of the tier 3 behavior. The author of the failing commit resolves it
    with a hand-written `revert:` commit (see
    [Trunk-based development](#trunk-based-development), rule 6) that passes
-   all nine reviews. If a later commit depends on the bad one, the author
+   all mandatory core reviews (nine in `0.6.0`; ten in `0.7.0+`) and required
+   domain reviews. If a later commit depends on the bad one, the author
    reverts both.
 4. The author of the failing commit fixes the cause and pushes a new commit
    that passes every tier. Reverts are reapplied only with the fix.
@@ -363,22 +377,35 @@ agent could reasonably choose differently.
 
 ### Interim state of the process
 
-The 28 review skills (nine core and 19 domain), `ganitevolve`, the Claude Code hook and the Lefthook hooks exist (ADR-0015).
+Today's installed `0.6.0` bootstrap holds 28 review skills (nine core and 19
+domain), `ganitevolve`, the Claude Code hook, and the Lefthook hooks (ADR-0015,
+ADR-0085, ADR-0086). The approved ADR-0095 (`0.7.0`) hook and skill commit
+lands next under `Owner-Approval: ADR-0095` to add `maintainability-review`
+(the 29th review skill / 30th skill directory), enforce all ten core reviews in
+`check-commit-msg.sh` and `review-receipt.sh`, expand `FAM_RE` to 70 families,
+and add `tools/hooks/tests/mutate-hooks.sh`. Until that commit lands, `0.6.0`
+commits use the nine installed core review tokens.
 Some tier 1 tools aren't installed yet: Vale, markdownlint, lychee and
 gitleaks. Until they are, the documentation review checks style and links by
 hand, and the hook checks only obvious secret patterns. Installing them is a
-task for part 15, and each tool installs on `/srv/data`.
+task for part 15 (Stage B0.5), and each tool installs on `/srv/data`.
 
-Tier 2 has no commands yet, so the push hook checks only the gate trailer.
+Tier 2 application suites have no project code yet, while `tools/hooks/check-push.sh`
+already enforces `Gates-Passed`, `review-receipt.sh verify-commit`,
+`check-readiness.sh --commit`, and `check-readiness.sh --all` on every push.
 Tier 3 doesn't exist yet either, because no pipeline is set up, so the
-backstop described in this part starts working only when part 15 delivers it.
+backstop described in this part starts working only when part 15 (Stage B0.5)
+delivers it.
 
 The hooks can't stop an agent from editing the hook files, so tier 3 and the
 owner's spot checks are the backstop. No agent edits `.claude/`,
 `lefthook.yml` or `tools/hooks/` without the owner's approval. The owner
 approved five hook fixes in ADR-0016, a second set in ADR-0020, the
-`Domain-Reviews:` check in ADR-0039 and the `GanitEvolve:` check in ADR-0040.
-Each approval covers its one change only. The gate version is now 0.3.0.
+`Domain-Reviews:` check in ADR-0039, the `GanitEvolve:` check in ADR-0040,
+diff-bound review receipts in ADR-0085, zero-skip `GanitEvolve` and R13/R14 in
+ADR-0086 (`0.6.0`, installed), and the tenth core review (`maintainability`),
+70-family `FAM_RE`, and `mutate-hooks.sh` in ADR-0095 (`0.7.0`, landing next).
+Each approval covers its one change only.
 
 ## Alternatives considered
 
@@ -427,8 +454,8 @@ The other decisions are:
 | Question | Decision |
 |---|---|
 | Task board | GitHub Issues without pull requests. |
-| Review cost | All nine reviews on every commit, plus the domain reviews that the staged paths require (ADR-0039). |
+| Review cost | All mandatory core reviews on every commit (nine in `0.6.0`; ten adding `maintainability` in `0.7.0+`, ADR-0095), plus the domain reviews that the staged paths require (ADR-0039). |
 | Meaning of "blocking" | The definition in [Mandatory reviews](#mandatory-reviews), added to each skill. |
-| Hook fixes | Approved and applied (gate version 0.2.0). |
+| Hook fixes | Approved and applied (`0.2.0` in ADR-0016 through `0.6.0` in ADR-0086; `0.7.0` approved in ADR-0095, landing next). |
 | Adversarial review | A subagent of the working agent, for every agent. |
 | Status source for `main` | The latest check run, read with the `gh` CLI. |

@@ -1,6 +1,6 @@
 # Traceability: part 6, language and retrieval
 
-Status: Approved with its part (ADR-0029) (format: [README](README.md))
+Status: Approved 2026-12-03 with its part (ADR-0029, ADR-0089, ADR-0091, ADR-0092, ADR-0096) (format: [README](README.md))
 Spec: [06-language-and-retrieval.md](../spec/06-language-and-retrieval.md)
 Format: [README](README.md)
 
@@ -52,7 +52,7 @@ Format: [README](README.md)
 | REQ-06-044 | Personal-data detection runs before storage and its result decides what is stored. | Cross-cutting concerns | (derived) Ingest a post with personal data and check only the permitted content is stored. | (derived) If detection fails or times out, ingestion fails closed and refuses to store unscreened text. | none yet |
 | REQ-06-045 | Each technique has a golden test on a fixed corpus with a quality threshold, and the text parsers have fuzz targets. | Cross-cutting concerns | Run each technique on the fixed corpus and check it meets its threshold. | Malformed input fed to a parser fuzz target stays within bounded memory and throws zero uncaught exceptions. | none yet |
 | REQ-06-046 | Each technique reports items per second, queue age and error rate. | Cross-cutting concerns | (derived) Run a batch and check the three metrics are emitted per technique. | (derived) An idle technique reports zero, not missing. | none yet |
-| REQ-06-047 | Online techniques build first (phase 1), overnight techniques follow, and the GPU techniques wait. | Cross-cutting concerns | (derived) Check the build order of the flags matches the rollout. | (derived) A GPU technique is flagged off. | none yet |
+| REQ-06-047 | Online and heavy-window CPU/CoreNLP techniques ship in Release 1 (`Stage B2`, ADR-0089, ADR-0091, ADR-0092), and GPU-only techniques wait for a future GPU worker (`v2+`, part 32). | Cross-cutting concerns | (derived) Check the build order and Stage B2 flag graduations match the Release 1 rollout. | (derived) A GPU technique stays disabled until a GPU worker exists. | none yet |
 | REQ-06-048 | Chunk bounds cite part 2 (`chunking.day_max_tokens`, `chunking.max_tokens`, `chunking.target_tokens`, `chunking.min_tokens`, ADR-0092); a piece below the minimum merges into its neighbor. | Text pipeline | A 20,000-token post yields chunks honoring daytime and heavy bounds with zero truncation (derived). | A whole post under `chunking.min_tokens` is one chunk (derived). | none yet |
 | REQ-06-049 | Techniques 29 (RotatE) and 30 (ComplEx) train offline on the same immutable Apache AGE snapshot with self-adversarial negative sampling, owned by the `knowledge` module schema and served via its public API (ADR-0045). | Techniques 29 and 30 | Train both on a fixed snapshot fixture and verify deterministic embeddings served via `knowledge` API (derived). | Empty or disconnected graph snapshot completes cleanly with zero NaN vectors (derived). | none yet |
 | REQ-06-050 | RotatE and ComplEx scores are exposed as features in the ranking feature store, gated off by default via OpenFeature (`knowledge.rotate_embeddings`, `knowledge.complex_embeddings`) and enabled only under the technique 14 gain rule (ADR-0045). | Techniques 29 and 30 | Verify flags default to off and scores appear in feature store only when enabled (derived). | Missing entity in embedding table returns a null/default sentinel without failing scoring (derived). | none yet |

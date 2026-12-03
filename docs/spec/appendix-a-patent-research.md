@@ -1,6 +1,6 @@
 # Appendix A: patent research and the method catalog
 
-Status: Approved by the owner on 2026-12-02 (family list: ADR-0017; methods: ADR-0029)
+Status: Approved by the owner on 2026-12-03 (initial 45 families: ADR-0017, ADR-0029; 700-method expansion to 70 families: ADR-0091; 10th core review: ADR-0095)
 Part: Appendix A of the Meanders specification
 Related: [ADR-0014](../adr/0014-patent-research-process.md),
 [handoff brief](../handoff-brief.md),
@@ -10,20 +10,30 @@ Related: [ADR-0014](../adr/0014-patent-research-process.md),
 
 ## Context
 
-The brief fixes the size of the catalog: 200 content methods and 200
-internal-linking methods, each in 20 families of 10, plus 50 meta-algorithms
-that tune and adjust the methods. Every method is "patent-inspired and
-clean-room". The brief also says not to start the patent research until the
-owner says so. The owner has said so, with one condition (ADR-0014): first
-propose the names and scope of the 40 families and the 50 meta-algorithms,
-get approval, and only then research each method from primary sources.
+The brief originally fixed 200 content methods (`C1`–`C20`), 200
+internal-linking methods (`L1`–`L20`), and 50 meta-algorithms (`M1`–`M5`, 45
+families / 450 methods). In ADR-0091, the owner expanded the Release 1 catalog
+to **700 methods across 70 families**: 200 content methods (`C1`–`C20`), 300
+internal-linking methods (`L1`–`L30`, adding 100 cross-pollination biology,
+physics, law, and game-theory methods), and 200 meta-algorithms (`M1`–`M20`,
+adding 150 mathematical and statistical meta-algorithms, with bounded weights on
+weighted `M2`–`M4` methods and `M6`–`M20`, keeping `M1` and `M5` as hard
+vetoes). Every method is "patent-inspired and clean-room". Under ADR-0014, the
+owner approves the family names and scope before researching each method from
+primary sources. The first 45 families (450 methods) are already approved in
+`docs/methods/` (ADR-0017, ADR-0029); the 25 new ADR-0091 families
+(`L21`–`L30`, `M6`–`M20`) and bounded `M2`–`M4` weight-table updates land in
+`docs/methods/` immediately after `Owner-Approval: ADR-0095` expands `FAM_RE`
+to 70 families.
 
-This document records that proposal, which the owner approved (family list:
-ADR-0017, methods: ADR-0029). It doesn't name any patent, and it doesn't
+This document records that family map, which the owner approved (initial 45
+families: ADR-0017 and ADR-0029; 700-method expansion to 70 families: ADR-0091;
+10th core review: ADR-0095). It doesn't name any patent, and it doesn't
 describe any individual method. It fixes the groupings and the process that the
-research follows. The two ADRs in the Status line are both needed: ADR-0017
-approved the family list and the layers, and ADR-0029 approved the method
-records.
+research follows. All four ADRs in the Status line are needed: ADR-0017
+approved the initial family list and layers, ADR-0029 approved the initial
+method records, ADR-0091 expanded the catalog to 700 methods / 70 families, and
+ADR-0095 added the tenth core review for subsequent commits.
 
 Three facts shape the proposal:
 
@@ -116,9 +126,9 @@ submits for checking through MCP tools.
 | C19 | Topic planning and rotation | Topic groups, rotation, support rounds, spacing and page states. Also the decision methods on the ledger: record states (planned, written, published, expired plan, not found), publication and index checks, group health, and handling of concurrent runs and lost plans. Part 9 specifies the ledger data and workflow, and C19 holds its methods. Also the indexing throttle (fewer articles when new ones stop getting indexed) and the postponement of graduate, retire and advance (page states, not methods) decisions during a core update (M1.4 supplies the update dates). Ported autopilot rules. |
 | C20 | Structure and segmentation | Splitting long posts at topic shifts, chunking for embeddings, and extracting snippets. |
 
-### Internal-linking method families (20)
+### Internal-linking method families (20 initial; expanding to 30 with L21–L30 per ADR-0091)
 
-Linking methods find, rank, place and judge internal links on the forum.
+Linking methods find, rank, place and judge internal links on the forum. `L1`–`L20` are installed in `docs/methods/`; `L21`–`L30` (30 Biology: `L21`–`L23`, 30 Physics: `L24`–`L26`, 20 Law: `L27`–`L28`, 20 Game Theory: `L29`–`L30`; ADR-0091) land immediately after `Owner-Approval: ADR-0095` expands `FAM_RE` to 70 families.
 
 | # | Family | Scope |
 |---|---|---|
@@ -142,10 +152,29 @@ Linking methods find, rank, place and judge internal links on the forum.
 | L18 | Feedback learning | Learning from accept and reject decisions, with position-bias correction. |
 | L19 | Exploration and cold start | Bandits, active learning and handling pages with no history. |
 | L20 | Explanation | The "why this?" signals shown with each suggestion. |
+| L21 | Foraging and pheromone trails (Biology, ADR-0091) | Ant-colony trail reinforcement, slime-mold transport efficiency, chemotaxis gradients, and swarm link-path optimization. |
+| L22 | Ecology and homeostasis (Biology, ADR-0091) | Niche partitioning, carrying capacity, trophic flow balance, immune anomaly suppression, and link-ecosystem stability. |
+| L23 | Neuro-vascular morphogenesis (Biology, ADR-0091) | Hebbian co-activation strengthening, synaptic pruning, vascular Murray-law branching, and adaptive pathway morphogenesis. |
+| L24 | Diffusion and thermodynamics (Physics, ADR-0091) | Heat-kernel diffusion, Fokker-Planck flow, free-energy link-layout optimization, and entropy-regularized routing. |
+| L25 | Fields, gravity and mechanics (Physics, ADR-0091) | Gravitational page attraction, electrostatic repulsion against clutter, spring-network equilibrium, and potential-field link scoring. |
+| L26 | Waves, optics and percolation (Physics, ADR-0091) | Percolation connectivity thresholds, wave-interference redundancy avoidance, Fermat shortest-effort paths, and spectral resonance. |
+| L27 | Precedent and citation authority (Law, ADR-0091) | Stare-decisis foundational precedent weighting, Shepardizing/overruling decay, doctrinal hierarchy, and landmark-thread authority. |
+| L28 | Evidence, burden and statutory structure (Law, ADR-0091) | Corroboration thresholds, burden-of-proof claim linking, lex-specialis specific-over-general routing, and statutory cross-referencing. |
+| L29 | Cooperative and auction allocation (Game Theory, ADR-0091) | Shapley value link attribution, VCG/second-price slot allocation, core-stable coalition routing, and fair-division link budgets. |
+| L30 | Equilibrium and evolutionary dynamics (Game Theory, ADR-0091) | Nash/Wardrop traffic equilibrium, replicator dynamics over anchor-target pairs, mechanism-design anti-spam incentives, and evolutionary stability. |
 
-### Meta-algorithm layers (50)
+### Meta-algorithm layers (50 initial in M1–M5; expanding to 200 with M6–M20 per ADR-0091)
 
-Meta-algorithms tune and adjust the methods. To keep them from undoing each
+Meta-algorithms tune and adjust the methods (`M1`–`M5` are installed in
+`docs/methods/`; `M6`–`M20`, comprising 150 mathematical and statistical
+meta-algorithms spanning Bayesian inference, bandits, causal checks, conformal
+calibration, robust stats, information theory/optimal transport, state-space
+control, changepoint/anomaly detection, survival/decay, extreme-value bounds,
+convex solvers, Pareto balancing, stochastic control, spectral/matrix methods,
+and meta-learning/stacking, plus bounded ADR-0017 weight tables for weighted
+`M2`–`M4` methods land immediately after `Owner-Approval: ADR-0095` expands
+`FAM_RE` to 70 families; `M1` guardrails and `M5` governance remain
+un-overridable hard vetoes). To keep them from undoing each
 other, they sit in five layers with a strict order of authority. Layers are
 numbered, and a lower-numbered layer has more authority. M5 is the exception:
 it has authority over timing only, not over decisions. Within a layer, each
@@ -176,8 +205,8 @@ M1 holds the guardrails.
 | M1.5 | Spike filter | Ignores pages with spiking traffic. |
 | M1.6 | Large-change notice | Records and announces large changes to the owner after they happen, with one-click rollback. It never blocks a change (ADR-0020). |
 | M1.7 | Policy veto | Blocks any change that breaks a policy rule. |
-| M1.8 | Resource guard | Blocks or delays jobs that would break the 13 GB cap. |
-| M1.9 | Data freshness guard | Blocks or delays decisions that use data inside the lag window. The lag window is a setting for each source, with the default 3 days for Search Console and 2 days for GA4 (the upper end of the 1 to 2 days that part 5 states, confirmed by the owner in ADR-0041). |
+| M1.8 | Resource guard | Blocks or delays jobs that would break `resources.cap_gb` (part 34). |
+| M1.9 | Data freshness guard | Blocks or delays decisions that use data inside each source's lag window (`guard.fresh.gsc_lag_days`, part 9; `guard.fresh.ga4_lag_days`, part 5; both approved in ADR-0041 and ADR-0090). |
 | M1.10 | Owner safety switch | Lets only the owner switch off a method, family or meta-algorithm, and only for safety. The tuner and agents can never switch anything off (ADR-0017). |
 | M2.1 | Minimum sample size | Requires enough data before any change. |
 | M2.2 | Significance testing | Requires statistical significance before promotion. |
@@ -220,6 +249,31 @@ M1 holds the guardrails.
 | M5.9 | Conflict handler | When evidence conflicts, keeps the current champion and settings, records the conflict and tells the owner. It never waits for an answer (ADR-0020). |
 | M5.10 | Balance monitor | Reports every method weight against its floor, ceiling and share cap, and flags weights that sit at a limit for long. It never switches a method off. |
 
+#### Extended mathematical and statistical meta-algorithm families (`M6`–`M20`, 150 methods, ADR-0091)
+
+Each extended family (`M6`–`M20`, 10 bounded-weight methods per family) maps
+explicitly into the `M1`–`M5` authority hierarchy above so `M1` guardrails can
+always veto or reverse it, `M2` evidence gates downstream `M3`/`M4` proposals,
+and `M5` governs timing, cooldowns, and audit:
+
+| Family | Name | Authority layer | Scope |
+|---|---|---|---|
+| M6 | Bayesian inference | M2 Evidence | Hierarchical priors, conjugate/MCMC posteriors, empirical Bayes shrinkage, and posterior predictive checks for noisy forum metrics. |
+| M7 | Sequential and bandit tuning | M4 Allocation | Contextual bandits, Thompson sampling, upper-confidence-bound tuning, and sequential arm allocation inside positive floor shares. |
+| M8 | Causal and counterfactual checks | M2 Evidence | Propensity weighting, doubly robust estimators, synthetic controls, and placebo/sensitivity refutation tests for SEO lift claims. |
+| M9 | Conformal calibration | M2 Evidence | Split/weighted conformal intervals, coverage-drift monitoring, distribution-free prediction sets, and uncertainty-aware thresholds. |
+| M10 | Robust and nonparametric stats | M2 Evidence | Huber/Tukey M-estimators, permutation/bootstrap tests, rank-order correlation, and heavy-tail outlier resistance. |
+| M11 | Information theory and optimal transport | M3 Search | Mutual information, KL/JS divergence, Wasserstein/Sinkhorn transport distances, and minimum-description-length regularization. |
+| M12 | Time-series and state-space control | M2 Evidence | Kalman/state-space filters, structural seasonality decomposition, dynamic linear models, and lag-aware forecasting. |
+| M13 | Changepoint and anomaly detection | M2 Evidence | CUSUM, Bayesian online changepoint detection, seasonal residual alarms, and structural-break isolation. |
+| M14 | Survival and decay analysis | M2 Evidence | Kaplan-Meier/Cox hazard curves, evergreen vs. perishable half-life estimation, and censored-outcome link decay modeling. |
+| M15 | Extreme-value and tail-risk bounds | M2 Evidence | Peaks-over-threshold GPD bounds, CVaR/expected-shortfall guards, and worst-case cluster drawdown risk estimation (feeds M1 vetoes). |
+| M16 | Convex and constrained solvers | M3 Search | Projected gradient, Frank-Wolfe, ADMM, and interior-point solvers keeping weight vectors inside M1 simplex and share-cap bounds. |
+| M17 | Multi-objective Pareto balancing | M3 Search | Hypervolume indicators, Chebyshev scalarization, Pareto-front archiving, and lexicographic trade-offs across clicks, engagement, and accept rate. |
+| M18 | Stochastic control and optimal stopping | M4 Allocation | Optimal stopping rules for experiments, dynamic programming pacing, stochastic approximation, and budget-constrained exploration schedules. |
+| M19 | Spectral and matrix methods | M3 Search | Low-rank SVD/NMF factorizations, spectral clustering diagnostics, covariance shrinkage, and eigenvalue stability checks on feature matrices. |
+| M20 | Meta-learning and ensemble stacking | M3 Search | Super-learner stacking, online hedge/exponentially weighted aggregation, cross-family meta-features, and bounded transfer warm-starts. |
+
 ### Balance rules (ADR-0017)
 
 * No method is ever switched off, set to zero or set too high. Only the owner
@@ -249,9 +303,10 @@ Patent-derived features from the research join its feature store. L18 learns
 from the accept and reject decisions and their reasons.
 
 The tuner can only learn from recorded history, so the add-on must tag every
-link it places and GA4 must record clicks on it as a custom event from the
-first placed link. Part 10 specifies the tagging, and ADR-0001 fixes its
-convention in Phase 1.
+link it places (using clean `<a href>` URLs and render-time `data-meanders-*`
+attributes per Gap 97 / #1, never `?meanders=` query parameters) and GA4 must
+record clicks on it as a custom event from the first placed link in Release 1
+(part 10, ADR-0091, ADR-0096).
 
 ### Where the NLP techniques land
 
@@ -346,9 +401,12 @@ has one home.
 
 ### Research process
 
-After the owner approves the family list, research runs one family at a
-time. Each family needs one commit, with all nine
-reviews (ADR-0017: one family per commit).
+After the owner approves the family list, research runs in reviewed family
+commits with all mandatory core and required domain reviews (the initial 45
+families used the 9 core reviews of `0.6.0` one family per commit per ADR-0017;
+post-`FAM_RE` commits adding `L21`–`L30`, `M6`–`M20`, and bounded `M2`–`M4`
+weight tables run all 10 core reviews including `maintainability` under `0.7.0`
+per ADR-0095).
 
 1. **Choose the family.** Follow the proposed order below.
 2. **Define the 10 methods.** For each method, write what it computes and the
@@ -365,8 +423,10 @@ reviews (ADR-0017: one family per commit).
    independently. Don't copy claims, formulas, code or wording.
 6. **Label the method.** Use "inspired by" and never "Google ranking
    factor". Never state that a search engine uses a patent.
-7. **Review and commit.** All nine reviews run. The documentation review
-   also checks that no patent text was copied.
+7. **Review and commit.** All mandatory core reviews (9 core reviews on initial
+   `0.6.0` commits; 10 core reviews adding `maintainability` on `0.7.0+` commits
+   per ADR-0095) plus required domain reviews run. The documentation review also
+   checks that no patent text was copied.
 
 Each method record has these fields: identifier, family, name, origin,
 plain-language description, sources (with number and status where
@@ -376,32 +436,33 @@ and verification date.
 
 ### Proposed research order
 
-Release 1 (ADR-0001) is Phase 1: the ledger, ingestion, embeddings, search
-and the MCP toolkit. The methods engines come in Phase 3, but the method
-designs must be ready earlier, so the research follows the needs of the
-phases. The proposed order is:
+Under ADR-0091 (amending ADR-0001), all three former phases consolidate into one
+full Release 1 built across `B0`–`B5` (part 33), and all 700 methods (all 70
+families) are researched and approved in Stage `B0` before Stage `B1` code
+begins. The research order is:
 
 1. The ported plugin members of these families: C1, C6, C8, C9, C10, C11,
-   C12, C13, C14, C17, C19, L9, L10, L11, L17. A family holds 10 methods and
-   the plugin supplies only a few of them, so this step writes design
-   records for the ported members only. They are owner-designed, so they
-   need no patent research.
-2. C7, C2, C3, L1, C20: foundations for search, duplicates and entities.
-3. C4, C5, C15, C16.
-4. L2 to L8 (Phase 2 linking families). The remaining L10 methods follow
-   in this step through step 6.
-5. C18, L12 to L16, L18 to L20 and the meta-algorithm layers (Phase 3).
-6. The remaining methods of the families in step 1, researched in the same
-   way as other methods and scheduled in step 2, 3, 4 or 5 according to the
-   phase in which the family is needed.
+   C12, C13, C14, C17, C19, L9, L10, L11, L17 (owner-designed design records;
+   done in ADR-0029).
+2. C7, C2, C3, L1, C20: foundations for search, duplicates and entities (done).
+3. C4, C5, C15, C16 (done).
+4. L2 to L8 and the remaining L10 methods (done).
+5. C18, L12 to L16, L18 to L20 and the initial M1 to M5 layers (done).
+6. Remaining researched methods of the step 1 families (done in ADR-0029).
+7. Post-`FAM_RE` ADR-0091 expansion (immediately after `Owner-Approval:
+   ADR-0095` expands `FAM_RE` to 70 families): `L21`–`L30` (100 cross-pollination
+   linking methods), `M6`–`M20` (150 math/stats meta-algorithms), bounded
+   ADR-0017 weight tables for weighted `M2`–`M4` methods, and ADR-0096 gap
+   records on existing families.
 
 ## Alternatives considered
 
 * **Research and catalog together without an approved family list.** Faster,
   but the families may need reshuffling later, which would waste research.
   The owner chose the family list first (ADR-0014).
-* **Fewer, larger families.** The brief fixes 20 families of 10 per side,
-  and a smaller family is easier to review.
+* **Fewer, larger families.** The brief originally fixed 20 families of 10 per
+  side (later expanded to 70 families of 10 in ADR-0091), and a smaller family
+  is easier to review.
 * **A flat list of 50 meta-algorithms.** Without layers, nothing prevents two
   of them from undoing each other. Layers with priorities and cooldowns
   address the brief's hierarchy requirement.

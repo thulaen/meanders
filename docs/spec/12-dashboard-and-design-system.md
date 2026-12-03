@@ -1,6 +1,6 @@
 # Dashboard and design system
 
-Status: Approved by the owner on 2026-12-02 (amended parts reviewed and approved 2026-12-02)
+Status: Approved by the owner on 2026-12-03 (ADR-0012, ADR-0093, ADR-0094, ADR-0096)
 Part: 12 of the Meanders specification
 Related: [part 3](03-architecture.md), [part 8](08-ranking-learning-evaluation.md),
 [part 11](11-mcp-toolkit-and-policy.md),
@@ -108,6 +108,16 @@ properties, for color, spacing, type, radius, elevation, motion and focus.
 
 * All components come from React Aria or follow its patterns, so keyboard,
   focus and ARIA behavior are tested at the source.
+* **Synchronized data tables & non-color indicators (Gaps 197, 206 / #101, #110):**
+  Every `<canvas>` (Apache ECharts) chart and WebGL (Sigma.js) link-graph view
+  pairs with a synchronized, keyboard-sortable HTML data table exposing the
+  identical dataset to keyboard and screen-reader users. Every green/amber/red
+  status badge carries a distinct icon shape (`✓` circle, `!` triangle, `✕`
+  octagon) and explicit text label, and multi-line charts use distinct
+  dashed/solid stroke patterns (WCAG 1.4.1).
+* **Reflow at 200%–400% zoom & mobile viewports (Gap 213 / #117):** Playwright
+  asserts zero horizontal overflow and zero clipped action buttons across 200%
+  and 400% browser zoom and narrow viewports (WCAG 1.4.10).
 * Pages are navigable by keyboard in a logical focus order. Target sizes meet
   the 2.2 minimum. Dragging has an alternative.
 * Forms follow the GOV.UK pattern: labels above fields, hints, an error summary
@@ -134,20 +144,20 @@ screen readers. A build check fails if a setting has no tooltip text.
 
 | Page | Purpose |
 |---|---|
-| Overview | Health, key measures with lineage, pending decisions, recent changes |
-| Pages | All forum pages with filters, state and signals |
+| Overview | **"Since your last visit"** plain-English summary card (Gap 202 / #106), one-click **Vacation / Pause Mode** toggle (Gap 195 / #99), health, key measures with lineage, pending decisions, recent changes |
+| Pages | All forum pages with filters, state, signals, and read-only **Pre-Publish Draft Check** paste box scoring `C1`–`C20`, `C6` cannibalization, and candidate links before manual forum paste (Gap 205 / #109) |
 | Topic groups | Groups, their health and rotation |
-| Opportunities | Candidates and plans from the ledger |
-| Link graph | A bounded view of the link graph and clusters |
-| Link suggestions | Suggestions, acceptance rates and rejection reasons |
-| Tuning and experiments | Tuned versions, experiments, "why this changed", rollback |
+| Opportunities | Candidates, plans from the ledger, and one-click **Copy Writer Brief** Markdown export for manual Claude writing (Gap 204 / #108) |
+| Link graph | A bounded WebGL view of the link graph and clusters paired with a synchronized keyboard-accessible table (Gap 197 / #101) |
+| Link suggestions | Suggestions, acceptance rates, rejection reasons, admin deep-link target (`/suggestions/<uuid>`, Gap 200 / #104), 30-day "Why Wasn't Page X Suggested?" veto lookup (Gap 227 / #131), and anonymized **Minimal Repro Bundle** export (Gap 231 / #135) |
+| Tuning and experiments | Tuned versions, experiments, plain-English Z3/stats explanations (Gap 198 / #102), "why this changed", rollback |
 | Search model | Signal weights, forecasts and update windows (part 21) |
 | Model hub | Browse, download, swap and delete models |
-| Runs and logs | Jobs, workflows, progress and logs |
-| Health | Services, resources, incidents and the XenForo panel |
-| Settings | All settings by module, with versions and profiles |
-| Error center | Errors with "copy diagnostics" |
-| Approvals | Dangerous requests from agents |
+| Runs and logs | Jobs, workflows, progress, and live Loki/Tempo links (ADR-0093) |
+| Health | All 16 services, resources, per-directory SSD growth forecaster ("months until 80%", Gap 226 / #130), incidents, and the XenForo panel |
+| Settings | All settings by module, versions, profiles, and interactive visual **What-If Preview** diff table before saving (Gap 203 / #107) |
+| Error center | Errors with "copy diagnostics" and plain-English Z3/error summaries |
+| Approvals | Durable **Async Approval Inbox** (`mcp.approval.inbox_expiry_hours`, part 11, ADR-0094, Gap 196 / #100) for `data.purge`, destructive `restore.start`, security/key writes, and tainted-session confirmation tokens |
 
 ### Live progress and states (part 22 item 7)
 
@@ -189,9 +199,13 @@ notification list. Browser notifications are optional and need the owner's
 permission. Email is optional, off by default, and uses a mail server that the owner
 configures as a setting. Notices never contain private data.
 
-### First-run wizard (gap 47)
+### First-run wizard & first-boot enrollment (gap 47, Gap 201 / #105)
 
-Steps: set the site name and addresses (stored only in encrypted settings),
+First-boot owner password and TOTP enrollment require a one-time enrollment
+token printed solely to the local Dell console log and complete only after one
+verified 6-digit TOTP code plus recovery-code download confirmation (part 13;
+optional WebAuthn Passkey enrollment offered alongside TOTP, Gap 190 / #94).
+Wizard steps: set the site name and addresses (stored only in encrypted settings),
 choose the data drive and check free space, connect Google with the loopback
 steps of part 5, create a forum API key, pick and download models, set the
 backup target and test it, confirm the `balanced` profile (ADR-0076) and review limits. Each step checks
@@ -219,9 +233,12 @@ shows open P0 and P1 issues from Aegis. Both read from the Aegis API and show
 
 It works like a model manager. It shows size, memory fit (and GPU memory fit for
 a future worker), licence and role. Downloads are resumable and checksummed.
-Swapping the active model for a role is a dangerous change (owner approval, part 11) if it changes the
-embedding space, and it warns, then starts the pausable re-embedding job with
-vector versioning (part 4).
+Swapping the active model for a role is an autonomous `Tune`-tier action under
+ADR-0094 (`REQ-11-066`) bounded by OPA, Z3 SMT, and `M1` guardrails (it emits
+an immediate warning, keeps the prior model pinned for instant rollback, and
+starts the pausable re-embedding job with vector versioning of part 4 if it
+changes the embedding space; only a session tainted by `untrusted_text_read`
+must route through the Async Approval Inbox).
 
 ### Performance budgets (gap 93)
 
@@ -252,8 +269,9 @@ in the bundle (a check scans the build output).
   tests with Stryker.
 * **Observability.** The web SDK sends traces to the local collector, with the
   same trace ids as the server.
-* **Rollout.** Phase 1 builds the shell, settings, health, runs and the wizard.
-  Later pages arrive with their modules.
+* **Rollout.** Release 1 ships all 14 dashboard pages as their backing modules
+  complete across `B1`–`B4` (ADR-0089, ADR-0091), starting with the shell,
+  settings, health, runs, and the wizard.
 
 ## Open questions
 

@@ -262,8 +262,8 @@ offline key copy (part 14).
 
 * **Testing.** The negative tests above run in the tier named in the table: Tier 2, 3 or 4.
 * **Observability.** Security events feed alerts without sensitive data.
-* **Rollout.** Secrets handling, RLS and the leak checks come in phase 1,
-  before any data is stored.
+* **Rollout.** Secrets handling, RLS and the leak checks ship in Release 1
+  (`Stage B1`, before `Stage B2` data storage begins, ADR-0089, ADR-0091).
 
 ## Open questions
 

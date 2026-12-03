@@ -1,14 +1,17 @@
 # Gap traceability
 
-Status: Approved by the owner on 2026-12-02
+Status: Approved by the owner on 2026-12-03 (ADR-0050, ADR-0096)
 Part: 19 of the Meanders specification
-Related: [handoff brief](../handoff-brief.md), [specification index](README.md)
+Related: [handoff brief](../handoff-brief.md), [specification index](README.md),
+[ADR-0096](../adr/0096-136-hardening-and-real-world-gaps-in-release-1.md)
 
 ## Context
 
-The brief lists 96 gaps that the specification must cover and says the owner
-decided to cover all of them. This part maps each gap to the part that covers
-it, so a reader can check that none is missing. Two gaps are withdrawn.
+The brief lists 96 initial gaps, and ADR-0096 added 136 real-world hardening
+gaps (`Gaps 97–232`, corresponding to audit items `#1`–`#136`) approved by the
+owner for Release 1. This part maps every gap to the part(s) that cover it, so
+a reader or automated check can verify none is missing. Two initial gaps
+(20 and 54) are withdrawn.
 
 ## Goals and non-goals
 
@@ -27,7 +30,8 @@ it, so a reader can check that none is missing. Two gaps are withdrawn.
 Status values: **Covered** means a part specifies the gap. **Withdrawn** means
 an accepted ADR removed it. **Open** means a decision waits for the owner.
 
-The table has 96 rows: 94 Covered, 2 Withdrawn (gaps 20 and 54) and 0 Open.
+The table has 232 rows: 230 Covered, 2 Withdrawn (gaps 20 and 54) and 0 Open
+(96 initial gaps plus 136 Release 1 hardening gaps `97–232` from ADR-0096).
 No row carries a note, so a check can match each status exactly.
 
 Four pairs of gaps look alike because the brief lists a need and then the tool
@@ -40,7 +44,7 @@ in the same commit.
 
 | Gap | Topic | Part | How it is covered | Status |
 |---|---|---|---|---|
-| 1 | First release scope | 1 | Phase 1 is release 1 (ADR-0001) | Covered |
+| 1 | First release scope | 1 | Release 1 consolidates Phases 1–3 across B0–B5 (700 methods, 232 gaps; ADR-0091, ADR-0096) | Covered |
 | 2 | Real success measure | 1 | Lift of treated against control pages | Covered |
 | 3 | Labeled test set | 8 | Labels, schema, audit, interim gate (ADR-0003) | Covered |
 | 4 | Shadow mode | 8 | Shadow runs, M4.6 | Covered |
@@ -136,6 +140,142 @@ in the same commit.
 | 94 | WCAG 2.2 AA audit and statement | 12 | Audit, statement | Covered |
 | 95 | GOV.UK Service Standard checklist | 12 | Checklist per release | Covered |
 | 96 | Record of processing and DPIA | 13 | Documents, staleness check | Covered |
+| 97 | Clean link-click tracking (`data-*` instead of `?meanders=` query params; #1) | 10 | Clean `<a href>` URLs + render-time `data-meanders-*` listener | Covered |
+| 98 | Shared Java/PHP UTF-8 byte offsets after `\n` normalization (#2) | 10 | UTF-8 byte offsets verified by anchor match + golden vectors | Covered |
+| 99 | Preserve multi-page thread segments (`/page-2+`) on `CanonicalUrl` (#3) | 9 | Drops `page-1`/nav, preserves `page-2+`, maps `post-n` | Covered |
+| 100 | Moderator thread merge detection without false deletion purge (#4) | 5 | 301 transfer to destination thread preserving history/links | Covered |
+| 101 | Thread splits and moved-post self-link detection (#5) | 5, 10 | Parent URL update and immediate self-link flagging | Covered |
+| 102 | Surgical `[URL]` unwrap when post edited after placement (#6) | 10 | Strips `[URL]` wrapper while preserving later author edits | Covered |
+| 103 | Bulk unwrap-all placed links retirement tool (#7) | 10 | Clean batch removal of all Meanders `[URL]` tags | Covered |
+| 104 | Block hidden BBCode traps (`[PLAIN]`, `[SPOILER]`, `[USER]`, `[ATTACH]`, `[TABLE]`, `[HIDE]`; #8) | 10 | Extended BBCode placement safety exclusions | Covered |
+| 105 | Forgiving BBCode parser for broken/unclosed member tags (#9) | 5, 10 | Mirrors XenForo tag closing and blocks spans near unclosed tags | Covered |
+| 106 | XenForo 2.3 thread types (Question/Solved, Article, Poll, Suggestion; #10) | 2 | Models `thread_type` and `solution_post_id` Q&A pairing | Covered |
+| 107 | XenForo Resource Manager companion discussion thread pairing (#11) | 2 | `companion_thread_id` prevents false C6 cannibalization | Covered |
+| 108 | Guest-only `XF-Api-User: 0` + visible-state checks (#12) | 5 | Enforces guest header, `visible` state, non-storage of restricted posts | Covered |
+| 109 | Locked/archived thread link edits with `silent = true` (#13) | 10 | Explicit owner policy and silent edit flag | Covered |
+| 110 | Attached PDFs, diagrams, image alt text, and unfurl cards (#14) | 5, 6 | Attachment and caption signals ingested into quality scoring | Covered |
+| 111 | Later-reply correction and debunking detection (#15) | 6 | Cross-reply claim contradiction check powered by CoreNLP | Covered |
+| 112 | Strip template/sidebar/Similar-threads links from crawl (#16) | 5 | Separates `<article class="message-body">` from boilerplate links | Covered |
+| 113 | Author-trust and sleeper-spam weighting (#17) | 6 | Account age, post count, and moderation history signals | Covered |
+| 114 | Privacy blocklist + multi-thread filter before Wikidata lookups (#18) | 5 | ADR-0019 blocklist + `wikidata.min_distinct_threads` filter | Covered |
+| 115 | Community acronym, slang, and model-number alias glossary (#19) | 6 | Owner-editable glossary bootstrapped from appositives | Covered |
+| 116 | Per-paragraph language ID for mixed-language quoted snippets (#20) | 6 | Paragraph-level language identification | Covered |
+| 117 | Subforum allow/deny lists and thread-prefix link eligibility (#21) | 2 | Node eligibility and prefix weights (`[Guide]`, `[Solved]`) | Covered |
+| 118 | Evergreen vs fast-expiring topic decay curves (#22) | 21 | Per-cluster decay curves and year-mention freshness triggers | Covered |
+| 119 | Mega-thread splitter radar for trapped subtopics (#23) | 7 | C19/C20 recurring subtopic cluster detection inside mega-threads | Covered |
+| 120 | Sync XenForo post reactions/upvotes as quality signals (#24) | 5 | Per-post reaction counts ingested in sync | Covered |
+| 121 | 100% backfill-completeness gate before `ledger.check_duplicate` (#25) | 5, 9, 11 | Refuses or warns loudly until initial sync completes | Covered |
+| 122 | GSC URL Inspection API for exact `NOT_INDEXED` diagnosis (#26) | 5, 9 | Free 2,000 URLs/day inspection distinguishing Discovered vs Crawled | Covered |
+| 123 | Check `<meta name="robots" content="noindex">`, `X-Robots-Tag`, `robots.txt` (#27) | 5 | Blocks internal links targeting non-indexable 200 OK pages | Covered |
+| 124 | Verify `{FORUM_ROOT}/sitemap.xml` inclusion and `lastmod` (#28) | 5, 9 | Scheduled XML sitemap verification | Covered |
+| 125 | In-place target URL slug update on 301 title changes (#29) | 10 | Owner-approved direct URL swap keeping anchor intact | Covered |
+| 126 | AI Overview / zero-click CTR drop detector (#30) | 8, 21 | Flags stable `#1–#3` `>= 40%` CTR drops to prevent false rollbacks | Covered |
+| 127 | Distinguish healthy multi-thread SERP packs from cannibalization (#31) | 7 | C6 separates simultaneous co-ranking from URL flip-flopping | Covered |
+| 128 | Seasonal/holiday baselines + Bing control during Core Updates (#32) | 5, 21 | Year-over-year cluster baselines and Bing control comparison | Covered |
+| 129 | Validate Schema.org JSON-LD markup during crawl (#33) | 5, 21 | Parses and validates `DiscussionForumPosting`, `QAPage`, `Article` | Covered |
+| 130 | Separate GSC `(page, query)` vs `(page)` denominator schemas (#34) | 5 | Non-mixable partitioned tables preventing double-counts | Covered |
+| 131 | Per-cluster `GA4 / GSC` capture ratio for ad-blocker/cookie drop-off (#35) | 5, 8 | Calibrates engagement lift for privacy-heavy clusters | Covered |
+| 132 | Suppress GA4 placed-link click events for logged-in staff/admins (#36) | 10 | Listener excludes staff/moderator/admin spot-checks | Covered |
+| 133 | Optional IP-stripped web-server access-log importer for crawler budget (#37) | 5, 21 | Verifies Googlebot/Bingbot IP/rDNS ranges without visitor IPs | Covered |
+| 134 | Verify live HTML `<link rel="canonical">` against `CanonicalUrl` (#38) | 5 | Flags canonical mismatches during crawl | Covered |
+| 135 | Template-grouped CrUX fallback on `NoFieldData` (#39) | 5, 21 | Origin/template CrUX percentiles + thread payload weight | Covered |
+| 136 | Reconcile `llm-embed` 1k RAM cap vs 8k late chunking (#40) | 2, 6, 34 | Two-speed chunking: `1024` daytime / `8,192` `Heavy-Native-AI` (ADR-0092) | Covered |
+| 137 | Exact Qwen BPE / ONNX WordPiece tokenizer parity in Java (#41) | 2, 6, 33 | Matching subword vocabularies preventing silent truncation | Covered |
+| 138 | OpenSearch `mode: on_disk` binary-quantized vectors for blue/green swaps (#42) | 34 | Keeps off-heap HNSW inside the part 34 limit during double-index swaps | Covered |
+| 139 | Host RAM headroom guard when local coding agents run on 16 GB Dell (#43) | 27, 34 | `resources.agent_active_pause_extra_jobs` pauses optional day jobs | Covered |
+| 140 | Bind rootless CI Docker daemon into budgeted extra-job cgroup slice (#44) | 33, 34 | Prevents CI containers allocating outside `resources.cap_gb` | Covered |
+| 141 | Cross-CPU SIMD floating-point tolerance epsilon (`<= 1e-4`; #45) | 31, 32 | Cosine delta epsilon and top-K rank-order stability across CPUs | Covered |
+| 142 | Conformal Prediction set-width inflation monitor (#46) | 8 | Alerts when interval width exceeds usefulness threshold | Covered |
+| 143 | Per-topic-cluster non-regression guard (#47) | 8 | Blocks promotions that harm smaller subforums | Covered |
+| 144 | Site-wide exact-anchor repetition cap & phrase-boundary check (#48) | 7 | Caps exact anchor reuse per target in L8/L9 | Covered |
+| 145 | Small-loop / clique detector (`A -> B -> C -> A`) in links (#49) | 7 | Penalizes tight 2- and 3-page cycles in L3/L16 | Covered |
+| 146 | Automated SQL/ArchUnit quarantine gate for `SYNTHETIC_COLD_START` (#50) | 21 | Guarantees synthetic rows never enter holdouts, lift, or explanations | Covered |
+| 147 | Bounded local `pg_wal` spool + archive circuit breaker (#51) | 4, 27, 31 | `postgres.wal.max_local_gb` + P1 alert prevents SSD exhaustion | Covered |
+| 148 | Monthly `PARTITION BY RANGE` on infinite-retention metric & audit tables (#52) | 32 | Keeps B-tree indexes compact inside `shared_buffers` | Covered |
+| 149 | Protect PostgreSQL 20-connection cap from Virtual Threads & Flyway (#53) | 34 | ArchUnit bans `@Transactional` across RPC + HikariCP bulkheads | Covered |
+| 150 | Fast autovacuum + `fillfactor = 80` on hot lease/outbox tables (#54) | 26 | Prevents dead-tuple bloat on 20s heartbeats | Covered |
+| 151 | Explicit PostgreSQL `statement_timeout`, `lock_timeout`, `idle_in_transaction`, XID alert (#55) | 14, 27, 30 | Registered timeouts in Part 14/27 and XID alert in Part 30 | Covered |
+| 152 | PostgreSQL `data_checksums = on` at `initdb` + pgBackRest verify (#56) | 4 | Detects SSD bit-rot during weekly backups | Covered |
+| 153 | Apache AGE connection-pool `ROLE`/`search_path` reset & Cypher hop cap (#57) | 26, 34 | Clean pool reset on return + Cypher depth `<= 3` | Covered |
+| 154 | OpenSearch single-node `number_of_replicas: 0` for clean `green` health (#58) | 4, 30 | Eliminates permanent masked `yellow` status | Covered |
+| 155 | Align OpenSearch disk watermarks with `storage.free_hard_pct` (#59) | 4, 27, 31 | `opensearch.watermark.*` aligned + Runbook 6 read-only auto-clear | Covered |
+| 156 | Kafka 4.x KRaft byte/time retention & power-loss fsync (#60) | 4, 27 | `kafka.log.retention_hours`/`bytes_gb` + KRaft fsync guarantees | Covered |
+| 157 | Mandatory Temporal `ContinueAsNew` batch boundaries (#61) | 26, 27 | `temporal.continue_as_new_batch` keeps history below 50k events | Covered |
+| 158 | Encrypted and redacted Temporal `PayloadCodec` (#62) | 26 | Protects post snippets/deletions in Temporal Postgres tables | Covered |
+| 159 | Temporal SQL schema upgrade procedure in Runbook 3 (#63) | 31 | Backup-first `temporal-sql-tool` migration step | Covered |
+| 160 | Automatic post-restore PostgreSQL -> OpenSearch 24h delta catch-up (#64) | 14, 31 | Re-indexes delta and prunes orphaned vectors before readiness | Covered |
+| 161 | Block unmounted `{DATA_ROOT}` from filling OS boot SSD (#65) | 4, 33 | `RequiresMountsFor={DATA_ROOT}` + `chattr +i` empty mountpoint | Covered |
+| 162 | Automated UPS low-battery shutdown (`nut`/`apcupsd`) (#66) | 14, 33 | Wired to Runbook 2 clean shutdown before battery loss | Covered |
+| 163 | Disable Ubuntu host swap (`/swap.img` `swapoff`, verified in B0.5; #67) | 4, 33, 34 | Prevents boot-SSD swapping under host pressure | Covered |
+| 164 | SSD write-wear budget (`fstrim.timer`, `noatime`, TBW tracking; #68) | 4, 14 | `noatime`, `fstrim.timer`, and TBW tracking alongside SMART monitoring | Covered |
+| 165 | Rotate Docker container stdout log files in `daemon.json` (#69) | 4, 27, 33 | `docker.log.max_size_mb` and `docker.log.max_files` caps | Covered |
+| 166 | Verify Linux kernel limits (`vm.max_map_count`, `nofile`, `pids_limit`, cgroup v2) in B0.5 (#70) | 33, 34 | Host preflight gate before Stage B1 | Covered |
+| 167 | Require `time-sync.target` (`chrony`) before Docker start (#71) | 4, 33 | Protects OAuth, TLS, and Ed25519 windows after power loss | Covered |
+| 168 | DST spring-forward/fall-back rules for quiet hours (#72) | 4 | Fixed UTC elapsed duration prevents truncation/double runs | Covered |
+| 169 | Monitor Dell CPU temperature & thermal throttling (#73) | 14, 27, 30 | Linux `hwmon` alerts above `host.cpu.temp_warn_c` | Covered |
+| 170 | Disable surprise `02:00` `unattended-upgrades` automatic reboots (#74) | 4, 33 | Gates OS reboots through maintenance notices | Covered |
+| 171 | Alert on filesystem inode exhaustion (`df -i`) (#75) | 4, 27, 30 | `storage.inode_warn_pct` + `InodeExhaustionWarning` alert | Covered |
+| 172 | Non-ECC desktop RAM diagnostic step in crash Runbook 7 (#76) | 31 | Hardware memory check after repeated unexplained native `SIGSEGV`s | Covered |
+| 173 | Post-restore split-brain reconciliation between Dell and live `{FORUM_ROOT}` (#77) | 10, 14, 31 | Automatic `bridge <-> add-on` `/reconcile` placed-link handshake | Covered |
+| 174 | Append-only Dell SSH key restriction on `{BACKUP_HOST}` (#78) | 4 | Restricts Dell to `pgbackrest` push; `{BACKUP_HOST}` prunes locally | Covered |
+| 175 | Periodic `age`-encrypted off-site / offline 3rd backup copy (3-2-1; #79) | 4 | Protects 16+ month history from single-site disasters | Covered |
+| 176 | Offline break-glass decryption kit verified in quarterly drills (#80) | 13, 31 | Escrowed `age` key, cipher key, and printed Runbook 4 | Covered |
+| 177 | Offline cache of pinned base images & Sigstore roots on `{BACKUP_HOST}` (#81) | 14, 31 | Guarantees zero-internet restore and PC move | Covered |
+| 178 | Mandatory privacy-tombstone replay across PG/OpenSearch/Parquet after restore (#82) | 14, 31 | Prevents restoring deleted user posts on Runbook 4 | Covered |
+| 179 | Staggered jittered connector reconnect after home ISP outage (#83) | 5, 28 | Prevents thundering-herd burst on reconnect | Covered |
+| 180 | Startup SHA-256 verification on local GGUF and ONNX weight files (#84) | 32 | Blocks readiness on silent weight bit-rot | Covered |
+| 181 | One-command local emergency CLI kill switch (`meanders-ctl freeze-forum`; #85) | 31 | Halts all outbound forum traffic even if dashboard is down | Covered |
+| 182 | Indirect prompt-injection clean-session taint barrier (#86) | 11, 13, 28 | `untrusted_text_read` blocks direct mutations from tainted sessions (ADR-0094) | Covered |
+| 183 | Isolated Linux-user receipt-registrar socket daemon in B0.5 (#87) | 23, 33 | Closes local agent review-receipt forgery loophole | Covered |
+| 184 | Envelope KEK/DEK rotation for DB OAuth tokens & backup keys (#88) | 13, 31, 33 | Re-wraps DEKs in Runbook 10 without forcing OAuth re-login | Covered |
+| 185 | Automated short-lived local TLS renewal + `NODE_EXTRA_CA_CERTS` (#89) | 4 | Prevents sudden local TLS and Windows `mcp-remote` lockouts | Covered |
+| 186 | Sanctioned Cloudflare/WAF allowlisting & `BlockedByWaf` alerting (#90) | 5, 28 | mTLS/verified header WAF rule; never bypasses anti-bot challenges | Covered |
+| 187 | Canonical raw `php://input` Ed25519 framing + `ext-sodium` preflight (#91) | 10, 28 | Signs exact raw bytes and verifies `ext-sodium` on install | Covered |
+| 188 | Hardened Linux container profiles (`cap_drop: ALL`, `read_only`, seccomp; #92) | 4 | Minimal privileges across all Compose services | Covered |
+| 189 | Zero-internet `internal: true` Docker network for backend/AI/DB (#93) | 4 | Enforces Gap 42 no-egress rule at Linux firewall level | Covered |
+| 190 | Strict Dashboard CSP + optional Passkey/WebAuthn login (#94) | 12, 13 | Blocks stored XSS from forum text and adds Passkey MFA | Covered |
+| 191 | SSRF & private-LAN IP blocking across every `crawl` redirect hop (#95) | 5, 13 | Pins DNS per hop and blocks RFC-1918/loopback/link-local | Covered |
+| 192 | 7-day package cool-off (`supply_chain.min_package_age_days`) + `ignore-scripts=true` (#96) | 13, 27 | Blocks zero-day supply-chain package compromises | Covered |
+| 193 | Encoding-aware repo privacy scanner (Base64, `%XX`, Punycode, SVG; #97) | 13, 20 | Decodes obfuscated ADR-0019 identifiers in Tier 1 hook | Covered |
+| 194 | Scrub OAuth loopback `code=`/`state=` from access logs & OTel URL spans (#98) | 13, 30 | Strips sensitive OAuth callback params before emission | Covered |
+| 195 | One-click Vacation / Pause Mode (#99) | 8, 9, 12 | Keeps sync alive while freezing expiry clocks & auto-promotions | Covered |
+| 196 | Durable Async Approval Inbox replacing 15-min timeout (#100) | 11, 12, 27 | `mcp.approval.inbox_expiry_hours` (part 11) with hash + staleness check (ADR-0094) | Covered |
+| 197 | Synchronized keyboard-accessible data tables beside `<canvas>`/WebGL (#101) | 12 | Makes ECharts and Sigma.js views 100% WCAG 2.2 AA navigable | Covered |
+| 198 | Deterministic plain-English translator for Z3 unsat-core & stats (#102) | 11, 12 | Concrete numeric plain-English messages for every denial | Covered |
+| 199 | Fast ACP keyboard triage (`J`/`K`/`A`/`1`–`8`) + side-by-side summary (#103) | 10 | 5x faster individual human link review | Covered |
+| 200 | Privacy-safe admin local deep links from ACP to Dashboard lineage (#104) | 10, 12 | Configurable local dashboard URL visible only to admins | Covered |
+| 201 | Console-only one-time first-boot owner enrollment token (#105) | 12, 13 | Prevents LAN hijacking and mid-setup TOTP lockouts | Covered |
+| 202 | "Since your last visit" plain-English Overview summary card (#106) | 12 | Single-card briefing of highlights since last login | Covered |
+| 203 | Interactive visual "What-If Preview" table in Settings UI (#107) | 12 | Visual dry-run impact diff before saving settings | Covered |
+| 204 | One-click "Copy Writer Brief" Markdown export (#108) | 12 | Bundles intent, entities, sibling links, and C6 cautions for Claude | Covered |
+| 205 | Read-only "Pre-Publish Draft Check" paste box (#109) | 12 | Scores `C1`–`C20`, `C6` overlap, and candidate links before paste | Covered |
+| 206 | Non-color icon shapes, text labels, and stroke patterns (#110) | 10, 12 | WCAG 1.4.1 compliance on all status badges and charts | Covered |
+| 207 | Wire & budget `StrykerJS`, `Infection`, and `mutate-hooks.sh` for R13 (#111) | 15, 23, 29, 33 | Complete 4-language `0`-surviving-mutant proof (ADR-0095) | Covered |
+| 208 | PHP live-host `config.platform.php` version parity alongside PHP 8.5+ (#112) | 10, 15, 33 | Prevents PHP 8.5-only calls breaking live `{FORUM_ROOT}` | Covered |
+| 209 | Shared Java/PHP golden vectors (`contracts/xenforo/vectors.json`; #113) | 10, 15, 33 | Proves exact UTF-8 offset, BBCode, SHA-256, and Ed25519 parity | Covered |
+| 210 | Automated N-1 Flyway rollback compatibility CI check (#114) | 15, 32 | Runs previous release contract suite against expand migrations | Covered |
+| 211 | Property-based math invariant tests (`jqwik` + `fast-check`; #115) | 15, 33 | Verifies bounds, zero `NaN`s, weight sums, URL idempotence | Covered |
+| 212 | Automated SQL `EXPLAIN` full-table-scan detector at 60k-thread scale (#116) | 15 | Fails unexpected large `Seq Scan` or disk sorts in weekend suites | Covered |
+| 213 | Playwright 200%–400% zoom and mobile-viewport reflow checks (#117) | 12, 15, 33 | WCAG 1.4.10 zero overflow or clipped buttons | Covered |
+| 214 | Network grey-failure tests (hung/slow-drip sockets; #118) | 15 | Verifies clean timeout and `StructuredTaskScope` cancellation | Covered |
+| 215 | Build-time `-XX:AOTMode=on` verification for Java 25 AOT cache (#119) | 15 | Fails loudly if AOT cache silently fails to load | Covered |
+| 216 | Automated JFR gate banning `jdk.VirtualThreadPinned` `> 20 ms` (#120) | 15 | Protects virtual-thread carrier throughput | Covered |
+| 217 | ArchUnit rule banning unbounded `fetch()`/`SELECT` without `LIMIT` (#121) | 15, 34 | Prevents loading 60k posts into `worker`'s day heap | Covered |
+| 218 | Automated license gate on Hugging Face model cards & container OS pkgs (#122) | 13, 15, 33 | Verifies GPL-3.0-or-later compatibility by license manifest hash | Covered |
+| 219 | Executable Runbooks 1–12 verification gate in Tier 4 (#123) | 15, 31, 33 | Extracts and runs runbook commands on scratch Compose stack | Covered |
+| 220 | External private Dead-Man's Switch heartbeat on `{BACKUP_HOST}` & ACP (#124) | 14, 30 | Alerts if Dell goes completely silent for > 24 hours | Covered |
+| 221 | Dependency-aware alert storm suppression (#125) | 28, 30 | Inhibits downstream symptom alerts when root store is down | Covered |
+| 222 | Silent Zero-Row Success anomaly alert on external connectors (#126) | 28, 30 | Fires when active connector returns `< 10%` of 7-day median rows | Covered |
+| 223 | Fast XenForo minor-patch smoke harness + add-on Safe Read-Only Mode (#127) | 10, 32 | Gracefully pauses post edits on uncertified minor patches | Covered |
+| 224 | Decouple urgent PostgreSQL 19 CVE updates from Apache AGE lag (#128) | 4 | Custom AGE rebuild + relational/JGraphT cutover trigger | Covered |
+| 225 | Daily isolated end-to-end Synthetic Canary self-test (#129) | 30 | Verifies ingest -> embed -> retrieve -> score daily | Covered |
+| 226 | Per-directory SSD growth forecaster ("months until 80%"; #130) | 12, 30 | 30-day growth slopes per `{DATA_ROOT}` subdirectory | Covered |
+| 227 | Bounded 30-day "Why Wasn't Page X Suggested?" veto/drop log (#131) | 8, 12 | Explains runner-up link vetoes (`L11`, `L15`, etc.) in 2 seconds | Covered |
+| 228 | Placed-link context-rot & author-deletion (`REMOVED_BY_AUTHOR`) detector (#132) | 5 | Rechecks `APPLIED` links on every incremental post revision | Covered |
+| 229 | Bulk URL-structure migration playbook (`{FORUM_ROOT}` URL changes; #133) | 9, 31 | Atomic old -> new URL remap avoiding 60k-page churn | Covered |
+| 230 | Version-pinning & staleness review on Aegis lessons (#134) | 23 | Tags lessons with spec part/library version for upgrade review | Covered |
+| 231 | One-click anonymized Minimal Numerical Repro Bundle export (#135) | 8, 12 | Privacy-scrubbed `(source, target)` feature fixture for fast tests | Covered |
+| 232 | Annual Clean-OS Cold Bootstrap rehearsal (#136) | 31, 33 | Proves Stage B0.5 + Runbook 11 rebuild from blank Ubuntu | Covered |
 
 ### Scope added after the 96 gaps
 
@@ -170,7 +310,7 @@ observability stack), part 15 (pass bar and gates), part 17 (process) and part
 ## Cross-cutting concerns
 
 * **Testing.** A Tier 1 documentation check can parse this table and fail if a
-  gap number from 1 to 96 is missing or if a part number it names does not
+  gap number from 1 to 232 is missing or if a part number it names does not
   exist.
 * **Rollout.** The table is updated in the same commit as any part that changes
   coverage.

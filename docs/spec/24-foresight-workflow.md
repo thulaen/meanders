@@ -1,6 +1,6 @@
 # Foresight workflow
 
-Status: Approved by the owner on 2026-12-03 (ADR-0070, ADR-0086)
+Status: Approved by the owner on 2026-12-03 (ADR-0070, ADR-0086, ADR-0095)
 Part: 24 of the Meanders specification
 Related: [part 15](15-quality-gates.md), [part 23](23-aegis-and-quality-loop.md),
 [part 34](34-operating-profile-and-resource-budget.md),
@@ -52,7 +52,9 @@ A `GanitEvolve` run writes
 holds site names, secrets, or private details (ADR-0019).
 
 Required JSON schema (flat top-level keys parseable by bash/awk without
-Python):
+Python; `"maintainability": "PASS"` in `reviews` applies once `Owner-Approval:
+ADR-0095` activates `GATE_VERSION` `0.7.0`, while `0.6.0` uses the nine core
+keys):
 
 ```json
 {
@@ -74,6 +76,7 @@ Python):
     "observability": "PASS",
     "qa": "PASS",
     "docs": "PASS",
+    "maintainability": "PASS",
     "adversarial": "PASS",
     "privacy-redaction": "PASS",
     "aegis-lessons": "PASS"

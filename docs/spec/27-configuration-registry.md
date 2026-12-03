@@ -37,7 +37,7 @@ unit, who can change it, and restart behavior. Feature flags (ADR-0028) are
 registered here too, with the default `off`. Settings of the method records in
 `docs/methods/` are owned by their method record (ADR-0017) and are not copied
 here. This part also defines the SSOT owner table and specifies readiness rule
-R14 (without implementing it in hooks).
+R14 (implemented in `tools/hooks/readiness/rules-r14.sh`, ADR-0086, `REQ-23-090`).
 
 ## Rules
 
@@ -281,39 +281,50 @@ Meaning rules for rows that need more than a range:
 * **Quiet hours.** The two quiet-hour settings are site-time-zone wall times,
   and a window may cross midnight (part 4).
 * **Feature flags.** Every OpenFeature flag stays default `off` (`REQ-27-008`)
+  while its backing slice is under construction during `B1`–`B4` development
   and follows the `INTRODUCE -> VERIFY -> GRADUATE_AND_REMOVE` lifecycle of
-  part 32 (never shipping default `on`). The table below registers the owner
-  module, purpose, M1.10 kill-switch handoff, and mandatory removal milestone
-  for all 21 OpenFeature flags. Method flags `methods.<family>.<number>` follow
-  part 7 and are not listed here.
+  part 32 (never shipping default `on`). Under ADR-0091 Release 1 consolidation,
+  the 18 build-rollout flags graduate (turning the capability always-on under
+  its permanent M1.10 kill switch where listed, and deleting the flag check and
+  registry row) at their owning build stage exit gate before Release 1 launch.
+  The three evaluation-gated optimization flags (`knowledge.rotate_embeddings`,
+  `knowledge.complex_embeddings`, and `retrieval.sparse_asymmetric`) remain
+  subject to the technique 14 gain rule (`ADR-0045`, `ADR-0052`,
+  `retrieval.late_interaction.min_gain`, evaluated once Stage B3 ranking labels
+  exist; keeping `retrieval.sparse.batch_mode` default `doc-only`), graduating
+  only when offline evaluation satisfies the gain rule (or removing at
+  `Release 1 + 1 release`). The table below registers the owner module, purpose,
+  M1.10 kill-switch handoff, and mandatory removal milestone for all 21
+  OpenFeature flags. Method flags `methods.<family>.<number>` follow part 7 and
+  are not listed here.
 * **Retry delays.** `retry.delays_seconds` has one delay for each retry, so its
   length is `retry.max_attempts` minus one.
 
 ### Feature flag registry metadata (ADR-0028, part 32)
 
-| Flag | Owner module / service | Purpose | M1.10 kill switch required? | Removal milestone (`removal_date` set at build stage start) |
+| Flag | Owner module / service | Purpose | M1.10 kill switch required? | Removal milestone (`removal_date` set at build stage start; ADR-0091 Release 1 consolidation) |
 |---|---|---|---|---|
-| `knowledge.rotate_embeddings` | `knowledge` | Roll out RotatE KG embeddings (ADR-0045) | Yes | Release 3 + 1 release |
-| `knowledge.complex_embeddings` | `knowledge` | Roll out ComplEx KG embeddings (ADR-0045) | Yes | Release 3 + 1 release |
-| `knowledge.temporal_graph` | `knowledge` | Roll out bitemporal AGE edges (ADR-0053) | No (schema feature) | Release 2 + 1 release |
-| `knowledge.graphrag` | `knowledge` | Roll out GraphRAG summaries and search (ADR-0060) | Yes | Release 3 + 1 release |
-| `retrieval.lora_continual_learning` | `retrieval` | Roll out LoRA adapter continual learning (ADR-0064) | Yes | Release 3 + 1 release |
-| `retrieval.sparse_asymmetric` | `retrieval` | Roll out asymmetric learned sparse batch mode (ADR-0052) | Yes | Release 2 + 1 release |
-| `methods.synthesis_loop` | `meta` | Roll out self-improving method synthesis (ADR-0059) | Yes | Release 3 + 1 release |
-| `ranking.conformal_prediction` | `ranking` | Roll out split conformal prediction sets (ADR-0046) | Yes | Release 3 + 1 release |
-| `ranking.active_learning` | `ranking` | Roll out uncertainty/diversity labeling acquisition (ADR-0047) | Yes | Release 3 + 1 release |
-| `ranking.position_bias_ips` | `ranking` | Roll out IPS position-bias click weights (ADR-0048) | Yes | Release 3 + 1 release |
-| `ranking.pareto_autotuner` | `ranking` | Roll out multi-objective Pareto autotuner (ADR-0051) | Yes | Release 3 + 1 release |
-| `ranking.interleaving_eval` | `ranking` | Roll out blind team-draft interleaving (ADR-0057) | Yes | Release 3 + 1 release |
-| `ranking.rlaif_judge` | `ranking` | Roll out local RLAIF judge harness (ADR-0062) | Yes | Release 3 + 1 release |
-| `ranking.reasoning_cascade` | `ranking` | Roll out budgeted reasoning cascade (ADR-0061) | Yes | Release 3 + 1 release |
-| `policy.smt_invariants` | `policy` | Roll out Z3 SMT plan verification (ADR-0054) | No (safety gate) | Release 2 + 1 release |
-| `policy.owner_preference_model` | `policy` | Roll out per-site preference proposals (ADR-0056) | Yes | Release 3 + 1 release |
-| `policy.process_reward_verifier` | `policy` | Roll out plan process reward verifier (ADR-0063) | Yes | Release 3 + 1 release |
-| `search_model.world_model_mcts` | `searchmodel` | Roll out world model and MCTS planning (ADR-0058) | Yes | Release 3 + 1 release |
-| `search_model.synthetic_cold_start` | `searchmodel` | Roll out calibrated synthetic cold-start data (ADR-0065) | Yes | Release 3 + 1 release |
-| `aegis.episodic_memory` | `aegis` | Roll out agentic episodic memory (ADR-0066) | Yes | Release 2 + 1 release |
-| `aegis.self_healing_loop` | `operations` | Roll out Temporal self-healing playbooks (ADR-0068, ADR-0087) | Yes | Release 2 + 1 release |
+| `knowledge.rotate_embeddings` | `knowledge` | Roll out RotatE KG embeddings (ADR-0045) | Yes | Gain-rule gated (Stage B5 / Release 1 + 1 release, ADR-0045) |
+| `knowledge.complex_embeddings` | `knowledge` | Roll out ComplEx KG embeddings (ADR-0045) | Yes | Gain-rule gated (Stage B5 / Release 1 + 1 release, ADR-0045) |
+| `knowledge.temporal_graph` | `knowledge` | Roll out bitemporal AGE edges (ADR-0053) | No (schema feature) | Pre-Release 1 (Stage B2 exit, `GRADUATE_AND_REMOVE`) |
+| `knowledge.graphrag` | `knowledge` | Roll out GraphRAG summaries and search (ADR-0060) | Yes | Pre-Release 1 (Stage B2 exit, `GRADUATE_AND_REMOVE`) |
+| `retrieval.lora_continual_learning` | `retrieval` | Roll out LoRA adapter continual learning (ADR-0064) | Yes | Pre-Release 1 (Stage B2 exit, `GRADUATE_AND_REMOVE`) |
+| `retrieval.sparse_asymmetric` | `retrieval` | Roll out asymmetric learned sparse batch mode (ADR-0052) | Yes | Gain-rule gated (Stage B5 / Release 1 + 1 release, ADR-0052) |
+| `methods.synthesis_loop` | `meta` | Roll out self-improving method synthesis (ADR-0059) | Yes | Pre-Release 1 (Stage B3 exit, `GRADUATE_AND_REMOVE`) |
+| `ranking.conformal_prediction` | `ranking` | Roll out split conformal prediction sets (ADR-0046) | Yes | Pre-Release 1 (Stage B3 exit, `GRADUATE_AND_REMOVE`) |
+| `ranking.active_learning` | `ranking` | Roll out uncertainty/diversity labeling acquisition (ADR-0047) | Yes | Pre-Release 1 (Stage B3 exit, `GRADUATE_AND_REMOVE`) |
+| `ranking.position_bias_ips` | `ranking` | Roll out IPS position-bias click weights (ADR-0048) | Yes | Pre-Release 1 (Stage B3 exit, `GRADUATE_AND_REMOVE`) |
+| `ranking.pareto_autotuner` | `ranking` | Roll out multi-objective Pareto autotuner (ADR-0051) | Yes | Pre-Release 1 (Stage B3 exit, `GRADUATE_AND_REMOVE`) |
+| `ranking.interleaving_eval` | `ranking` | Roll out blind team-draft interleaving (ADR-0057) | Yes | Pre-Release 1 (Stage B3 exit, `GRADUATE_AND_REMOVE`) |
+| `ranking.rlaif_judge` | `ranking` | Roll out local RLAIF judge harness (ADR-0062) | Yes | Pre-Release 1 (Stage B3 exit, `GRADUATE_AND_REMOVE`) |
+| `ranking.reasoning_cascade` | `ranking` | Roll out budgeted reasoning cascade (ADR-0061) | Yes | Pre-Release 1 (Stage B3 exit, `GRADUATE_AND_REMOVE`) |
+| `policy.smt_invariants` | `policy` | Roll out Z3 SMT plan verification (ADR-0054) | No (safety gate) | Pre-Release 1 (Stage B3 exit, `GRADUATE_AND_REMOVE`) |
+| `policy.owner_preference_model` | `policy` | Roll out per-site preference proposals (ADR-0056) | Yes | Pre-Release 1 (Stage B3 exit, `GRADUATE_AND_REMOVE`) |
+| `policy.process_reward_verifier` | `policy` | Roll out plan process reward verifier (ADR-0063) | Yes | Pre-Release 1 (Stage B3 exit, `GRADUATE_AND_REMOVE`) |
+| `search_model.world_model_mcts` | `searchmodel` | Roll out world model and MCTS planning (ADR-0058) | Yes | Pre-Release 1 (Stage B3 exit, `GRADUATE_AND_REMOVE`) |
+| `search_model.synthetic_cold_start` | `searchmodel` | Roll out calibrated synthetic cold-start data (ADR-0065) | Yes | Pre-Release 1 (Stage B3 exit, `GRADUATE_AND_REMOVE`) |
+| `aegis.episodic_memory` | `aegis` | Roll out agentic episodic memory (ADR-0066) | Yes | Pre-Release 1 (Stage B4 exit, `GRADUATE_AND_REMOVE`) |
+| `aegis.self_healing_loop` | `operations` | Roll out autonomous Temporal self-healing playbooks (ADR-0068, ADR-0087, ADR-0094) | Yes | Pre-Release 1 (Stage B4 exit, `GRADUATE_AND_REMOVE`) |
 
 Cross-field invariants validated at startup:
 
@@ -360,9 +371,9 @@ Cross-field invariants validated at startup:
 | Log fields, metric names, trace spans, probes, JFR, and alert thresholds | 30 | 14, 23, 28, 31 |
 | Operational runbooks and Compose host move procedure | 31 | 4, 14, 22, 28, 30 |
 | Evolution policy: migrations, index aliases, model registry, upcasters, API versions, flags, golden suite | 32 | 3, 8, 16, 22, 25, 29 |
-| Build phase order, stack version table, walking skeleton, and maintenance calendar | 33 | 3, 4, 15, 16, 23, 25, 34 |
+| Build stage order, stack version table, walking skeleton, and maintenance calendar | 33 | 3, 4, 15, 16, 23, 25, 34 |
 | Quality gate tiers, anti-cheating rules, and mutation score bar | 15 | 16, 17, 23, 24, 27, 29 |
-| Readiness rules R1 to R12, Aegis lifecycle, and weekend run window | 23 | 15, 17, 27, 29, 34 |
+| Readiness rules R1 to R14, Aegis lifecycle, and weekend run window | 23 | 15, 17, 27, 29, 34 |
 | Readiness rule R13 and the foresight evidence record | 24 | 23, 29 |
 | Trunk rules, mandatory reviews, documentation standard, and ownership expiry | 17 | 15, 20, 23, 27 |
 | Ledger planning rules and thresholds (`ledger.*`) and the Search Console lag window | 9 | 5, 7, 8, 11, 27 |
@@ -372,22 +383,21 @@ Cross-field invariants validated at startup:
 | Holdout share | 1 | 7, 8 |
 | Chunk size settings | 2 | 5, 6 |
 | Worker clock skew and Temporal closed-workflow retention | 3 | 4, 22, 25 |
-| GA4 lag window, page text and raw record retention, crawl concurrency, and parallel run | 5 | 8, 21 |
+| GA4 lag window, page text and raw record retention, crawl concurrency, Wikidata multi-thread filter, and parallel run | 5 | 8, 21 |
 | Retrieval, knowledge graph, and learned-model settings | 6 | 8, 21 |
 | Method synthesis retention | 7 | 3, 8 |
 | Ranking, evaluation, evidence, and click-model settings | 8 | 4, 6, 7, 10, 21 |
 | XenForo add-on limits and health thresholds | 10 | 4, 5, 8 |
-| MCP Async Approval Inbox expiry and policy verification settings | 11 | 4, 5, 8, 23, 28, 29 |
+| MCP Async Approval Inbox expiry and policy verification settings | 11 | 4, 5, 8, 12, 23, 28, 29 |
 | Recovery code settings and supply-chain package cool-off age | 13 | 11, 14, 22, 33 |
 | Temporal knowledge graph decay, world model rollouts, and synthetic data settings | 21 | 6, 8, 23 |
 
 ## Readiness rule R14 specification
 
-Readiness rule R14 is a whole-tree rule. It is specified here and is not
-implemented in `tools/hooks/readiness/` yet. It is added to the rule table of
-part 23 when it is built (ADR-0074 item 4), and until then the documentation
-review checks it by hand. When implemented, R14 enforces
-two checks across `docs/spec/*.md` and `docs/traceability/*.md`:
+Readiness rule R14 is a whole-tree rule implemented in
+`tools/hooks/readiness/rules-r14.sh` (`tools/hooks/check-readiness.sh --all`,
+ADR-0086) and documented in part 23's rule table (`REQ-23-090`). R14 enforces
+two automated checks across `docs/spec/*.md` and `docs/traceability/*.md`:
 
 1. **No restated value.** If a file other than the owning part or its
    traceability file (and other than
@@ -492,6 +502,7 @@ all range and cross-field invariants on startup and on dynamic update.
 ## Open questions
 
 None. Every default in the registry equals the value that its owner part or
-accepted ADR states (ADR-0074 through ADR-0080). A range marked `proposed` in
+accepted ADR states (ADR-0074 through ADR-0080, ADR-0090, ADR-0092–ADR-0094,
+and ADR-0096). A range marked `proposed` in
 the Range status column is a limit that this registry sets until an owner ADR
 changes it, so it is not an open question of this part.

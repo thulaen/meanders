@@ -1,6 +1,6 @@
 # Traceability: part 24, Foresight workflow
 
-Status: Approved by the owner on 2026-12-03 (ADR-0070, ADR-0086) (format: [README](README.md))
+Status: Approved by the owner on 2026-12-03 (ADR-0070, ADR-0086, ADR-0095) (format: [README](README.md))
 Part: [24](../spec/24-foresight-workflow.md)
 
 ## Requirements

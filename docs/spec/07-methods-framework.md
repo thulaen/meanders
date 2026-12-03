@@ -1,6 +1,6 @@
 # Methods framework
 
-Status: Approved by the owner on 2026-12-03 (ADR-0017, ADR-0029, ADR-0059, ADR-0087, ADR-0088, ADR-0091)
+Status: Approved by the owner on 2026-12-03 (ADR-0017, ADR-0029, ADR-0059, ADR-0087, ADR-0088, ADR-0091, ADR-0096)
 Part: 7 of the Meanders specification
 Related: [part 3](03-architecture.md),
 [method catalog](../methods/README.md),
@@ -171,7 +171,10 @@ user names.
 
 A Tier 2 test reads the weight table of every family that has scoring or
 weighted meta methods (`C1`–`C20` scoring families, `L1`–`L30` scoring families,
-weighted `M2`–`M4` methods, and `M6`–`M20`, ADR-0091) and checks ADR-0017:
+weighted `M2`–`M4` methods, and `M6`–`M20`, ADR-0091; `docs/methods/M2–M4`
+receive their ADR-0091 bounded weight tables alongside the `L21`–`L30` and
+`M6`–`M20` catalog commits immediately after `Owner-Approval: ADR-0095` expands
+`FAM_RE` to 70 families) and checks ADR-0017:
 starting weights sum to 1.00, every floor is above zero, every starting weight
 is inside its floor and ceiling, and every share cap is at least its ceiling. A
 pure rule/measurement family (`C9`, `C18`, `C19`, `L10`, `M1` hard guardrails,
@@ -194,6 +197,29 @@ The family files are the source for the descriptors' text: names, sources,
 settings and tests. A build step reads them and generates the registry and the
 settings declarations, so the code and the catalog cannot drift. A mismatch
 fails Tier 2.
+
+### Cross-cutting forum and SEO method guards (ADR-0096)
+
+Four forum-scale quality guards live directly in their owning method families
+and are verified across `contentmethods` and `linkmethods` (per-method catalog
+records under `docs/methods/` for these guards and the 25 new ADR-0091 families
+`L21`–`L30` and `M6`–`M20` land in the catalog commits immediately after
+`Owner-Approval: ADR-0095` expands `FAM_RE` to 70 families):
+
+* **Mega-thread splitter radar (Gap 119 / #23, `C19`/`C20`):** Flags
+  mega-threads containing recurring, distinct subtopic clusters that perform
+  better when split into standalone guide topics.
+* **Multi-thread SERP pack vs. cannibalization separation (Gap 127 / #31,
+  `C6`):** Distinguishes healthy simultaneous multi-thread SERP co-ranking
+  from destructive URL flip-flopping before recommending consolidation.
+* **Site-wide exact-anchor repetition cap and phrase-boundary check (Gap 144 /
+  #48, `L8`/`L9`):** Caps identical exact-match anchors pointing to the same
+  target URL across the whole forum and verifies clean phrase boundaries so
+  anchors never split clauses or over-optimize one phrase.
+* **Small-loop and clique detector (Gap 145 / #49, `L3`/`L16`):** Detects and
+  penalizes tight 2-node (`A <-> B`) and 3-node (`A -> B -> C -> A`) closed
+  link cycles so internal link equity flows toward hubs and solutions rather
+  than trapping crawlers in local loops.
 
 ### Self-improving method synthesis loop (ADR-0059)
 

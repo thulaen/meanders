@@ -1,6 +1,6 @@
 # Traceability: part 9, ledger and planning
 
-Status: Approved with its part (ADR-0029) (format: [README](README.md))
+Status: Approved 2026-12-03 with its part (ADR-0029, ADR-0089, ADR-0090, ADR-0091, ADR-0096) (format: [README](README.md))
 Spec: [09-ledger-and-planning.md](../spec/09-ledger-and-planning.md)
 Format: [README](README.md)
 
@@ -66,7 +66,7 @@ Format: [README](README.md)
 | REQ-09-058 | The ledger holds public page data and article titles and no personal data. | Cross-cutting concerns | (derived) Scan ledger columns and check no personal data field exists. | (derived) A title that contains personal data. | none yet |
 | REQ-09-059 | A property test checks that a page never exceeds link velocity limits. | Cross-cutting concerns | Generate random link histories and check no page exceeds the per-run, 7-day and 30-day limits. | Many pages and runs at once (derived). | none yet |
 | REQ-09-060 | Run metrics cover candidates found, excluded by reason, slots filled per tier, duplicates found and time per step. | Cross-cutting concerns | (derived) Run a full flow and check all five metrics are emitted. | (derived) A run with no candidates. | none yet |
-| REQ-09-061 | Both ledgers run during a trial period (part 5 holds its length and the switch-over test: no differences listed), and the ledger belongs to phase 1. | Goals | (derived) Check the trial setup runs the new ledger next to the Sheet and does not edit the live Sheet. | Any write attempt against the live Sheet is blocked fail-closed (AGENTS rule 6). | none yet |
+| REQ-09-061 | Both ledgers run during a trial period (part 5 holds its length and the switch-over test: no differences listed), and the ledger ships in Release 1 (`Stage B3`, ADR-0089, ADR-0091). | Goals | (derived) Check the trial setup runs the new ledger next to the Sheet and does not edit the live Sheet. | Any write attempt against the live Sheet is blocked fail-closed (AGENTS rule 6). | none yet |
 | REQ-09-062 | A Tier 2 check compares the hashes of the plugin reference files in `reference/plugin/` with a list kept beside the tests, so a change to a reference file fails until the part is changed to match. | Rules as settings and policy | (derived) Change one byte of a reference file and check the check fails. | (derived) A new reference file with no listed hash. | none yet |
 | REQ-09-063 | `ledger.check_duplicate` enforces the 100% backfill-completeness gate, `NOT_INDEXED` integrates GSC URL Inspection API + `sitemap.xml` checks, Vacation Mode pauses reservation and plan-expiry timers, and bulk URL-structure migrations update ledger URLs atomically (ADR-0096, Gaps 121–122, 124, 195, 229). | Canonical URLs | Call `ledger.check_duplicate` at 40% backfill (expect refusal/warning), verify Vacation Mode pauses 48-hour expiry, and test atomic URL migration map (derived). | Leaving Vacation Mode resumes expiry clocks smoothly without triggering immediate mass expiration (derived). | none yet |
 

@@ -1,6 +1,6 @@
 # Quality gates
 
-Status: Approved by the owner on 2026-12-02 (amended parts reviewed and approved 2026-12-02)
+Status: Approved by the owner on 2026-12-03 (ADR-0032, ADR-0049, ADR-0069, ADR-0085, ADR-0086, ADR-0095, ADR-0096)
 Part: 15 of the Meanders specification
 Related: [part 3](03-architecture.md), [part 7](07-methods-framework.md),
 [part 17](17-process-and-documentation.md), [part 16](16-release.md),
@@ -87,8 +87,9 @@ Tier 3 behavior beyond the revert:
 
 Installed and enforced by `tools/hooks/check-staged.sh`: the no-Python check,
 the code file and line length limits, the cache and temp path check, and simple
-secret patterns. Pending, not installed yet: Vale, markdownlint, lychee,
-gitleaks and the function-length rule. Until they are installed, the
+secret patterns. Pending, not installed yet (Stage B0.5, part 33): Vale,
+markdownlint, lychee, gitleaks, the function-length rule, and the Gap 193 / #97
+encoding-aware privacy scanner. Until they are installed, the
 documentation review and the code review check those items by hand (part 20,
 REQ-20-025). Every Tier 1 row below that names a pending tool is a target, and
 the path to the full gates in part 20 installs them.
@@ -140,7 +141,7 @@ result that the row reads (item 38).
 | 29 | Code duplication and maintainability smells | 2 | Duplication detector, complexity limits | Within limits |
 | 30 | Modified Condition/Decision Coverage of 100% | 2 | Approach below | 100 percent on core logic |
 | 31 | API versioning and backward compatibility breaks | 2 | OpenAPI diff and versioning rules; suite (4) | Compatible |
-| 32 | Tests that execute code without proving behavior | 2 | Mutation testing (PIT, Stryker, Infection; incremental in 2, full in 3), assertion rules | 100 percent mutation score, or an owner waiver |
+| 32 | Tests that execute code without proving behavior | 2 | Multi-language mutation testing (`PITest` Java, `StrykerJS` TS/React, `Infection` PHP, `tools/hooks/tests/mutate-hooks.sh` shell; ADR-0049, ADR-0095, Gap 207 / #111; incremental in 2, full in 3), assertion rules | 100 percent mutation score, or an owner waiver |
 | 33 | Generated or vendored code accidentally edited | 1 | Path and checksum rule | No edits to generated paths |
 | 34 | Database tables must have Row-Level Security | 2 | Catalog test over all tables | Every table has RLS |
 | 35 | Does the system stay consistent when things get messy | 4 | Fault injection suite (part 14) | Consistent |
@@ -180,8 +181,32 @@ result that the row reads (item 38).
   (ADR-0031, part 23).
 * **Fuzzing** of every parser of outside data: short runs in Tier 3, full in
   Tier 4 (part 13).
-* **Commit message** in conventional-commit format with the review record
-  `Reviews:` line (part 17).
+* **Commit message** in conventional-commit format with all mandatory core
+  reviews in `Reviews:` (9 core tokens in currently installed `0.6.0`; all 10
+  core tokens adding `maintainability` once `Owner-Approval: ADR-0095` activates
+  `GATE_VERSION` `0.7.0`) and verified patch-bound receipt (part 17, ADR-0085).
+* **Extended verification gates (ADR-0096, Gaps 208–219 / #112–#123):**
+  * **PHP version parity:** Composer `config.platform.php` targets live
+    `{FORUM_ROOT}` minimum PHP alongside local PHP 8.5+ gates; shared
+    cross-language golden vectors (`contracts/xenforo/vectors.json`) pass in
+    both Gradle and PHPUnit.
+  * **N-1 Flyway rollback CI check:** applies expand migrations and runs the
+    previous release's contract suite against the migrated schema (part 32).
+  * **Property-based math invariants:** `jqwik` (Java) and `fast-check`
+    (TypeScript) verify `[0, 1]` bounds, zero `NaN`s, weight sums, and
+    `CanonicalUrl` idempotence across 10,000+ generated edge inputs.
+  * **Realistic 60k-thread `EXPLAIN` scan detector:** weekend Stage S1/S6 fails
+    unexpected large `Seq Scan` or external disk sorts exceeding `work_mem`.
+  * **Playwright 200%–400% zoom reflow & grey-failure socket tests:** verify
+    WCAG 1.4.10 zero overflow and clean virtual-thread/StructuredTaskScope
+    cancellation on hung/slow-drip sockets.
+  * **Java 25 AOT & Virtual Thread JFR gates:** smoke tests run with
+    `-XX:AOTMode=on` (failing loudly if AOT cache misses) and assert zero
+    `jdk.VirtualThreadPinned` events `> 20 ms` in integration JFR recordings.
+  * **Unbounded query & model-weight license gates:** ArchUnit bans unbounded
+    jOOQ `fetch()` / `SELECT` without `LIMIT` on growing tables; Tier 4
+    verifies Hugging Face model-card and container OS licenses against
+    GPL-3.0-or-later and executes Runbooks 1–12 against a scratch Compose stack.
 * **Documentation:** Vale with the Google style package, markdownlint and lychee
   in Tier 1.
 * **Build paths:** a check that no cache, output or temp path resolves to the OS
@@ -262,10 +287,13 @@ real services), contract, end-to-end and visual. Property tests (jqwik) cover
 invariants. Contract tests (Spring Cloud Contract or Pact) cover APIs and
 events. WireMock stands in for outside services in tests only.
 
-### Mutation testing gate (ADR-0049)
+### Mutation testing gate (ADR-0049, ADR-0095)
 
-* **Toolchain (Apache-2.0, ADR-0021):** PITest for Java 25 modules and
-  StrykerJS for TypeScript dashboard and pipeline code (test-time only).
+* **Toolchain (ADR-0021, ADR-0095, Gap 207 / #111):** PITest (Apache-2.0) for
+  Java 25 modules, StrykerJS (Apache-2.0) for TypeScript dashboard and pipeline
+  code, Infection (BSD-3-Clause) for PHP add-on code, and
+  `tools/hooks/tests/mutate-hooks.sh` (GPL-3.0-or-later) for shell hook scripts
+  (all test-time only).
 * **Enforcement:** Runs incrementally on changed files in **Tier 2** and
   full-repo in **Tier 3**, enforcing the **100 percent** mutation score floor
   (`gates.mutation.min_score`, default `100`) per ADR-0032.

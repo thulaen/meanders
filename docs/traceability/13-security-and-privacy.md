@@ -1,6 +1,6 @@
 # Traceability: part 13, security and privacy
 
-Status: Approved with its part (ADR-0029) (format: [README](README.md))
+Status: Approved 2026-12-03 with its part (ADR-0029, ADR-0089, ADR-0091, ADR-0094, ADR-0096) (format: [README](README.md))
 Specification: [part 13](../spec/13-security-and-privacy.md)
 
 Format: see [README](README.md). A test or edge case marked (derived) is not
@@ -71,7 +71,7 @@ stated by the part itself.
 | REQ-13-061 | Security-relevant events (logins, key creation, approvals, setting changes, failed signatures, RLS denials) are audit events that are append-only and have alerts for unusual patterns. | Audit | A failed login writes an audit event; a burst of failures raises an alert (derived). | An alert must not include sensitive data (see Cross-cutting concerns). | none yet |
 | REQ-13-062 | Backups are encrypted before leaving the Dell, and their keys are separate from the backup target. | Backups and encryption | A backup file on the target is ciphertext and the target holds no key (derived). | A backup written before encryption is configured is refused (derived). | none yet |
 | REQ-13-063 | The restore drill proves a backup can be decrypted with the offline key copy. | Backups and encryption | The drill decrypts a backup using the offline copy only (derived). | The online key is absent during the drill (derived). | none yet |
-| REQ-13-064 | Secrets handling, RLS and the leak checks come in phase 1, before any data is stored. | Cross-cutting concerns | In phase 1 the first data write is preceded by working RLS and the leak test (derived). | A data-storing feature enabled before those checks pass (derived). | none yet |
+| REQ-13-064 | Secrets handling, RLS and the leak checks ship in Release 1 (`Stage B1`, before `Stage B2` data storage begins, ADR-0089, ADR-0091). | Cross-cutting concerns | In Stage B1 the first data write is preceded by working RLS and the leak test (derived). | A data-storing feature enabled before those checks pass fails Stage B1/B2 exit (derived). | none yet |
 
 | REQ-13-065 | Each row of the shared threat table names the earliest tier that runs its negative test: Tier 2 for prompt text, SSRF, replay, RLS, runner socket, model checksum, lock file, revoked key, add-on decision, SQL injection and XSS, CSRF, CORS; Tier 3 for stale worker, diagnostic leak and resource exhaustion; Tier 4 for tampered release. | Threat model per module | Each negative test runs in its named tier and not only later (derived). | A negative test moved to a later tier without a change to the table fails the documentation review (derived). | none yet |
 | REQ-13-066 | Hardware-key multi-factor authentication is an optional additional method; authenticator codes are the default method. | Authentication and sessions | A login works with authenticator codes alone; enrolling a hardware key adds a method and removes none (derived). | Losing the hardware key leaves the authenticator method working (derived). | none yet |

@@ -86,10 +86,14 @@ reliability work restores it, and the dashboard says so.
 
 ### Recovery
 
-A runbook for each failure lives in the repository and in the dashboard:
-container crash, full disk, corrupt index, lost data drive, lost host, bad
-update, expired token, revoked access, and a failing backup target. The
-restore-on-a-scratch-machine drill is a Tier 4 check (ADR-0023).
+All twelve operational runbooks live in the repository under
+[part 31](31-runbooks.md) (`Runbooks 1–12`, covering startup/stop, update and
+rollback, full restore and corrupt-index recovery, restore drill, disk full,
+OOM and container crash, stuck heavy window, dead letters and expired/revoked
+credentials, Ed25519/KEK key rotation, Compose PC move with drive-UUID re-bind,
+and bulk URL migration plus annual cold-OS bootstrap; verified in Tier 4 per
+ADR-0096 Gap 219). The restore-on-a-scratch-machine drill is a Tier 4 check
+(ADR-0023).
 
 ### Observability within the budget (gap 51)
 
@@ -178,9 +182,10 @@ test that scans the output for the blocklist (part 13).
 
 The Dell is always on and runs heavy suites, so the host has its own checks:
 
-* **Disk wear.** SMART health and write endurance of both SSDs are monitored,
-  and every heavy run reports its write volume. A health or endurance alert
-  becomes an Aegis issue.
+* **Disk wear (Gap 164 / #68).** SMART health, NVMe/SATA Total Bytes Written
+  (TBW) write-wear budget, and write endurance of both SSDs are monitored
+  alongside part 4's `noatime` and `fstrim.timer`, and every heavy run reports
+  its write volume. A health or endurance alert becomes an Aegis issue.
 * **Patching.** Operating system and Docker updates run in a window that the
   owner sets, never during the weekend run (the weekend full run of part 23, which starts
   on Saturday night, ADR-0034, start time in part 23), with a reboot plan and a health
@@ -304,7 +309,8 @@ If a dedicated bridge is built later, it follows part 16 for signing. The
   deletion tombstone list (part 13).
 * **Testing.** Drills in Tier 4, restores weekly, fault injection in Tiers 3 and
   4.
-* **Rollout.** Phase 1, because every later phase depends on it.
+* **Rollout.** Release 1 (`B1`–`B5`, ADR-0089, ADR-0091), because every other
+  module depends on reliability and observability from Stage B1.
 
 ## Open questions
 

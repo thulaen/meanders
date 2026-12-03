@@ -1,6 +1,6 @@
 # Build order and maintenance
 
-Status: Approved by the owner on 2026-12-03 (ADR-0081, ADR-0074, ADR-0089)
+Status: Approved by the owner on 2026-12-03 (ADR-0081, ADR-0074, ADR-0089, ADR-0091, ADR-0092, ADR-0093, ADR-0095, ADR-0096)
 Part: 33 of the Meanders specification
 Related: [part 3](03-architecture.md), [part 4](04-infrastructure.md),
 [part 15](15-quality-gates.md), [part 16](16-release.md),
@@ -31,9 +31,10 @@ part 15, and release gates live in part 16.
 ## Build stages and exit gates
 
 A build stage (`B0`, `B0.5`, and `B1` to `B5`; ADR-0089) is a step of the build
-order. It is not a product phase: the product phases and releases of ADR-0001
-and part 1 stay as they are (ADR-0081). Implementation proceeds strictly in
-stage order after specification approval (ADR-0031). No stage begins until the
+order. Under ADR-0091 (amending ADR-0001 and ADR-0081 item 5), all three former
+product phases consolidate into one full Release 1 delivered across `B0`–`B5`.
+Implementation proceeds strictly in stage order after specification approval
+(ADR-0031). No stage begins until the
 previous stage's exit gate passes at 100 percent (ADR-0032), and a stage starts
 only when every module, method and behavior it builds is specified (part 17).
 This stage order supersedes earlier prose in part 23 that placed `aegis` before
@@ -42,21 +43,23 @@ until `aegis` ships in Stage B4.
 
 | Build stage | Scope (layer order of part 25) | Exit gate |
 |---|---|---|
-| B0: Spec readiness | Parts 1 to 34 and all 45 method families approved by the owner; `check-readiness.sh --all` (R1–R6, R12, R14) green; zero open conflicts (ADR-0090) | No Draft part; zero open questions; zero open P0/P1 issues |
-| B0.5: Pipeline & host hardening (ADR-0089, ADR-0071 Steps 1–2) | Provision locked host toolchains on `/srv/data` on the Dell: Amazon Corretto 25 (`JDK 25`), Gradle 9.x wrapper, Node 24 LTS, `pnpm 10.x`, Dagger, plus Tier 1 pending tools (Vale, markdownlint, lychee, gitleaks); verify PHP 8.5+, Composer 2.x, Docker Engine, `lefthook`, and `/srv/data` cache paths; run and record the Corretto 25, Dagger rootless-sandbox (ADR-0033), and `resources.cap_gb` (part 34) build spikes; enable Tier 3 Dagger CI (`pipeline/`) under a scoped service identity and GitHub path protection on `tools/hooks/`, `.claude/`, and `lefthook.yml`; verify R13 and R14 in CI | `java -version` (Corretto 25), `node -v` (24 LTS), `pnpm -v` (10.x), `php -v` (8.5+), `composer -V`, `docker info`, `lefthook version`, `/srv/data` cache paths, Corretto 25 / Dagger rootless-sandbox / `resources.cap_gb` build spikes, Tier 3 Dagger CI with R13/R14, and GitHub path protection on hooks/skills/`lefthook.yml` all pass at 100 percent |
-| B1: Walking skeleton | `kernel`, `security`, `observability`, `settings`, `storage`, `jobs`, `operations`, the Compose stack, a script-level weekend stage runner under `tools/` and the measurement harness | Slice 1 BDD scenarios pass (part 29); the measurement report of the services that exist passes; Modulith `verify()` and ArchUnit green; canonical exemplar files committed (ADR-0069) |
-| B2: Data and retrieval | `modelhub`, `xenforo`, `google`, `nlp`, `embedding`, `knowledge`, `linkgraph`, `retrieval`, `searchmodel`, `policy` | Slice 2 and Slice 3 BDD scenarios pass (part 29); WireMock and Testcontainers suites green; zero surviving mutants on changed classes; the measurement report is repeated for the services that now exist |
-| B3: Engines and decisions | `contentmethods`, `linkmethods`, `ranking`, `meta`, `ledger`, `bridge` | Slice 4, Slice 5, and Slice 6 BDD scenarios pass; golden regression baseline recorded (part 32) |
-| B4: Top surfaces and Aegis | `mcp`, `web` dashboard, the `aegis` service, the weekend stage runner as an Aegis-driven service | Slice 7 BDD scenarios pass; axe-core zero violations; `reference/plugin` consumer contracts green; weekend stages S1 to S6 green; the full 24-hour soak of all 14 services passes |
-| B5: Hardening and release | Full Tier 3 and Tier 4 suites, Gatling load test, restore drill, SBOM and signing | All seven release gates (part 16) pass; zero open P0/P1 issues |
+| B0: Spec readiness | Parts 1 to 34 and all 70 method families (700 methods, ADR-0091) approved by the owner; `check-readiness.sh --all` (R1–R6, R12, R14) green; zero open conflicts (ADR-0090, ADR-0096) | No Draft part; zero open questions; zero open P0/P1 issues |
+| B0.5: Pipeline & host hardening (ADR-0089, ADR-0071 Steps 1–2, ADR-0095, ADR-0096) | Provision locked host toolchains on `/srv/data` on the Dell: Amazon Corretto 25 (`JDK 25`), Gradle 9.x wrapper, Node 24 LTS, `pnpm 10.x`, Dagger, plus Tier 1 pending tools (Vale, markdownlint, lychee, gitleaks, function-length rule, and the Gap 193 / #97 encoding-aware privacy scanner); verify PHP 8.5+, Composer 2.x (`config.platform.php` set to live `{FORUM_ROOT}` PHP version, Gap 208 / #112), Docker Engine (`RequiresMountsFor={DATA_ROOT}`, `chattr +i` empty mountpoint, `time-sync.target`, `daemon.json` log rotation, `swapoff`, `vm.max_map_count >= 262144`, `nofile`, `pids_limit`, cgroup v2 `Delegate=memory cpu pids`, rootless CI cgroup slice binding, `NUT`/`apcupsd` UPS listener, disabled surprise `02:00` `unattended-upgrades` reboots, isolated Linux-user receipt-registrar daemon; Gaps 140, 161–167, 170, 183), `lefthook`, and `/srv/data` cache paths; run and record the Corretto 25, Dagger rootless-sandbox (ADR-0033), and `resources.cap_gb` (part 34) build spikes; enable Tier 3 Dagger CI (`pipeline/`) under a scoped service identity and GitHub path protection on `tools/hooks/`, `.claude/`, and `lefthook.yml`; verify R13, R14, and `StrykerJS`/`Infection`/`mutate-hooks.sh` in CI | `java -version` (Corretto 25), `node -v` (24 LTS), `pnpm -v` (10.x), `php -v` (8.5+), `composer -V`, `docker info`, host kernel/mount/swap/cgroup checks, `lefthook version`, `/srv/data` cache paths, Corretto 25 / Dagger rootless-sandbox / `resources.cap_gb` build spikes, Tier 3 Dagger CI with R13/R14, and GitHub path protection on hooks/skills/`lefthook.yml` all pass at 100 percent |
+| B1: Walking skeleton | `kernel`, `security`, `observability`, `settings`, `storage`, `jobs`, `operations`, the 16-service Compose stack (including 24/7 `loki` and `tempo`, ADR-0093), a script-level weekend stage runner under `tools/` and the measurement harness | Slice 1 BDD scenarios pass (part 29); the measurement report of the services that exist passes (including staged CoreNLP Pass 1/Pass 2 heap proof in `Heavy-JVM`, ADR-0092); Modulith `verify()` and ArchUnit green; canonical exemplar files committed (ADR-0069) |
+| B2: Data and retrieval | `modelhub`, `xenforo`, `google`, `nlp` (including Stanford CoreNLP & Qwen BPE tokenizer, ADR-0092), `embedding`, `knowledge`, `linkgraph`, `retrieval`, `searchmodel`, `policy` | Slice 2 and Slice 3 BDD scenarios pass (part 29); WireMock and Testcontainers suites green; zero surviving mutants on changed classes; the measurement report is repeated for the services that now exist |
+| B3: Engines and decisions | `contentmethods` (`C1`–`C20`), `linkmethods` (`L1`–`L30`), `ranking`, `meta` (`M1`–`M20`), `ledger`, `bridge`, and `xenforo/` add-on (all 700 methods, ADR-0091) | Slice 4, Slice 5, and Slice 6 BDD scenarios pass; golden regression baseline and `contracts/xenforo/vectors.json` green (part 32) |
+| B4: Top surfaces and Aegis | `mcp` (including Agent Diagnostic MCP Toolkit, ADR-0093, and clean-session taint barrier + Async Approval Inbox, ADR-0094), `web` dashboard, the `aegis` service, the weekend stage runner as an Aegis-driven service | Slice 7 BDD scenarios pass; axe-core + 200%–400% zoom reflow zero violations; `reference/plugin` consumer contracts green; weekend stages S1 to S6 green; the full 24-hour soak of all 16 services passes |
+| B5: Hardening and release | Full Tier 3 and Tier 4 suites, Gatling load test, executable Runbooks 1–12 verification (Gap 219 / #123), restore drill, model/OS license gate, SBOM and signing | All seven release gates (part 16) pass; all 700 methods active (ADR-0091); zero open P0/P1 issues |
 
-Mapping to the product phases of ADR-0001. The order of build stages follows
-the module dependencies of part 25, so modules of later product phases (for
-example `ranking`) exist before the release that enables them. Their unfinished
-features stay hidden behind feature flags (part 32), and a release enables only
-the features of its product phase. Release 1 (product Phase 1) is released when
-B1 to B5 pass with the Phase 1 flags on. Releases 2 and 3 enable the Phase 2
-and Phase 3 flags after their own gates (part 16).
+Mapping to Release 1 (ADR-0091, amending ADR-0001 and ADR-0081 item 5). Build
+stages `B0` through `B5` follow the module dependencies of part 25 so all 700
+methods, the XenForo add-on, internal linking, the learned ranker, the
+autotuner, Stanford CoreNLP, 24/7 Grafana LGTM observability, and all 232 gaps
+ship active in Release 1 once `B1`–`B5` pass. Individual features stay behind
+OpenFeature flags (part 32) strictly while unbuilt during `B1`–`B4` development
+and graduate before Release 1 launch. Post-Release-1 evolution (`v2`, `v3`,
+`v4`) adds multi-site onboarding, remote GPU workers, and expanded-host
+`pyroscope` under part 32.
 
 ## Authoritative stack version table
 
@@ -79,16 +82,21 @@ owner approval (ADR-0021, ADR-0069).
 | Workflow engine | Temporal Server (latest pinned stable digest) | Multi-step durable workflows (ADR-0075) |
 | Policy engine | Open Policy Agent (OPA, latest pinned digest) | Fail-closed policy evaluation (part 28) |
 | Build and frontend | Gradle 9.x, Node 24 LTS, pnpm 10.x, TypeScript 5.x | Caches on `/srv/data` |
-| XenForo add-on tooling | PHP 8.5 or newer for the gates and the test forum, Composer 2.x, PHPStan max level | ADR-0081 (owner choice and its risk), `reference/plugin` contract verified (part 32) |
-| Observability stack | Grafana, Prometheus, OpenTelemetry Collector (pinned digests) | ADR-0034, part 30 |
+| XenForo add-on tooling | PHP 8.5 or newer for local gates (`config.platform.php` set to live `{FORUM_ROOT}` PHP version, Gap 208 / #112), Composer 2.x, PHPStan max level, Infection | ADR-0081, ADR-0095, `contracts/xenforo/vectors.json` verified (part 32) |
+| Deep NLP & tokenization | Stanford CoreNLP (latest pinned GPLv3 release, `Heavy-JVM` staged passes), Java Qwen BPE / ONNX WordPiece tokenizer (Apache-2.0/MIT) | ADR-0021, ADR-0092, Gap 137 / #41 |
+| Mutation & property testing | `PITest` (Java), `StrykerJS` (`@stryker-mutator/core`, TS/React), `Infection` (PHP), `tools/hooks/tests/mutate-hooks.sh` (shell), `jqwik` (Java), `fast-check` (TS) | ADR-0049, ADR-0095, Gaps 207, 211 / #111, #115 |
+| Observability stack (Grafana LGTM) | Grafana, Prometheus, OpenTelemetry Collector, Grafana Loki (24/7), Grafana Tempo (24/7), optional Pyroscope (`resources.cap_gb >= 20.0`) (all pinned digests; Prometheus and OpenTelemetry Collector Apache-2.0, Grafana/Loki/Tempo/Pyroscope AGPL-3.0 standalone containers) | ADR-0034, ADR-0093, part 30, part 34 |
+| Host power safety | Linux UPS daemon (`nut` or `apcupsd`) wired to Runbook 2 | ADR-0096, Gap 162 / #66 |
 
 ## Walking-skeleton measurement plan
 
 Build stage B1 builds a minimal end-to-end walking skeleton across the Compose
 stack to replace initial estimates in parts 25, 26, and 34 with measured numbers
 before feature work scales up. A service that does not exist yet is measured at
-the gate of the build stage that builds it, and the soak of B4 covers all 14
-services:
+the gate of the build stage that builds it, and the soak of B4 covers all 16
+day-state services (including 24/7 `loki` and `tempo`, ADR-0093) plus B1/B2 JFR
+heap measurement proving Stanford CoreNLP Pass 1 and Pass 2 stay inside
+`Heavy-JVM`'s job heap caps (`REQ-34-020`, ADR-0092):
 
 | Measurement target | Source part | How it is measured | Pass criterion |
 |---|---|---|---|
@@ -117,7 +125,8 @@ scheduled scan, gate run, restore drill, or waiver is overdue (part 23).
 | Monthly | Feature flag expiry audit (part 32) and Aegis waiver review (ADR-0032) | Agent + Owner | Zero expired flags or overdue waivers |
 | Quarterly | Tier 4 backup restore drill on scratch target (Runbook 5, part 31) | Operator / Agent | RTO/RPO drill report saved in Aegis |
 | Quarterly | Synthetic test-data refresh and anonymization blocklist check (part 14) | Automated job | Blocklist scan passes with zero leaks |
-| On schedule or on demand | Credential and Ed25519 key rotation (Runbook 10, part 31, ADR-0088) | Owner | `audit_log` rotation entries |
+| Annual | Clean-OS Cold Bootstrap rehearsal (Runbook 12, Gap 232 / #136) | Operator / Agent | Blank Ubuntu VM/scratch rebuild passes Stage B0.5 + Runbook 11 with zero undocumented tweaks |
+| On schedule or on demand | Credential, KEK/DEK envelope, and Ed25519 key rotation (Runbook 10, part 31, ADR-0088, Gap 184 / #88) | Owner | `audit_log` rotation entries |
 
 ## Test cases
 

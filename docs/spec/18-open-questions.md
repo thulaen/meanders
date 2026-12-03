@@ -1,8 +1,6 @@
 # Open questions
 
-Status: Approved by the owner on 2026-12-02 (amended parts reviewed and
-approved 2026-12-02; the method setting ownership row added by ADR-0083/0084
-was permanently closed by ADR-0090 on 2026-12-03)
+Status: Approved by the owner on 2026-12-03 (ADR-0029, ADR-0090, ADR-0091–ADR-0096)
 Part: 18 of the Meanders specification
 Related: [handoff brief](../handoff-brief.md), [ADR index](../adr/README.md),
 [specification index](README.md), [part 19](19-gap-traceability.md)
@@ -32,7 +30,7 @@ approved the specification in one pass (ADR-0029), so the rows now serve as hist
 
 | # | Question | Answer | Where |
 |---|---|---|---|
-| 1 | First release scope and phase order | Phase 1 is release 1 | ADR-0001, part 1 |
+| 1 | First release scope and phase order | Phase 1 is release 1 (amended by ADR-0091: Release 1 consolidates Phases 1–3 across B0–B5) | ADR-0001, ADR-0091, part 1 |
 | 2 | The two remaining release gates | Performance and security | ADR-0002, part 16 |
 | 3 | Interim ranking gate | No worse than the champion, plus a floor | ADR-0003, part 8 |
 | 4 | Webhooks | Pull-based sync, no inbound port | ADR-0004, part 5 |
@@ -50,7 +48,7 @@ approved the specification in one pass (ADR-0029), so the rows now serve as hist
 ### Owner decisions A to AI (accepted)
 
 Each row was a proposal. The owner accepted every recommendation in ADR-0029, so
-the recommendation is what the agents do. Rows Y, Z and AA changed later and say so. No row waits for the owner.
+the recommendation is what the agents do. Rows Y, Z, AA, AC and AG changed later and say so. No row waits for the owner.
 
 | # | Item | Part | Recommendation (accepted by ADR-0029) |
 |---|---|---|---|
@@ -82,11 +80,11 @@ the recommendation is what the agents do. Rows Y, Z and AA changed later and say
 | Z | Java vendor build | 16, ADR-0035 | Resolved by ADR-0035: Amazon Corretto 25 |
 | AA | Keyless or key signing | 16, ADR-0035 | Resolved by ADR-0035: the pipeline signs with a key in the encrypted settings |
 | AB | Function length limit | 15 | 40 lines |
-| AC | Coverage and mutation thresholds | 15 | 100 percent line, branch and mutation on core logic. Elsewhere 80 percent line, 70 percent branch and 70 percent mutation |
+| AC | Coverage and mutation thresholds | 15 | Superseded by ADR-0032 and ADR-0095: 100 percent line, branch, and 4-language mutation coverage everywhere, or an owner waiver after at most 3 attempts |
 | AD | Wizard step order | 12 | As listed |
 | AE | Deletion tombstone retention | 13 | As long as the oldest backup |
 | AF | Trace sampling rate | 14 | 10 percent |
-| AG | Release cadence | 16 | Tied to phases, with patch releases as needed |
+| AG | Release cadence | 16 | Tied to Release 1 consolidation (`B0`–`B5`, ADR-0091) and `v2`–`v4` evolution (part 32), with patch releases as needed |
 | AH | Versioning and distribution of releases | 16, ADR-0027 | Conventional commits and GitHub release assets with pinned images |
 | AI | Agent-proposed labeling safeguards | 8, ADR-0003 | Approve as written in part 8 |
 
@@ -116,7 +114,7 @@ ADR-0090 (2026-12-03) and retained here as history:
 |---|---|---|---|
 | Method record setting ownership (C6.9, C13.1, C13.4, C18.10, C19.2–C19.4, C19.6–C19.9, C20.5) | C6.9, C13.1, C13.4, C18.10, C19.2–C19.4, C19.6–C19.9, C20.5, part 9, part 2, part 5, part 8, part 27 | Align the 12 method records to single canonical settings owned by parts 2, 5, 8, 9 and tighten Part 27 allowed ranges to plugin-tested safety limits | Closed by ADR-0090 (2026-12-03); supersedes ADR-0083 and ADR-0084 |
 
-### Status after ADR-0029 to ADR-0090
+### Status after ADR-0029 to ADR-0096
 
 All rows A to AI above were accepted by ADR-0029. The backup target (row Y) is
 resolved: the second machine, `{BACKUP_HOST}`, holds backups, the cold tier and a git
@@ -125,14 +123,23 @@ mirror (ADR-0034, no network-attached storage). The rows for the Java vendor
 ADR-0035. ADR-0036 amends ADR-0025 (13 GB, the math library split and Java 25
 preview). ADR-0037 to ADR-0040 add the 28 review skills, `ganitevolve`, the
 `Domain-Reviews:` hook check and the `GanitEvolve:` hook check (extended by
-ADR-0085 and ADR-0086). The performance-review skill already says 13 GB, so that
-edit is done.
+ADR-0085 and ADR-0086). ADR-0091 through ADR-0096 record the owner's 10-decision
+design interview: consolidating all 700 methods (`200 C + 300 L + 200 M`, expanding
+the catalog from 45 to 70 families once ADR-0095 updates `FAM_RE`) into Release 1,
+staged `Heavy-JVM` Stanford CoreNLP and two-speed 1k/8k chunking (ADR-0092),
+24/7 Grafana LGTM inside `resources.cap_gb` plus the Agent Diagnostic MCP
+Toolkit (ADR-0093), maximum autonomy with clean-session prompt-injection barrier
+and Async Approval Inbox (ADR-0094), the 10th core review (`maintainability-review`,
+29 review skills / 30 skill directories, `GATE_VERSION` `0.7.0`, and
+`mutate-hooks.sh` landing next under `Owner-Approval: ADR-0095`), and all 136
+Release 1 hardening gaps (`Gaps 97–232`, ADR-0096). The performance-review skill
+already says 13 GB, so that edit is done.
 
 Under ADR-0031 every item that blocked code is closed: the traceability files
 and their findings (ADR-0041, ADR-0082), the readiness check with its hook
-changes (ADR-0042), and all 12 method-record setting ownership conflicts
-(ADR-0090). Zero open conflicts or exceptions remain anywhere in the
-specification.
+changes (ADR-0042), all 12 method-record setting ownership conflicts (ADR-0090),
+and all 10 owner design decisions plus 136 hardening gaps (ADR-0091–ADR-0096).
+Zero open questions remain anywhere in the specification.
 
 One more item must close before the Dagger pipeline is built, not before code:
 the acceptance test that Dagger runs inside a rootless sandbox (part 23,
