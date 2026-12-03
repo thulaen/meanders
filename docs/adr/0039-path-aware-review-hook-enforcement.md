@@ -1,6 +1,6 @@
 # ADR-0039: Path-aware hard-blocking commit hook for all 28 review skills
 
-Status: Accepted
+Status: Accepted (amended in part by ADR-0085 and ADR-0086)
 Date: 2026-12-02
 Decided by: Owner
 

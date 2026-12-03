@@ -1,6 +1,6 @@
 # ADR-0084: Method record setting ownership
 
-Status: Accepted
+Status: Superseded by ADR-0090 (closed)
 Date: 2026-12-03
 Decided by: Owner, who answered the build agent's questions on
 2026-12-03. Drafted by the build agent.

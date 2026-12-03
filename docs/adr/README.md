@@ -92,11 +92,17 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0083 | Retry, late-approval and plan-expiry setting ownership |
 | 0084 | Method record setting ownership |
 | 0085 | Review receipts bound to the staged patch, with a CI backstop |
+| 0086 | Mandatory GanitEvolve on every coding task and hook/skill enforcement updates |
+| 0087 | Heavy-window worker memory modes, 3.0 GB job cap, and degradation trigger alignment |
+| 0088 | Modular monolith topology fixes, single ownership, outbox schema, and canonical repository layout |
+| 0089 | Unified Day-1 build sequence reconciling ADR-0071, Part 33, and Part 23 |
+| 0090 | Close all twelve method-record setting ownership conflicts |
 
 ## Where these decisions supersede the brief
 
-The brief in `docs/handoff-brief.md` is an input document and is not edited.
-Where an ADR changes it, the ADR wins.
+The brief in `docs/handoff-brief.md` is the historical input document (edited
+only for explicit owner-approved privacy or budget-citation updates per
+ADR-0019, ADR-0074, and ADR-0076). Where an ADR changes it, the ADR wins.
 
 | Brief text | Superseded by |
 |---|---|
@@ -138,3 +144,12 @@ Where an ADR changes it, the ADR wins.
 | "Scale-out" and "Future GPU worker" (workers register with the Dell) | ADR-0023 (a worker may be a container, and it still registers with the primary host) |
 | Technology table: "Start-up and RAM" (AOT cache, native images) | ADR-0023 (not changed in principle; shipped inside the image) |
 | BM25 lexical scoring in OpenSearch hybrid search, L1, and L7 | ADR-0052 (replaced by ONNX Learned Sparse + Dense + exact/phrase filters via RRF) |
+| Restated budgets/settings across parts; 4B reranker; "Ultra" tuning preset; overnight Compose profile | ADR-0074, ADR-0075, ADR-0076, ADR-0078 |
+| Weekend reduced-product mode (8.0 GB / 5.0 GB) | ADR-0079, ADR-0080 (staged weekend suites S1–S6 <= 2.4 GB) |
+| Framework/tool versions pinned only at build time | ADR-0081 (locked stack versions in Part 33) |
+| Method traceability as 45 summary rows in Part 7 | ADR-0082 (45 per-family files in `docs/traceability/methods/`) |
+| Text-only review trailers; `GanitEvolve: skipped (plumbing)` | ADR-0085 (patch-bound review receipts), ADR-0086 (mandatory GanitEvolve on every code task, zero skips) |
+| Heavy-window JVM-only worker, 3.5 GB synthesis/judge jobs, Aegis weekend self-healing, raw-% degradation ladder | ADR-0087 (Heavy-JVM + Heavy-Native-AI worker overrides, <= 3.0 GB cap, `operations` self-healing, PSI/headroom ladder) |
+| Part 25 latent cycle / per-schema outbox / split model registry / ambiguous repo folders | ADR-0088 (acyclic topology, `modelhub` registry, `observability` incidents, dedicated `outbox` schema, canonical layout) |
+| Conflicting Day-1 order (ADR-0071 vs Part 33 vs Part 23 Aegis-first) | ADR-0089 (unified `B0 -> B0.5 -> B1..B5` build stages) |
+| 12 deferred method-record setting-ownership conflicts | ADR-0090 (closed permanently with canonical names and stricter limits) |

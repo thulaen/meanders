@@ -1,6 +1,6 @@
 # ADR-0066: Agentic episodic memory for coding agents in Aegis
 
-Status: Accepted (online lookup placement superseded in part by ADR-0076)
+Status: Accepted (online lookup placement superseded in part by ADR-0076; consolidation moved to worker by ADR-0087)
 Date: 2026-12-02
 Decided by: Owner (thulaen), confirmed on 2026-12-02.
 

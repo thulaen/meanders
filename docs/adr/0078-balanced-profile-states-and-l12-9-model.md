@@ -1,6 +1,6 @@
 # ADR-0078: Balanced profile states and the L12.9 model
 
-Status: Accepted (job ceiling corrected to 3.0 GB and the weekend run replaced by staged suites in ADR-0079; part 34 now exists)
+Status: Accepted (job ceiling corrected to 3.0 GB and weekend suites in ADR-0079; heavy worker modes amended in part by ADR-0087)
 Date: 2026-12-02
 Decided by: Owner (thulaen), who answered the Phase 0 questions on 2026-12-02:
 heavy-window pause, keep the weekend run's reduced mode as a named state, and

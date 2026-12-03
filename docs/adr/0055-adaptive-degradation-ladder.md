@@ -1,6 +1,6 @@
 # ADR-0055: Adaptive degradation ladder under the 13 GB memory cap
 
-Status: Accepted (profile wording superseded in part by ADR-0076 and ADR-0078)
+Status: Accepted (profile wording superseded in part by ADR-0076 and ADR-0078; trigger aligned by ADR-0087)
 Date: 2026-12-02
 Decided by: Owner (thulaen), confirmed on 2026-12-02.
 

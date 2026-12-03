@@ -1,6 +1,6 @@
 # ADR-0062: RLAIF judge harness with rubric, owner audits, and bias checks
 
-Status: Accepted
+Status: Accepted (amended in part by ADR-0087 — chunked to at most 3.0 GB)
 Date: 2026-12-02
 Decided by: Owner (thulaen), confirmed on 2026-12-02.
 

@@ -1,6 +1,6 @@
 # ADR-0068: Self-healing operations loop with Temporal repair playbooks
 
-Status: Accepted
+Status: Accepted (amended in part by ADR-0087 — scheduled execution in `operations`)
 Date: 2026-12-02
 Decided by: Owner (thulaen), confirmed on 2026-12-02.
 

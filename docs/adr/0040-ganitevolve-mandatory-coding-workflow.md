@@ -1,6 +1,6 @@
 # ADR-0040: Make GanitEvolve a mandatory step in every coding workflow
 
-Status: Accepted
+Status: Accepted (amended in part by ADR-0070 and ADR-0086 — zero skips)
 Date: 2026-12-02
 Decided by: Owner
 
