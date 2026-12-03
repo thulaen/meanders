@@ -89,6 +89,7 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0080 | Weekend run window, on-demand stages and priority |
 | 0081 | Owner approval of parts 27 to 33 and the locked stack versions |
 | 0082 | Method record traceability in the readiness check |
+| 0083 | Retry, late-approval and plan-expiry setting ownership |
 
 ## Where these decisions supersede the brief
 

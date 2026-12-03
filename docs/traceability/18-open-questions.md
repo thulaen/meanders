@@ -17,11 +17,15 @@ Part: [18](../spec/18-open-questions.md)
 | REQ-18-008 | The Java vendor (Z), the signing method (AA) and the L16 sibling-link question are resolved by ADR-0035. | Status after ADR-0029 to ADR-0042 | Rows Z and AA read "Resolved" with ADR-0035 (derived). | The L16 row reads "Resolved by ADR-0035" in the method catalog table. | none yet |
 | REQ-18-009 | The method catalog items (approve agent-proposed methods, approve starting weights, L16 sibling-link question) are listed with a recommendation and a status (approved by ADR-0029, resolved by ADR-0035). | Method catalog items | Three rows present, each with a recommendation and a status (derived). | Each proposed method record is reviewed individually before approval. | none yet |
 | REQ-18-010 | The items from earlier ADRs (retired design pack ideas, Docker Desktop licensing, Java 25 install, specification approval) are listed with a recommendation and a status. | Items from earlier ADRs | Four rows present, each with a recommendation and a status (derived). | Docker Desktop terms are checked only if the owner chooses a Windows host. | none yet |
-| REQ-18-011 | Under ADR-0031 every item that blocked code is closed (ADR-0041, ADR-0042). The Dagger rootless-sandbox acceptance test must close before the pipeline is built. | Status after ADR-0029 to ADR-0042 | A traceability file exists for each of parts 1 to 23 and the readiness check has its own spec (derived). | Part 23 lists the same pipeline test and no open before-code item. | none yet |
+| REQ-18-011 | Under ADR-0031 the earlier items that blocked code are closed (ADR-0041, ADR-0042); the current retry setting ownership item must close before code, and the Dagger rootless-sandbox acceptance test before the pipeline is built. | Status after ADR-0029 to ADR-0042 | A traceability file exists for each of parts 1 to 23 and the readiness check has its own spec (derived). | Part 23 lists the same pipeline test, and the current item is tracked in the Current items table. | none yet |
 | REQ-18-012 | A documentation check can verify that every "Open questions" section in the parts has a matching row in this part. | Cross-cutting concerns | Add an open question to a part without a row here, expect the check to fail (derived). | Part with "None of its own" needs no row. | none yet |
 | REQ-18-013 | The table is updated when the owner answers, and an answer becomes an ADR when it is a significant decision. | Cross-cutting concerns | Owner answers an item, expect the row updated in the same commit (derived). | Answer that does not meet the ADR threshold (derived). | none yet |
 | REQ-18-014 | Part 18 has no open questions of its own. | Open questions | Section reads "Open questions: none. Resolved by ADR-0029" (derived). | Items it lists are not its own questions. | none yet |
+| REQ-18-015 | The current items to close before code are listed with a recommendation and a status. | Current items to close before code | The retry setting ownership item is present with a recommendation and the ADR-0083 status (derived). | An item closes, expect its row updated and its status changed in the same commit (derived). | none yet |
 
 ## Findings
 
-None. All findings are closed.
+* The retry setting ownership conflict between C6.9, C19.9, part 9 and part 27
+  is open. ADR-0083 keeps the method records' names until an owner-approved
+  record change or a part 9 and part 27 correction aligns them; it must close
+  before code (REQ-18-015).
