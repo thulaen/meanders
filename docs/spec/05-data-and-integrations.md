@@ -1,6 +1,6 @@
 # Data and integrations
 
-Status: Approved by the owner on 2026-12-02
+Status: Approved by the owner on 2026-12-03 (ADR-0096)
 Part: 5 of the Meanders specification
 Related: [part 2](02-domain-model-and-glossary.md),
 [part 3](03-architecture.md), [part 21](21-search-model.md),
@@ -114,10 +114,19 @@ hardcoded).
   how many rows it received against the cap, and raises a warning when the cap
   is reached, because some rows are then missing. The per-request page size and
   the cap are settings that the build verifies.
-* **Anonymized queries.** Search Console hides rare queries. Totals at page
+* **Anonymized queries & strict denominator separation (Gap 130 / #34).** Search Console hides rare queries. Totals at page
   level include them, and query-level rows do not. The module stores page-level
-  totals and query-level rows separately, and the dashboard shows the share of
-  clicks without a query.
+  totals and `(page, query)` rows in separate monthly partitioned tables (part 32)
+  with non-mixable schemas so dashboards and models never double-count or produce
+  impossible ratios, and the dashboard shows the share of clicks without a query.
+* **URL Inspection API & XML sitemap verification (Gaps 122, 124 / #26, #28).**
+  The Search Console adapter also calls the free Google Search Console URL
+  Inspection API (within the 2,000 URLs/day property quota) on zero-impression
+  and newly published ledger pages to distinguish `Discovered - currently not
+  indexed` (prioritize internal links) from `Crawled - currently not indexed`
+  (content quality review) and canonical overrides. A scheduled check fetches
+  `{FORUM_ROOT}/sitemap.xml` (and sitemap index children) to verify published
+  ledger URLs appear with accurate `lastmod` timestamps.
 * **Quotas.** The module reads the published quota limits into settings and
   counts its own calls. It backs off before a limit and never retries a quota
   error immediately.
@@ -130,20 +139,42 @@ hardcoded).
 * The module uses the GA4 Data API with a rate limiter that follows the API's
   token-based quota, which is a setting.
 * It pulls engagement rate, engaged time, pages per session and the custom event
-  for clicks on placed links (the tagging convention is defined in phase 1,
-  part 10).
+  for clicks on placed links (the clean `data-meanders-*` tagging convention
+  defined in part 10, ADR-0091, ADR-0096).
 * Data inside the lag window (a setting per source, default 3 days for Search Console (the setting of part 9) and 2 days for GA4 (`guard.fresh.ga4_lag_days`), M1.9, confirmed by the owner in ADR-0041) is provisional.
 * Sampling and thresholding can hide rows. The module records the response's
   metadata about both and shows a warning on affected numbers.
+* **GA4 / GSC capture ratio (Gap 131 / #35):** Because GA4 misses ad-blocker
+  and declined-cookie-banner traffic that Search Console captures server-side,
+  the module computes a rolling per-cluster `GA4 / GSC` capture ratio so
+  privacy-heavy topic clusters are calibrated honestly instead of penalized for
+  low engagement.
 
 ### Bing, PageSpeed Insights, CrUX and the update feed
 
 * **Bing Webmaster API.** Pulled like Search Console, with its own limits and
   history length verified at build. Bing data is a separate source in the
-  search model (ADR-0018).
-* **PageSpeed Insights and CrUX.** Pulled for a bounded list of pages (the most
-  important by traffic, plus samples), within the quota settings. Results are
-  stored with the date and the form factor.
+  search model (ADR-0018) and serves as a cross-engine control baseline during
+  Google Core Updates (part 21, Gap 128 / #32).
+* **PageSpeed Insights and CrUX (Gap 135 / #39).** Pulled for a bounded list of
+  pages (the most important by traffic, plus samples), within the quota
+  settings. Results are stored with the date and the form factor. When CrUX
+  returns `NoFieldData` on long-tail threads, Meanders falls back to
+  template-grouped origin/template CrUX percentiles combined with per-thread
+  rendered payload weight (embeds, image count, post count).
+* **Optional sanitized web-server access-log importer (Gap 133 / #37).** An
+  optional IP-stripped Nginx/Apache access-log importer verifies Googlebot and
+  Bingbot hits against published crawler IP ranges / reverse-DNS
+  (`googlebot.com` / `search.msn.com`) to measure true per-thread crawl budget
+  and spot crawl-trap URLs without storing visitor IP addresses.
+* **Staggered reconnect ramp-up & sanctioned WAF handling (Gaps 179, 186 /
+  #83, #90).** After a multi-hour home-ISP outage, connectors wake through a
+  staggered jittered queue rather than a thundering-herd burst. If
+  `{FORUM_ROOT}` sits behind Cloudflare or a WAF that challenges home ISP IPs,
+  connectors never solve or bypass anti-bot challenges; they emit
+  `IntegrationError.BlockedByWaf` and rely on a sanctioned owner-configured WAF
+  rule (mTLS client certificate or verified secret skip header on `/api/` and
+  add-on paths).
 * **Google Search Status feed.** Polled daily. The three-state rule and the
   text patterns for pre-announced, rolling out and complete updates are in
   part 21. The tests here use recorded feed fixtures, one for each of the three
@@ -156,31 +187,51 @@ schedule using change timestamps, and runs a periodic catch-up. No inbound port
 is opened and no webhook is needed. Webhooks would be considered only through a
 new ADR that approves a safe relay.
 
-* **API access.** The owner creates a read-only API key for Meanders. It lists
-  the scopes that the XenForo API requires. The key lives in encrypted
-  settings. The add-on's own endpoints (part 10) use a separate signed channel.
-* **Initial import.** A backfill workflow walks forums, threads, posts and
-  resources in pages, newest first for fast value, with checkpoints. It
-  respects a request rate setting, so the forum server's load stays low. It can
-  pause and resume. The import is idempotent, keyed by the XenForo identifiers.
-* **Incremental sync.** A schedule (default every few minutes) asks for items
-  changed since the watermark. A catch-up job (default daily) re-reads recent
-  items and compares revisions to find missed changes, edits and deletions
-  (part 22 item 9).
-* **Edits.** An edited post creates a new revision. The embedding and the
-  link-graph edges for that post update from the revision. Links the add-on
-  placed are checked still to be in place.
-* **Moves.** A moved thread keeps its internal key and gains a new URL. Links
-  to the old URL are reported as redirected, and the link health methods (L17)
-  take them into account.
+* **API access & guest-only visibility enforcement (Gap 108 / #12).** The owner
+  creates a read-only API key for Meanders listing required scopes, stored in
+  encrypted settings. Every REST sync call explicitly sends `XF-Api-User: 0`
+  (guest context) and asserts `message_state = visible` and public node access
+  so soft-deleted, moderation-queue (`moderated`), or members-only posts can
+  never enter Meanders. The add-on's own endpoints (part 10) use a separate
+  Ed25519-signed channel.
+* **Initial import & backfill-completeness gate (Gap 121 / #25).** A backfill
+  workflow walks forums, threads, posts, post reaction/upvote counts
+  (Gap 120 / #24), attachment/PDF/image-alt/unfurl metadata (Gap 110 / #14),
+  and resources in pages, newest first for fast value, with checkpoints and
+  Temporal `ContinueAsNew` boundaries (part 26). Until backfill completeness
+  reaches `100%`, `ledger.check_duplicate` and planning tools refuse or emit a
+  blocking incomplete-archive warning. It respects a request rate setting, can
+  pause and resume, and is idempotent keyed by XenForo identifiers.
+* **Incremental sync & forgiving BBCode parsing (Gap 105 / #9).** A schedule
+  (default every few minutes) asks for items changed since the watermark. A
+  catch-up job (default daily) re-reads recent items and compares revisions to
+  find missed changes, edits, and deletions (part 22 item 9). The BBCode parser
+  mirrors XenForo's forgiving unclosed/misnested tag rules without crashing
+  sync and marks spans near unclosed tags ineligible for link placement.
+* **Edits & placed-link context-rot detection (Gap 228 / #132).** An edited
+  post creates a new revision. The embedding and link-graph edges update from
+  the revision. Every `APPLIED` placed link on that post is re-verified:
+  manually deleted links transition to `REMOVED_BY_AUTHOR` and heavily
+  rewritten host sentences flag for owner review.
+* **Moves, moderator merges, and thread splits (Gaps 100–101 / #4–#5).** A
+  moved thread keeps its internal key and gains a new URL. When a thread
+  vanishes from the API list, reconciliation checks HTTP 301 destination before
+  marking deleted: a moderator merge into Thread B transfers URL history,
+  metrics, and placed-link records to Thread B instead of falsely purging it.
+  When posts split into a new thread or move into Thread B, parent thread URLs
+  update cleanly and any placed link that became a self-link is immediately
+  flagged for removal.
 * **Deletions.** The API does not announce deletions, so reconciliation finds
   items that no longer exist. A deleted page is marked deleted, its text and
   derived text data are removed at once, when the sync or the catch-up finds the deletion, under the
   deletion rule of part 13 (gap 71), which the retention rules below repeat, and links
   pointing to it appear in the dashboard as broken.
-* **Permissions.** Meanders treats only content visible to a logged-out visitor
-  as indexable and linkable. Content with restricted permissions is stored with
-  its permission class and is never used as a link target or in snippets.
+* **Permissions (Gap 108 / #12).** Meanders enforces guest-only context
+  (`XF-Api-User: 0`, `message_state = visible`) and treats only content visible
+  to a logged-out visitor as indexable and linkable. Restricted or members-only
+  content is never fetched or stored; if a previously public page becomes
+  restricted, reconciliation purges its text and derived artifacts and records a
+  privacy tombstone identically to a deletion (part 13).
 * **Unavailable forum.** If the forum is unreachable or returns errors, the
   sync backs off with its retry class and the dashboard shows the last
   successful sync. Stored data stays usable.
@@ -189,20 +240,36 @@ new ADR that approves a safe relay.
   renewals would break the sync (ADR-0029). The forum host name is a setting and is
   never written to the repository (ADR-0019).
 
-### Wikidata lookups
+### Wikidata lookups (Gap 114 / #18)
 
-Entity linking (part 6) sends only extracted entity strings, never post text,
-to Wikidata lookups, which run overnight with a cache. It is a source with its
-own rate limit and timeout, and it is optional: a local subset works without it.
+Entity linking (part 6) sends only extracted entity strings — never post text,
+and only after passing the ADR-0019 privacy blocklist AND appearing across at
+least `wikidata.min_distinct_threads` distinct threads (default 3, filtering out
+rare member nicknames, local shop names, and site clues) — to Wikidata lookups,
+which run overnight with a cache. It is a source with its own rate limit and
+timeout, and it is optional: a local subset works without it.
 
-### Own forum crawl
+### Own forum crawl (Gaps 112, 123, 129, 134, 191 / #16, #27, #33, #38, #95)
 
 Page text for the search model comes from the API when it gives rendered
 content, and from a crawl of the public page where it does not. The crawl is
-logged out, polite (a rate setting and the concurrency `crawl.concurrency`, one by default) and
-limited to the forum path. Rendering with a browser runs only for pages that
-need it and only in the crawl container. Text older than 90 days is reduced to
-a hash and diffs (ADR-0020).
+logged out, polite (a rate setting and the concurrency `crawl.concurrency`, one
+by default), pins DNS per hop blocking all RFC-1918/loopback/link-local SSRF
+redirects (part 13), and is limited to the forum path. During crawl, Meanders:
+* Separates in-post `<article class="message-body">` links from template
+  boilerplate (navigation, breadcrumbs, footers, member profiles, and "Similar
+  threads" widgets) so `linkgraph` PageRank and `L11` pacing count real
+  editorial links only (Gap 112 / #16).
+* Checks `<meta name="robots" content="noindex">`, `X-Robots-Tag`, and
+  `robots.txt` eligibility before any page can receive internal links
+  (Gap 123 / #27).
+* Parses and validates `<script type="application/ld+json">` Schema.org blocks
+  (`DiscussionForumPosting`, `QAPage`, `Article`) and alerts on broken JSON-LD
+  (Gap 129 / #33).
+* Compares live `<link rel="canonical">` against Meanders' computed
+  `CanonicalUrl` and flags canonical mismatches (Gap 134 / #38).
+Rendering with a browser runs only for pages that need it and only in the crawl
+container. Text older than 90 days is reduced to a hash and diffs (ADR-0020).
 
 ### Ledger migration and plugin switch-over (gap 21)
 

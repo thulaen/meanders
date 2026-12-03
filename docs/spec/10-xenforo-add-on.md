@@ -1,6 +1,6 @@
 # XenForo add-on
 
-Status: Approved by the owner on 2026-12-02
+Status: Approved by the owner on 2026-12-03 (ADR-0088, ADR-0091, ADR-0096)
 Part: 10 of the Meanders specification
 Related: [part 5](05-data-and-integrations.md),
 [part 8](08-ranking-learning-evaluation.md), [part 13](13-security-and-privacy.md),
@@ -14,8 +14,8 @@ Related: [part 5](05-data-and-integrations.md),
 Meanders suggests internal links. The owner decides in the XenForo admin panel
 (ACP). The add-on is the only PHP component. It receives suggestion batches,
 shows them, applies accepted links to posts with a reversible edit record,
-stores every decision and reports health. It belongs to phase 2 (part 1), but
-its tagging convention is defined in phase 1.
+stores every decision and reports health. Under ADR-0091 it ships as part of
+Release 1 (Stage B3/B4, part 33) alongside the full 700-method linking engine.
 
 The forum server is outside the home network, and no inbound path to the Dell
 exists (ADR-0004). So every call between the two goes from the Dell to the
@@ -36,8 +36,9 @@ forum. This shapes the whole design.
 * Publishing articles (ADR-0006). The add-on changes posts only by placing
   accepted links.
 * Placing links without the owner's decision. Auto-acceptance is not in scope.
-* Supporting XenForo versions other than 2.3.14 in phase 2, which ships as
-  Release 2 (part 1). The compatibility panel reports the running version.
+* Supporting XenForo versions other than 2.3.14+ (certified via Safe Read-Only
+  Mode + patch smoke harness, Gap 223 / #127) in Release 1 (ADR-0091). The
+  compatibility panel reports the running version.
 
 ## Design
 
@@ -56,9 +57,17 @@ is `addon.poll.interval_minutes`, default 5 (confirmed by the owner in ADR-0041)
 
 ### Signing and replay protection (part 22 item 10)
 
-* Every request from Meanders is signed with Ed25519. The Dell holds the
-  signing key in encrypted settings and the forum holds only a verification
-  key. The signature covers the body, a timestamp and a nonce.
+* Every request from Meanders is signed with Ed25519 over exact canonical raw
+  HTTP body bytes (`php://input`, never reconstructed parsed arrays, Gap 187 /
+  #91), timestamp, and nonce. The Dell holds the signing key in encrypted
+  settings and the forum holds only verification keys. The add-on installer
+  runs a preflight check verifying PHP's `ext-sodium` extension is enabled
+  before activation.
+* Composer sets `config.platform.php` to `{FORUM_ROOT}`'s minimum live PHP
+  version alongside local PHP 8.5+ gates (Gap 208 / #112), and Java (`bridge`)
+  and PHP (`xenforo/`) share golden cross-language test vectors in
+  `contracts/xenforo/vectors.json` covering emojis, CJK text, `\r\n`, nested
+  BBCode, SHA-256 hashes, and Ed25519 signatures (Gap 209 / #113).
 * The add-on rejects a request with a bad signature, an old timestamp (window
   is the setting `addon.request.timestamp_window_minutes`, default five minutes) or a reused nonce. Nonces are stored for
   the window.
@@ -76,22 +85,32 @@ A batch holds suggestions. Each has:
 * a suggestion id and the model and settings version,
 * the source post id, its revision and the SHA-256 of the exact text the link
   was chosen for,
-* the sentence, the anchor with its character range, and the destination page
-  and URL (with the GA4 tag the add-on will add),
-* the relevance score, the "why" signals from L20, and a snippet of the
-  destination,
+* the sentence, the anchor with its **exact UTF-8 byte range after `\n` line-ending
+  normalization** (verified on both Java and PHP by exact anchor-text match so
+  emojis/accents never drift, Gap 98 / #2), and the clean destination page and
+  URL (never carrying `?meanders=` query parameters, Gap 97 / #1),
+* the relevance score, the "why" signals from L20, and a 3-line summary snippet
+  of the destination,
 * an expiry time.
 
 The add-on stores each suggestion once, keyed by its suggestion id. A resent
 batch that holds a stored id keeps the stored copy and its decision, and the
-resend carries a fresh nonce and timestamp (part 26).
+resend carries a fresh nonce and timestamp (part 26). A dedicated
+`/reconcile` endpoint supports post-restore Dell <-> `{FORUM_ROOT}` placed-link
+reconciliation (Runbook 4, Gap 173 / #77).
 
 ### ACP list
 
 For each pending suggestion the ACP shows the source post snippet with the
-anchor highlighted in its sentence, the destination title and snippet, the
-score and the "why" signals. The owner can accept, reject with a reason code
-from a fixed list, or edit the anchor within the sentence. The list is
+anchor highlighted in its sentence side-by-side with the destination title and
+3-line summary, the score, the "why" signals, and an optional admin-only local
+deep link built from a configurable local dashboard base URL setting (never
+hardcoded and never exposed to public visitors, Gap 200 / #104). The owner can accept, reject with a reason
+code from a fixed list, or edit the anchor within the sentence using fast
+keyboard shortcuts (`J`/`K` next/previous, `A` accept, `1`–`8` reject reason,
+Gap 199 / #103) while keeping 100% individual human approval. Every status
+badge uses a distinct icon shape (`✓` circle, `!` triangle, `✕` octagon) plus
+text label alongside color (WCAG 1.4.1, Gap 206 / #110). The list is
 filterable, sortable and paginated, supports keyboard use and meets the
 XenForo admin accessibility conventions. Every template and control that the
 add-on adds meets WCAG 2.2 AA. The XenForo admin shell, navigation and
@@ -113,30 +132,47 @@ On accept, the add-on:
 
 1. Re-reads the post. If the revision or the text hash differs from the batch,
    the suggestion is stale and is refused with a stable code. It is never
-   applied (part 22 item 10).
-2. Locates the anchor range in the post's BBCode. It refuses if the range sits
-   inside a quote, a code block or the signature, or if the post already links
-   to the destination.
-3. Inserts the link as BBCode with the owner's accepted anchor.
-4. Adds the GA4 tracking tag (below).
+   applied (part 22 item 10). If the XenForo version exceeds the certified
+   minor version, the add-on stays in **Safe Read-Only Mode** (pausing post
+   edits gracefully without crashing `{FORUM_ROOT}`, Gap 223 / #127).
+2. Normalizes line endings to `\n`, verifies the UTF-8 byte offsets against the
+   exact anchor text (Gap 98 / #2), and refuses if the range sits inside a
+   quote, code block, signature, `[PLAIN]`, `[SPOILER]`, `[ISPOILER]`,
+   `[USER=...]`, `[ATTACH]`, `[TABLE]` header, `[HIDE]`, near an unclosed
+   BBCode tag (Gaps 104–105 / #8–#9), or if the post already links to the
+   destination or became a self-link after a thread split/move (Gap 101 / #5).
+3. Inserts the link as clean BBCode `[URL="https://..."]anchor[/URL]` with no
+   query-string tracking parameters (Gap 97 / #1). Locked or archived sticky
+   guides follow an explicit owner setting and use silent edits
+   (`silent = true`, preserving original "Last edited" display, Gap 109 / #13).
+4. Attaches clean `data-meanders-*` attributes at HTML render time (below) by
+   matching the add-on's `APPLIED` link records on `(post_id, canonical_url,
+   anchor_text, occurrence_index)` so multiple links or minor author edits
+   outside the anchor never mis-tag unrelated links.
 5. Writes a reversible edit record: the old text, the new text, the editor, the
-   time and the suggestion id. A "Revert" action restores the old text if the
-   post has not changed since.
+   time and the suggestion id. "Revert" restores the exact snapshot when the
+   post is untouched; when the author edited the post after placement, **surgical
+   unwrap** strips only `[URL="..."]` and `[/URL]` around that specific anchor
+   while preserving later author edits (Gap 102 / #6). An owner-approved
+   **in-place target URL update** swaps old 301-redirected slugs for the new
+   direct URL without losing the anchor (Gap 125 / #29), and a **bulk unwrap
+   all placed links** retirement tool allows clean add-on uninstall (Gap 103 / #7).
 6. Stores the decision and queues it for Meanders.
 
 Any change to the anchor, target or post after approval invalidates the
 approval.
 
-### GA4 tagging convention
+### GA4 tagging convention (clean URLs + `data-*` listener, Gaps 97, 132 / #1, #36)
 
-Every placed link carries parameters that GA4 records as a custom event on
-click: a link type of `meanders`, the suggestion id and the model version. The
-convention is defined in phase 1 so that GA4 history starts with the first
-placed link. The tag never carries personal data. Part 5 describes how
-Meanders reads the event.
-
-The exact parameter names are a setting of the convention (a versioned
-document in the repository), so a rename is a versioned change.
+Placed `<a href="...">` URLs remain **100% clean canonical URLs** — never
+appending `?meanders=...` query strings that create duplicate crawlable URLs for
+Googlebot (Gap 97 / #1). Instead, the add-on renders invisible HTML attributes
+(`data-meanders-id`, `data-meanders-model`) on placed `<a>` elements and a
+lightweight browser click listener fires the GA4 custom event (`link_type:
+meanders`, `suggestion_id`, `model_version`) on human clicks while **suppressing
+events for logged-in staff, moderators, and administrators** so owner/staff
+spot-checks never pollute ranker training data (Gap 132 / #36). The convention
+never carries personal data and is versioned in the repository.
 
 ### Decisions and feedback
 
@@ -230,8 +266,9 @@ provenance.
   anchor, an expired batch and a replayed batch are all rejected.
 * **Observability.** The health panel and metrics from the Meanders side:
   push success, poll lag, acceptance rate and error codes.
-* **Rollout.** Phase 2, behind a flag, tested on the test forum before the live
-  forum.
+* **Rollout.** Release 1 (Stage B3/B4, ADR-0089, ADR-0091), kept behind a
+  feature flag while under development and verified on the test forum before
+  live forum installation.
 
 ## Open questions
 

@@ -1,6 +1,6 @@
 # Configuration registry
 
-Status: Approved by the owner on 2026-12-03 (ADR-0074, ADR-0090, ADR-0093, ADR-0094, ADR-0096)
+Status: Approved by the owner on 2026-12-03 (ADR-0074, ADR-0090, ADR-0092, ADR-0093, ADR-0094, ADR-0096)
 Part: 27 of the Meanders specification
 Related: [part 1](01-context-goals-non-goals.md),
 [part 2](02-domain-model-and-glossary.md), [part 3](03-architecture.md),
@@ -76,7 +76,8 @@ R14 (without implementing it in hooks).
 | Setting | Owner part | Default | Allowed range | Unit | Who can change | Restart | Range status |
 |---|---|---|---|---|---|---|---|
 | `holdout.share_pct` | 1 | 5 | 1 to 20 | percent of pages | Owner | No | proposed |
-| `chunking.max_tokens` | 2 | 8000 | 1000 to 8000 | tokens | Owner (ADR) | No | proposed (the upper bound is the embedding window of part 6) |
+| `chunking.max_tokens` | 2 | 8000 | 1000 to 8000 | tokens | Owner (ADR) | No | proposed (the upper bound is the `Heavy-Native-AI` late-chunking window of part 6, ADR-0092) |
+| `chunking.day_max_tokens` | 2 | 1024 | 512 to 1024 | tokens | Owner (ADR) | No | approved (ADR-0092, Gap 136 / #40 daytime `llm-embed` window) |
 | `chunking.target_tokens` | 2 | 1000 | 200 to 4000 | tokens | Owner | No | proposed |
 | `chunking.min_tokens` | 2 | 100 | 50 to 500 | tokens | Owner | No | proposed |
 | `temporal.closed_workflow_retention_days` | 3 | 14 | 7 to 60 | days | Owner | Yes | approved |
@@ -105,6 +106,7 @@ R14 (without implementing it in hooks).
 | `retention.rejected_raw_days` | 5 | 30 | 7 to 90 | days | Owner | No | proposed |
 | `crawl.concurrency` | 5 | 1 | 1 to 4 | concurrent requests | Owner | No | proposed |
 | `migration.parallel_run_weeks` | 5 | 2 | 1 to 8 | weeks | Owner | No | proposed |
+| `wikidata.min_distinct_threads` | 5 | 3 | 2 to 20 | distinct threads | Owner | No | approved (ADR-0096, Gap 114 / #18) |
 | `retrieval.first_pass.candidates` | 6 | 200 | 50 to 1000 | candidates | Owner | No | proposed |
 | `retrieval.rerank.top_n` | 6 | 50 | 10 to 200 | candidates | Owner | No | proposed |
 | `retrieval.late_interaction.min_gain` | 6 | 0.01 | 0.001 to 0.05 | absolute nDCG@10 | Owner | No | proposed |
@@ -329,9 +331,11 @@ Cross-field invariants validated at startup:
   `storage.free_stop_pct` must be less than `storage.free_warn_pct`.
 * `scheduler.quiet_hours_start` must differ from `scheduler.quiet_hours_end`.
 * `weekend.window_end` must be later than `weekend.window_start`.
-* `chunking.min_tokens` must be less than `chunking.target_tokens`, and
-  `chunking.target_tokens` must be less than or equal to
-  `chunking.max_tokens`.
+* `chunking.min_tokens` must be less than `chunking.day_max_tokens`,
+  `chunking.day_max_tokens` must be less than or equal to
+  `chunking.max_tokens`, and `chunking.min_tokens` must be less than
+  `chunking.target_tokens`, which must be less than or equal to
+  `chunking.max_tokens` (ADR-0092).
 * `addon.health.green_max_intervals` must be less than
   `addon.health.amber_max_intervals`.
 * `ledger.link.total_min` must be less than or equal to `ledger.link.total_max`.

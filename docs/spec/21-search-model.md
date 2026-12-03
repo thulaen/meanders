@@ -1,6 +1,6 @@
 # Search model
 
-Status: Approved by the owner on 2026-12-02
+Status: Approved by the owner on 2026-12-03 (ADR-0091, ADR-0096)
 Part: 21 of the Meanders specification
 Related: [ADR-0018](../adr/0018-search-model-module.md),
 [ADR-0017](../adr/0017-method-catalog-approval-and-balance.md),
@@ -199,6 +199,19 @@ twice, with all spans as settings:
 
 The days between the rollout start and the rollout end are excluded from
 both windows. The owner chose this timing (ADR-0020).
+* **Seasonal baselines, Bing control, and AI Overview zero-click detection
+  (Gaps 126, 128 / #30, #32):** Update attribution adjusts against per-cluster
+  year-over-year seasonal baselines and Bing Webmaster control trajectories so
+  holiday/seasonal shifts are never mistaken for Google Core Update effects,
+  and flags queries showing stable `#1–#3` rank with `>= 40%` CTR drop as
+  zero-click / AI Overview shifts.
+* **Structured signals & synthetic quarantine (Gaps 118, 129, 133, 135, 146 /
+  #22, #33, #37, #39, #50):** Feature families ingest Schema.org JSON-LD
+  validity, evergreen vs. fast-expiring topic decay curves, template-grouped
+  CrUX fallbacks, and optional Googlebot/Bingbot access-log crawl frequency.
+  A hard SQL/ArchUnit quarantine gate guarantees `SYNTHETIC_COLD_START` rows
+  can never enter holdout test sets, conformal calibration, lift reports, or
+  owner-visible "Why this?" explanations during Days 1–90 before retirement.
 
 ### Models
 
@@ -323,25 +336,21 @@ A candidate that scores worse than the champion is therefore never published
 when the set is large enough, and it still has to pass the hard gates when the
 set is not.
 
-### Phasing
+### Phasing (consolidated into Release 1 per ADR-0091)
 
-The owner approved Steps A to D (ADR-0020). The steps below are the module's
-own and are not the phases of ADR-0001. Each step maps to an ADR-0001 phase.
-Steps A and B widen release 1 (ADR-0001 Phase 1), and ADR-0020 supersedes
-ADR-0001's Phase 1 scope for that.
+The owner approved Steps A to D (ADR-0020) and consolidated all four steps into
+Release 1 across build stages `B2`–`B4` (ADR-0089, ADR-0091):
 
-* **Step A (ADR-0001 Phase 1, release 1):** ingestion and snapshots from
-  Search Console, GA4, Bing, the status feed, and PageSpeed Insights and
-  CrUX, plus the forum crawl snapshots (raw text and links, recorded without
-  feature computation). It also covers the update timeline and the 16-month
-  backfill. History starts recording on day one.
-* **Step B (ADR-0001 Phase 1):** feature families computed over the
-  stored snapshots, browser rendering for pages that need it, and the update
-  outcome labels.
-* **Step C (ADR-0001 Phase 2, after the add-on):** XenForo link events and
-  the placed-link effect model, which need the add-on.
-* **Step D (ADR-0001 Phase 3):** the ranking and update models, forecasts and
-  the `signal-weights.updated` event.
+* **Step A (Stage B2, Release 1):** ingestion and snapshots from Search Console,
+  GA4, Bing, the status feed, and PageSpeed Insights and CrUX, plus forum crawl
+  snapshots, update timeline, and 16-month backfill. History records on day one.
+* **Step B (Stage B2–B3, Release 1):** feature families computed over stored
+  snapshots, browser rendering where needed, and update outcome labels.
+* **Step C (Stage B3, Release 1):** XenForo add-on link events and the
+  placed-link effect model.
+* **Step D (Stage B3–B4, Release 1):** ranking and update models, forecasts, and
+  the `signal-weights.updated` event (unbuilt steps stay behind feature flags
+  during development and activate before Release 1 launch).
 
 ### Temporal knowledge graph signals (ADR-0053)
 

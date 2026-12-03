@@ -1,6 +1,6 @@
 # Methods framework
 
-Status: Approved by the owner on 2026-12-02
+Status: Approved by the owner on 2026-12-03 (ADR-0017, ADR-0029, ADR-0059, ADR-0087, ADR-0088, ADR-0091)
 Part: 7 of the Meanders specification
 Related: [part 3](03-architecture.md),
 [method catalog](../methods/README.md),
@@ -12,11 +12,14 @@ Related: [part 3](03-architecture.md),
 
 ## Context
 
-The catalog describes 450 methods: 200 content methods in families C1 to C20,
-200 internal-linking methods in families L1 to L20 and 50 meta-algorithms in
-M1 to M5. The family files hold what each method does. This part specifies how
-the methods run: the interface, composition, weights, flags, telemetry,
-versioning and testing. It covers gaps 30, 69 and the method side of gap 13.
+The catalog describes 700 methods across 70 families (ADR-0091, expanding the
+initial 450-method catalog): 200 content methods in families C1 to C20, 300
+internal-linking methods in families L1 to L30 (adding 100 biology, physics,
+law, and game-theory cross-pollination methods in L21 to L30), and 200
+meta-algorithms in M1 to M20 (adding 150 math and statistics methods in M6 to
+M20). The family files hold what each method does. This part specifies how the
+methods run: the interface, composition, weights, flags, telemetry, versioning
+and testing. It covers gaps 30, 69 and the method side of gap 13.
 
 ## Goals and non-goals
 
@@ -35,16 +38,28 @@ versioning and testing. It covers gaps 30, 69 and the method side of gap 13.
 
 ## Design
 
-### Three kinds
+### Three kinds (700 methods across 70 families, ADR-0091)
 
 | Kind | Families | Output | Weight |
 |---|---|---|---|
-| Scoring method | Most C and L methods | A score from 0 to 1 and a reason code | Yes, from the family's weight table |
-| Rule or check | Methods marked "none (rule)" | Pass, fail or flag with a reason code | No |
-| Meta-algorithm | M1 to M5 | A proposed or applied settings action, with evidence | No |
+| Scoring method | Content (`C1`–`C20`), core linking (`L1`–`L20`), and cross-pollination linking (`L21`–`L30`: Biology, Physics, Law, Game Theory) | A score from 0 to 1 and a reason code | Yes, bounded (`floor > 0`, ceiling, share cap) from the family's weight table, tuned by autopilot |
+| Rule or check | Methods marked "none (rule)" (`M1` guardrails, `M5` audit/governance, and hard safety rules in `C`/`L`) | Pass, fail or flag with a reason code | No (un-overridable hard veto; weights can never outvote `M1` or `M5`) |
+| Meta-algorithm (weighted) | `M6`–`M20` (150 math/stats meta-algorithms) and scoring/evidence/search/allocation methods in `M2`–`M4` (ADR-0091) | A bounded tuning, calibration, or control signal/proposal with evidence | Yes, bounded (`floor > 0`, ceiling, share cap, never zero, never too high), tuned by autopilot |
 
 A rule that also feeds a soft score has a weight for the score only, and the
-rule stays fixed (ADR-0017).
+rule stays fixed (ADR-0017, ADR-0091).
+
+### Two-speed execution for 700 methods (ADR-0091)
+
+* Heavy whole-site graph, biology, physics, legal-precedent, game-theory
+  (`L21`–`L30`), and deep mathematical/statistical meta-optimizer (`M6`–`M20`)
+  computations run during the scheduled `Heavy-JVM` window (part 34) and write
+  compact per-page/per-edge lookup tables to PostgreSQL and bounded Caffeine
+  caches.
+* Online daytime scoring evaluates all `300` linking methods (`L1`–`L30`) in
+  parallel via Java 25 `StructuredTaskScope` and Vector API over those cached
+  features, keeping online p95 latency under `2` seconds and memory strictly
+  within `resources.cap_gb` (part 34).
 
 ### Interface
 
@@ -67,14 +82,19 @@ passes in a seeded random source and a clock.
 
 * The **content engine** (module 12) runs C methods for an article plan, a page
   or a draft.
-* The **linking engine** (module 13) runs L methods for a source post and its
-  candidate destinations, in the pipeline order of the brief: candidate
-  generation (L1 to L4), then rescoring (L12), then final ranking (L13), then
-  business rules (L14, L11, L15, L10 and the content policy, as in part 8),
-  then explanation (L20). Learning (L18, L19) runs beside the pipeline on
+* The **linking engine** (module 13) runs all 300 `L` methods (`L1`–`L30`) for a
+  source post and its candidate destinations: candidate generation (`L1`–`L4`),
+  destination need and source suitability (`L5`–`L6`), sentence/anchor selection
+  (`L7`–`L9`), cross-pollination biology/physics/law/game-theory signals
+  (`L21`–`L30`, scored in parallel over `Heavy-JVM` pre-computed lookup tables,
+  ADR-0091), rescoring (`L12`), final ranking (`L13`), business rules (`L14`,
+  `L11`, `L15`, `L10`, `L16`, `L17` and the content policy, as in part 8), then
+  explanation (`L20`). Learning (`L18`, `L19`) runs beside the pipeline on
   decisions and outcomes and feeds the next ranker version.
-* The **meta engine** (module 14) runs M methods on schedules and on events,
-  in the order that M5.1 sets and under M1's veto.
+* The **meta engine** (module 14) runs all 200 `M` methods (`M1`–`M20`) on
+  schedules and on events, in the order that `M5.1` sets, combining bounded
+  autopilot weights across `M2`–`M4` (scoring/evidence/search/allocation) and
+  `M6`–`M20` strictly under `M1`'s un-overridable hard veto (ADR-0091).
 
 Each engine reads the registry of descriptors, resolves flags and settings for
 the site, runs methods in parallel where they are independent (bounded
@@ -110,12 +130,14 @@ the site, runs methods in parallel where they are independent (bounded
   a weight to zero.
 * **States.** Planned (flag off, hidden), built (no flag, in use), and
   switched off by the owner (shown on the dashboard).
-* **Order of building.** Phase 1 builds the foundation methods that the ledger
-  and duplicate checks need (C6 and its inputs: the ledger of part 9, Search Console data of
-  part 5, and hybrid retrieval with near-duplicate hashes of part 6), run by
-  the content engine in a reduced form. Phase 2 builds the link methods that do not depend on a learned
-  ranker, and the linking engine ranks suggestions with their weighted sum
-  alone. Phase 3 builds the rest and the learned ranker (part 1).
+* **Order of building (ADR-0091, ADR-0089).** Release 1 ships all `700` methods
+  (`200 C + 300 L + 200 M`) active and tuned by the autopilot (amending
+  ADR-0001 and ADR-0081 item 5). During development across stages `B2`–`B4`
+  (part 33), unbuilt methods stay behind `methods.<family>.<number>` flags
+  (default `off`) in build order: foundation content/duplicate methods (`C1`–`C20`),
+  core and cross-pollination linking (`L1`–`L30`), and full meta-algorithms
+  (`M1`–`M20`), with every method flag graduated and active before Release 1
+  launch.
 
 ### Versioning
 
@@ -147,14 +169,16 @@ user names.
 
 ### Weight table check
 
-A Tier 2 test reads the weight table of every family that has scoring methods
-and checks ADR-0017: starting weights sum to 1.00, every floor is above zero,
-every starting weight is inside its floor and ceiling, and every share cap is
-at least its ceiling. A family with no scoring methods (rules, checks,
-measurements and the meta-algorithms M1 to M5) passes a different check. Its
-file must either say "no weights" (or "no weight applies") in its
-introduction, or every method record in it must say `Weight: none (rule)`. The
-test accepts either form and fails on a family with neither.
+A Tier 2 test reads the weight table of every family that has scoring or
+weighted meta methods (`C1`–`C20` scoring families, `L1`–`L30` scoring families,
+weighted `M2`–`M4` methods, and `M6`–`M20`, ADR-0091) and checks ADR-0017:
+starting weights sum to 1.00, every floor is above zero, every starting weight
+is inside its floor and ceiling, and every share cap is at least its ceiling. A
+pure rule/measurement family (`C9`, `C18`, `C19`, `L10`, `M1` hard guardrails,
+and `M5` audit/governance rules) passes a different check: its file must either
+say "no weights" (or "no weight applies") in its introduction, or every method
+record in it must say `Weight: none (rule)`. The test accepts either form and
+fails on a family with neither.
 
 Bounds win over the sum. Renormalization never lifts a weight past its
 ceiling or share cap: M1.1 clamps it again and records the clamp. The excess
@@ -203,7 +227,9 @@ fails Tier 2.
   method logs page text.
 * **Testing.** See above and part 15.
 * **Observability.** The telemetry names above.
-* **Rollout.** Flags and the phase order of part 1.
+* **Rollout.** All 700 methods ship active in Release 1 across build stages
+  `B2`–`B4` (part 33, ADR-0089, ADR-0091), with flags hiding only unbuilt
+  methods during development.
 
 ## Open questions
 

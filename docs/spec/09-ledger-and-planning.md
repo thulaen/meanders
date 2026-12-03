@@ -1,6 +1,6 @@
 # Ledger and planning
 
-Status: Approved by the owner on 2026-12-02
+Status: Approved by the owner on 2026-12-03 (ADR-0090, ADR-0096)
 Part: 9 of the Meanders specification
 Related: [part 5](05-data-and-integrations.md), [part 7](07-methods-framework.md),
 [part 11](11-mcp-toolkit-and-policy.md),
@@ -96,18 +96,35 @@ Every URL is normalized before comparison, counting or storage, with the five
 steps of the plugin (autopilot section 3), in this order:
 
 1. Drop the query string and the fragment.
-2. Drop a trailing `latest`, `unread`, `post-n`, `page-n` or `reply` segment.
-   For example `/threads/slug.76365/post-90940` becomes `/threads/slug.76365/`.
+2. Normalize trailing navigation segments (Gap 99 / #3, extending the plugin's
+   `autopilot.md` section 3 table):
+   * Drop trailing `latest`, `unread`, `reply`, and explicit `page-1` segments
+     to the thread root (`/threads/slug.76365/`).
+   * **Preserve explicit multi-page thread segments (`page-2`, `page-5`,
+     `page-k` for `k >= 2`)** so Google-indexed multi-page thread URLs retain
+     their own canonical identity and link targets point to the exact page
+     containing the answer.
+   * Resolve trailing `post-n` segments via the synced `(post_id -> page_number)`
+     mapping to the hosting page URL (`/threads/slug.76365/page-4/` when
+     Post #90940 lives on Page 4, or `/threads/slug.76365/` when on Page 1; if
+     the post is not yet synced, fall back to thread root until sync resolves
+     it).
 3. Decode percent-encoding for comparison only. The stored URL is the one
    from the source after steps 1 and 2.
 4. Ensure one trailing slash.
-5. Use the numeric id at the end of a thread or resource slug as the page
-   identity. Two URLs with the same id are the same page, even if the slug
-   differs.
+5. Use `(numeric_id, page_number)` (with `page_number = 1` when omitted) as the
+   page identity so slug renames preserve history while Page 1 and Page 4 never
+   collapse into one another.
 
 Page variants are summed with an impression-weighted average position. This runs in
 the `xenforo` module's `CanonicalUrl` class and is tested with a table of
-cases from the plugin.
+cases from the plugin plus multi-page thread fixtures. `ledger.check_duplicate`
+enforces the backfill-completeness gate (refusing or warning loudly until
+initial forum backfill hits `100%`, Gap 121 / #25), uses GSC URL Inspection API
+and `sitemap.xml` verification to diagnose `NOT_INDEXED` (Gaps 122, 124 /
+#26, #28), pauses reservation and plan-expiry timers while Vacation Mode is
+active (Gap 195 / #99), and supports atomic bulk URL-structure migrations
+(Runbook 12, Gap 229 / #133).
 
 ### Rules as settings and policy
 

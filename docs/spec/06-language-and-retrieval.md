@@ -1,6 +1,6 @@
 # Language and retrieval
 
-Status: Approved by the owner on 2026-12-02
+Status: Approved by the owner on 2026-12-03 (ADR-0092, ADR-0096)
 Part: 6 of the Meanders specification
 Related: [part 3](03-architecture.md), [part 4](04-infrastructure.md),
 [part 5](05-data-and-integrations.md),
@@ -46,6 +46,7 @@ retrieval stack, the knowledge graph and the link graph.
 | Entities and relations | A GLiNER-family zero-shot model | `onnx` container |
 | Classifiers | Small ONNX models for toxicity, adult content, personal data, quality | `onnx` container |
 | Classic NLP | Apache OpenNLP, Lucene analyzers with ICU | In the application and worker JVMs (no native code) |
+| Deep linguistic NLP (ADR-0092) | Stanford CoreNLP (GPLv3, pinned in part 33) | `worker` (`Heavy-JVM` override, staged Pass 1 & Pass 2, part 34 / REQ-34-020) |
 
 Model licenses are checked against ADR-0021 and ADR-0019 before a model enters
 the hub (part 12 specifies the hub page). Each
@@ -69,7 +70,7 @@ of family C15 (question and answer detection).
 | 1 | Zero-shot entity recognition | Overnight | Online mode for one new post. GLiNER through `onnx` |
 | 2 | Zero-shot relation extraction | Overnight | Batches of posts |
 | 3 | Entity linking to Wikidata | Overnight | Filtered local subset plus cached lookups, never the full dump |
-| 4 | Neural coreference resolution | Overnight | Only for posts that pass a length threshold, a setting |
+| 4 | Neural coreference resolution | Overnight | Runs on every post via Stanford CoreNLP Pass 2 inside `Heavy-JVM` (ADR-0092, part 34) |
 | 5 | Embedding-based keyphrase extraction | Online | Uses stored chunk vectors |
 | 6 | Embedding-based topic modeling | Overnight | Clustering over vectors, then labels |
 | 7 | Semantic segmentation | Overnight | Splits long posts at topic shifts |
@@ -111,24 +112,44 @@ state. No method silently uses a weaker technique.
 1. **Fetch and clean.** Text comes from part 5. Tika with strict resource
    limits extracts text from submitted pages (ADR-0025). Forum markup is
    converted to plain text with quotes, code and signatures kept separate.
-2. **Language and safety first.** Language identification, personal-data
-   detection and content safety run before anything is stored for a post. A
-   post that fails safety is kept with a flag and is never used as a link source
-   or a snippet.
-3. **Chunk.** Posts split into chunks at topic shifts. A chunk has at most
-   8,000 tokens, a target of 1,000 tokens (default, confirmed by the owner in ADR-0041)
-   and a minimum of 100 tokens (default, confirmed by the owner in ADR-0041). A piece
-   below the minimum merges into its neighbor, and a whole post below the
-   minimum is one chunk. The chunk size rule in part 2 owns the settings. The
-   model window is 8,192 tokens, so a full chunk fits with room for special
-   tokens.
+2. **Language and safety first (Gaps 113, 116 / #17, #20).** Per-paragraph
+   language identification (so quoted foreign-language logs or manuals inside a
+   post do not misclassify the whole post), personal-data detection, author-trust
+   / sleeper-spam weighting (account age, post count, moderation history), and
+   content safety run before anything is stored for a post. A post that fails
+   safety is kept with a flag and is never used as a link source or a snippet.
+3. **Chunk (two-speed, exact tokenizer parity; ADR-0092, Gaps 136–137 / #40–#41).**
+   Posts split into chunks at topic shifts using exact Qwen BPE / ONNX WordPiece
+   subword vocabularies in Java (zero silent truncation). Daytime indexing runs
+   inside `chunking.day_max_tokens` (part 2; daytime `llm-embed` budget in
+   part 34), while long posts exceeding `chunking.day_max_tokens` are upgraded
+   asynchronously inside `Heavy-Native-AI` (part 34) via full `8,192`-token
+   context late chunking (`C20.6`, bounded by `chunking.max_tokens`,
+   `chunking.target_tokens`, and `chunking.min_tokens` in part 2).
 4. **Embed.** Chunks are embedded in batches at 1024 dimensions, never
    truncated. The vector version and the settings digest are stored (part 22
    item 1).
 5. **Index.** Chunk text, metadata and vectors go to OpenSearch through an
    idempotent write with a generation (part 22 item 9).
-6. **Enrich.** Entities, claims, keyphrases and near-duplicate hashes go to
-   their module tables.
+6. **Enrich & Stanford CoreNLP in `Heavy-JVM` (ADR-0092, Gaps 110–111, 115 /
+   #14–#15, #19).** Daytime enrichment writes lightweight entities, claims,
+   keyphrases, attachment/caption signals, and near-duplicate hashes. Inside
+   the scheduled `Heavy-JVM` window (memory and heap caps owned by part 34 /
+   `REQ-34-020`), **Stanford CoreNLP** (GPLv3, pinned in part 33) runs two
+   sequential model-releasing passes over every post with durable Temporal
+   checkpointing:
+   * **Pass 1:** `tokenize, ssplit, pos, lemma, ner, depparse, openie` — persists
+     Universal Dependencies grammar/negation scopes, fine-grained NER, and
+     OpenIE `(subject, relation, object)` fact triples into PostgreSQL
+     (`nlp` / `knowledge`) and releases Pass 1 models.
+   * **Pass 2:** `coref` — resolves pronouns and anaphora back to canonical
+     entities/topics across forum discussions on every post and releases Pass 2
+     models.
+   CoreNLP outputs also power reply-correction / debunking detection across
+   thread replies (Gap 111 / #15, preventing myths in Post #1 from being treated
+   as facts when later replies correct them) and bootstrap an owner-editable
+   local community acronym, slang, and model-number alias glossary from
+   appositive forum phrases (`"Full Term (ACR)"`, Gap 115 / #19).
 
 ### Retrieval
 
@@ -275,7 +296,7 @@ fit a browser (part 12).
 
 ## Open questions
 
-Open questions: none. Resolved by ADR-0029. The accepted recommendations are in the design:
-the entity subset (Knowledge graph), coreference only above a length threshold
-(technique 4) and late interaction deferred until evaluation shows a gain
+Open questions: none. Resolved by ADR-0029 and ADR-0092. The accepted decisions are in the design:
+the entity subset (Knowledge graph), full Stanford CoreNLP Pass 1 & Pass 2 on every post in `Heavy-JVM`
+(technique 4, ADR-0092), and late interaction deferred until evaluation shows a gain
 (technique 14 and its gain rule).

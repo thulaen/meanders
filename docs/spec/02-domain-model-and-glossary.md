@@ -1,6 +1,6 @@
 # Domain model, glossary and multi-site readiness
 
-Status: Approved by the owner on 2026-12-02
+Status: Approved by the owner on 2026-12-03 (ADR-0092, ADR-0096)
 Part: 2 of the Meanders specification
 Related: [part 1](01-context-goals-non-goals.md),
 [part 3](03-architecture.md), [part 21](21-search-model.md),
@@ -94,15 +94,39 @@ The knowledge graph (part 6) and the link graph (part 6) are built over these re
   site's time zone is a setting used only for display and for scheduling. Its
   default is the owner's local zone, chosen in the setup wizard (ADR-0029).
 
-### Chunk size rule
+### Chunk size rule (ADR-0092, Gaps 136–137 / #40–#41)
 
-Chunking splits a post at topic shifts (part 6). Three settings bound the
-result. Maximum chunk (`chunking.max_tokens`): 8,000 tokens, the window of the embedding model. Target
-chunk (`chunking.target_tokens`): default 1,000 tokens (confirmed by the owner in ADR-0041). Minimum chunk
-(`chunking.min_tokens`):
-default 100 tokens (confirmed by the owner in ADR-0041). A piece below the minimum
-merges into its neighbor, and a whole post below the minimum is one chunk. Part
-6 owns the splitting method (C20).
+Chunking splits a post at topic shifts (part 6) using the exact matching Qwen
+BPE / ONNX WordPiece subword tokenizer in Java so token counts match model
+containers with zero silent mid-sentence truncation. Four settings bound the
+result:
+* Daytime embedding window (`chunking.day_max_tokens`): default `1024` tokens
+  (aligned to daytime `llm-embed` in part 34; long posts use overlapping daytime
+  windows within `chunking.day_max_tokens` so zero text is silently truncated).
+* Heavy-window late-chunking window (`chunking.max_tokens`): `8,000` tokens
+  (executed exclusively inside `Heavy-Native-AI` for long posts exceeding
+  `chunking.day_max_tokens`, ADR-0092).
+* Target chunk (`chunking.target_tokens`): default 1,000 tokens (confirmed by
+  the owner in ADR-0041).
+* Minimum chunk (`chunking.min_tokens`): default 100 tokens (confirmed by the
+  owner in ADR-0041). A piece below the minimum merges into its neighbor, and a
+  whole post below the minimum is one chunk. Part 6 owns the splitting method
+  (C20).
+
+### XenForo 2.3 domain modeling extensions (Gaps 106–107, 117 / #10–#11, #21)
+
+* **Thread types (`thread_type`):** Page records model XenForo 2.3 thread types
+  (`discussion`, `question` with `solution_post_id` pairing Post #1 and the
+  accepted solution reply as an authoritative Q&A unit, `article`, `poll`, and
+  `suggestion` with vote counts).
+* **Resource Manager pairing (`companion_thread_id`):** Each XenForo Resource
+  Manager item explicitly links to its auto-created companion discussion thread
+  so `C6` cannibalization checks treat them as intentional partners rather than
+  competing duplicates.
+* **Subforum & prefix eligibility:** Subforum node records carry owner-editable
+  allow/deny lists and thread-prefix weights (for example prioritizing `[Guide]`
+  and `[Solved]` while excluding Off-Topic, Announcements, Introductions, and
+  Classifieds from internal link suggestions).
 
 ### Multi-site readiness (gap 67)
 

@@ -1,6 +1,6 @@
 # Ranking, learning and evaluation
 
-Status: Approved by the owner on 2026-12-02
+Status: Approved by the owner on 2026-12-03 (ADR-0091, ADR-0096)
 Part: 8 of the Meanders specification
 Related: [part 7](07-methods-framework.md), [part 21](21-search-model.md),
 [part 22](22-operations-and-reliability.md),
@@ -151,6 +151,26 @@ check (Statistics for "no worse" below) never soften it.
   baseline does not depend on a floor.
 * Confidence intervals come from a paired bootstrap stratified by topic group.
   Holm correction applies across the protected metrics.
+* **Per-topic-cluster non-regression guard (Gap 143 / #47):** Promotion requires
+  no statistically significant regression in any major topic cluster (preventing
+  a large subforum from masking drops in smaller specialty subforums).
+* **Conformal set-width inflation monitor (Gap 142 / #46):** Tracks average
+  prediction-interval width alongside coverage (ADR-0046) and raises a warning
+  alert if set width inflates past the usefulness ceiling so recalibration runs.
+* **AI Overview / zero-click CTR drop detector & GA4 capture calibration
+  (Gaps 126, 131 / #30, #35):** When impressions remain stable and average rank
+  holds `#1–#3` while CTR drops `>= 40%`, outcomes flag `ZERO_CLICK_SERP_SHIFT`
+  so M1.3 does not falsely roll back recently placed internal links; engagement
+  lift adjusts by per-cluster `GA4 / GSC` capture ratios.
+* **Bounded "Why Wasn't Page X Suggested?" rejection log & Minimal Repro Bundle
+  (Gaps 227, 231 / #131, #135):** Records compact 30-day runner-up veto/drop
+  stage counters (for example `Dropped at L11: cap reached` or `Vetoed by L15`)
+  and supports one-click anonymized numerical feature-fixture export for a
+  single `(source, target)` pair so agents can reproduce non-crashing ranking
+  anomalies in unit tests without live text.
+* **Vacation Mode freeze (Gap 195 / #99):** When owner Vacation Mode is active,
+  data ingestion continues while autonomous model promotions and weekly owner
+  label-audit overdue alarms pause cleanly.
 * "Same quality" needs an equivalence test, where the interval sits inside the
   tolerance.
 * Pareto selection among candidates uses a fixed, versioned tie-break order.
@@ -255,7 +275,8 @@ highest rank. A reject reason code list is fixed in the add-on (part 10).
   empirical coverage badges in the dashboard and MCP responses; multi-label
   ambiguous sets are never auto-applied.
 * Gated by OpenFeature flag `ranking.conformal_prediction` (ADR-0028), off by
-  default until phase 3 calibration data reaches `min_samples`.
+  default during development and active in Release 1 once calibration data
+  reaches `min_samples` (ADR-0091).
 
 ### Active learning acquisition (ADR-0047)
 
@@ -267,7 +288,7 @@ highest rank. A reject reason code list is fixed in the add-on (part 10).
 * Every selected item persists its `acquisition_reason`, uncertainty score,
   diversity distance, and model version for audit.
 * Gated by OpenFeature flag `ranking.active_learning` (ADR-0028), off by
-  default until phase 3.
+  default during development and active in Release 1 (ADR-0091).
 
 ### Position-bias corrected click modeling (ADR-0048)
 
@@ -279,18 +300,18 @@ highest rank. A reject reason code list is fixed in the add-on (part 10).
   inference-time features.
 * Propensity curves are versioned in the model registry alongside the trained
   ranker and gated by OpenFeature flag `ranking.position_bias_ips` (ADR-0028),
-  off by default until phase 3.
+  off by default during development and active in Release 1 (ADR-0091).
 
 ### Multi-objective Pareto autotuner (ADR-0051)
 
-* The phase 3 weekly autotuner in the `ranking` module computes a non-dominated
+* The Release 1 weekly autotuner in the `ranking` module computes a non-dominated
   Pareto frontier across four objectives: ranking gain, crawl budget impact,
-  link equity concentration, and owner effort.
+  link equity concentration, and owner effort (ADR-0091).
 * The owner selects the active operating point as a versioned setting
   (`ranking.autotuner.pareto_point`, default `BALANCED`), and every frontier
   snapshot is persisted for audit and rollback.
 * Gated by OpenFeature flag `ranking.pareto_autotuner` (ADR-0028), off by
-  default until phase 3.
+  default during development and active in Release 1 (ADR-0091).
 
 ### Interleaving evaluation (ADR-0057)
 
@@ -300,7 +321,7 @@ highest rank. A reject reason code list is fixed in the add-on (part 10).
   assignments server-side and evaluating paired preference from polled feedback
   (ADR-0004) over `ranking.interleaving.min_sessions` (default `50`).
 * Gated by OpenFeature flag `ranking.interleaving_eval` (ADR-0028), off by
-  default until phase 3.
+  default during development and active in Release 1 (ADR-0091).
 
 ### Budgeted test-time reasoning cascade (ADR-0061)
 
@@ -314,7 +335,8 @@ highest rank. A reject reason code list is fixed in the add-on (part 10).
   (default `2048`, tunable to `4096`) and
   `ranking.cascade.verdict_reserve_tokens` (default `512`), using `llama.cpp`
   `--reasoning-budget` soft-landing, DRY loop guards, `Q8_0` KV-cache (`n_ctx`
-  6144/8192 <= 3.0 GB), and GBNF JSON Schema verdicts with an automatic
+  6144/8192 within `resources.heavy_job_ceiling_gb` and the pure-native RSS cap
+  of part 34), and GBNF JSON Schema verdicts with an automatic
   deterministic Finalizer Pass on thinking exhaustion (base-ranker fallback
   strictly for unrecoverable crashes).
 * `ranking.cascade.max_items_per_run` (default `100`) and wall-clock limits are
@@ -358,10 +380,13 @@ highest rank. A reject reason code list is fixed in the add-on (part 10).
   a deterministic replay of a tuning run.
 * **Observability.** Metrics for each stage latency, candidate counts per
   source, model version in use and drift scores (part 14).
-* **Rollout.** Phase 3 (part 1). The whole autotuner, including the weekly TPE search, builds in phase 3. "Fully automatic" describes how it works once built. Phase 1 records Search Console, GA4 and crawl history
-  (ADR-0020). Phase 2 starts recording owner decisions and shown positions, with
-  suggestions ranked by the method scores alone. Phase 3 trains the ranker on
-  those labels.
+* **Rollout (ADR-0091, ADR-0089).** Release 1 consolidates the previously
+  phased rollout: Search Console/GA4/crawl ingestion, the XenForo add-on and
+  owner decision recording, all 700 methods, the learned ranker, ADR-0003's
+  ranking gates, and the full autotuner (including weekly TPE search) build
+  across stages `B2`–`B5` and ship active in Release 1. Before sufficient owner
+  labels accumulate on a brand-new site, suggestions score with bounded method
+  weights until the ranker trains on collected labels.
 
 ## Open questions
 
