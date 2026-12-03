@@ -1,6 +1,6 @@
 # Traceability: part 21, search model
 
-Status: Draft for owner review (format: [README](README.md))
+Status: Approved with its part (ADR-0029) (format: [README](README.md))
 Part: [21](../spec/21-search-model.md)
 
 ## Requirements

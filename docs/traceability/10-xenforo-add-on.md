@@ -1,6 +1,6 @@
 # Traceability: part 10, XenForo add-on
 
-Status: Draft for owner review
+Status: Approved with its part (ADR-0029) (format: [README](README.md))
 Spec: [10-xenforo-add-on.md](../spec/10-xenforo-add-on.md)
 Format: [README](README.md)
 

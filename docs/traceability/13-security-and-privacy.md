@@ -1,6 +1,6 @@
 # Traceability: part 13, security and privacy
 
-Status: Draft for owner review (ADR-0031, part 23)
+Status: Approved with its part (ADR-0029) (format: [README](README.md))
 Specification: [part 13](../spec/13-security-and-privacy.md)
 
 Format: see [README](README.md). A test or edge case marked (derived) is not

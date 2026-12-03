@@ -1,6 +1,6 @@
 # Traceability: part 16, release
 
-Status: Draft for owner review (ADR-0031, part 23)
+Status: Approved with its part (ADR-0029) (format: [README](README.md))
 Specification: [part 16](../spec/16-release.md)
 
 Format: see [README](README.md). A test or edge case marked (derived) is not

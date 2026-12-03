@@ -1,6 +1,6 @@
 # Traceability: part 17, process and documentation
 
-Status: Draft for owner review (format: [README](README.md))
+Status: Approved with its part (ADR-0029) (format: [README](README.md))
 Part: [17](../spec/17-process-and-documentation.md)
 
 ## Requirements

@@ -1,6 +1,6 @@
 # Traceability: part 5, data and integrations
 
-Status: Draft for owner review
+Status: Approved with its part (ADR-0029) (format: [README](README.md))
 Part: [05-data-and-integrations.md](../spec/05-data-and-integrations.md)
 Format: [README](README.md)
 

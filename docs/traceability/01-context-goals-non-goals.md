@@ -1,6 +1,6 @@
 # Traceability: part 1, context, goals and non-goals
 
-Status: Draft for owner review
+Status: Approved with its part (ADR-0029) (format: [README](README.md))
 Part: [01-context-goals-non-goals.md](../spec/01-context-goals-non-goals.md)
 Format: [README](README.md)
 

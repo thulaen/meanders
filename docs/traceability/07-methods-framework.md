@@ -1,6 +1,6 @@
 # Traceability: part 7, methods framework
 
-Status: Draft for owner review
+Status: Approved with its part (ADR-0029) (format: [README](README.md))
 Spec: [07-methods-framework.md](../spec/07-methods-framework.md)
 Format: [README](README.md)
 

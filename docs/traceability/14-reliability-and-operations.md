@@ -1,6 +1,6 @@
 # Traceability: part 14, reliability and operations
 
-Status: Draft for owner review (ADR-0031, part 23)
+Status: Approved with its part (ADR-0029) (format: [README](README.md))
 Specification: [part 14](../spec/14-reliability-and-operations.md)
 
 Format: see [README](README.md). A test or edge case marked (derived) is not

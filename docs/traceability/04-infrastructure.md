@@ -1,6 +1,6 @@
 # Traceability: part 4, infrastructure
 
-Status: Draft for owner review
+Status: Approved with its part (ADR-0029) (format: [README](README.md))
 Part: [04-infrastructure.md](../spec/04-infrastructure.md)
 Format: [README](README.md)
 

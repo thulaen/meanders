@@ -1,6 +1,6 @@
 # Traceability: part 6, language and retrieval
 
-Status: Draft for owner review
+Status: Approved with its part (ADR-0029) (format: [README](README.md))
 Spec: [06-language-and-retrieval.md](../spec/06-language-and-retrieval.md)
 Format: [README](README.md)
 

@@ -1,6 +1,6 @@
 # Traceability: appendix A, patent research and the method catalog
 
-Status: Draft for owner review
+Status: Approved with its part (ADR-0017, ADR-0029) (format: [README](README.md))
 Part: [appendix-a-patent-research.md](../spec/appendix-a-patent-research.md)
 Format: [README](README.md)
 

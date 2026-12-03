@@ -1,6 +1,6 @@
 # Traceability: part 11, MCP toolkit and policy
 
-Status: Draft for owner review (ADR-0031, part 23)
+Status: Approved with its part (ADR-0029) (format: [README](README.md))
 Specification: [part 11](../spec/11-mcp-toolkit-and-policy.md)
 
 Format: see [README](README.md). A test or edge case marked (derived) is not

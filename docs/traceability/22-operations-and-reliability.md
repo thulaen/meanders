@@ -1,6 +1,6 @@
 # Traceability: part 22, operations and reliability additions
 
-Status: Draft for owner review (format: [README](README.md))
+Status: Approved with its part (ADR-0029) (format: [README](README.md))
 Part: [22](../spec/22-operations-and-reliability.md)
 
 ## Requirements

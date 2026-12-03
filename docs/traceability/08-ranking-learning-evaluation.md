@@ -1,6 +1,6 @@
 # Traceability: part 8, ranking, learning and evaluation
 
-Status: Draft for owner review
+Status: Approved with its part (ADR-0029) (format: [README](README.md))
 Spec: [08-ranking-learning-evaluation.md](../spec/08-ranking-learning-evaluation.md)
 Format: [README](README.md)
 

@@ -1,6 +1,6 @@
 # Traceability: part 3, architecture
 
-Status: Draft for owner review
+Status: Approved with its part (ADR-0029) (format: [README](README.md))
 Part: [03-architecture.md](../spec/03-architecture.md)
 Format: [README](README.md)
 

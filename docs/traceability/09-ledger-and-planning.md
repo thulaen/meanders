@@ -1,6 +1,6 @@
 # Traceability: part 9, ledger and planning
 
-Status: Draft for owner review
+Status: Approved with its part (ADR-0029) (format: [README](README.md))
 Spec: [09-ledger-and-planning.md](../spec/09-ledger-and-planning.md)
 Format: [README](README.md)
 

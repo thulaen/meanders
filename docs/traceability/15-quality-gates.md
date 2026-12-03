@@ -1,6 +1,6 @@
 # Traceability: part 15, quality gates
 
-Status: Draft for owner review (ADR-0031, part 23)
+Status: Approved with its part (ADR-0029) (format: [README](README.md))
 Specification: [part 15](../spec/15-quality-gates.md)
 
 Format: see [README](README.md). A test or edge case marked (derived) is not

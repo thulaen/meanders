@@ -1,6 +1,6 @@
 # Traceability: part 2, domain model, glossary and multi-site readiness
 
-Status: Draft for owner review
+Status: Approved with its part (ADR-0029) (format: [README](README.md))
 Part: [02-domain-model-and-glossary.md](../spec/02-domain-model-and-glossary.md)
 Format: [README](README.md)
 
