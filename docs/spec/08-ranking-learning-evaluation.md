@@ -109,7 +109,7 @@ new label that supersedes the old.
   model identity is stored.
 * Labels never train the model they grade. The registry records which labels a
   model trained on, and the evaluation excludes them.
-* A random audit sample goes to the owner. The sample size is a setting (default
+* A random audit sample goes to the owner. The sample size is the setting `ranking.audit.sample_per_week` (default
   20 labels a week, accepted by the owner) and the dashboard shows agreement. Audit labels from the
   owner enter as owner labels.
 * If agent and owner agree less than a threshold (`ranking.audit.min_agreement`, default 80 percent) over the last
@@ -317,7 +317,7 @@ highest rank. A reject reason code list is fixed in the add-on (part 10).
 * `ranking.cascade.max_items_per_run` (default `100`) and wall-clock limits are
   checked strictly between items; every trace logs completion mode
   (`natural_finish`, `soft_landing_verdict`, `finalizer_pass`, target >= 95%
-  natural completion) and is retained 90 days. Gated during rollout by
+  natural completion) and is retained for `ranking.cascade.trace_retention_days` (default `90`). Gated during rollout by
   `ranking.reasoning_cascade` (ADR-0028, off by default) with permanent kill
   switch in dashboard M1.10.
 
@@ -364,4 +364,4 @@ highest rank. A reject reason code list is fixed in the add-on (part 10).
 Open questions: none. Resolved by ADR-0029. The accepted recommendations are in
 the design: the minimum set size comes from the first baseline and the power
 check and is shown in the dashboard, the audit sample is 20 labels a week, and
-the agreement threshold is 80 percent, a setting.
+the agreement threshold is 80 percent (`ranking.audit.min_agreement`), a setting.

@@ -221,7 +221,7 @@ installing commit, so the file records a commit that already exists.
 
 | Component | What it is |
 |---|---|
-| Aegis service | A small Spring Boot service, built from the repository, an always-on container with a 0.5 GB limit (part 4), with an HTTP API and MCP tools |
+| Aegis service | A small Spring Boot service, built from the repository, an always-on container with the limit of part 34, with an HTTP API and MCP tools |
 | Kafka topics | `aegis.issue.opened`, `.updated`, `.closed`, `.waived`, `aegis.lesson.created`, `aegis.gate.result`, with schemas in `contracts/events/` |
 | OpenSearch indexes | `aegis-issues` and `aegis-lessons`, for text and similarity search |
 | PostgreSQL | An `aegis` schema holds the system of record, with row-level security like every schema |
@@ -322,8 +322,8 @@ to the Aegis identifier. Stack traces and logs are never mirrored raw.
 | Daily, off-peak | Unit tests with coverage, SpotBugs, PMD, lint, secret scan, docs checks, at low priority | Dell |
 | Weekly | An agent scan of the whole repository for defects, architecture, security, performance, regressions and operability. It starts at the first session of the week, or on demand, and any scan older than seven days is reported at session start | Agents |
 | Weekly | The test restore of the latest backup into a scratch database, a scheduled job of its own (part 14, Backups) | Dell |
-| Saturday night, start 22:00 in the site time zone (default, confirmed by the owner in ADR-0041) | The full run (ADR-0034): end-to-end, smoke, mutation, fuzzing, property-based, integration, contract, load and recovery tests | Dell |
-| Sunday morning | The weekend report: pass rate, waivers, overrides, new lessons | Aegis |
+| Saturday night, start `weekend.window_start` (default Saturday 22:00 in the site time zone, confirmed by the owner in ADR-0041) | The full run (ADR-0034): end-to-end, smoke, mutation, fuzzing, property-based, integration, contract, load and recovery tests | Dell |
+| When the weekend run ends, or at `weekend.window_end` | The weekend report: pass rate, waivers, overrides, new lessons | `operations`, then Aegis (part 30) |
 | Monthly | Lesson curation, waiver review, access and key review, dependency and licence review | Agents and owner |
 | Quarterly | Restore drill, fault-injection game day, threat model and runbook review | Agents and owner |
 | On demand | Any of the above | Agents or owner |

@@ -9,7 +9,9 @@ Related: [part 4](04-infrastructure.md), [part 14](14-reliability-and-operations
 [ADR-0055](../adr/0055-adaptive-degradation-ladder.md),
 [ADR-0074](../adr/0074-single-source-of-truth-for-specification.md),
 [ADR-0076](../adr/0076-single-balanced-profile-and-budget-decisions.md),
-[ADR-0078](../adr/0078-balanced-profile-states-and-l12-9-model.md)
+[ADR-0078](../adr/0078-balanced-profile-states-and-l12-9-model.md),
+[ADR-0079](../adr/0079-staged-weekend-suites-on-the-dell.md),
+[ADR-0080](../adr/0080-weekend-run-window-on-demand-stages-and-priority.md)
 
 ## Purpose
 
@@ -152,6 +154,11 @@ non-reclaimable memory plus the cache each service is allowed to keep.
 * **Leave the heavy window.** (1) Checkpoint or finish the running job.
   (2) Stop the worker. (3) Start it with the day override. (4) Start `aegis`,
   `prometheus` and `grafana`.
+* **Enter the weekend state.** The steps are those of the heavy window, except
+  that step (5) starts the worker with the day override (1.3 GB), so the proof
+  row of the weekend test stage holds. **Leave the weekend state** is the leave
+  sequence of the heavy window. A weekend stage then starts and ends inside
+  this state (part 23).
 * A job that overruns the window end checkpoints and stops (part 22). It
   resumes in the next window.
 * Online lookups during a worker restart wait up to 30 seconds with a retry
@@ -163,8 +170,9 @@ non-reclaimable memory plus the cache each service is allowed to keep.
   an estimate above `resources.day_job_ceiling_gb` waits for the heavy window,
   and a worker job above the worker's day room (1.3 GB limit minus 0.3 GB lookups
   minus 0.4 GB overhead, 0.6 GB) waits as well. In the heavy
-  window a worker job above `resources.heavy_job_ceiling_gb` waits for a GPU
-  worker (ADR-0023). The dashboard says why.
+  window a worker job above `resources.heavy_job_ceiling_gb` is rejected at
+  enqueue with a typed `JobTooLarge` error, and the owner or agent must chunk
+  it (a GPU worker needs a new ADR, ADR-0076). The dashboard says why.
 * Runtime guard, day state only. If the measured use of the always-on services
   alone exceeds the admission ceiling (the cap minus
   `scheduler.admission_headroom_pct`, 11.7 GB by default), the scheduler admits
@@ -200,7 +208,7 @@ non-reclaimable memory plus the cache each service is allowed to keep.
    first and the total never to pass 13.0 GB (REQ-34-016).
 5. Stop test: after step 4 of entering, `grafana`, `prometheus` and `aegis` hold
    no memory (REQ-34-006).
-6. A 3.2 GB worker job in the heavy window, expect it to wait for a GPU worker
+6. A 3.2 GB worker job in the heavy window, expect `JobTooLarge` at enqueue
    (REQ-34-009).
 7. A 2.0 GB build in the day state, expect it to wait for the heavy window
    (REQ-34-009).

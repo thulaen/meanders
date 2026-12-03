@@ -13,7 +13,7 @@ Related: [part 3](03-architecture.md), [part 14](14-reliability-and-operations.m
 
 ## Context
 
-Meanders runs as a Docker Compose stack on the Dell under a 13 GB memory cap (ADR-0034)
+Meanders runs as a Docker Compose stack on the Dell under the memory cap of part 34 (ADR-0034)
 (ADR-0023). ADR-0023 leaves five things for this part: the image build tool,
 the health checks, the network layout, where backups run, and the CI runner
 profile. The brief also asks for a memory budget per service, a scheduler that
@@ -25,7 +25,7 @@ decisions in ADR-0026.
 
 ### Goals
 
-1. A stack that starts with `docker compose up` and stays under 13 GB.
+1. A stack that starts with `docker compose up` and stays under the cap of part 34.
 2. Nothing on the OS drive except the operating system and Docker's program
    files. Data, caches, builds and temp files live on the second SSD.
 3. A scheduler that never lets overnight jobs, tests and builds pass the cap.
@@ -94,6 +94,11 @@ The split is a default (confirmed by the owner in ADR-0041). Each client has a p
 maximum that equals its row, and a Tier 3 test checks that the sum does not
 exceed the Postgres limit.
 
+Prometheus keeps metrics for the setting `metrics.retention_days` (default 15
+days) and at most the size `metrics.retention_size_gb` (default 2 GB on disk),
+and the oldest data goes first when either limit is reached (confirmed by the
+owner in ADR-0041).
+
 A Tier 3 memory test measures real use under load (part 34). The owner can
 change limits in host settings within the floors that M1.8 enforces, and part 34
 states the proof that any change must keep. The 16 GB Dell leaves the rest for
@@ -110,7 +115,8 @@ the host and the page cache.
 * **Exclusion groups.** A build, a full test run and a backup restore
   drill never run together. A group is a setting.
 * **Windows.** Heavy classes run in quiet hours that the owner sets. The quiet
-  hours are a host setting with the default 01:00 to 06:00 in the site time
+  hours are the host settings `scheduler.quiet_hours_start` (default 01:00) and
+  `scheduler.quiet_hours_end` (default 06:00) in the site time
   zone, local night (confirmed by the owner in ADR-0041). A window may cross midnight. A job
   that does not fit waits and the dashboard says why.
 * **OOM safety.** Containers have `oom_kill_disable` off, so the kernel ends the
@@ -145,10 +151,11 @@ path and raises a critical incident.
 
 **Failure and full disk (gap 25).**
 
-* Free space is checked every minute. Below the warning level (default 20
-  percent free) the dashboard warns. Below the stop level (default 8 percent)
-  the scheduler pauses new heavy jobs. Below the hard level (default 3
-  percent) services that write go read-only and jobs pause at their next
+* Free space is checked every minute. Below the warning level
+  (`storage.free_warn_pct`, default 20 percent free) the dashboard warns. Below
+  the stop level (`storage.free_stop_pct`, default 8 percent)
+  the scheduler pauses new heavy jobs. Below the hard level
+  (`storage.free_hard_pct`, default 3 percent) services that write go read-only and jobs pause at their next
   checkpoint.
 * Postgres has its write-ahead log on the same drive, so the hard level is set
   to leave room for the log to flush.

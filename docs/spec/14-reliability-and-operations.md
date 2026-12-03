@@ -99,8 +99,8 @@ restore-on-a-scratch-machine drill is a Tier 4 check (ADR-0023).
   page ids, tokens and error text are forbidden.
 * **Logs.** Structured JSON logs with `site_id`, trace id, module and a stable
   event code. Sensitive data is never logged. Logs go to OpenSearch, with a
-  14-day retention setting. A log sampling rule limits noisy events.
-* **Traces.** OpenTelemetry traces with a sampling rate setting (default 10
+  14-day retention setting (`logs.retention_days`). A log sampling rule limits noisy events.
+* **Traces.** OpenTelemetry traces with a sampling rate setting (`traces.sampling_rate_pct`, default 10
   percent, always on for errors and slow requests). The web SDK joins browser
   and server traces.
 * **Profiling.** Java Flight Recorder with event streaming at under one percent
@@ -217,12 +217,12 @@ If a dedicated bridge is built later, it follows part 16 for signing. The
   `pipeline_version`, `model_version`, `settings_version`, durable
   `input_ref`/`output_ref`, and `checksum`). Checkpoints commit atomically with
   or strictly after the durable output commit and never store large payloads in
-  Temporal history. Retention defaults to 30 days or the latest 3 successful
-  runs per job, whichever retains more.
+  Temporal history. Retention is `checkpoint.retention_days` (default 30 days) or the latest 3 successful
+  runs per job (`checkpoint.retention_min_runs`), whichever retains more.
 * **Pause, resume, and hysteresis:** Jobs distinguish `PAUSING` (requested) from
   `PAUSED` (confirmed at a safe stopping boundary). Automatic resumption after
-  transient outages, memory pressure, or worker loss waits for a 10-minute
-  hysteresis window; incompatible version upgrades or corrupted checkpoints
+  transient outages, memory pressure, or worker loss waits for the 10-minute
+  hysteresis window (`checkpoint.hysteresis_minutes`, fixed); incompatible version upgrades or corrupted checkpoints
   require operator intervention.
 * **Startup recovery and reconciliation:** Startup and periodic reconciliation
   scan for expired leases, partial writes, pending events, interrupted
@@ -234,7 +234,7 @@ If a dedicated bridge is built later, it follows part 16 for signing. The
 * **Graceful shutdown, drills, alerts, and Aegis cache:** Core Compose services
   use `stop_grace_period: 45s`; full crash-and-recovery drills run quarterly in
   Tier 4. `SNOOZED` alerts are distinct from `QUIET` hours. The local Aegis
-  lessons cache uses a 15-minute TTL.
+  lessons cache uses a 15-minute TTL (`aegis.lessons_cache.ttl_minutes`).
 * **Anti-OOM, cgroup v2, ArchUnit, and chaos gate:** Core JVMs set
   `-XX:+ExitOnOutOfMemoryError` and bounded heap/metaspace; cgroup v2
   `oom_score_adj` sacrifices ephemeral workers before PostgreSQL and core Spring
@@ -255,7 +255,7 @@ If a dedicated bridge is built later, it follows part 16 for signing. The
   `L3_READ_ONLY_CORE`, `L4_EMERGENCY_SHED`) triggered by configurable cgroup
   memory thresholds (`reliability.degradation.thresholds_pct`, default
   `[75, 82, 88, 93]`) and stepping back down only after the 10-minute
-  hysteresis window (ADR-0044).
+  hysteresis window (`checkpoint.hysteresis_minutes`, ADR-0044).
 * The active ladder step, triggering metric, and reason are shown in the
   dashboard health banner and health MCP tool, with every transition audited.
 

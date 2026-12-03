@@ -2,13 +2,23 @@
 
 Status: Approved by the owner on 2026-12-03 (ADR-0074)
 Part: 27 of the Meanders specification
-Related: [part 3](03-architecture.md), [part 4](04-infrastructure.md),
+Related: [part 1](01-context-goals-non-goals.md),
+[part 2](02-domain-model-and-glossary.md), [part 3](03-architecture.md),
+[part 4](04-infrastructure.md), [part 5](05-data-and-integrations.md),
+[part 6](06-language-and-retrieval.md), [part 7](07-methods-framework.md),
+[part 8](08-ranking-learning-evaluation.md),
+[part 9](09-ledger-and-planning.md), [part 10](10-xenforo-add-on.md),
+[part 11](11-mcp-toolkit-and-policy.md),
+[part 13](13-security-and-privacy.md),
 [part 14](14-reliability-and-operations.md), [part 15](15-quality-gates.md),
 [part 17](17-process-and-documentation.md),
+[part 21](21-search-model.md),
 [part 22](22-operations-and-reliability.md),
 [part 23](23-aegis-and-quality-loop.md),
+[part 24](24-foresight-workflow.md),
 [part 25](25-module-topology-and-drift-control.md),
 [part 26](26-idempotency-locking-and-state-machines.md),
+[part 32](32-evolution-strategy.md),
 [part 34](34-operating-profile-and-resource-budget.md),
 [ADR-0074](../adr/0074-single-source-of-truth-for-specification.md),
 [ADR-0076](../adr/0076-single-balanced-profile-and-budget-decisions.md),
@@ -17,12 +27,15 @@ Related: [part 3](03-architecture.md), [part 4](04-infrastructure.md),
 
 ## Purpose
 
-This part is the single index of every operational setting and every
-specification single-source-of-truth (SSOT) owner (ADR-0074). It collects all
-settings owned across the specification into one registry with their owner part,
-default, allowed range, unit, who can change them, and restart behavior. It
-also defines the SSOT owner table and specifies readiness rule R14 (without
-implementing it in hooks).
+This part is the single index of every operational setting that has a default
+in parts 1 to 34, in the accepted ADRs, and in the owner decisions of ADR-0041,
+and of every specification single-source-of-truth (SSOT) owner (ADR-0074). It
+registers each of those settings with its owner part, default, allowed range,
+unit, who can change it, and restart behavior. Feature flags (ADR-0028) are
+registered here too, with the default `off`. Settings of the method records in
+`docs/methods/` are owned by their method record (ADR-0017) and are not copied
+here. This part also defines the SSOT owner table and specifies readiness rule
+R14 (without implementing it in hooks).
 
 ## Rules
 
@@ -31,7 +44,17 @@ implementing it in hooks).
   (ADR-0074).
 * **Cite, never restate.** Non-owning parts cite the owner part or requirement
   ID and setting name, and never restate the numeric value or table. Memory
-  numbers live only in part 34.
+  numbers live only in part 34. The default in each registry row equals the
+  value stated in its owner part.
+* **Naming a value.** A value that a part states without a name gets a setting
+  name, written next to the value in the owner part. The value stays in the
+  owner part, and this registry only indexes it.
+* **Range status.** The Range status column says where the allowed range
+  comes from. `approved` marks a range approved with this part (ADR-0074).
+  `stated` marks a range that the owner part, an accepted ADR or ADR-0028
+  states. `proposed` marks a range that no part states: it is a safe starting
+  limit from this registry, never a new default, and it stays `proposed` until
+  an ADR of the owner confirms or changes it.
 * **Startup validation.** The `settings` module validates every setting against
   its allowed range on startup. A value outside the allowed range fails startup
   immediately with a typed configuration error naming the setting, the value,
@@ -48,36 +71,187 @@ implementing it in hooks).
 
 ## Configuration registry
 
-| Setting | Owner part | Default | Allowed range | Unit | Who can change | Restart |
-|---|---|---|---|---|---|---|
-| `resources.cap_gb` | 34 | 13.0 | 8.0 to 64.0 | GB | Owner (ADR) | Yes |
-| `resources.proof_headroom_gb` | 34 | 0.25 | 0.25 to 2.0 | GB | Owner (ADR) | Yes |
-| `resources.day_job_ceiling_gb` | 34 | 1.5 | 0.5 to 4.0 | GB | Owner (ADR) | Yes |
-| `resources.heavy_job_ceiling_gb` | 34 | 3.0 | 1.5 to 8.0 | GB | Owner (ADR) | Yes |
-| `resources.test_stage_ceiling_gb` | 34 | 2.4 | 1.0 to 6.0 | GB | Owner (ADR) | Yes |
-| `scheduler.admission_headroom_pct` | 34 | 10 | 5 to 25 | percent | Owner | No |
-| `events.completed_retention_days` | 25 | 30 | 7 to 90 | days | Owner | No |
-| `events.resubmit_after_seconds` | 25 | 60 | 15 to 600 | seconds | Operator | No |
-| `lifecycle.shutdown_timeout_seconds` | 25 | 30 | 10 to 120 | seconds | Owner | Yes |
-| `idempotency.record_retention_days` | 26 | 30 | 7 to 90 | days | Owner | No |
-| `lease.claim_batch` | 26 | 1 | 1 to 10 | rows | Operator | No |
-| `lease.duration_seconds` | 26 | 60 | 30 to 300 | seconds | Operator | No |
-| `lease.heartbeat_seconds` | 26 | 20 | 5 to 100 | seconds | Operator | No |
-| `pagination.default_size` | 26 | 100 | 10 to 250 | rows | Operator | No |
-| `pagination.max_size` | 26 | 1000 | 100 to 5000 | rows | Owner | No |
-| `weekend.window_end` | 23 | Sunday 23:59 | Saturday 22:00 to Monday 04:00 | local wall time | Owner | No |
-| `aegis.episodic.retention_days` | 23 | 365 | 30 to 730 | days | Owner | No |
-| `aegis.healing.audit_retention_days` | 23 | 365 | 90 to 730 | days | Owner | No |
-| `gates.mutation.min_score` | 15 | 100 | 80 to 100 | percent | Owner (ADR) | No |
-| `reliability.degradation.thresholds_pct` | 14 | `[75, 82, 88, 93]` | four ascending integers in 50 to 98 | percent | Owner | No |
-| `metrics.retention_days` | 4 | 30 | 7 to 90 | days | Owner | Yes |
-| `metrics.retention_size_gb` | 4 | 2 | 1 to 10 | GB | Owner | Yes |
-| `logs.retention_days` | 14 | 14 | 7 to 90 | days | Owner | No |
-| `traces.sampling_rate_pct` | 14 | 10 | 1 to 100 | percent | Operator | No |
-| `temporal.closed_workflow_retention_days` | 3 | 14 | 7 to 60 | days | Owner | Yes |
-| `checkpoint.retention_days` | 14 | 30 | 7 to 90 | days | Owner | No |
-| `checkpoint.hysteresis_minutes` | 14 | 10 | 2 to 60 | minutes | Operator | No |
-| `aegis.lessons_cache.ttl_minutes` | 14 | 15 | 1 to 60 | minutes | Operator | No |
+| Setting | Owner part | Default | Allowed range | Unit | Who can change | Restart | Range status |
+|---|---|---|---|---|---|---|---|
+| `holdout.share_pct` | 1 | 5 | 1 to 20 | percent of pages | Owner | No | proposed |
+| `chunking.max_tokens` | 2 | 8000 | 1000 to 8000 | tokens | Owner (ADR) | No | proposed (the upper bound is the embedding window of part 6) |
+| `chunking.target_tokens` | 2 | 1000 | 200 to 4000 | tokens | Owner | No | proposed |
+| `chunking.min_tokens` | 2 | 100 | 50 to 500 | tokens | Owner | No | proposed |
+| `temporal.closed_workflow_retention_days` | 3 | 14 | 7 to 60 | days | Owner | Yes | approved |
+| `worker.clock_skew_max_seconds` | 3 | 2 | 1 to 30 | seconds | Operator | No | proposed |
+| `metrics.retention_days` | 4 | 15 | 7 to 90 | days | Owner | Yes | approved |
+| `metrics.retention_size_gb` | 4 | 2 | 1 to 10 | GB | Owner | Yes | approved |
+| `scheduler.quiet_hours_start` | 4 | 01:00 | 00:00 to 23:59 | local wall time | Owner | No | proposed |
+| `scheduler.quiet_hours_end` | 4 | 06:00 | 00:00 to 23:59 | local wall time | Owner | No | proposed |
+| `storage.free_warn_pct` | 4 | 20 | 10 to 40 | percent free | Owner | No | proposed |
+| `storage.free_stop_pct` | 4 | 8 | 5 to 30 | percent free | Owner | No | proposed |
+| `storage.free_hard_pct` | 4 | 3 | 2 to 15 | percent free | Owner | No | proposed |
+| `guard.fresh.ga4_lag_days` | 5 | 2 | 1 to 7 | days | Owner | No | proposed |
+| `retention.rendered_text_days` | 5 | 90 | 30 to 365 | days | Owner | No | proposed |
+| `retention.rejected_raw_days` | 5 | 30 | 7 to 90 | days | Owner | No | proposed |
+| `crawl.concurrency` | 5 | 1 | 1 to 4 | concurrent requests | Owner | No | proposed |
+| `migration.parallel_run_weeks` | 5 | 2 | 1 to 8 | weeks | Owner | No | proposed |
+| `retrieval.first_pass.candidates` | 6 | 200 | 50 to 1000 | candidates | Owner | No | proposed |
+| `retrieval.rerank.top_n` | 6 | 50 | 10 to 200 | candidates | Owner | No | proposed |
+| `retrieval.late_interaction.min_gain` | 6 | 0.01 | 0.001 to 0.05 | absolute nDCG@10 | Owner | No | proposed |
+| `retrieval.lora.rank` | 6 | 16 | 4 to 64 | rank | Owner | No | proposed |
+| `retrieval.sparse.batch_mode` | 6 | doc-only | doc-only or asymmetric | mode | Owner | No | proposed (the default is derived: asymmetric mode is off by default in part 6) |
+| `knowledge.embeddings.dim` | 6 | 1024 | 256 to 2048 | dimensions | Owner (ADR) | Yes | proposed |
+| `knowledge.graphrag.min_support_score` | 6 | 0.60 | 0.30 to 0.95 | score | Owner | No | proposed |
+| `knowledge.rotate_embeddings` | 6 | off | on or off | flag | Owner | No | stated (feature flag, ADR-0028) |
+| `knowledge.complex_embeddings` | 6 | off | on or off | flag | Owner | No | stated (feature flag, ADR-0028) |
+| `knowledge.temporal_graph` | 6 | off | on or off | flag | Owner | No | stated (feature flag, ADR-0028) |
+| `knowledge.graphrag` | 6 | off | on or off | flag | Owner | No | stated (feature flag, ADR-0028) |
+| `retrieval.lora_continual_learning` | 6 | off | on or off | flag | Owner | No | stated (feature flag, ADR-0028) |
+| `retrieval.sparse_asymmetric` | 6 | off | on or off | flag | Owner | No | stated (feature flag, ADR-0028) |
+| `methods.synthesis.rejected_retention_days` | 7 | 90 | 30 to 365 | days | Owner | No | proposed |
+| `methods.synthesis_loop` | 7 | off | on or off | flag | Owner | No | stated (feature flag, ADR-0028) |
+| `ranking.retrain.min_new_labels` | 8 | 200 | 50 to 5000 | labels | Owner | No | proposed |
+| `ranking.audit.sample_per_week` | 8 | 20 | 5 to 200 | labels per week | Owner | No | proposed |
+| `ranking.audit.min_agreement` | 8 | 80 | 50 to 99 | percent | Owner | No | proposed |
+| `ranking.eval.min_set_size` | 8 | 500 | 100 to 10000 | labeled pairs | Owner | No | proposed |
+| `ranking.shadow.min_decisions` | 8 | 50 | 10 to 1000 | decisions | Owner | No | proposed |
+| `evidence.sample.min_pages` | 8 | 30 | 10 to 500 | pages | Owner | No | proposed |
+| `evidence.did.window_weeks` | 8 | 6 | 4 to 8 | weeks | Owner | No | stated (part 8) |
+| `ranking.conformal.window_days` | 8 | 90 | 30 to 365 | days | Owner | No | proposed |
+| `ranking.conformal.min_samples` | 8 | 200 | 50 to 5000 | samples | Owner | No | proposed |
+| `ranking.conformal.alpha` | 8 | 0.05 | 0.01 to 0.20 | miscoverage ratio | Owner | No | proposed |
+| `ranking.active_learning.control_ratio` | 8 | 0.20 | 0.05 to 0.50 | ratio | Owner | No | proposed |
+| `ranking.ips.window_days` | 8 | 90 | 30 to 365 | days | Owner | No | proposed |
+| `ranking.ips.min_propensity` | 8 | 0.10 | 0.01 to 0.50 | propensity | Owner | No | proposed |
+| `ranking.autotuner.pareto_point` | 8 | BALANCED | the named operating-point presets (only BALANCED is defined) | preset | Owner | No | proposed (no other preset is named in part 8 or ADR-0051) |
+| `ranking.interleaving.min_sessions` | 8 | 50 | 20 to 1000 | sessions | Owner | No | proposed |
+| `ranking.cascade.max_thinking_tokens` | 8 | 2048 | 256 to 4096 | tokens | Owner | No | proposed (the upper bound is stated in part 8) |
+| `ranking.cascade.verdict_reserve_tokens` | 8 | 512 | 128 to 1024 | tokens | Owner | No | proposed |
+| `ranking.cascade.max_items_per_run` | 8 | 100 | 10 to 1000 | items | Owner | No | proposed |
+| `ranking.cascade.trace_retention_days` | 8 | 90 | 30 to 365 | days | Owner | No | proposed |
+| `ranking.rlaif.decay_half_life_days` | 8 | 60 | 14 to 365 | days | Owner | No | proposed |
+| `ranking.rlaif.audit_sample_rate` | 8 | 0.10 | 0.01 to 0.50 | ratio | Owner | No | proposed |
+| `ranking.conformal_prediction` | 8 | off | on or off | flag | Owner | No | stated (feature flag, ADR-0028) |
+| `ranking.active_learning` | 8 | off | on or off | flag | Owner | No | stated (feature flag, ADR-0028) |
+| `ranking.position_bias_ips` | 8 | off | on or off | flag | Owner | No | stated (feature flag, ADR-0028) |
+| `ranking.pareto_autotuner` | 8 | off | on or off | flag | Owner | No | stated (feature flag, ADR-0028) |
+| `ranking.interleaving_eval` | 8 | off | on or off | flag | Owner | No | stated (feature flag, ADR-0028) |
+| `ranking.rlaif_judge` | 8 | off | on or off | flag | Owner | No | stated (feature flag, ADR-0028) |
+| `ranking.reasoning_cascade` | 8 | off | on or off | flag | Owner | No | stated (feature flag, ADR-0028) |
+| `guard.fresh.gsc_lag_days` | 9 | 3 | 2 to 7 | days | Owner | No | proposed |
+| `ledger.run.max_articles` | 9 | 4 | 1 to 10 | articles | Owner | No | proposed |
+| `ledger.pull.days` | 9 | 90 | 28 to 180 | days | Owner | No | proposed |
+| `ledger.candidate.min_impressions` | 9 | 20 | 1 to 1000 | impressions | Owner | No | proposed |
+| `ledger.link.max_per_run` | 9 | 1 | 1 to 3 | links per page | Owner | No | proposed |
+| `ledger.link.min_gap_days` | 9 | 7 | 1 to 30 | days | Owner | No | proposed (the plugin rule is one link per page per 7 days, read as a 7-day gap) |
+| `ledger.link.max_30_days` | 9 | 4 | 1 to 10 | links per page | Owner | No | proposed |
+| `ledger.link.sibling_max` | 9 | 1 | 0 to 3 | links | Owner | No | proposed |
+| `ledger.link.total_min` | 9 | 1 | 0 to 5 | links per article | Owner | No | proposed |
+| `ledger.link.total_max` | 9 | 2 | 1 to 10 | links per article | Owner | No | proposed |
+| `ledger.anchor.close_max_30` | 9 | 1 | 1 to 5 | anchors per page | Owner | No | proposed |
+| `ledger.support.spacing_days` | 9 | 14 | 7 to 60 | days | Owner | No | proposed |
+| `ledger.support.round1_max` | 9 | 3 | 1 to 10 | articles | Owner | No | proposed |
+| `ledger.support.hold_weeks` | 9 | 8 | 2 to 26 | weeks | Owner | No | proposed |
+| `ledger.support.graduate_position` | 9 | 7 | 1 to 20 | search position | Owner | No | proposed |
+| `ledger.support.improve_places` | 9 | 3 | 1 to 10 | positions | Owner | No | proposed |
+| `ledger.support.round2_max` | 9 | 2 | 1 to 10 | articles | Owner | No | proposed |
+| `ledger.plan.expiry_hours` | 9 | 48 | 12 to 168 | hours | Owner | No | proposed |
+| `ledger.plan.late_approval_hours` | 9 | 24 | 1 to 168 | hours | Owner | No | proposed |
+| `ledger.check.pub_max` | 9 | 8 | 1 to 50 | rows | Owner | No | proposed |
+| `ledger.check.rank_max` | 9 | 10 | 1 to 100 | pages | Owner | No | proposed |
+| `ledger.check.rank_age_days` | 9 | 14 | 7 to 60 | days | Owner | No | proposed |
+| `ledger.check.index_days` | 9 | 28 | 14 to 90 | days | Owner | No | proposed |
+| `ledger.check.index_max` | 9 | 10 | 1 to 100 | rows | Owner | No | proposed |
+| `ledger.group.demote_min` | 9 | 5 | 2 to 20 | articles | Owner | No | proposed |
+| `ledger.group.demote_ratio` | 9 | 0.20 | 0.05 to 0.50 | ratio | Owner | No | proposed |
+| `ledger.tier.t1_pos` | 9 | 8 | 2 to 20 | search position | Owner | No | proposed |
+| `ledger.tier.t2_pos` | 9 | 31 | 21 to 100 | search position | Owner | No | proposed |
+| `ledger.tier.t4_pos` | 9 | 1 | 1 to 3 | search position | Owner | No | proposed |
+| `ledger.throttle.ratio` | 9 | 0.30 | 0.10 to 0.90 | ratio | Owner | No | proposed |
+| `ledger.throttle.window_days` | 9 | 60 | 14 to 180 | days | Owner | No | proposed |
+| `ledger.throttle.max_articles` | 9 | 2 | 0 to 10 | articles | Owner | No | proposed |
+| `ledger.publish.not_found_days` | 9 | 42 | 14 to 120 | days | Owner | No | proposed |
+| `ledger.publish.min_age_days` | 9 | 3 | 1 to 14 | days | Owner | No | proposed |
+| `ledger.publish.max_searches` | 9 | 8 | 1 to 50 | searches | Owner | No | proposed |
+| `ledger.read.days` | 9 | 120 | 30 to 365 | days | Owner | No | proposed |
+| `ledger.dup.max_tries` | 9 | 3 | 1 to 10 | tries | Owner | No | proposed |
+| `addon.poll.interval_minutes` | 10 | 5 | 1 to 60 | minutes | Owner | No | proposed |
+| `addon.request.max_body_kib` | 10 | 1024 | 64 to 8192 | KiB | Owner | No | proposed |
+| `addon.request.max_per_minute` | 10 | 60 | 10 to 600 | requests per minute per endpoint | Owner | No | proposed |
+| `addon.request.timestamp_window_minutes` | 10 | 5 | 1 to 15 | minutes | Owner | No | proposed |
+| `addon.reject.note_max_chars` | 10 | 200 | 50 to 1000 | characters | Owner | No | proposed |
+| `addon.health.green_max_intervals` | 10 | 2 | 1 to 5 | poll intervals | Owner | No | proposed |
+| `addon.health.amber_max_intervals` | 10 | 6 | 2 to 20 | poll intervals | Owner | No | proposed |
+| `addon.health.error_window_minutes` | 10 | 60 | 15 to 1440 | minutes | Owner | No | proposed |
+| `addon.health.cron_stale_minutes` | 10 | 60 | 15 to 1440 | minutes | Owner | No | proposed |
+| `mcp.approval.expiry_minutes` | 11 | 15 | 1 to 60 | minutes | Owner | No | proposed |
+| `policy.smt.timeout_ms` | 11 | 2000 | 500 to 30000 | milliseconds | Owner | No | proposed |
+| `policy.preference.min_decisions` | 11 | 20 | 5 to 500 | decisions | Owner | No | proposed |
+| `policy.prv.min_step_score` | 11 | 0.40 | 0.10 to 0.90 | score | Owner | No | proposed |
+| `policy.smt_invariants` | 11 | off | on or off | flag | Owner | No | stated (feature flag, ADR-0028) |
+| `policy.owner_preference_model` | 11 | off | on or off | flag | Owner | No | stated (feature flag, ADR-0028) |
+| `policy.process_reward_verifier` | 11 | off | on or off | flag | Owner | No | stated (feature flag, ADR-0028) |
+| `security.recovery_codes.count` | 13 | 10 | 8 to 20 | codes | Owner (ADR) | No | proposed |
+| `security.recovery_codes.length` | 13 | 20 | 16 to 64 | characters | Owner (ADR) | No | proposed |
+| `security.recovery_codes.warn_below` | 13 | 3 | 1 to 5 | codes | Owner | No | proposed |
+| `reliability.degradation.thresholds_pct` | 14 | `[75, 82, 88, 93]` | four ascending integers in 50 to 98 | percent | Owner | No | approved |
+| `logs.retention_days` | 14 | 14 | 7 to 90 | days | Owner | No | approved |
+| `traces.sampling_rate_pct` | 14 | 10 | 1 to 100 | percent | Operator | No | approved |
+| `checkpoint.retention_days` | 14 | 30 | 7 to 90 | days | Owner | No | approved (kept together with `checkpoint.retention_min_runs`, see the rules below the table) |
+| `checkpoint.retention_min_runs` | 14 | 3 | 1 to 20 | successful runs per job | Owner | No | proposed |
+| `checkpoint.hysteresis_minutes` | 14 | 10 | 10 (fixed) | minutes | Owner (ADR) | Yes | stated (part 14 gives one fixed value) |
+| `aegis.lessons_cache.ttl_minutes` | 14 | 15 | 1 to 60 | minutes | Operator | No | approved |
+| `gates.mutation.min_score` | 15 | 100 | 80 to 100 | percent | Owner (ADR) | No | approved |
+| `process.ownership_expiry_days` | 17 | 7 | 1 to 30 | days | Owner | No | proposed |
+| `knowledge.temporal.decay_half_life_days` | 21 | 90 | 14 to 365 | days | Owner | No | proposed |
+| `search_model.mcts.max_rollouts` | 21 | 500 | 50 to 5000 | rollouts | Owner | No | proposed |
+| `search_model.synthetic.retire_after_real_days` | 21 | 90 | 30 to 365 | days | Owner | No | proposed |
+| `search_model.world_model_mcts` | 21 | off | on or off | flag | Owner | No | stated (feature flag, ADR-0028) |
+| `search_model.synthetic_cold_start` | 21 | off | on or off | flag | Owner | No | stated (feature flag, ADR-0028) |
+| `retry.max_attempts` | 22 | 5 | 1 to 10 | attempts | Owner | No | proposed |
+| `retry.delays_seconds` | 22 | `[5, 15, 45, 120]` | ascending integers, each 1 to 3600 | seconds | Owner | No | proposed |
+| `retry.jitter_pct` | 22 | 20 | 0 to 50 | percent | Owner | No | proposed |
+| `scheduler.share.live_sync_pct` | 22 | 35 | 5 to 70 | percent of worker time | Owner | No | proposed |
+| `scheduler.share.interactive_pct` | 22 | 25 | 5 to 70 | percent of worker time | Owner | No | proposed |
+| `scheduler.share.backfill_pct` | 22 | 15 | 5 to 70 | percent of worker time | Owner | No | proposed |
+| `scheduler.share.training_pct` | 22 | 15 | 5 to 70 | percent of worker time | Owner | No | proposed |
+| `scheduler.share.maintenance_pct` | 22 | 10 | 5 to 70 | percent of worker time | Owner | No | proposed |
+| `weekend.window_start` | 23 | Saturday 22:00 | Saturday 18:00 to Saturday 22:00 | local wall time | Owner | No | proposed |
+| `weekend.window_end` | 23 | Sunday 23:59 | Saturday 22:00 to Monday 04:00 | local wall time | Owner | No | approved |
+| `aegis.episodic.retention_days` | 23 | 365 | 30 to 730 | days | Owner | No | approved |
+| `aegis.healing.audit_retention_days` | 23 | 365 | 90 to 730 | days | Owner | No | approved |
+| `aegis.episodic_memory` | 23 | off | on or off | flag | Owner | No | stated (feature flag, ADR-0028) |
+| `aegis.self_healing_loop` | 23 | off | on or off | flag | Owner | No | stated (feature flag, ADR-0028) |
+| `events.completed_retention_days` | 25 | 30 | 7 to 90 | days | Owner | No | approved |
+| `events.resubmit_after_seconds` | 25 | 60 | 15 to 600 | seconds | Operator | No | approved |
+| `lifecycle.shutdown_timeout_seconds` | 25 | 30 | 10 to 120 | seconds | Owner | Yes | approved |
+| `idempotency.record_retention_days` | 26 | 30 | 7 to 90 | days | Owner | No | approved |
+| `lease.claim_batch` | 26 | 1 | 1 to 10 | rows | Operator | No | approved |
+| `lease.duration_seconds` | 26 | 60 | 30 to 300 | seconds | Operator | No | approved |
+| `lease.heartbeat_seconds` | 26 | 20 | 5 to 100 | seconds | Operator | No | approved |
+| `pagination.default_size` | 26 | 100 | 10 to 250 | rows | Operator | No | approved |
+| `pagination.max_size` | 26 | 1000 | 100 to 5000 | rows | Owner | No | approved |
+| `resources.cap_gb` | 34 | 13.0 | 8.0 to 64.0 | GB | Owner (ADR) | Yes | approved |
+| `resources.proof_headroom_gb` | 34 | 0.25 | 0.25 to 2.0 | GB | Owner (ADR) | Yes | approved |
+| `resources.day_job_ceiling_gb` | 34 | 1.5 | 0.5 to 4.0 | GB | Owner (ADR) | Yes | approved |
+| `resources.heavy_job_ceiling_gb` | 34 | 3.0 | 1.5 to 8.0 | GB | Owner (ADR) | Yes | approved |
+| `resources.test_stage_ceiling_gb` | 34 | 2.4 | 1.0 to 6.0 | GB | Owner (ADR) | Yes | approved |
+| `scheduler.admission_headroom_pct` | 34 | 10 | 5 to 25 | percent | Owner | No | approved (bounded further by the admission invariant below) |
+
+Meaning rules for rows that need more than a range:
+
+* **Checkpoint retention.** A checkpoint is kept while it is younger than
+  `checkpoint.retention_days` or while it belongs to the latest
+  `checkpoint.retention_min_runs` successful runs of its job, whichever keeps
+  more (part 14).
+* **Hysteresis.** `checkpoint.hysteresis_minutes` is one fixed value. It is the
+  wait before automatic resumption and before a degradation step back down
+  (part 14, ADR-0044, ADR-0055). Changing it needs an ADR.
+* **Weekend window.** `weekend.window_start` and `weekend.window_end` are
+  wall times in the site time zone (part 23).
+* **Quiet hours.** The two quiet-hour settings are site-time-zone wall times,
+  and a window may cross midnight (part 4).
+* **Feature flags.** A flag row has the default `off`. The lifecycle, owner and
+  removal date of a flag are in part 32. Method flags
+  `methods.<family>.<number>` follow part 7 and are not listed here.
+* **Retry delays.** `retry.delays_seconds` has one delay for each retry, so its
+  length is `retry.max_attempts` minus one.
 
 Cross-field invariants validated at startup:
 
@@ -87,6 +261,24 @@ Cross-field invariants validated at startup:
   `pagination.max_size`.
 * For `resources.*`, the arithmetic proof of part 34 (`L + J + H <= C`) must
   hold for every profile state.
+* The admission ceiling (`resources.cap_gb` minus `scheduler.admission_headroom_pct`
+  of it) must be at least the always-on total of the day state in part 34
+  (REQ-34-003, REQ-34-015). The range of `scheduler.admission_headroom_pct`
+  alone cannot guarantee this, because the bound moves with the cap.
+* `storage.free_hard_pct` must be less than `storage.free_stop_pct`, and
+  `storage.free_stop_pct` must be less than `storage.free_warn_pct`.
+* `scheduler.quiet_hours_start` must differ from `scheduler.quiet_hours_end`.
+* `weekend.window_end` must be later than `weekend.window_start`.
+* `chunking.min_tokens` must be less than `chunking.target_tokens`, and
+  `chunking.target_tokens` must be less than or equal to
+  `chunking.max_tokens`.
+* `addon.health.green_max_intervals` must be less than
+  `addon.health.amber_max_intervals`.
+* `ledger.link.total_min` must be less than or equal to `ledger.link.total_max`.
+* The five `scheduler.share.*` settings must sum to 100.
+* `retry.delays_seconds` must be ascending and have `retry.max_attempts` minus
+  one entries.
+* `reliability.degradation.thresholds_pct` must be strictly ascending.
 
 ## Single source of truth owner table
 
@@ -103,18 +295,35 @@ Cross-field invariants validated at startup:
 | Evolution policy: migrations, index aliases, model registry, upcasters, API versions, flags, golden suite | 32 | 3, 8, 16, 22, 25, 29 |
 | Build phase order, stack version table, walking skeleton, and maintenance calendar | 33 | 3, 4, 15, 16, 23, 25, 34 |
 | Quality gate tiers, anti-cheating rules, and mutation score bar | 15 | 16, 17, 23, 24, 27, 29 |
-| Readiness rules R1 to R13, Aegis lifecycle, and weekend run window | 23 | 15, 17, 27, 29, 34 |
-| Trunk rules, mandatory reviews, and documentation standard | 17 | 15, 20, 23, 27 |
-| Ledger planning rules and thresholds | 9 | 7, 11, 27 |
-| Retry classes, derivation key, fencing token, and degradation ladder | 22 | 3, 14, 25, 26, 28 |
+| Readiness rules R1 to R12, Aegis lifecycle, and weekend run window | 23 | 15, 17, 27, 29, 34 |
+| Readiness rule R13 and the foresight evidence record | 24 | 23, 29 |
+| Trunk rules, mandatory reviews, documentation standard, and ownership expiry | 17 | 15, 20, 23, 27 |
+| Ledger planning rules and thresholds (`ledger.*`) and the Search Console lag window | 9 | 5, 7, 8, 11, 27 |
+| Retry classes, retry budget, derivation key, fencing token, and scheduler class shares | 22 | 3, 14, 25, 26, 28 |
+| Degradation ladder thresholds, checkpoint retention and hysteresis, log and trace retention, and Aegis lessons cache | 14 | 3, 4, 15, 22, 23, 30, 31, 34 |
+| Metrics retention, storage free-space levels, and quiet hours | 4 | 14, 30, 31, 34 |
+| Holdout share | 1 | 7, 8 |
+| Chunk size settings | 2 | 5, 6 |
+| Worker clock skew and Temporal closed-workflow retention | 3 | 4, 22, 25 |
+| GA4 lag window, page text and raw record retention, crawl concurrency, and parallel run | 5 | 8, 21 |
+| Retrieval, knowledge graph, and learned-model settings | 6 | 8, 21 |
+| Method synthesis retention | 7 | 3, 8 |
+| Ranking, evaluation, evidence, and click-model settings | 8 | 4, 6, 7, 10, 21 |
+| XenForo add-on limits and health thresholds | 10 | 4, 5, 8 |
+| MCP approval expiry and policy verification settings | 11 | 4, 5, 8, 23 |
+| Recovery code settings | 13 | 11, 14, 22 |
+| Temporal knowledge graph decay, world model rollouts, and synthetic data settings | 21 | 6, 8, 23 |
 
 ## Readiness rule R14 specification
 
-Readiness rule R14 is a whole-tree rule (planned for `tools/hooks/readiness/`
-under ADR-0074; not implemented by this part). When implemented, R14 enforces
+Readiness rule R14 is a whole-tree rule. It is specified here and is not
+implemented in `tools/hooks/readiness/` yet. It is added to the rule table of
+part 23 when it is built (ADR-0074 item 4), and until then the documentation
+review checks it by hand. When implemented, R14 enforces
 two checks across `docs/spec/*.md` and `docs/traceability/*.md`:
 
-1. **No restated value.** If a file other than the owning part (and other than
+1. **No restated value.** If a file other than the owning part or its
+   traceability file (and other than
    the Configuration registry table in part 27) writes a backticked setting name
    from the registry followed within the same sentence or table cell by a
    numeric literal with a unit or an explicit default value, R14 fails with
@@ -131,6 +340,10 @@ Exemptions for R14:
 * The Configuration registry table in part 27 itself (which indexes defaults
   owned by each part).
 * Historical ADRs under `docs/adr/` (ADR-0074 item 5).
+* `docs/traceability/OWNER-DECISIONS.md`, the history file of ADR-0041, which
+  records the owner's confirmed defaults as decided and is not changed later.
+* A backticked token that names no setting: a product or library name such as
+  `llama.cpp`, and a naming pattern such as `module.feature`.
 
 ## Test cases
 
@@ -159,6 +372,25 @@ Exemptions for R14:
 10. Run the R14 checker against a fixture where part 14 cites
     `` `events.completed_retention_days` (part 25) `` with no restated value,
     expect R14 to pass (REQ-27-005, REQ-27-006).
+11. Set `scheduler.admission_headroom_pct` to the top of its range while
+    `resources.cap_gb` has its default, expect startup to fail the admission
+    ceiling invariant and the error to cite part 34 (REQ-27-003).
+12. Set `weekend.window_start` to the latest value its range allows and
+    `weekend.window_end` to the earliest value its range allows, expect startup
+    to fail because the end is not later than the start (REQ-27-003).
+13. Set `checkpoint.hysteresis_minutes` to any value other than its fixed
+    value, expect startup to fail with a typed configuration error
+    (REQ-27-002, REQ-27-009).
+14. Compare every registry default with the value that its owner part or
+    accepted ADR states, expect them to be equal for every row, and expect
+    every row to have a Range status of `approved`, `stated` or `proposed`
+    (REQ-27-007).
+15. Load the registry, expect every row with the unit `flag` to have the default
+    `off` and the range `on or off` (REQ-27-008).
+16. Give one job four successful checkpoints that are all older than
+    `checkpoint.retention_days`, expect the latest `checkpoint.retention_min_runs`
+    of them to be kept and the rest to be eligible for deletion
+    (REQ-27-009).
 
 ## Edge cases
 
@@ -173,6 +405,14 @@ Exemptions for R14:
 * An environment variable overrides a database setting: precedence is
   environment file for `Restart: Yes` settings and database `settings` table
   for `Restart: No` settings; a conflict logs a warning at startup.
+* An owner ADR confirms or changes a `proposed` range: the row's Range status
+  changes to `stated` in the same change, and no setting value changes.
+* `scheduler.quiet_hours_start` is later than `scheduler.quiet_hours_end`: the
+  window crosses midnight and is valid, and equal values fail startup.
+* A job has fewer successful checkpoints than `checkpoint.retention_min_runs`:
+  all of them are kept.
+* A feature flag passes its removal date (part 32): its row is removed from the
+  registry in the same change that removes the flag check.
 
 ## Module contract
 
@@ -182,5 +422,7 @@ all range and cross-field invariants on startup and on dynamic update.
 
 ## Open questions
 
-None. All defaults match their owning parts and accepted ADRs (ADR-0074 through
-ADR-0080).
+None. Every default in the registry equals the value that its owner part or
+accepted ADR states (ADR-0074 through ADR-0080). A range marked `proposed` in
+the Range status column is a limit that this registry sets until an owner ADR
+changes it, so it is not an open question of this part.

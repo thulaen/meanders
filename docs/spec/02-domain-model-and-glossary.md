@@ -97,8 +97,9 @@ The knowledge graph (part 6) and the link graph (part 6) are built over these re
 ### Chunk size rule
 
 Chunking splits a post at topic shifts (part 6). Three settings bound the
-result. Maximum chunk: 8,000 tokens, the window of the embedding model. Target
-chunk: default 1,000 tokens (confirmed by the owner in ADR-0041). Minimum chunk:
+result. Maximum chunk (`chunking.max_tokens`): 8,000 tokens, the window of the embedding model. Target
+chunk (`chunking.target_tokens`): default 1,000 tokens (confirmed by the owner in ADR-0041). Minimum chunk
+(`chunking.min_tokens`):
 default 100 tokens (confirmed by the owner in ADR-0041). A piece below the minimum
 merges into its neighbor, and a whole post below the minimum is one chunk. Part
 6 owns the splitting method (C20).

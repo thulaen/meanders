@@ -95,11 +95,13 @@ reaches out to a forum server on the internet. The repository is public
   The first is a command on the Dell that needs SSH access and the age key. The
   second works when the application is down and SSH is not at hand: offline
   single-use recovery codes (ADR-0029). A set has 10 codes of 20 characters each
+  (settings `security.recovery_codes.count` and `security.recovery_codes.length`)
   (default, confirmed by the owner in ADR-0041). The owner sees the set once, at
   creation, and stores it offline. The system keeps only salted hashes. Each
   code works once and, like a reset link, never removes multi-factor
   authentication. Regeneration: the owner can create a new set at any time, which
   invalidates the old set, and the dashboard warns when fewer than 3 codes remain
+  (setting `security.recovery_codes.warn_below`)
   (default, confirmed by the owner in ADR-0041). Every use and every regeneration is
   audited and raises a notice.
 * Agent keys are covered in part 11.

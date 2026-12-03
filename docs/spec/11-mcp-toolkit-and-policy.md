@@ -104,7 +104,7 @@ stable codes. Lists are paginated with a bounded size.
 owner sees the exact request, its dry-run result and its limits in the
 dashboard, and approves or rejects. Approval is bound to the request hash and
 expires, so an agent cannot reuse it for a different request. The approval
-expires after 15 minutes by default, and the value is a setting.
+expires after 15 minutes by default (`mcp.approval.expiry_minutes`), and the value is a setting.
 
 ### Policy with Open Policy Agent (gaps 68 and 90)
 

@@ -8,7 +8,7 @@ Related: [part 4](04-infrastructure.md), [part 13](13-security-and-privacy.md),
 [part 25](25-module-topology-and-drift-control.md),
 [part 26](26-idempotency-locking-and-state-machines.md),
 [part 27](27-configuration-registry.md), [part 28](28-failure-analysis.md),
-[part 30](30-observability-contract.md), part 32 (planned),
+[part 30](30-observability-contract.md), part 32,
 [part 34](34-operating-profile-and-resource-budget.md),
 [ADR-0019](../adr/0019-license-and-site-privacy.md),
 [ADR-0023](../adr/0023-docker-compose-deployment.md),
@@ -23,7 +23,7 @@ moving the single Docker Compose project (ADR-0023, ADR-0075): start, stop,
 update with rollback, restore from backup, restore drill, disk full, OOM,
 window stuck, dead-letter handling, key rotation, and moving the Compose stack
 to another PC. Memory limits live in part 34, probes and alerts live in
-part 30, and evolution rules live in part 32 (planned).
+part 30, and evolution rules live in part 32.
 
 ## Runbook rules
 
@@ -37,7 +37,7 @@ part 30, and evolution rules live in part 32 (planned).
 
 ## 1. Start the stack
 
-1. **Preconditions:** Confirm `{DATA_ROOT}` is mounted with at least 15 percent
+1. **Preconditions:** Confirm `{DATA_ROOT}` is mounted with at least `storage.free_warn_pct` (part 4)
    free space, the environment file is readable (mode `0600`), and the parent
    cgroup limit matches `resources.cap_gb` (part 34).
 2. **Start:** Run `docker compose up -d` from the Compose project directory.
@@ -61,7 +61,7 @@ part 30, and evolution rules live in part 32 (planned).
    pinned image digests.
 2. **Apply update:** Pull the new signed images (part 16), run
    `docker compose up -d --remove-orphans`, and verify expand-only Flyway
-   migrations succeed (part 32 planned).
+   migrations succeed (part 32).
 3. **Verify:** Confirm all 14 readiness probes turn green within 3 minutes and
    run the smoke check (health endpoint + read-only query).
 4. **Rollback (if verification fails):** Restore the previous pinned image
@@ -80,8 +80,7 @@ part 30, and evolution rules live in part 32 (planned).
    checksums, then start the remaining services (`docker compose up -d`).
 4. **Reindex check:** Run post-restore verification (part 28). If PostgreSQL
    watermarks are ahead of OpenSearch, keep search in degraded banner mode and
-   trigger a full reindex into a new versioned index behind the alias (part 32
-   planned).
+   trigger a full reindex into a new versioned index behind the alias (part 32).
 5. **Verify:** Confirm all readiness probes green, zero orphaned leases, and
    record the restore in `audit_log`.
 
@@ -110,7 +109,7 @@ part 30, and evolution rules live in part 32 (planned).
    * Verify log and metric retention janitors (`logs.retention_days`,
      `metrics.retention_days`) are running.
 3. **Recover:** If PostgreSQL entered `StorageError.DiskFull` (part 28),
-   restart `app` and `worker` after free space exceeds 15 percent and run
+   restart `app` and `worker` after free space exceeds `storage.free_warn_pct` (part 4) and run
    startup reconciliation (part 14).
 4. **Verify:** Confirm `DiskSpaceWarning` and `DiskSpaceCritical` alerts clear.
 
@@ -130,7 +129,7 @@ part 30, and evolution rules live in part 32 (planned).
 ## 8. Window transition stuck (`WindowTransitionStuck`)
 
 1. **Inspect:** Query the single window transition state row (part 26) and
-   `docker ps` to see which step (`DRAINING`, `ENTERING`, or `LEAVING`) stalled.
+   `docker ps` to see which step (`DRAINING`, `ENTERING`, or `LEAVING`) stalled, or whether the row is `FAILED`.
 2. **Unstick:**
    * If stuck in `DRAINING`: check which lease job failed to checkpoint, revoke
      its fencing token, and requeue it (part 26).
@@ -138,6 +137,9 @@ part 30, and evolution rules live in part 32 (planned).
      `aegis` container states match the target state, restart `worker` with the
      matching day or heavy override, and let the scheduler resume from the
      first incomplete step (part 34).
+   * If `FAILED`: read the incident, fix the failed step, and set the row to
+     `IDLE` by an owner action in the dashboard (part 26), then request the
+     transition again.
 3. **Verify:** Confirm transition reaches `ACTIVE` or `IDLE` and parent cgroup
    memory stays within `resources.cap_gb` (part 34).
 
@@ -230,4 +232,4 @@ dashboard and MCP toolkit.
 ## Open questions
 
 None. All memory limits cite part 34, probes and alerts cite part 30, and
-evolution rules cite part 32 (planned).
+evolution rules cite part 32.

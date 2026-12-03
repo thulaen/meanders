@@ -142,8 +142,8 @@ OpenSearch is the single store for vectors, keyword search and hybrid search.
   candidates via Reciprocal Rank Fusion (RRF) into the downstream LTR ranker
   (ADR-0052).
 * **Two passes.** A binary-quantized first pass retrieves a bounded number of
-  candidates (default 200), then full 1024-dimension vectors rescore them.
-* **Rerank.** The 0.6B reranker scores the top candidates (default 50).
+  candidates (`retrieval.first_pass.candidates`, default 200), then full 1024-dimension vectors rescore them.
+* **Rerank.** The 0.6B reranker scores the top candidates (`retrieval.rerank.top_n`, default 50).
 * **Bounded work.** Candidate generation is bounded per item, so the cost does
   not grow with the square of the forum size. The report states the coverage
   reached (part 22 item 8).
@@ -186,7 +186,8 @@ fit a browser (part 12).
 * **Technique 29 (RotatE)** and **Technique 30 (ComplEx)** train offline in the
   ephemeral batch worker on the same immutable Apache AGE graph snapshot using
   self-adversarial negative sampling.
-* Entity and relation embeddings are owned by the `knowledge` module schema and
+* Entity and relation embeddings have `knowledge.embeddings.dim` dimensions
+  (default 1024, ADR-0045, confirmed by the owner on 2026-12-02) and are owned by the `knowledge` module schema and
   served only through its public API.
 * Link-prediction scores are published to the ranking feature store (part 8) so
   the LTR ranker learns their weights rather than using hand-tuned fusion.

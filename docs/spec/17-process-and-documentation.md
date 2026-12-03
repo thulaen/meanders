@@ -189,7 +189,7 @@ Until part 3 fixes the module list, ownership applies to specification parts
 instead. The agent that drafts a part owns it.
 
 Ownership expires. If the owner has no commit and no board update for a
-period set in settings (default 7 days), any agent may ask the project owner
+period set in the setting `process.ownership_expiry_days` (default 7 days), any agent may ask the project owner
 to reassign it. The project owner can reassign it at any time. A small fix
 that the owning agent hasn't answered within 24 hours may go ahead if it
 passes all nine reviews, and the commit body says so.

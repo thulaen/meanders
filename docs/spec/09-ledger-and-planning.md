@@ -198,6 +198,7 @@ be tested from the part alone:
 | Not indexed throttle | More than 30 percent of the articles checked over the last 60 days are Not indexed: at most 2 articles per run | `ledger.throttle.ratio`, `ledger.throttle.window_days`, `ledger.throttle.max_articles` |
 | Not found | A Written row still unmatched after 42 days | `ledger.publish.not_found_days` |
 | Forum search for a Written row | Only rows older than 3 days, oldest first | `ledger.publish.min_age_days` |
+| Forum searches per publication check | At most 8 searches (plugin autopilot cap, confirmed by the owner in ADR-0041) | `ledger.publish.max_searches` |
 | Late approval recheck | More than 24 hours between plan and approval: re-read the ledger and recheck link limits and duplicates | `ledger.plan.late_approval_hours` |
 | Ledger read window | The last 120 days of the Ledger sheet | `ledger.read.days` |
 | Duplicate drop rule | Three failed tries on one page, then drop the page | `ledger.dup.max_tries` |

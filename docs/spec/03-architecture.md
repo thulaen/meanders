@@ -239,7 +239,7 @@ Where XGBoost4J needs a native library, it runs in the worker process.
   setting. There is no automatic broadcast on the network.
 * **Version skew.** A worker states its version. The primary accepts a worker
   within one minor version and rejects others with a clear reason.
-* **Clock sync.** A worker's clock must stay within a setting (default two
+* **Clock sync.** A worker's clock must stay within the setting `worker.clock_skew_max_seconds` (default two
   seconds) of the primary host. Larger drift pauses leasing for that worker.
 * **Leases.** A lease has a deadline and a fencing token (part 22 item 2). A
   lost worker's job returns to the queue, and the checkpoint keeps work done.

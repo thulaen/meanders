@@ -7,7 +7,7 @@ Related: [part 3](03-architecture.md), [part 8](08-ranking-learning-evaluation.m
 [part 22](22-operations-and-reliability.md),
 [part 25](25-module-topology-and-drift-control.md),
 [part 27](27-configuration-registry.md), [part 29](29-test-strategy.md),
-[part 31](31-runbooks.md), part 33 (planned),
+[part 31](31-runbooks.md), part 33,
 [part 34](34-operating-profile-and-resource-budget.md),
 [ADR-0028](../adr/0028-feature-flags.md),
 [ADR-0074](../adr/0074-single-source-of-truth-for-specification.md),

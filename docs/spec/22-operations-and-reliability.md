@@ -82,7 +82,7 @@ defect, unknown.
 
 * Only transient and resource-exhaustion classes retry automatically. The rest
   stop and open an incident (idea 5).
-* Default budget: 5 attempts, delays 5, 15, 45 and 120 seconds, jitter up to
+* Default budget: `retry.max_attempts` 5, `retry.delays_seconds` 5, 15, 45 and 120, `retry.jitter_pct` up to
   20 percent. The budget is one setting per job class. Retries don't multiply
   across layers: Temporal's retry policy is the only retry layer for
   activities, and Resilience4j retries are disabled for those calls.
@@ -103,7 +103,7 @@ returns to ready by itself; a new episode keeps the old record.
 The brief's resource scheduler keeps overnight jobs, tests and builds from
 overlapping. Add class shares so live work can't starve slow work.
 
-* Classes and starting shares of worker time: live sync and invalidation 35
+* Classes and starting shares of worker time (settings `scheduler.share.live_sync_pct`, `scheduler.share.interactive_pct`, `scheduler.share.backfill_pct`, `scheduler.share.training_pct` and `scheduler.share.maintenance_pct`, in this order): live sync and invalidation 35
   percent, interactive dashboard and MCP computation 25 percent, history
   backfill 15 percent, search-model training and evaluation 15 percent,
   maintenance and reconciliation 10 percent. The owner accepted these five

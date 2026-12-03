@@ -122,7 +122,7 @@ that Meanders supported, compared with similar pages that it did not touch.
   without the Claude Sheet, the dashboard shows data with lineage, and all
   tier 4 gates that apply to release 1 pass.
 * **Holdout.** M4.10 keeps a fixed share of pages untouched, so lift always
-  has a control. The share is a setting with a default of 5 percent of pages.
+  has a control. The share is the setting `holdout.share_pct`, with a default of 5 percent of pages.
   Those pages get no new placements from tuned options (ADR-0029).
 
 ### Constraints that shape every part

@@ -7,7 +7,7 @@ Related: [part 15](15-quality-gates.md), [part 16](16-release.md),
 [part 25](25-module-topology-and-drift-control.md),
 [part 26](26-idempotency-locking-and-state-machines.md),
 [part 27](27-configuration-registry.md), [part 28](28-failure-analysis.md),
-part 32 (planned), part 33 (planned),
+part 32, part 33,
 [part 34](34-operating-profile-and-resource-budget.md),
 [ADR-0011](../adr/0011-testcontainers-and-seven-day-pruning.md),
 [ADR-0032](../adr/0032-hundred-percent-pass-bar-and-waivers.md),
@@ -98,8 +98,8 @@ is written (ADR-0031).
 |---|---|
 | Task | Spec requirement ID cited (`Spec: REQ-...`), code and test annotations present (R7–R10), all Tier 1 and Tier 2 gates pass at 100 percent (ADR-0032), `GanitEvolve` recorded for code (ADR-0040), all 9 core + applicable domain reviews passed (including fresh-subagent adversarial review) |
 | Vertical slice | All BDD scenarios for the slice pass against real Testcontainers/WireMock, mutation gate passes, module diagrams regenerated if topology changed (part 25), zero open P0/P1 issues in the slice |
-| Phase | All slices in the phase complete, phase exit gate in part 33 (planned) passes, Tier 3 weekend stages green, Aegis lessons updated |
-| Release | All seven release gates (part 16) pass, golden regression suite passes with zero regressions (part 32 planned), Tier 4 restore drill and load test pass, SBOM and provenance signed |
+| Phase | All slices in the phase complete, phase exit gate in part 33 passes, Tier 3 weekend stages green, Aegis lessons updated |
+| Release | All seven release gates (part 16) pass, golden regression suite passes with zero regressions (part 32), Tier 4 restore drill and load test pass, SBOM and provenance signed |
 
 ## Weekend suite stage mapping (ADR-0079 and ADR-0080)
 

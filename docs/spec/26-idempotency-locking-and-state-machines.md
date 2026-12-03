@@ -114,9 +114,8 @@ Lease job transitions:
 | `QUEUED` | `LEASED` | a worker claims it |
 | `LEASED` | `SUCCEEDED` | output committed |
 | `LEASED` | `QUEUED` | lease expired, or a transient failure with budget left. Each expiry counts as an attempt |
-| `LEASED` | `DEAD` | a lease expired and the retry budget is spent |
 | `LEASED` | `FAILED` | a non-retryable failure class (an incident opens) |
-| `LEASED` | `DEAD` | a retryable failure and the retry budget is spent (part 22 item 3) |
+| `LEASED` | `DEAD` | a retryable failure or a lease expiry, and the retry budget is spent (part 22 item 3) |
 | `LEASED` | `BLOCKED` | a named prerequisite is missing |
 | `BLOCKED` | `QUEUED` | the prerequisite is met |
 | `BLOCKED` | `FAILED` | the escalation deadline passes (an incident opens) |
@@ -211,7 +210,7 @@ idempotency key record, and exposes them through its `api`. The settings it
 adds are `idempotency.record_retention_days` (30), `lease.claim_batch` (1),
 `lease.duration_seconds` (60), `lease.heartbeat_seconds` (20),
 `pagination.default_size` (100) and `pagination.max_size` (1000). Part 27
-(planned) lists their ranges. All values are initial estimates to measure in
+lists their ranges. All values are initial estimates to measure in
 the walking skeleton.
 
 ## Open questions

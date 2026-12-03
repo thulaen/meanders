@@ -17,7 +17,7 @@ shared kernel, the package rules inside a module, data ownership, the event
 rules and the checks that make a drifting architecture fail the build. Part 3
 keeps the module list and the rationale for the grouping. This part owns the
 numbered layers, the allowed dependencies and everything the build checks.
-Framework versions are owned by part 33 (planned).
+Framework versions are owned by part 33.
 
 ## Base package and layout
 
@@ -69,8 +69,8 @@ replaces the part 3 wording "only toward a lower layer" with this rule. The tabl
 | 5 Decision | `meta` | kernel, settings, observability, jobs, policy, searchmodel, contentmethods, linkmethods, ranking |
 | 5 Decision | `ledger` | kernel, settings, security, observability, policy, ranking, xenforo, google |
 | 5 Decision | `bridge` | kernel, settings, security, observability, policy, ledger, xenforo |
-| 6 Top | `mcp` | kernel, security, settings, observability, jobs, policy, retrieval, knowledge, searchmodel, ranking, ledger, bridge |
-| 6 Top | `web` | kernel, security, settings, observability, jobs, policy, retrieval, searchmodel, ranking, ledger, bridge, mcp |
+| 6 Top | `mcp` | kernel, security, settings, observability, jobs, policy, retrieval, knowledge, searchmodel, ranking, ledger, bridge, operations |
+| 6 Top | `web` | kernel, security, settings, observability, jobs, policy, retrieval, searchmodel, ranking, ledger, bridge, mcp, operations |
 | 6 Top | `operations` | kernel, settings, security, observability, storage, jobs |
 
 The graph has no cycle. `observability` depends on `security` and `kernel` only,
@@ -116,7 +116,7 @@ An ArchUnit rule fails any kernel class that imports `org.springframework`,
   the outbox, in the publishing module's schema. A publication is written in the
   same transaction as the state change.
 * A listener is annotated `@ApplicationModuleListener` and is idempotent by
-  `DerivationKey` (part 26, planned).
+  `DerivationKey` (part 26).
 * Only an event annotated `@Externalized` in a module's `events` package is
   relayed to Kafka (owner decision, 2026-12-02). Each has a schema in
   `contracts/events/` and a Kafka key equal to its aggregate id, which gives
@@ -211,7 +211,7 @@ An ArchUnit rule fails any kernel class that imports `org.springframework`,
 The shared kernel and the annotations are the only code this part implies. The
 settings it adds are `events.completed_retention_days` (30),
 `events.resubmit_after_seconds` (60) and `lifecycle.shutdown_timeout_seconds`
-(30). The configuration registry (part 27, planned) lists their ranges.
+(30). The configuration registry (part 27) lists their ranges.
 
 ## Open questions
 

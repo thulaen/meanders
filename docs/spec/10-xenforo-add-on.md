@@ -60,7 +60,7 @@ is `addon.poll.interval_minutes`, default 5 (confirmed by the owner in ADR-0041)
   signing key in encrypted settings and the forum holds only a verification
   key. The signature covers the body, a timestamp and a nonce.
 * The add-on rejects a request with a bad signature, an old timestamp (window
-  is a setting, default five minutes) or a reused nonce. Nonces are stored for
+  is the setting `addon.request.timestamp_window_minutes`, default five minutes) or a reused nonce. Nonces are stored for
   the window.
 * Bodies have a size limit, `addon.request.max_body_kib`, default 1,024
   (confirmed by the owner in ADR-0041). Endpoints are rate limited per endpoint,
@@ -151,12 +151,12 @@ An ACP page and a dashboard widget show, in green, amber or red. The state
 is the worst of these rules, with times in poll intervals (`addon.health.*`,
 defaults confirmed by the owner in ADR-0041):
 
-* **Green.** The last successful poll is at most 2 intervals old, no signature
-  check failed in the last hour, and no error was recorded in the last hour.
+* **Green.** The last successful poll is at most 2 intervals old (`addon.health.green_max_intervals`), no signature
+  check failed in the last hour, and no error was recorded in the last hour (`addon.health.error_window_minutes`).
 * **Amber.** The last successful poll is more than 2 and at most 6 intervals
-  old, or a signature check or an error occurred in the last hour.
+  old (`addon.health.amber_max_intervals`), or a signature check or an error occurred in the last hour.
 * **Red.** The last successful poll is more than 6 intervals old, a
-  compatibility check fails, or the cron jobs have not run for 1 hour.
+  compatibility check fails, or the cron jobs have not run for 1 hour (`addon.health.cron_stale_minutes`).
 
 The panel shows:
 

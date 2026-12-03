@@ -132,7 +132,7 @@ hardcoded).
 * It pulls engagement rate, engaged time, pages per session and the custom event
   for clicks on placed links (the tagging convention is defined in phase 1,
   part 10).
-* Data inside the lag window (a setting per source, default 3 days for Search Console and 2 days for GA4, M1.9, confirmed by the owner in ADR-0041) is provisional.
+* Data inside the lag window (a setting per source, default 3 days for Search Console (the setting of part 9) and 2 days for GA4 (`guard.fresh.ga4_lag_days`), M1.9, confirmed by the owner in ADR-0041) is provisional.
 * Sampling and thresholding can hide rows. The module records the response's
   metadata about both and shows a warning on affected numbers.
 
@@ -199,7 +199,7 @@ own rate limit and timeout, and it is optional: a local subset works without it.
 
 Page text for the search model comes from the API when it gives rendered
 content, and from a crawl of the public page where it does not. The crawl is
-logged out, polite (a rate setting and a concurrency of one by default) and
+logged out, polite (a rate setting and the concurrency `crawl.concurrency`, one by default) and
 limited to the forum path. Rendering with a browser runs only for pages that
 need it and only in the crawl container. Text older than 90 days is reduced to
 a hash and diffs (ADR-0020).
@@ -214,7 +214,7 @@ a hash and diffs (ADR-0020).
    2, and part 9 holds the column mapping, validates each row, and writes a report of rows that fail.
    It is repeatable and keyed by the sheet row identity, so a second run does
    not duplicate.
-3. **Parallel run.** For a trial period (a setting, default two weeks) the plugin
+3. **Parallel run.** For a trial period (`migration.parallel_run_weeks`, default two weeks) the plugin
    keeps its Sheet and Meanders keeps its ledger from the same decisions. The
    dashboard compares the two and lists differences.
 4. **Switch-over.** When the comparison is clean, the owner updates the plugin
@@ -230,9 +230,9 @@ The retention rules come from ADR-0020 item 5 and apply to every table:
 | Data | Kept |
 |---|---|
 | Search Console, GA4 and Bing history, computed features | Forever |
-| Rendered page text | 90 days, then a hash and diffs |
+| Rendered page text | 90 days (`retention.rendered_text_days`), then a hash and diffs |
 | Decisions, ledger entries, audit events | Forever (audit has a setting for archive tier, never deletion) |
-| Rejected raw records | 30 days, a setting |
+| Rejected raw records | 30 days (`retention.rejected_raw_days`), a setting |
 | Logs and traces | 14 days in OpenSearch, a setting |
 | Text and derived text data of deleted forum content | Removed at once when the sync finds the deletion. Aggregate numbers stay (part 13, gap 71) |
 | Test resources | Seven days, labeled only (ADR-0011) |

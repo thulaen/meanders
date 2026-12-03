@@ -87,6 +87,7 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0078 | Balanced profile states and the L12.9 model |
 | 0079 | Staged weekend suites on the Dell |
 | 0080 | Weekend run window, on-demand stages and priority |
+| 0081 | Owner approval of parts 27 to 33 and the locked stack versions |
 
 ## Where these decisions supersede the brief
 

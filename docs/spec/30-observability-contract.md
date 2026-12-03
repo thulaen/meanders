@@ -8,7 +8,7 @@ Related: [part 4](04-infrastructure.md), [part 13](13-security-and-privacy.md),
 [part 23](23-aegis-and-quality-loop.md),
 [part 25](25-module-topology-and-drift-control.md),
 [part 27](27-configuration-registry.md), [part 28](28-failure-analysis.md),
-part 31 (planned),
+part 31,
 [part 34](34-operating-profile-and-resource-budget.md),
 [ADR-0019](../adr/0019-license-and-site-privacy.md),
 [ADR-0034](../adr/0034-dell-cap-observability-and-backup-host-role.md),
@@ -67,11 +67,15 @@ tags (`page_id`, `thread_id`, `url`, `token`, raw error text) are forbidden.
 | `meanders.cgroup.psi.some_avg10` | Gauge | percent | `resource` | Kernel PSI pressure (`memory`, `io`, `cpu`) |
 | `meanders.backup.last_success_timestamp` | Gauge | epoch_seconds | — | Unix timestamp of last verified backup |
 | `meanders.weekend.stage.duration` | Timer | seconds | `stage`, `outcome` | Duration of each weekend stage S1–S6 (part 29) |
+| `meanders.window.state` | Gauge | state code | `target` | Window transition state of part 26 (`IDLE`=0, `DRAINING`=1, `ENTERING`=2, `ACTIVE`=3, `LEAVING`=4, `FAILED`=5) |
+| `meanders.window.state.age` | Gauge | seconds | `target` | Time in the current non-`IDLE` state |
+| `meanders.weekend.stage.unfinished` | Gauge | stages | — | Weekend stages not finished (part 29) |
+| `meanders.storage.free_ratio` | Gauge | ratio | `volume` | Free space of `{DATA_ROOT}` as a fraction |
 
 ## Trace span names
 
-OpenTelemetry traces use `traces.sampling_rate_pct` (part 14) with 100 percent
-sampling for errors and slow requests. Span names follow `<module>.<operation>`:
+OpenTelemetry traces use `traces.sampling_rate_pct` (part 14), and samples errors and slow requests at
+100 percent. Span names follow `<module>.<operation>`:
 
 | Span name | Kind | Key attributes |
 |---|---|---|
@@ -148,20 +152,34 @@ and `SELECT` only (`UPDATE` and `DELETE` are revoked for application roles).
 ## Alert thresholds
 
 Alerts fire on symptoms and capacity boundaries, never on single transient
-retries. Each alert links to its runbook in part 31 (planned).
+retries. Each alert links to its runbook in part 31.
 
 | Alert name | Condition | Duration | Severity |
 |---|---|---|---|
 | `MemoryPressureWarning` | `meanders.degradation.level >= 1` (thresholds in `reliability.degradation.thresholds_pct`, part 14) | 5m | Warning |
 | `MemoryPressureCritical` | `meanders.degradation.level >= 3` | 2m | Critical (P1) |
-| `DiskSpaceWarning` | `{DATA_ROOT}` free space below 15 percent | 5m | Warning |
-| `DiskSpaceCritical` | `{DATA_ROOT}` free space below 5 percent | 1m | Critical (P0) |
+| `DiskSpaceWarning` | `meanders.storage.free_ratio` below `storage.free_warn_pct` (part 4) | 5m | Warning |
+| `DiskSpaceStop` | `meanders.storage.free_ratio` below `storage.free_stop_pct` (part 4) | 1m | Critical (P1) |
+| `DiskSpaceCritical` | `meanders.storage.free_ratio` below `storage.free_hard_pct` (part 4) | 1m | Critical (P0) |
 | `ServiceReadinessDown` | Readiness probe fails for any always-on service | 2m | Critical (P1) |
 | `DeadLetterNonZero` | `increase(meanders.outbox.dead_letter.total[15m]) > 0` | 1m | Warning |
 | `BackupStale` | `time() - meanders.backup.last_success_timestamp > 129600` (36 hours) | 15m | Critical (P1) |
 | `AuthFailureBurst` | `increase(meanders.integration.errors.total{error_type=~"Auth.*"}[5m]) > 0` | 1m | Critical (P1) |
-| `WindowTransitionStuck` | Window state remains in `DRAINING`, `ENTERING`, or `LEAVING` over 15 minutes | 1m | Critical (P1) |
-| `WeekendStageOverdue` | Any weekend stage S1–S6 unfinished past `weekend.window_end` (part 23) | 1m | Warning |
+| `WindowTransitionStuck` | `meanders.window.state` is `DRAINING`, `ENTERING` or `LEAVING` and `meanders.window.state.age` exceeds 900 seconds, or the state is `FAILED` | 1m | Critical (P1) |
+| `WeekendStageOverdue` | `meanders.weekend.stage.unfinished` above 0 past `weekend.window_end` (part 23) | 1m | Warning |
+
+### Alerting while Prometheus is stopped
+
+Part 34 stops `prometheus`, `grafana` and `aegis` in the heavy window and in
+the weekend state, so Prometheus rules cannot fire then. During those states
+the `operations` module in `app` (which never stops) evaluates the same alert
+conditions in process from the Micrometer registry, and raises the same alert
+name, severity and runbook link as an incident on the dashboard and in
+`audit_log`. `otel-collector` keeps running and receives logs and traces. The
+weekend report is written by `operations` to `{DATA_ROOT}` when the run ends or
+at `weekend.window_end`, shown on the dashboard, and imported into Aegis when
+Aegis starts again. Readiness alerts of the three stopped services stay
+suppressed (see edge cases).
 
 ## Test cases
 
@@ -181,9 +199,13 @@ retries. Each alert links to its runbook in part 31 (planned).
    `/srv/data` within the 100 MB ring buffer cap (REQ-30-005).
 6. Attempt `UPDATE` or `DELETE` on `audit_log` using the application database
    role; expect PostgreSQL permission denial (REQ-30-006).
-7. Simulate `{DATA_ROOT}` below 5 percent free space and `BackupStale` over
-   36 hours; expect `DiskSpaceCritical` (P0) and `BackupStale` (P1) alerts to
-   fire (REQ-30-007).
+7. Simulate `{DATA_ROOT}` free space below `storage.free_hard_pct` and
+   `BackupStale` over 36 hours; expect `DiskSpaceCritical` (P0) and
+   `BackupStale` (P1) alerts to fire (REQ-30-007).
+8. Stop `prometheus`, enter the weekend state and leave a window transition in
+   `DRAINING` for over 900 seconds; expect `operations` to raise
+   `WindowTransitionStuck` as an incident with the runbook link, and the
+   weekend report to appear on the dashboard (REQ-30-008).
 
 ## Edge cases
 
