@@ -1,6 +1,6 @@
 # Traceability: part 31, Runbooks
 
-Status: Draft with its part (ADR-0023, ADR-0075) (format: [README](README.md))
+Status: Approved with its part (ADR-0023, ADR-0075) (format: [README](README.md))
 Part: [31](../spec/31-runbooks.md)
 
 ## Requirements

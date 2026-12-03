@@ -1,6 +1,6 @@
 # Traceability: part 28, Failure analysis
 
-Status: Draft with its part (ADR-0044, ADR-0074) (format: [README](README.md))
+Status: Approved with its part (ADR-0044, ADR-0074) (format: [README](README.md))
 Part: [28](../spec/28-failure-analysis.md)
 
 ## Requirements

@@ -1,6 +1,6 @@
 # Traceability: part 32, Evolution strategy
 
-Status: Draft with its part (ADR-0077) (format: [README](README.md))
+Status: Approved with its part (ADR-0077) (format: [README](README.md))
 Part: [32](../spec/32-evolution-strategy.md)
 
 ## Requirements

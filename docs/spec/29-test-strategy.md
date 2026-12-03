@@ -1,6 +1,6 @@
 # Test strategy
 
-Status: Draft for owner review (ADR-0049, ADR-0069, ADR-0079, ADR-0080)
+Status: Approved by the owner on 2026-12-03 (ADR-0049, ADR-0069, ADR-0079, ADR-0080)
 Part: 29 of the Meanders specification
 Related: [part 15](15-quality-gates.md), [part 16](16-release.md),
 [part 23](23-aegis-and-quality-loop.md), [part 24](24-foresight-workflow.md),

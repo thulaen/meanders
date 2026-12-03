@@ -1,6 +1,6 @@
 # Traceability: part 27, Configuration registry
 
-Status: Draft with its part (ADR-0074) (format: [README](README.md))
+Status: Approved with its part (ADR-0074) (format: [README](README.md))
 Part: [27](../spec/27-configuration-registry.md)
 
 ## Requirements

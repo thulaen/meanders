@@ -43,13 +43,13 @@ to them.
 | 24 | [Foresight workflow](24-foresight-workflow.md) | Evidence-bound GanitEvolve runs: tests, zero surviving mutants and reviews proven before the commit (ADR-0070). | Approved 2026-12-02 |
 | 25 | [Module topology and drift control](25-module-topology-and-drift-control.md) | Base package, module map and allowed dependencies, shared kernel, data ownership, event rules and the checks that stop architecture drift (ADR-0074, ADR-0075). | Draft |
 | 26 | [Idempotency, locking and state machines](26-idempotency-locking-and-state-machines.md) | Path matrix of keys and constraints, queue scope rules, locking forms, sealed lifecycles, window drain and pagination (ADR-0075). | Draft |
-| 27 | [Configuration registry](27-configuration-registry.md) | Single registry of all operational settings, SSOT owner table, and readiness rule R14 specification (ADR-0074). | Draft |
-| 28 | [Failure analysis](28-failure-analysis.md) | Failure modes, detection, recovery, error contracts, and tests for all 13 integrations plus pathological edge cases (ADR-0044). | Draft |
-| 29 | [Test strategy](29-test-strategy.md) | Test pyramid, BDD scenarios per vertical slice, Testcontainers/WireMock rules, mutation/fuzz targets, DoD, and weekend stage mapping (ADR-0079, ADR-0080). | Draft |
-| 30 | [Observability contract](30-observability-contract.md) | Structured log fields and MDC keys, metric names and units, trace spans, service probes, JFR ring buffer, audit log schema, and alert thresholds (ADR-0034). | Draft |
-| 31 | [Runbooks](31-runbooks.md) | Eleven operational runbooks: start, stop, update/rollback, restore, drill, disk full, OOM, window stuck, dead letters, key rotation, and Compose PC move (ADR-0075). | Draft |
-| 32 | [Evolution strategy](32-evolution-strategy.md) | Expand/contract migrations, search index blue/green aliases, model registry, event upcasters, `/api/v1` policy, flag lifecycle, and golden suite (ADR-0077). | Draft |
-| 33 | [Build order and maintenance](33-build-order-and-maintenance.md) | Phase order and exit gates, authoritative stack version table, walking-skeleton measurement plan, and maintenance calendar (ADR-0021, ADR-0022). | Draft |
+| 27 | [Configuration registry](27-configuration-registry.md) | Single registry of all operational settings, SSOT owner table, and readiness rule R14 specification (ADR-0074). | Approved 2026-12-03 |
+| 28 | [Failure analysis](28-failure-analysis.md) | Failure modes, detection, recovery, error contracts, and tests for all 13 integrations plus pathological edge cases (ADR-0044). | Approved 2026-12-03 |
+| 29 | [Test strategy](29-test-strategy.md) | Test pyramid, BDD scenarios per vertical slice, Testcontainers/WireMock rules, mutation/fuzz targets, DoD, and weekend stage mapping (ADR-0079, ADR-0080). | Approved 2026-12-03 |
+| 30 | [Observability contract](30-observability-contract.md) | Structured log fields and MDC keys, metric names and units, trace spans, service probes, JFR ring buffer, audit log schema, and alert thresholds (ADR-0034). | Approved 2026-12-03 |
+| 31 | [Runbooks](31-runbooks.md) | Eleven operational runbooks: start, stop, update/rollback, restore, drill, disk full, OOM, window stuck, dead letters, key rotation, and Compose PC move (ADR-0075). | Approved 2026-12-03 |
+| 32 | [Evolution strategy](32-evolution-strategy.md) | Expand/contract migrations, search index blue/green aliases, model registry, event upcasters, `/api/v1` policy, flag lifecycle, and golden suite (ADR-0077). | Approved 2026-12-03 |
+| 33 | [Build order and maintenance](33-build-order-and-maintenance.md) | Phase order and exit gates, authoritative stack version table, walking-skeleton measurement plan, and maintenance calendar (ADR-0021, ADR-0022). | Approved 2026-12-03 |
 | 34 | [Operating profile and resource budget](34-operating-profile-and-resource-budget.md) | One balanced profile, per-service limits, the proof that the stack fits 13 GB, and the heavy-window transition (ADR-0076, ADR-0078). | Approved 2026-12-02 |
 | A | [Patent research](appendix-a-patent-research.md) | Family list, then verified patents (ADR-0014). | Family list approved (ADR-0017) |
 

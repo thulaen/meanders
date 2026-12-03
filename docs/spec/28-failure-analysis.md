@@ -1,6 +1,6 @@
 # Failure analysis
 
-Status: Draft for owner review (ADR-0044, ADR-0074)
+Status: Approved by the owner on 2026-12-03 (ADR-0044, ADR-0074)
 Part: 28 of the Meanders specification
 Related: [part 5](05-data-and-integrations.md), [part 10](10-xenforo-add-on.md),
 [part 14](14-reliability-and-operations.md),

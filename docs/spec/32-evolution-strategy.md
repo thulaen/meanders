@@ -1,6 +1,6 @@
 # Evolution strategy
 
-Status: Draft for owner review (ADR-0077)
+Status: Approved by the owner on 2026-12-03 (ADR-0077)
 Part: 32 of the Meanders specification
 Related: [part 3](03-architecture.md), [part 8](08-ranking-learning-evaluation.md),
 [part 15](15-quality-gates.md), [part 16](16-release.md),

@@ -1,6 +1,6 @@
 # Observability contract
 
-Status: Draft for owner review (ADR-0034, ADR-0074)
+Status: Approved by the owner on 2026-12-03 (ADR-0034, ADR-0074)
 Part: 30 of the Meanders specification
 Related: [part 4](04-infrastructure.md), [part 13](13-security-and-privacy.md),
 [part 14](14-reliability-and-operations.md),

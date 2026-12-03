@@ -1,6 +1,6 @@
 # Configuration registry
 
-Status: Draft for owner review (ADR-0074)
+Status: Approved by the owner on 2026-12-03 (ADR-0074)
 Part: 27 of the Meanders specification
 Related: [part 3](03-architecture.md), [part 4](04-infrastructure.md),
 [part 14](14-reliability-and-operations.md), [part 15](15-quality-gates.md),

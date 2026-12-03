@@ -1,6 +1,6 @@
 # Traceability: part 29, Test strategy
 
-Status: Draft with its part (ADR-0049, ADR-0069, ADR-0079, ADR-0080) (format: [README](README.md))
+Status: Approved with its part (ADR-0049, ADR-0069, ADR-0079, ADR-0080) (format: [README](README.md))
 Part: [29](../spec/29-test-strategy.md)
 
 ## Requirements

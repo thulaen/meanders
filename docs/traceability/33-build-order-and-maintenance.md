@@ -1,6 +1,6 @@
 # Traceability: part 33, Build order and maintenance
 
-Status: Draft with its part (ADR-0021, ADR-0022, ADR-0035, ADR-0074) (format: [README](README.md))
+Status: Approved with its part (ADR-0021, ADR-0022, ADR-0035, ADR-0074) (format: [README](README.md))
 Part: [33](../spec/33-build-order-and-maintenance.md)
 
 ## Requirements

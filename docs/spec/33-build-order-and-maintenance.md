@@ -1,6 +1,6 @@
 # Build order and maintenance
 
-Status: Draft for owner review (ADR-0021, ADR-0022, ADR-0035, ADR-0074)
+Status: Approved by the owner on 2026-12-03 (ADR-0021, ADR-0022, ADR-0035, ADR-0074)
 Part: 33 of the Meanders specification
 Related: [part 3](03-architecture.md), [part 4](04-infrastructure.md),
 [part 15](15-quality-gates.md), [part 16](16-release.md),
