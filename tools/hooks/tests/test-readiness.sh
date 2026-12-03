@@ -8,6 +8,9 @@
 # REQ: REQ-23-068
 # REQ: REQ-23-069
 # REQ: REQ-23-073
+# REQ: REQ-23-081
+# REQ: REQ-23-082
+# REQ: REQ-23-083
 # One fixture repository per case is copied from a template, so cases never
 # share state. Cases are in the readiness-cases-*.sh files next to this one.
 set -u
@@ -27,6 +30,7 @@ fi
 . "$here/readiness-cases-m2.sh"
 . "$here/readiness-cases-m3.sh"
 . "$here/readiness-cases-r5.sh"
+. "$here/readiness-cases-methods.sh"
 . "$here/readiness-cases-self.sh"
 
 rt_summary "test-readiness"

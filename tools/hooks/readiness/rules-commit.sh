@@ -4,6 +4,7 @@
 # REQ: REQ-23-068
 # REQ: REQ-23-071
 # REQ: REQ-23-073
+# REQ: REQ-23-081
 # Sourced by check-readiness.sh after commit.sh.
 
 # R8 for one file: reads the file on stdin. The file name (for messages)
@@ -11,12 +12,12 @@
 read -r -d '' AWK_R8 <<'EOF' || true
 BEGIN {
   f = ENVIRON["RD_FILE"]
-  re = m "[ \t]*REQ: REQ-(([0-9][0-9])|A)-[0-9][0-9][0-9]([^0-9A-Za-z-]|$)"
+  re = m "[ \t]*REQ: " idre "([^0-9A-Za-z-]|$)"
 }
 {
   if (match($0, re)) {
     s = substr($0, RSTART, RLENGTH); sub(/^.*REQ: /, "", s)
-    match(s, /^REQ-(([0-9][0-9])|A)-[0-9][0-9][0-9]/)
+    match(s, "^" idre)
     id = substr(s, 1, RLENGTH)
     if (index(cited, " " id " ")) ok = 1
     else vio("R8", f, FNR, id " is annotated but not cited in the trailer")
@@ -37,7 +38,7 @@ rule_annotations() {
     [ -n "$m" ] || continue
     content=$(new_show "$p") || die2 "file is unreadable" "$p"
     printf '%s\n' "$content" | RD_FILE=$(shown "$p") awk -v q=0 -v m="$m" \
-      -v cited=" $CITED " "${AWK_VIO}"$'\n'"${AWK_R8}"
+      -v idre="$ID_RE" -v cited=" $CITED " "${AWK_VIO}"$'\n'"${AWK_R8}"
     awk_rc $? "$(shown "$p")"
   done
 }

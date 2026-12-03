@@ -2,6 +2,7 @@
 # REQ: REQ-23-065
 # REQ: REQ-23-071
 # REQ: REQ-23-073
+# REQ: REQ-23-081
 # Sourced by check-readiness.sh. The checked change is either the staged
 # index (--message) or one commit (--commit); both build the same context:
 # MSG, EMAIL, MERGING, OLDREF, CH_ST, CH_P, CITED and the loaded tree.
@@ -235,6 +236,7 @@ spec_of_id() {
   part=${part%%-*}
   case $part in
     A) pat='docs/spec/appendix-a*.md' ;;
+    [CLM]*) pat="docs/methods/${part}-*.md" ;;
     *) pat="docs/spec/${part}-*.md" ;;
   esac
   for f in "${SPEC_ARR[@]}"; do
