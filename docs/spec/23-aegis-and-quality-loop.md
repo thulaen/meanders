@@ -16,7 +16,12 @@ Related: [part 4](04-infrastructure.md), [part 11](11-mcp-toolkit-and-policy.md)
 [ADR-0037](../adr/0037-twenty-eight-review-skills.md),
 [ADR-0038](../adr/0038-ganitevolve-and-agent-autonomous-skills.md),
 [ADR-0039](../adr/0039-path-aware-review-hook-enforcement.md),
-[ADR-0040](../adr/0040-ganitevolve-mandatory-coding-workflow.md)
+[ADR-0040](../adr/0040-ganitevolve-mandatory-coding-workflow.md),
+[ADR-0085](../adr/0085-review-receipts-and-ci-backstop.md),
+[ADR-0086](../adr/0086-mandatory-ganitevolve-all-coding-tasks.md),
+[ADR-0088](../adr/0088-modular-monolith-topology-outbox-and-repo-layout.md),
+[ADR-0089](../adr/0089-unified-build-stage-sequence.md),
+[ADR-0090](../adr/0090-close-method-setting-ownership-conflicts.md)
 
 ## Context
 
@@ -80,9 +85,9 @@ staged index, never the working tree.
 | Mode | Used by | Reads | Target time |
 |---|---|---|---|
 | `--staged` | pre-commit, only when a spec or traceability file is staged | rules R1 to R6, reading the whole traceability tree and the spec headings from the index | under 10 seconds |
-| `--message <file>` | commit-msg | rules R7 to R11 on the staged diff and the message | under 10 seconds |
-| `--commit <sha>` | pre-push, Tier 3 | rules R7 to R11 on an outgoing commit | under 10 seconds per commit |
-| `--all` | Tier 3, Tier 4, weekly scan | rules R1 to R6 and R12 on the whole tree | under 30 seconds |
+| `--message <file>` | commit-msg | rules R7 to R11 and R13 on the staged diff, message, and Foresight evidence | under 10 seconds |
+| `--commit <sha>` | pre-push, Tier 3 | rules R7 to R11 and R13 on an outgoing commit | under 10 seconds per commit |
+| `--all` | Tier 3, Tier 4, weekly scan | rules R1 to R6, R12, and R14 on the whole tree | under 30 seconds |
 
 Exit 0 means pass. Exit 1 means a rule failed. Exit 2 means the script could not
 run (missing directory, unreadable file, unparsable row) and it blocks like exit
@@ -106,6 +111,8 @@ is also sent as an `aegis.gate.result` event once Aegis exists. Until then the s
 | R10 Code column | For each cited ID, its traceability row is staged and its Code cell, trimmed and compared in lower case, is no longer `none yet`, empty or `-` | commit |
 | R11 Hooks and skills | A staged change to `.claude/skills/*`, `tools/hooks/*`, `.claude/hooks/*`, any file whose name contains `lefthook` (any case, extension `.yml`, `.yaml`, `.toml`, `.json` or none, any depth, never under `docs/` and never Markdown: `lefthook.yml`, `lefthook-local.toml`, `lefthook.json`, `.lefthook.toml`, `.config/lefthook.json`), `.githooks/*` (and the bare directory path `.githooks`, `.claude/skills`, `.claude/hooks` or `tools/hooks`, as a gitlink or symlink), `.claude/settings.json` or `.claude/settings.local.json` (they wire hooks) has an `Owner-Approval: ADR-<NNNN>` trailer that names an existing ADR (found by the glob `docs/adr/NNNN-*.md`, which must match exactly one file; the file is read from the parent commit, so it must already exist there and the commit must not change it) with the line `Status: Accepted` and a line that starts `Decided by: Owner`. The check cannot prove who typed the ADR, so Tier 3 also compares it with the commit history of the ADR (known limit, see below) | commit |
 | R12 Conflicting defaults | A setting name in backticks followed, in the same cell or sentence, by the word `default` and a value is a default. The value is the next token made of letters, digits and `.` `_` `:` `/` `%` `-`, with a trailing `.` or `,` removed (so `default 0.5` is the value `0.5`). The same name with two different values anywhere in the spec or traceability files fails until one is fixed. Forms such as "off by default" are ignored | whole tree |
+| R13 Foresight evidence | For every non-exempt commit (after `tools/hooks/readiness/BASELINE`, skipping commits whose `Gates-Passed:` precedes `0.6.0` on `--commit`) that stages code (`*.java`, `*.ts`, `*.tsx`, `*.php`, or `tools/hooks/**/*.sh` excluding `tools/hooks/tests/*`), verifies `GanitEvolve: <run-id>` (rejecting `skipped (plumbing)` per ADR-0086) against `${MEANDERS_EVIDENCE_DIR:-{DATA_ROOT}/ganitevolve}/<run-id>/evidence.json` (part 24, ADR-0070): valid `run_id` (`^[A-Za-z0-9._-]{1,64}$`, no `..`), `schema_version` = `1`, `tree_hash` matching staged `git write-tree` (or `<sha>^{tree}`), `tests_passed: true`, `surviving_mutants: 0`, every `equivalent_mutants` entry has non-empty `reason`, `"PASS"` in `reviews` for every token in `Reviews:` and `Domain-Reviews:`, non-empty `lessons_checked`, non-empty `preflight_mutants`, Mode A (`"standard"`) requires `candidates_evaluated` (`>= 2`) and `winning_candidate` (ADR-0086 item 2), and Mode B (`"ultra"`) is mandatory when `// EVOLVE-BLOCK-START` or any algorithmic path from part 24 is touched and enforces non-empty `research`, `evolution` (`islands >= 1`, `generations >= 1`, `candidates >= 1`), and `holdout` (`regressed: false`, `kept` in `champion|baseline`). Fails closed (exit 2) if the evidence directory is missing or unreadable | commit |
+| R14 Part 27 SSOT compliance | Enforces both checks owned by part 27 (`Readiness rule R14 specification`, ADR-0074, ADR-0086) across `docs/spec/*.md` and `docs/traceability/*.md`: (1) **No restated value** — fails when a non-owning spec or traceability file writes a backticked Part 27 setting followed in the same sentence or cell by a numeric literal with a unit or an explicit `default <val>`; (2) **No unowned setting** — fails when any spec file introduces a backticked setting matching `^[a-z][a-z0-9_]*\.[a-z][a-z0-9_.]*$` next to `default <val>` (R12 grammar) that is not registered in Part 27. Honors all Part 27 exemptions (fenced code blocks, Part 27 registry table, historical ADRs, `OWNER-DECISIONS.md`, non-setting tokens such as `llama.cpp` and naming patterns such as `module.feature`) | whole tree |
 
 **Test cases** (`tools/hooks/tests/test-readiness.sh`, one fixture repository per
 case, run by the `readiness-tests` hook and in Tier 2):
@@ -143,12 +150,41 @@ case, run by the `readiness-tests` hook and in Tier 2):
     families, a missing paired family file in `docs/methods/`, and a method
     heading with no non-withdrawn row each fail; a withdrawn method row keeps
     its ID and passes R2 while not satisfying method-heading coverage.
+19. R13 Foresight evidence (ADR-0070, ADR-0086, part 24): Mode A (`standard`)
+    passes on a non-algorithmic commit with matching `tree_hash`, green tests,
+    zero surviving mutants, all claimed reviews `PASS`, non-empty
+    `lessons_checked` and `preflight_mutants`, `>= 2` `candidates_evaluated`,
+    and `winning_candidate`; `GanitEvolve: skipped (plumbing)`, malformed
+    `run_id` (`..`), missing record, stale `tree_hash`, failing tests,
+    surviving mutant, missing review verdict, empty lessons/preflight, fewer
+    than 2 candidates in Mode A, missing evidence dir (exit 2), and Mode A on
+    an algorithmic path or `// EVOLVE-BLOCK-START` diff each fail; valid Mode B
+    (`ultra`) passes.
+20. R14 Part 27 SSOT compliance (ADR-0074, ADR-0086, part 27): a clean tree
+    passes; restating `(default ...)` or a numeric literal with a unit next to
+    a backticked Part 27 setting in a non-owning spec or traceability file
+    fails R14; introducing an unregistered backticked `a.b` setting next to
+    `default <val>` in a spec file fails R14; fenced code blocks,
+    `OWNER-DECISIONS.md`, Part 27's registry table, owning parts, and
+    non-setting tokens (`llama.cpp`, `module.feature`) pass.
+21. Hook & skill upgrades (ADR-0086, ADR-0088): `check-staged.sh` rejects a
+    301-line `.java`/`.ts`/`.tsx`/`.php` class while allowing a 300-line class
+    and a 400-line `.sh` script; `check-commit-msg.sh` rejects
+    `GanitEvolve: skipped (plumbing)` and requires `GanitEvolve: <run-id>` on
+    `tools/hooks/**/*.sh` (excluding `tools/hooks/tests/*`);
+    `review-receipt.sh` maps `pipeline/*` to `container-deploy` and verifies
+    genuine reverts on pipeline `Revert "` commits; `common.sh` includes
+    `pipeline/*` in R7 code paths, `.kts` (`//`) in R8 markers, and honors
+    `MEANDERS_AMEND=1` alongside `READINESS_AMEND=1`; `lefthook.yml` runs the
+    full `tools/hooks/tests/run-all.sh` and scopes `Thread.sleep` checks to
+    test files and `@SuppressWarnings` checks to unapproved suppressions;
+    `GATE_VERSION` adds `0.6.0`.
 
-**Comment syntax for R8.** `// REQ: ...` in `.java`, `.ts`, `.tsx`, `.php` and `.gradle`; `/* REQ: ... */` in `.css`; `-- REQ: ...` in `.sql`; `# REQ: ...` in `.sh`, `.yml`, `.yaml`, `.rego`, `Dockerfile*` and `GATE_VERSION`. A file type that is not in this list has no annotation and is exempt from R8, but R7 still applies to it. A new annotated type needs a new row here (a hook-owned change under R11).
+**Comment syntax for R8.** `// REQ: ...` in `.java`, `.ts`, `.tsx`, `.php`, `.gradle`, and `.kts`; `/* REQ: ... */` in `.css`; `-- REQ: ...` in `.sql`; `# REQ: ...` in `.sh`, `.yml`, `.yaml`, `.rego`, `Dockerfile*` and `GATE_VERSION`. A file type that is not in this list has no annotation and is exempt from R8, but R7 still applies to it. A new annotated type needs a new row here (a hook-owned change under R11).
 
-**What counts as code for R7.** A staged path under `src/`, `backend/`, `frontend/`, `xenforo/`, `tools/`, `.claude/`, `.github/`, `.githooks/`, or any file whose name contains `lefthook` in any case and ends in `.yml`, `.yaml`, `.toml` or `.json` or has no extension (any depth, so `lefthook.yml`, `lefthook-local.toml`, `lefthook.json`, `.lefthook.toml` and `.config/lefthook.json` count; nothing under `docs/` and no Markdown file does, so `docs/lefthook-guide.md` is documentation), `Dockerfile*`, `docker-compose*`, `build.gradle*`, `settings.gradle*`, `package.json`, `composer.json`, or ending in `.java`, `.ts`, `.tsx`, `.php`, `.css`, `.sql`, `.sh`, `.rego`. It is a superset of the paths that `tools/hooks/check-commit-msg.sh` treats as code-bearing. Documentation (`docs/`, `reference/`, root Markdown) is not code. Build files with no comment syntax (`package.json`, `composer.json`) need R7 only; `.gradle` uses `//`, `.rego` and `Dockerfile*` use `#`.
+**What counts as code for R7.** A staged path under `src/`, `backend/`, `frontend/`, `xenforo/`, `pipeline/`, `tools/`, `.claude/`, `.github/`, `.githooks/`, or any file whose name contains `lefthook` in any case and ends in `.yml`, `.yaml`, `.toml` or `.json` or has no extension (any depth, so `lefthook.yml`, `lefthook-local.toml`, `lefthook.json`, `.lefthook.toml` and `.config/lefthook.json` count; nothing under `docs/` and no Markdown file does, so `docs/lefthook-guide.md` is documentation), `Dockerfile*`, `docker-compose*`, `build.gradle*`, `settings.gradle*`, `package.json`, `composer.json`, or ending in `.java`, `.ts`, `.tsx`, `.php`, `.css`, `.sql`, `.sh`, `.rego`. It is a superset of the paths that `tools/hooks/check-commit-msg.sh` treats as code-bearing. Documentation (`docs/`, `reference/`, root Markdown) is not code. Build files with no comment syntax (`package.json`, `composer.json`) need R7 only; `.gradle` and `.kts` use `//`, `.rego` and `Dockerfile*` use `#`.
 
-**Baseline and exemptions.** `tools/hooks/readiness/BASELINE` holds the commit that R7 to R11 start from. `--commit` skips that commit and its ancestors, so old history is not judged. `--all` runs the tree rules R1 to R6 and R12 only, so the baseline does not apply to it. A merge commit by a pipeline author is exempt, as in the existing hooks; a revert commit by a pipeline author is exempt only when it is a genuine revert (below), otherwise it is judged as an ordinary commit. A revert commit by anyone else takes its `Spec:` IDs from the commit named in `This reverts commit <sha>` (R7); when that commit carries no `Spec:` trailer (any commit before the baseline, or a revert itself), the revert's own single `Spec:` trailer is used and R7 applies to it. It is exempt from R8, R9 and R10 (a revert may put `none yet` back in a Code cell and may remove a test), and still needs `Owner-Approval:` when it touches hook or skill files (R11).
+**Baseline and exemptions.** `tools/hooks/readiness/BASELINE` holds the commit that R7 to R11 start from. `--commit` skips that commit and its ancestors, so old history is not judged; R13 on `--commit` additionally grandfathers historical commits whose `Gates-Passed:` trailer precedes `0.6.0`. `--all` runs the tree rules R1 to R6, R12, and R14 only, so the baseline does not apply to it. A merge commit by a pipeline author is exempt, as in the existing hooks; a revert commit by a pipeline author is exempt only when it is a genuine revert (below), otherwise it is judged as an ordinary commit. A revert commit by anyone else takes its `Spec:` IDs from the commit named in `This reverts commit <sha>` (R7); when that commit carries no `Spec:` trailer (any commit before the baseline, or a revert itself), the revert's own single `Spec:` trailer is used and R7 applies to it. It is exempt from R8, R9 and R10 (a revert may put `none yet` back in a Code cell and may remove a test), and still needs `Owner-Approval:` when it touches hook or skill files (R11).
 
 **Edge cases.**
 
@@ -168,27 +204,60 @@ case, run by the `readiness-tests` hook and in Tier 2):
   and falls under R11.
 * The check never prints row text that could carry private details; it prints
   IDs and file names only (ADR-0019).
+* R13 edge cases: missing or unreadable `${MEANDERS_EVIDENCE_DIR}` exits 2
+  fail-closed; `run_id` containing `..` or `/` fails F1; mixing a
+  non-algorithmic file with an algorithmic path or `// EVOLVE-BLOCK-START`
+  requires Mode B (`"ultra"`); commits touching only `tools/hooks/tests/*` stay
+  under R7–R11 without requiring `GanitEvolve:`; historical commits predating
+  `GATE_VERSION` `0.6.0` are grandfathered on `--commit`.
+* R14 edge cases: fenced code blocks, example payloads, historical ADRs,
+  `OWNER-DECISIONS.md`, Part 27's own registry table, each setting's owning
+  spec/traceability pair, and non-setting tokens (`llama.cpp`,
+  `module.feature`) are exempt; prose mentioning a setting without a numeric
+  value/unit or `default <val>` passes.
+* Hook-upgrade edge cases (ADR-0086, ADR-0088): `Thread.sleep` anti-cheating
+  check applies to test files only so legitimate backoff/retry helpers in
+  production code are not false-positived; `@SuppressWarnings` check flags
+  unapproved suppressions while allowing documented/approved forms; forged
+  pipeline `Revert "` commits that add extra files or alter content fail both
+  readiness and review-receipt checks.
 
 **Hook changes (need the owner's approval, R11 applies to them).**
 
 1. `lefthook.yml`: a `readiness-staged` command in `pre-commit` running
-   `tools/hooks/check-readiness.sh --staged`, and a `readiness-message` command
-   in `commit-msg` running `tools/hooks/check-readiness.sh --message {1}`.
+   `tools/hooks/check-readiness.sh --staged`, a `readiness-message` command
+   in `commit-msg` running `tools/hooks/check-readiness.sh --message {1}`,
+   the full hook test suite (`bash tools/hooks/tests/run-all.sh`) whenever hook
+   files change (ADR-0086, replacing the narrower `run-all.sh readiness` and
+   single-script `test-block-hook.sh` invocations), and narrowed anti-cheating
+   checks (`Thread.sleep` scoped to test files; `@SuppressWarnings` scoped to
+   unapproved suppressions; ADR-0069, ADR-0086).
 2. `tools/hooks/check-push.sh`: run `--commit <sha>` for each outgoing commit
    and `--all` once per push.
-3. `tools/hooks/GATE_VERSION`: a new line `0.4.0`.
-4. `tools/hooks/check-commit-msg.sh`: no change (the readiness script reads the
-   message itself), so the existing trailers stay as they are.
-5. Tests in `tools/hooks/tests/test-readiness.sh` and the other readiness test
-   scripts, run by a second `run` command named `readiness-tests` in
-   `lefthook.yml` with the glob `{.claude/hooks/*,tools/hooks/**}`. It runs
-   `tools/hooks/tests/run-all.sh readiness`, which runs `test-readiness.sh`
-   and the smoke, integration and end-to-end readiness tests.
-6. When Aegis is down or does not exist yet, the script prints its failures
+3. `tools/hooks/GATE_VERSION`: `0.4.0` (ADR-0042), `0.5.0` (ADR-0085), and
+   `0.6.0` (ADR-0086).
+4. `tools/hooks/check-commit-msg.sh`: enforces ADR-0085 review receipts,
+   rejects `GanitEvolve: skipped (plumbing)`, requires `GanitEvolve: <run-id>`
+   on `*.java`, `*.ts`, `*.tsx`, `*.php`, and `tools/hooks/**/*.sh` (excluding
+   `tools/hooks/tests/*`), and verifies genuine reverts on pipeline `Revert "`
+   commits (ADR-0086).
+5. `tools/hooks/check-staged.sh`: enforces `<= 300` lines for class files
+   (`*.java`, `*.ts`, `*.tsx`, `*.php`) and `<= 400` lines for non-class
+   scripts (ADR-0069, ADR-0086).
+6. `tools/hooks/readiness/common.sh` and `tools/hooks/review-receipt.sh`: add
+   `pipeline/*` to R7 code paths and `container-deploy` domain review
+   (ADR-0088), add `.kts` (`// REQ:`) to R8 markers, honor `MEANDERS_AMEND=1`
+   alongside `READINESS_AMEND=1`, and verify genuine reverts on pipeline
+   `Revert "` commits (ADR-0086).
+7. `.claude/skills/*`: update `ganitevolve/SKILL.md` to `{DATA_ROOT}`, 300
+   lines/class, and Mode A / Mode B zero-skip rules; update
+   `code-review/SKILL.md` to 300 lines/class; add ADR-0085 receipt recording
+   guidance across review skills (`Owner-Approval: ADR-0086`).
+8. When Aegis is down or does not exist yet, the script prints its failures
    locally and still fails the check for the rule that failed; it never fails
    because it could not report to Aegis.
 
-**Implementation reading (ADR-0042).** The first implementation reads the rules like this, and a change to any item starts with a change here.
+**Implementation reading (ADR-0042, amended by ADR-0086).** The implementation reads the rules like this, and a change to any item starts with a change here.
 
 * `overlaps-reviewed.md` (in `docs/traceability/`) is a table `| First row | Second row | Reason |` with two requirement IDs, in either order, and a non-empty reason. It never excuses identical text.
 * `BASELINE`, `ignore.txt` and the pipeline-author list are read from the hook directory next to the script. The tree rules read the index.
@@ -197,15 +266,15 @@ case, run by the `readiness-tests` hook and in Tier 2):
 * The R9 test path `src/test/*` matches from the repository root. The other test patterns match below the root.
 * The comparison of an ADR with its commit history for R11 (Tier 3) is not implemented yet. The check of the `Owner-Approval:` trailer is.
 * R12 is literal: `default : 5` (a colon after the word) reads the value `:`, because the value is the next token of the allowed characters after the spaces; the value is the next token after `default`, so prose such as "default is 5" reads as the value `is`. The tree has no conflict under this reading, and prose should not use `default` next to a backticked setting.
-* `readiness-tests` runs `tools/hooks/tests/run-all.sh readiness`, which runs the unit, smoke, integration and end-to-end readiness tests. Every commit that touches a hook file therefore also runs the end-to-end test.
-* `--staged` runs R1 to R6 only. R12 runs only in `--all`.
+* `hook-tests` in `lefthook.yml` runs the full `bash tools/hooks/tests/run-all.sh` suite (covering blocking hook, readiness R1–R14, review receipts, push SHA-256, `check-staged.sh`, and `check-commit-msg.sh`) whenever hook files change (ADR-0086).
+* `--staged` runs R1 to R6 only. R12 and R14 run in `--all`. R13 runs in `--message` and `--commit`.
 * `--all` reads the index, like `--staged`. `check-push.sh` runs it once per push, so the pre-push check judges the index of the repository where the push runs, not the pushed commits. The commits themselves are judged by `--commit`. This limit stays; Tier 3 on the pushed commits is the backstop.
 * A commit is a revert only when its subject starts with `Revert "` and its message has a line `This reverts commit <sha>`. A `Revert "` subject without that line fails R7 with its own message and is then judged as an ordinary commit. The line on any other subject is ordinary text: the commit is judged as an ordinary commit with its own `Spec:` trailer, and R8 to R10 apply. The revert exemption from R8 to R10 also needs a genuine revert: every changed path of the commit is among the paths touched by the reverted commit, and every path touched by the reverted commit has, in the commit, the same content as in the parent of the reverted commit (a deleted path is absent). A commit that adds another file, or restores only some of the paths, is judged as an ordinary commit and carries its own `Spec:` trailer.
 * A merge exemption needs a real merge (two parents, or a merge in progress) and a subject that starts with `Merge `. A pipeline-author commit with a `Merge ` subject that is not a merge is judged normally.
 * Paths are read NUL-separated (`-z`), so names with a tab, newline, quote or backslash are judged like any other path. A name with a tab or newline inside `docs/spec` or `docs/traceability` stops the check (exit 2). Printed file names show such characters as `?`.
 * Path rules (R7 code, R11 hook files, the comment type of R8, test paths of R9, the ignore list) compare the lower-case path, as `check-commit-msg.sh` does: `Foo.JAVA`, `a.Sql` and `X.TS` are code.
 * Ignore patterns are anchored to the repository root and to the module roots `backend/`, `frontend/`, `xenforo/` and `tools/` (for example `backend/build/*`). A directory named `target` deeper in a source tree is not ignored.
-* An amend is judged against the parent of the commit that it replaces (`HEAD^`, or the empty tree for a root commit), because the new commit takes that place. The commit-msg hook finds an amend by looking at the nearest parent process that is a `git commit` working in this repository and reading all of its arguments, skipping only the value that follows `-m`, `--message`, `-F`, `--file` or a short cluster that ends in `m` or `F`, so `git commit -m x --amend` is an amend and a message text is never read as an option; an argument `--amend` or an abbreviation of it (`--am`, `--ame`, `--amen`) counts. `READINESS_AMEND=1` forces the amend reading and prints a warning: it is an override for environments without `/proc` and for the tests, not for normal use. A fixed-up amended code commit with its updated row passes R10, and an amend that changes only the message is judged on the full change against `HEAD^`. Without the detection an amend that changes only the message would pass as a documentation-only commit, so Tier 3 (`--commit`) stays the backstop.
+* An amend is judged against the parent of the commit that it replaces (`HEAD^`, or the empty tree for a root commit), because the new commit takes that place. The commit-msg hook finds an amend by looking at the nearest parent process that is a `git commit` working in this repository and reading all of its arguments, skipping only the value that follows `-m`, `--message`, `-F`, `--file` or a short cluster that ends in `m` or `F`, so `git commit -m x --amend` is an amend and a message text is never read as an option; an argument `--amend` or an abbreviation of it (`--am`, `--ame`, `--amen`) counts. Either `MEANDERS_AMEND=1` or `READINESS_AMEND=1` forces the amend reading (unifying amend handling across readiness and review receipts; ADR-0086). A fixed-up amended code commit with its updated row passes R10, and an amend that changes only the message is judged on the full change against `HEAD^`. Without the detection an amend that changes only the message would pass as a documentation-only commit, so Tier 3 (`--commit`) stays the backstop.
 
 **Known limits.** The check proves that the paper trail exists and agrees with
 itself. It cannot prove that a test is a good test or that an ADR was typed by
@@ -275,12 +344,15 @@ and approves the hook edit (ADR-0031, R11).
   `security`, `tdd`, `observability`, `qa`, `docs`, `adversarial`) plus the 2
   always-required domain skills (`privacy-redaction`, `aegis-lessons`).
 * Path-triggered domain skills: the ADR-0039 path matrix evaluated over
-  NUL-separated, lower-cased changed paths.
+  NUL-separated, lower-cased changed paths, extended with `pipeline/* ->
+  container-deploy` (ADR-0086, ADR-0088).
 * Unmatched code file amendment (ADR-0085): any `*.java`, `*.ts`, `*.tsx` or
   `*.php` file that triggers no domain skill through the ADR-0039 matrix (for
   example a `*.ts` file outside `src/`, `backend/` and `frontend/`) adds
   `spec-compliance` and `api-contract`.
-* `ganitevolve` stays outside the receipt skill set and keeps ADR-0040.
+* `ganitevolve` stays outside the receipt skill set and follows zero-skip
+  ADR-0086 (Mode A Standard Evolution / Mode B Full Ultra Evolution, enforced
+  by R13).
 * Short skill names map deterministically to `.claude/skills/<dir>/SKILL.md`
   (`docs` maps to `documentation-review`; every other short name `<x>` maps to
   `<x>-review`). Missing `SKILL.md` fails closed.
@@ -307,9 +379,10 @@ and approves the hook edit (ADR-0031, R11).
 
 * Runs after all pre-commit hooks finish re-staging files; `commit -a` and
   `--only` use the index seen by the hook.
-* Pipeline Revert and Merge commits keep the ADR-0039 exemption. Non-pipeline
-  merge commits are not exempt and require a receipt over their first-parent
-  diff.
+* Pipeline Revert and Merge commits keep the ADR-0039 exemption only when they
+  are genuine reverts (matching reverted paths and parent content, identical to
+  the readiness check) or real two-parent merges (ADR-0086). Non-pipeline merge
+  commits are not exempt and require a receipt over their first-parent diff.
 * Without `MEANDERS_AMEND=1`, the hook diffs against `HEAD` (or empty tree for
   a root commit) and fails closed on amend rather than guessing.
 * Verifies: (1) non-empty patch key, (2) readable, schema-valid receipt for that
@@ -329,7 +402,9 @@ and approves the hook edit (ADR-0031, R11).
 * `review-receipt.sh verify-commit <sha>` recomputes the commit's patch key
   against `<sha>^1` (or empty tree for a root commit) and its required skills
   from its paths.
-* Pipeline Revert and Merge commits keep the ADR-0039 exemption at push and CI.
+* Pipeline Revert and Merge commits keep the ADR-0039 exemption at push and CI
+  only when they are genuine reverts (same paths and parent content as the
+  reverted commit) or real two-parent merges (ADR-0086).
 * Rejects if the diff is empty, `Review-Receipt:` is missing or does not match
   the recomputed patch key, or `Review-Skills:` is missing any required skill
   name. CI and push check skill names only (not `SKILL.md` hashes), so an
@@ -641,8 +716,12 @@ rootless sandbox with no host Docker socket mounted.
   retrieval. Edge cases: duplicate events, out-of-order events, a claim that
   expires, a flaky gate, an alert storm, and a lesson that contradicts a newer one.
 * **Observability.** Aegis reports its own queue lag, API latency and cache age.
-* **Rollout.** Specification first. Code follows the phase order and the
-  readiness gate. Aegis ships before the product code that it protects.
+* **Rollout.** Specification first (ADR-0031). Implementation follows the
+  unified build-stage sequence of part 33 (`B0 -> B0.5 -> B1 -> B2 -> B3 ->
+  B4 -> B5`, ADR-0089), superseding earlier prose that placed `aegis` before
+  product code: `aegis` ships in Stage B4 alongside `mcp` and `web`, and until
+  B4 completes agents read the latest gate results and GitHub Issues in its
+  place (rules 9 and 11 of `AGENTS.md`).
 
 ## Open questions
 
@@ -653,6 +732,6 @@ to close before code, and this part adds none of its own.
   agents read the latest gate results and GitHub Issues in its place (rules 9
   and 11 of `AGENTS.md`).
 * **Memory margin.** Part 34 proves that the product and one test stage stay
-  within the 13 GB cap (ADR-0034). The Dell has 16 GB, so 3 GB stay outside the
-  cap for the host and the file cache. Tests pause on measured memory pressure
-  and resume from their checkpoint.
+  within `resources.cap_gb` (ADR-0034, part 34), leaving host headroom for the
+  OS and file cache. Tests pause on measured memory pressure and resume from
+  their checkpoint.

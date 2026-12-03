@@ -20,7 +20,7 @@ to them.
 | 1 | [Context, goals, non-goals](01-context-goals-non-goals.md) | Design-doc framing, first release scope, success measure. | Approved 2026-12-02 |
 | 2 | [Domain model and glossary](02-domain-model-and-glossary.md) | Core entities, site identifier, multi-site readiness. | Approved 2026-12-02 |
 | 3 | [Architecture](03-architecture.md) | Modules, boundaries, schemas, plug-in format, process isolation, compute backend, workers. | Approved 2026-12-02 |
-| 4 | [Infrastructure](04-infrastructure.md) | Topology, RAM budget and scheduler, storage and drives, caches, updates. | Approved 2026-12-02 |
+| 4 | [Infrastructure](04-infrastructure.md) | Topology, storage and drives, caches, updates (operating profile and memory budget live in part 34). | Approved 2026-12-02 |
 | 5 | [Data and integrations](05-data-and-integrations.md) | Google OAuth, quotas, XenForo sync, ledger migration, retention. | Approved 2026-12-02 |
 | 6 | [Language and retrieval](06-language-and-retrieval.md) | The 28 NLP techniques, retrieval, knowledge graph, link graph. | Approved 2026-12-02 |
 | 7 | [Methods framework](07-methods-framework.md) | Plug-in interface for the methods and meta-algorithms. | Approved 2026-12-02 |
@@ -39,19 +39,19 @@ to them.
 | 20 | [Bootstrap](20-bootstrap.md) | The review skills and hooks built under ADR-0015. | Approved 2026-12-02 |
 | 21 | [Search model](21-search-model.md) | Learns how Google ranks the forum from recorded history, and publishes signal weights (ADR-0018). | Approved 2026-12-02 |
 | 22 | [Operations and reliability additions](22-operations-and-reliability.md) | Twelve selected ideas from the owner's retired design pack, specified for Java (ADR-0024). | Approved 2026-12-02 |
-| 23 | [Aegis and the quality loop](23-aegis-and-quality-loop.md) | Defect and lessons system, readiness gate, 100 percent bar, weekend run, maintenance program (ADR-0030 to ADR-0034). | Approved 2026-12-02 |
-| 24 | [Foresight workflow](24-foresight-workflow.md) | Evidence-bound GanitEvolve runs: tests, zero surviving mutants and reviews proven before the commit (ADR-0070). | Approved 2026-12-02 |
-| 25 | [Module topology and drift control](25-module-topology-and-drift-control.md) | Base package, module map and allowed dependencies, shared kernel, data ownership, event rules and the checks that stop architecture drift (ADR-0074, ADR-0075). | Approved 2026-12-03 |
-| 26 | [Idempotency, locking and state machines](26-idempotency-locking-and-state-machines.md) | Path matrix of keys and constraints, queue scope rules, locking forms, sealed lifecycles, window drain and pagination (ADR-0075). | Approved 2026-12-03 |
-| 27 | [Configuration registry](27-configuration-registry.md) | Single registry of all operational settings, SSOT owner table, and readiness rule R14 specification (ADR-0074). | Approved 2026-12-03 |
-| 28 | [Failure analysis](28-failure-analysis.md) | Failure modes, detection, recovery, error contracts, and tests for all 13 integrations plus pathological edge cases (ADR-0044). | Approved 2026-12-03 |
-| 29 | [Test strategy](29-test-strategy.md) | Test pyramid, BDD scenarios per vertical slice, Testcontainers/WireMock rules, mutation/fuzz targets, DoD, and weekend stage mapping (ADR-0079, ADR-0080). | Approved 2026-12-03 |
-| 30 | [Observability contract](30-observability-contract.md) | Structured log fields and MDC keys, metric names and units, trace spans, service probes, JFR ring buffer, audit log schema, and alert thresholds (ADR-0034). | Approved 2026-12-03 |
-| 31 | [Runbooks](31-runbooks.md) | Eleven operational runbooks: start, stop, update/rollback, restore, drill, disk full, OOM, window stuck, dead letters, key rotation, and Compose PC move (ADR-0075). | Approved 2026-12-03 |
-| 32 | [Evolution strategy](32-evolution-strategy.md) | Expand/contract migrations, search index blue/green aliases, model registry, event upcasters, `/api/v1` policy, flag lifecycle, and golden suite (ADR-0077). | Approved 2026-12-03 |
-| 33 | [Build order and maintenance](33-build-order-and-maintenance.md) | Phase order and exit gates, authoritative stack version table, walking-skeleton measurement plan, and maintenance calendar (ADR-0021, ADR-0022). | Approved 2026-12-03 |
-| 34 | [Operating profile and resource budget](34-operating-profile-and-resource-budget.md) | One balanced profile, per-service limits, the proof that the stack fits 13 GB, and the heavy-window transition (ADR-0076, ADR-0078). | Approved 2026-12-02 |
-| A | [Patent research](appendix-a-patent-research.md) | Family list, then verified patents (ADR-0014). | Family list approved (ADR-0017) |
+| 23 | [Aegis and the quality loop](23-aegis-and-quality-loop.md) | Defect and lessons system, readiness rules R1–R14, review receipts, 100 percent bar, weekend run, maintenance program (ADR-0030 to ADR-0034, ADR-0085 to ADR-0090). | Approved 2026-12-03 |
+| 24 | [Foresight workflow](24-foresight-workflow.md) | Zero-skip evidence-bound GanitEvolve runs (Mode A Standard and Mode B Ultra): tests, zero surviving mutants and reviews proven before commit (ADR-0070, ADR-0086). | Approved 2026-12-03 |
+| 25 | [Module topology and drift control](25-module-topology-and-drift-control.md) | Base package, canonical 8-directory layout, acyclic 24-module + `kernel` DAG, dedicated `outbox` schema, and architecture drift checks (ADR-0074, ADR-0075, ADR-0088). | Approved 2026-12-03 |
+| 26 | [Idempotency, locking and state machines](26-idempotency-locking-and-state-machines.md) | Path matrix of 25 keys and constraints, queue scope rules, locking forms, all 10 sealed lifecycles, window drain and pagination (ADR-0075, ADR-0088). | Approved 2026-12-03 |
+| 27 | [Configuration registry](27-configuration-registry.md) | Single registry of all operational settings, 21-flag lifecycle metadata, SSOT owner table, and readiness rule R14 specification (ADR-0074, ADR-0090). | Approved 2026-12-03 |
+| 28 | [Failure analysis](28-failure-analysis.md) | Unified error reporting pipeline, Ed25519 signing, failure modes, detection, recovery, timeout/circuit-breaker defaults, and tests for all 20 integrations plus pathological edge cases (ADR-0044, ADR-0088). | Approved 2026-12-03 |
+| 29 | [Test strategy](29-test-strategy.md) | Test pyramid, full Given/When/Then BDD scenarios for all 14 end-to-end journeys, Testcontainers/WireMock rules, mutation/fuzz targets, zero-skip DoD, and weekend stage mapping (ADR-0079, ADR-0080, ADR-0086). | Approved 2026-12-03 |
+| 30 | [Observability contract](30-observability-contract.md) | Structured log fields and MDC keys, `IncidentKey`/`Redactor` contract, metric names and units, trace spans, service probes, JFR ring buffer, audit log schema, and alert thresholds (ADR-0034, ADR-0088). | Approved 2026-12-03 |
+| 31 | [Runbooks](31-runbooks.md) | Eleven operational runbooks: start, stop, update/rollback, restore, drill, disk full, OOM, window stuck, dead letters, Ed25519 key rotation, and Compose PC move with drive-UUID re-bind (ADR-0075, ADR-0088). | Approved 2026-12-03 |
+| 32 | [Evolution strategy](32-evolution-strategy.md) | Expand/contract migrations, search index blue/green aliases, `modelhub` registry, event upcasters, `/api/v1` policy, flag lifecycle, golden suite, and v2–v4 upgradability contracts (ADR-0077, ADR-0088). | Approved 2026-12-03 |
+| 33 | [Build order and maintenance](33-build-order-and-maintenance.md) | Build stages B0, B0.5, and B1–B5 with exit gates, authoritative stack version table, walking-skeleton measurement plan, and maintenance calendar (ADR-0021, ADR-0022, ADR-0081, ADR-0089). | Approved 2026-12-03 |
+| 34 | [Operating profile and resource budget](34-operating-profile-and-resource-budget.md) | One balanced profile, per-service limits, `Heavy-JVM` and `Heavy-Native-AI` worker overrides, the arithmetic proof under `resources.cap_gb`, and the heavy-window transition (ADR-0076, ADR-0078, ADR-0087). | Approved 2026-12-03 |
+| A | [Patent research](appendix-a-patent-research.md) | Family list and verified primary sources for all 45 method families (ADR-0014, ADR-0017). | Approved 2026-12-02 (ADR-0029) |
 
 Each part is added in its own reviewed commit.
 

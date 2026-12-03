@@ -1,16 +1,18 @@
 # Agent rules for Meanders
 
 These rules apply to every agent that works in this repository (Claude Code,
-Antigravity and others). The source of truth is `docs/handoff-brief.md`.
+Antigravity and others). The source of truth is `docs/spec/` (Parts 1 to 34 and
+Appendix A) plus accepted ADRs in `docs/adr/`, which supersede
+`docs/handoff-brief.md` where they differ.
 
 ## Rules
 
-1. Specification first, with no exceptions (ADR-0031). Write or edit no code, hook
-   or skill unless what it implements has a specification section, documentation,
-   listed test cases and listed edge cases, and its specification has zero open
-   questions, conflicts, duplications and overlaps. No specs, docs, test cases or
-   edge cases means no code. Hook files and skills are included, and still need
-   the owner's approval.
+1. Specification first, with no exceptions (ADR-0031, ADR-0090). Write or edit
+   no code, hook or skill unless what it implements has a specification section,
+   documentation, listed test cases and listed edge cases, and its specification
+   has zero open questions, conflicts, duplications and overlaps. No specs,
+   docs, test cases or edge cases means no code. Hook files and skills are
+   included, and still need the owner's approval (`Owner-Approval: ADR-NNNN`).
 2. Work directly on `main`. No branches and no pull requests. Run
    `git pull --rebase` before starting and before every push.
 3. Never force-push. Never use `--no-verify`, `--force`, `-f` on push, or any
@@ -34,18 +36,21 @@ Antigravity and others). The source of truth is `docs/handoff-brief.md`.
    (owner approval for bumps), and canonical exemplar files (established in the
    first vertical slice).
 8. Nothing is hardcoded. Record each significant decision as an ADR in
-   `docs/adr/`.
-9. Fix failed quality gates (ADR-0032). Until Aegis exists, use the latest gate results and GitHub Issues. At the start of every session, before
-   every push and in the middle of a task when asked, check Aegis and the latest
-   gate results for failures and open P0 and P1 issues in the area you touch, and
-   fix them before new work. Never ignore, retry until green, or bypass a gate.
-10. Everything passes at 100 percent: every test and quality gate. If you believe
-    100 percent is not realistically reachable for the objective, say so with
-    evidence. After at most 3 fix attempts you may ask the owner for a waiver. Only
-    the owner grants one.
-11. Use Aegis (ADR-0030). Read its lessons before work, report every failure and
-    review finding to it, record the fix and the lesson, and do not repeat a
-    recorded mistake. Aegis data never goes into the repository unredacted.
+   `docs/adr/`. Cite canonical settings from Part 27 without restating defaults
+   or limits outside their owning part (ADR-0074, R14).
+9. Fix failed quality gates (ADR-0032). Until `aegis` ships in Stage B4
+   (ADR-0089), use the latest gate results and GitHub Issues. At the start of
+   every session, before every push and in the middle of a task when asked,
+   check Aegis (or latest gate results and GitHub Issues) for failures and open
+   P0 and P1 issues in the area you touch, and fix them before new work. Never
+   ignore, retry until green, or bypass a gate.
+10. Everything passes at 100 percent: every test and quality gate. If you
+    believe 100 percent is not realistically reachable for the objective, say so
+    with evidence. After at most 3 fix attempts you may ask the owner for a
+    waiver. Only the owner grants one.
+11. Use Aegis (ADR-0030). Read its lessons before work, report every failure
+    and review finding to it, record the fix and the lesson, and do not repeat
+    a recorded mistake. Aegis data never goes into the repository unredacted.
 12. Remind the owner in chat about maintenance and quality assurance when the
     application is running, and whenever a scan, gate run or waiver is overdue
     (part 23).
@@ -53,35 +58,132 @@ Antigravity and others). The source of truth is `docs/handoff-brief.md`.
     examples. Avoid unnecessary jargon, and explain technical terms simply
     whenever you must use them.
 
-## Mandatory reviews and autonomous skills
+## Mandatory reviews, review receipts, readiness, and GanitEvolve
 
 All skills under `.claude/skills/` (the 28 review skills in ADR-0037 and
 `ganitevolve` in ADR-0038) are run autonomously by **every agent** (Claude
 Code, Antigravity, and others) — never ask the owner to run them manually.
 
+### 1. Reviews and diff-bound receipts (ADR-0039, ADR-0085)
+
 Before every commit to `main`, including documentation commits, run all nine
-core reviews in `.claude/skills/`: code-review, performance-review,
-architecture-review, security-review, tdd-review, observability-review,
-qa-review, documentation-review and adversarial-review, plus every
-applicable domain review skill from ADR-0037 for the files touched. The
-adversarial review runs in a subagent that did not write the change.
-Antigravity reads the same files as skills.
+core reviews in `.claude/skills/` (`code-review`, `performance-review`,
+`architecture-review`, `security-review`, `tdd-review`,
+`observability-review`, `qa-review`, `documentation-review`,
+`adversarial-review`) plus every path-required domain review reported by:
 
-Record the result in the commit message body:
+```bash
+bash tools/hooks/review-receipt.sh required --domain-only
+```
+
+The adversarial review **must** run in an independent subagent that did not
+write the change (distinct session ID). Record every PASS verdict into the
+diff-bound receipt on `/srv/data/meanders/review-receipts/` before committing:
+
+```bash
+bash tools/hooks/review-receipt.sh init --author-session "<author-session-id>"
+bash tools/hooks/review-receipt.sh record --skill "<name>" --verdict PASS --session "<session-id>"
+```
+
+When amending your own unpushed commit, set `MEANDERS_AMEND=1` for both the
+receipt commands and `git commit --amend`.
+
+### 2. Specification readiness trailers (ADR-0042, Part 23)
+
+Every commit touching code, tests, hooks, skills, `pipeline/`, or `lefthook*`
+must also satisfy readiness rules R7–R11:
+
+* Include `Spec: REQ-<id>[,REQ-<id>...]` naming active, approved requirements.
+* Annotate every staged code file with the exact comment marker (`// REQ: ...`
+  in `.java`, `.ts`, `.tsx`, `.php`, `.gradle`, `.kts`; `# REQ: ...` in `.sh`,
+  `.yml`, `.yaml`, `.rego`, `Dockerfile*`, `GATE_VERSION`; `-- REQ: ...` in
+  `.sql`; `/* REQ: ... */` in `.css`).
+* Annotate at least one existing test file for every cited requirement (R9).
+* Update the `Code` cell (no longer `none yet`) in the staged
+  `docs/traceability/*.md` row in the same commit (R10).
+* Any commit touching `tools/hooks/*`, `.claude/*`, `.githooks/*`, or
+  `lefthook*` requires `Owner-Approval: ADR-<NNNN>` naming an already-accepted
+  owner ADR (R11).
+
+### 3. Zero-skip GanitEvolve for every coding task (ADR-0086, Part 24)
+
+`GanitEvolve: skipped (plumbing)` is permanently retired and rejected. Every
+code commit (`*.java`, `*.ts`, `*.tsx`, `*.php`, and `tools/hooks/**/*.sh`
+excluding `tools/hooks/tests/*`) must run `GanitEvolve`, write
+`${MEANDERS_EVIDENCE_DIR:-/srv/data/meanders/ganitevolve}/<run-id>/evidence.json`
+matching `git write-tree`, and carry `GanitEvolve: <run-id>`:
+
+* **Mode A (`"mode": "standard"` — Standard Evolution):** Required for
+  non-algorithmic code (DTOs, config beans, SQL migrations, layout, CRUD,
+  hook/tooling scripts). Evaluates at least 2–3 distinct candidate
+  implementations and proves F1–F6 and F8 (tests green, zero surviving mutants,
+  reviews PASS, lessons checked, pre-flight mutants listed, winning candidate
+  recorded).
+* **Mode B (`"mode": "ultra"`):** Required automatically whenever the diff
+  contains `// EVOLVE-BLOCK-START` or touches algorithmic paths (`ranking`,
+  `retrieval`, `embedding`, `nlp`, `knowledge`, `linkgraph`, `searchmodel`,
+  `contentmethods`, `linkmethods`, `meta`). Adds clean-room research (F10),
+  multi-island evolution (F11), and locked holdout non-regression (F12).
+
+### 4. Commit message format
 
 ```
+<type>(<scope>): <subject <= 72 chars>
+
+<why this change exists>
+
 Reviews: code,performance,architecture,security,tdd,observability,qa,docs,adversarial
-Domain-Reviews: privacy-redaction,aegis-lessons[,<applicable domain skills>]
+Domain-Reviews: privacy-redaction,aegis-lessons[,<path-required domain skills>]
+Spec: REQ-...                   # required for code/test/hook/skill commits
+GanitEvolve: <run-id>           # required for code and hook script commits
+Owner-Approval: ADR-<NNNN>      # required for hook/skill/lefthook commits
 ```
 
-The commit-message hook rejects a commit without `Reviews:` and every
-path-required skill in `Domain-Reviews:` (ADR-0039).
+The commit-msg hook appends `Gates-Passed: commit@<version>`,
+`Review-Receipt: <patch-key>`, and `Review-Skills: ...`.
 
-For every code commit (`*.java`, `*.ts`, `*.tsx`, `*.php`), `GanitEvolve` is
-also mandatory (ADR-0040): run full Ultra `GanitEvolve` on algorithmic or
-performance-sensitive code (`GanitEvolve: <run-id>`), or record
-`GanitEvolve: skipped (plumbing)` for pure DTO/config/layout wiring. The
-commit-message hook rejects any code commit missing `GanitEvolve:`.
+## Architecture and specification map (Parts 24 to 34)
+
+Before writing code in any area, read its owning specification part:
+
+* **Part 24 (`docs/spec/24-foresight-workflow.md`):** Zero-skip `GanitEvolve`
+  Mode A/B and `evidence.json` schema (R13, ADR-0086).
+* **Part 25 (`docs/spec/25-module-topology-and-drift-control.md`):** Canonical
+  8-directory layout (`backend/`, `frontend/`, `xenforo/`, `pipeline/`,
+  `compose/`, `contracts/`, `tools/`, `docs/`), base package `org.meanders`,
+  acyclic 24-module + `kernel` DAG (`bridge -> ranking`), dedicated `outbox`
+  schema, `modelhub` registry owner, and `observability` incident owner
+  (ADR-0088).
+* **Part 26 (`docs/spec/26-idempotency-locking-and-state-machines.md`):**
+  25-path idempotency matrix, Kafka `event_id` dedup, injected `Clock` / seeded
+  random ban on static calls, `DerivationKey`, fencing tokens, and all 10
+  mutable sealed lifecycles.
+* **Part 27 (`docs/spec/27-configuration-registry.md`):** Single source of
+  truth for all operational settings, 21-flag lifecycle metadata, and R14
+  (cite setting names, never restate values outside owning parts; ADR-0074).
+* **Part 28 (`docs/spec/28-failure-analysis.md`):** Unified error reporting
+  pipeline (`DomainError -> Problem Details -> OTel -> IncidentKey -> Kafka ->
+  Aegis`), Ed25519 signing (no HMAC), and all 20 integration failure contracts.
+* **Part 29 (`docs/spec/29-test-strategy.md`):** Full Given/When/Then BDD
+  scenarios for all 14 end-to-end journeys, mutation/fuzz targets, zero-skip
+  DoD, and weekend stages S1–S6.
+* **Part 30 (`docs/spec/30-observability-contract.md`):** Structured log/MDC
+  fields, `IncidentKey`/`Redactor` contract, metrics, traces, probes, and JFR.
+* **Part 31 (`docs/spec/31-runbooks.md`):** Eleven operational runbooks
+  including Ed25519 rotation (Runbook 10) and Compose PC move with drive-UUID
+  re-bind (Runbooks 4 & 11).
+* **Part 32 (`docs/spec/32-evolution-strategy.md`):** Expand/contract DB
+  migrations, OpenSearch blue/green aliases, `modelhub` LoRA/base-model atomic
+  pinning, Kafka/Temporal upcasters, `/api/v1` compatibility, and multi-site
+  `site_id` / RLS rules for v2–v4 upgradability.
+* **Part 33 (`docs/spec/33-build-order-and-maintenance.md`):** Unified build
+  stage order `B0 -> B0.5 (Pipeline & Host Hardening: Dell toolchain, spikes,
+  Tier 3 Dagger CI, path protection, R13/R14 CI) -> B1 -> B2 -> B3 -> B4 (with
+  aegis) -> B5` (ADR-0089) and locked stack versions (ADR-0081).
+* **Part 34 (`docs/spec/34-operating-profile-and-resource-budget.md`):** Memory
+  budget proof under `resources.cap_gb`, `Heavy-JVM` and `Heavy-Native-AI`
+  worker overrides, and Part 34's pure-native RSS cap (ADR-0087).
+* **Ownership (`docs/ownership.md`):** Claim a module or area before editing.
 
 ## More rules from the brief
 
@@ -90,29 +192,20 @@ commit-message hook rejects any code commit missing `GanitEvolve:`.
 * Methods inspired by patents or papers follow the clean-room rule: use the
   published idea only, never copy claims, code, formulas or wording, and
   record the source and a clean-room note.
-* Unfinished features stay hidden behind feature flags.
-* The commit hook adds a `Gates-Passed: commit@<version>` trailer. The push
-  hook checks every outgoing commit has it.
-* Rewriting pushed history is forbidden. Amending your own unpushed commit is
-  allowed.
+* Unfinished features stay hidden behind feature flags (default `off`).
 * Hooks are installed with `lefthook install`. The binary lives under
   `/srv/data/meanders/tools/node_modules/.bin/`. Run the install again after
-  a fresh clone.
+  a fresh clone and confirm `.git/hooks/pre-commit` exists.
 * Known limits: hooks cannot stop an agent from editing the hook files, so
-  tier 3 (the check after every push) is the real backstop. Never edit the
-  hook files without the owner's approval.
-* After cloning or updating, run `lefthook install` and confirm
-  `.git/hooks/pre-commit` exists. If the Lefthook binary cannot be found, the
-  generated hooks skip with only a warning, so tier 3 must also check for
-  missing trailers.
-* Antigravity has no blocking hook. It follows these rules. Every agent runs
-  the adversarial review with its own subagent, which receives the staged
-  diff and the paths of the brief and ADRs.
+  Tier 3 (the check after every push) is the real backstop. Never edit the
+  hook files without the owner's approval (`Owner-Approval: ADR-NNNN`).
+* Antigravity has no blocking hook. It follows these rules and runs the
+  adversarial review with its own independent subagent.
 * A finding is blocking when it states something false, contradicts the brief
   or an accepted ADR, or makes a common, plausible action fail.
 * Never write the owner's site names or identifying details anywhere in the
   repository, in commits, in issues or in published pages. That covers
   domains, subdomains, other owned sites, hosting providers, audience
   countries, audience languages and the forum's topic list. Use placeholders
-  such as `{SITE_DOMAIN}` and `{FORUM_ROOT}`. The real values live in
-  encrypted settings outside the repository (ADR-0019).
+  such as `{SITE_DOMAIN}`, `{FORUM_ROOT}`, `{DATA_ROOT}`, and `{BACKUP_HOST}`.
+  The real values live in encrypted settings outside the repository (ADR-0019).

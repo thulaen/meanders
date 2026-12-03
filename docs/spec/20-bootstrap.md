@@ -7,6 +7,9 @@ Related: [part 15](15-quality-gates.md), [part 17](17-process-and-documentation.
 [ADR-0016](../adr/0016-part-17-process-decisions.md),
 [ADR-0039](../adr/0039-path-aware-review-hook-enforcement.md),
 [ADR-0040](../adr/0040-ganitevolve-mandatory-coding-workflow.md),
+[ADR-0042](../adr/0042-readiness-check-and-its-hook-changes.md),
+[ADR-0085](../adr/0085-review-receipts-and-ci-backstop.md),
+[ADR-0086](../adr/0086-mandatory-ganitevolve-all-coding-tasks.md),
 [handoff brief](../handoff-brief.md)
 
 ## Context
@@ -45,24 +48,30 @@ holds. The exception ended when the owner approved the specification (ADR-0029),
 | `.claude/settings.json` | Registers the blocking hook for Bash calls |
 | `.claude/hooks/block-unsafe-git.sh` | Blocks `--no-verify`, force and `-f` pushes, history rewrites of pushed commits, Python and WSL commands |
 | `lefthook.yml` | Entry points for the pre-commit, commit-msg and pre-push hooks |
-| `tools/hooks/check-staged.sh` | Tier 1 built-in checks on the staged change: no Python files, code file and line limits, cache and temp paths off the OS drive, obvious secret patterns |
-| `tools/hooks/check-commit-msg.sh` | Conventional commit subject, the `Reviews:` line, the path-aware `Domain-Reviews:` line (ADR-0039), the `GanitEvolve:` line for code commits (ADR-0040) and the `Gates-Passed` trailer |
-| `tools/hooks/check-push.sh` | Every outgoing commit has a valid `Gates-Passed` trailer with a version from the accepted list |
+| `tools/hooks/check-staged.sh` | Tier 1 built-in checks on the staged change: no Python files, class line limit (`<= 300`), non-class script line limit (`<= 400`), 80-character line limit (ADR-0069), cache and temp paths off the OS drive, obvious secret patterns |
+| `tools/hooks/check-commit-msg.sh` | Conventional commit subject, `Reviews:` line, path-aware `Domain-Reviews:` line (ADR-0039, ADR-0085), diff-bound review receipt check and `Review-Receipt:` / `Review-Skills:` trailers (ADR-0085), zero-skip `GanitEvolve: <run-id>` for code and hook commits (ADR-0086), and `Gates-Passed` trailer |
+| `tools/hooks/check-push.sh` | Every outgoing commit has a valid `Gates-Passed` trailer with an accepted version, passes `review-receipt.sh verify-commit`, passes `check-readiness.sh --commit`, and passes `check-readiness.sh --all` |
+| `tools/hooks/check-readiness.sh` and `tools/hooks/readiness/*` | Readiness gate rules R1–R14 (ADR-0042, ADR-0070, ADR-0074, ADR-0082, ADR-0086; part 23) |
+| `tools/hooks/review-receipt.sh` | Diff-bound review receipt helper (`key`, `required`, `init`, `record`, `verify-commit`; ADR-0085) |
 | `tools/hooks/GATE_VERSION` | The accepted gate versions, one per line. The last line is the version that new trailers carry |
-| `tools/hooks/PIPELINE_AUTHORS` | Author emails of the pipeline account that may write `Revert` and `Merge` subjects. Empty until the pipeline exists |
-| `tools/hooks/tests/` | Shell tests of the blocking hook (`test-block-hook.sh`). The other hook scripts have no tests yet |
+| `tools/hooks/PIPELINE_AUTHORS` | Author emails of the pipeline account that may write genuine `Revert "` and `Merge ` subjects. Empty until the pipeline exists |
+| `tools/hooks/tests/` | Full shell test suite (`run-all.sh`) covering the blocking hook, readiness rules R1–R14, review receipts, push SHA-256 handling, `check-staged.sh`, and `check-commit-msg.sh` |
 
 ### How the hooks work
 
-* **Pre-commit.** Lefthook runs `check-staged.sh` on the staged content (the
-  index, not the working tree) and the hook tests when hook files change.
+* **Pre-commit.** Lefthook runs `check-staged.sh`, the ADR-0069 anti-cheating
+  check, `check-readiness.sh --staged`, and `tools/hooks/tests/run-all.sh` when
+  hook files change.
 * **Commit message.** `check-commit-msg.sh` requires a conventional-commit
   subject of at most 72 characters, the `Reviews:` line with all nine core
   review names, a `Domain-Reviews:` line that names `privacy-redaction`,
   `aegis-lessons` and every domain review the staged paths require
-  (ADR-0039), and a `GanitEvolve:` line when the commit stages `*.java`,
-  `*.ts`, `*.tsx` or `*.php` (ADR-0040). It adds the
-  `Gates-Passed: commit@<version>` trailer.
+  (ADR-0039, ADR-0085, ADR-0088), a verified staged review receipt (ADR-0085),
+  and a zero-skip `GanitEvolve: <run-id>` line when the commit stages `*.java`,
+  `*.ts`, `*.tsx`, `*.php`, or `tools/hooks/**/*.sh` (excluding
+  `tools/hooks/tests/*`; ADR-0086). It adds `Gates-Passed: commit@<version>`,
+  `Review-Receipt:`, and `Review-Skills:` trailers, and `check-readiness.sh
+  --message` verifies R7–R11 and R13.
 * **Pre-push.** `check-push.sh` checks every outgoing commit. It fails closed if
   the range cannot be computed. A new branch or a deleted branch sends an
   all-zero object id. The hook treats any id made only of zeros as zero, whatever
@@ -131,16 +140,20 @@ staged-checks script skips `reference/` for that reason.
   and simple secret patterns. Installing both is the first step of the path to
   the full gates (REQ-20-017), and the documentation review checks by hand
   until then.
-* **Testing.** `tools/hooks/tests/test-block-hook.sh` tests the blocking hook,
-  and Lefthook runs those tests when hook files change. Tests for
-  `check-staged.sh`, `check-commit-msg.sh` and `check-push.sh` do not exist
-  yet. Part 17 requires them before release, and part 15 places them in the
-  tiers. This part owns the list of tests that exist today. Part 15 owns the
+* **Testing.** `tools/hooks/tests/run-all.sh` runs the full hook test suite
+  (blocking hook, readiness R1–R14, review receipts, push SHA-256 checks,
+  `check-staged.sh`, and `check-commit-msg.sh`), and Lefthook runs `run-all.sh`
+  whenever hook files change. Part 15 places the same tests in Tier 2 and
+  Tier 3. This part owns the list of tests that exist today. Part 15 owns the
   tier placement.
 * **Observability.** Hook failures print the reason on standard error.
-* **Rollout.** The files and hooks in the Files table are done. The three
-  steps of the path to the full gates (tools, pipeline account, gate version)
-  are future work and are tracked as REQ-20-017 to REQ-20-019.
+* **Rollout.** The bootstrap files and ADR-0042/ADR-0085 hooks are installed;
+  the ADR-0086 upgrades (R13/R14, zero-skip `GanitEvolve`, 300-line class cap,
+  `pipeline/*` and `.kts` triggers, full `run-all.sh` in `lefthook.yml`, and
+  `GATE_VERSION` `0.6.0`) land in the owner-approved hook commit under
+  `Owner-Approval: ADR-0086`. The three remaining steps of the path to the full
+  gates (pending Tier 1 tools in B0.5, pipeline account, future gate versions)
+  are tracked as REQ-20-017 to REQ-20-019.
 
 ## Open questions
 

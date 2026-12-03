@@ -9,6 +9,9 @@ Related: [part 3](03-architecture.md), [part 7](07-methods-framework.md),
 [ADR-0016](../adr/0016-part-17-process-decisions.md),
 [ADR-0021](../adr/0021-library-licences-and-versions.md),
 [ADR-0025](../adr/0025-enterprise-spring-apache-and-java-additions.md),
+[ADR-0085](../adr/0085-review-receipts-and-ci-backstop.md),
+[ADR-0086](../adr/0086-mandatory-ganitevolve-all-coding-tasks.md),
+[ADR-0089](../adr/0089-unified-build-stage-sequence.md),
 [handoff brief](../handoff-brief.md)
 
 ## Context
@@ -67,12 +70,13 @@ Tier 3 behavior beyond the revert:
   commits landed on top of the bad one (the window is up to 45 minutes), the
   pipeline stops and hands the conflict back to the author of the failing
   commit. This is binding (part 17, A red `main`).
-* **Review lines.** Tier 3 mirrors the `Domain-Reviews:` path-to-skill matrix
-  (ADR-0039) and the `GanitEvolve:` rule (ADR-0040) against every commit on
-  `main`. A commit that stages code with `GanitEvolve: skipped (plumbing)` on
-  a diff that contains `// EVOLVE-BLOCK-START` fails the check, and so does a
-  commit whose `Domain-Reviews:` line misses a name that its staged paths
-  require.
+* **Review lines and receipts.** Tier 3 runs `tools/hooks/review-receipt.sh
+  verify-commit` (ADR-0085) to verify `Review-Receipt:` and `Review-Skills:`
+  against the path-to-skill matrix (ADR-0039, ADR-0085) and runs
+  `tools/hooks/check-readiness.sh --commit` (including zero-skip `GanitEvolve:`
+  and R13 Foresight evidence verification per ADR-0040, ADR-0070, ADR-0086).
+  Any code commit carrying `GanitEvolve: skipped (plumbing)`, missing a
+  required review skill, or missing a matching `Review-Receipt:` fails Tier 3.
 * **Hook script tests.** The hook scripts `check-staged.sh`,
   `check-commit-msg.sh` and `check-push.sh` each need tests, as the blocking
   hook already has (part 20). The tests run in Tier 2 when a hook file changes
@@ -108,7 +112,7 @@ result that the row reads (item 38).
 | 1 | Bugs | 2 | Error Prone, NullAway, SpotBugs with FindSecBugs, PMD, ESLint, PHPStan | Zero findings |
 | 2 | Defects | 2 | Same as bugs, plus unit and integration tests | Zero findings, tests pass |
 | 3 | Bad paths | 2 | Branch coverage, error-path tests, fault injection (3, 4) | Every error path has a test |
-| 4 | Long files | 1 | Line count check (400) | No file over 400 lines |
+| 4 | Long files | 1 | Line count check (`<= 300` lines/class, `<= 400` lines for non-class scripts; ADR-0069) | No class over 300 lines; no non-class script over 400 lines |
 | 5 | Messy code | 1 | Spotless, Prettier, PHP-CS-Fixer, Checkstyle | Formatted and clean |
 | 6 | Data safety | 2 | RLS tests, transaction tests, backup drill (4) | All pass |
 | 7 | Code smells | 2 | PMD, SpotBugs, ESLint rules, PHPMD | Zero findings |
@@ -232,7 +236,7 @@ enforced by a tool:
 | 1 | Simple control flow. No recursion, except bounded recursion with a documented depth, and no hidden jumps | PMD and ESLint rules, a recursion check in ArchUnit |
 | 2 | Every loop has a bound that is clear from the code. No unbounded `while(true)` except in a named, supervised loop with a stop condition | PMD and ESLint rules |
 | 3 | No unbounded growth. Collections, queues, caches, buffers and thread pools have limits from settings | Custom rule, queue tests, memory tests |
-| 4 | Functions of at most 40 lines and files of at most 400 lines, lines of at most 80 characters (code only). This rule is gate items 4 and 10 and the line-length check, not a separate check | Tier 1 checks of those items |
+| 4 | Functions of at most 40 lines, classes of at most 300 lines (400 lines for non-class scripts; ADR-0069), lines of at most 80 characters (code only). This rule is gate items 4 and 10 and the line-length check, not a separate check | Tier 1 checks of those items |
 | 5 | Preconditions and invariants are checked at module boundaries and in core logic, with at least one assertion or validation per public method that takes input | Error Prone rule, review |
 | 6 | Data has the smallest scope. No mutable statics or globals, final by default, records for data | ArchUnit, Error Prone |
 | 7 | Return values and errors are always checked. No swallowed exceptions, no ignored results | Error Prone, PMD, ESLint |

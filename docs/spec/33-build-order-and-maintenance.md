@@ -1,6 +1,6 @@
 # Build order and maintenance
 
-Status: Approved by the owner on 2026-12-03 (ADR-0081, ADR-0074)
+Status: Approved by the owner on 2026-12-03 (ADR-0081, ADR-0074, ADR-0089)
 Part: 33 of the Meanders specification
 Related: [part 3](03-architecture.md), [part 4](04-infrastructure.md),
 [part 15](15-quality-gates.md), [part 16](16-release.md),
@@ -16,7 +16,9 @@ Related: [part 3](03-architecture.md), [part 4](04-infrastructure.md),
 [ADR-0035](../adr/0035-java-vendor-signing-and-sibling-links.md),
 [ADR-0081](../adr/0081-owner-approval-of-parts-27-to-33-and-stack-versions.md),
 [ADR-0069](../adr/0069-ultra-quality-engineering-gates.md),
-[ADR-0074](../adr/0074-single-source-of-truth-for-specification.md)
+[ADR-0074](../adr/0074-single-source-of-truth-for-specification.md),
+[ADR-0088](../adr/0088-modular-monolith-topology-outbox-and-repo-layout.md),
+[ADR-0089](../adr/0089-unified-build-stage-sequence.md)
 
 ## Purpose
 
@@ -28,16 +30,20 @@ part 15, and release gates live in part 16.
 
 ## Build stages and exit gates
 
-A build stage (B0 to B5) is a step of the build order. It is not a product
-phase: the product phases and releases of ADR-0001 and part 1 stay as they
-are (ADR-0081). Implementation proceeds strictly in stage order after
-specification approval (ADR-0031). No stage begins until the previous stage's
-exit gate passes at 100 percent (ADR-0032), and a stage starts only when
-every module, method and behavior it builds is specified (part 17).
+A build stage (`B0`, `B0.5`, and `B1` to `B5`; ADR-0089) is a step of the build
+order. It is not a product phase: the product phases and releases of ADR-0001
+and part 1 stay as they are (ADR-0081). Implementation proceeds strictly in
+stage order after specification approval (ADR-0031). No stage begins until the
+previous stage's exit gate passes at 100 percent (ADR-0032), and a stage starts
+only when every module, method and behavior it builds is specified (part 17).
+This stage order supersedes earlier prose in part 23 that placed `aegis` before
+product code (ADR-0089): agents read the latest gate results and GitHub Issues
+until `aegis` ships in Stage B4.
 
 | Build stage | Scope (layer order of part 25) | Exit gate |
 |---|---|---|
-| B0: Spec readiness | Parts 1 to 34 approved by the owner; `check-readiness.sh --all` green; traceability exists for every module and for the methods the next stage builds | No Draft part; zero open questions; zero open P0/P1 issues |
+| B0: Spec readiness | Parts 1 to 34 and all 45 method families approved by the owner; `check-readiness.sh --all` (R1–R6, R12, R14) green; zero open conflicts (ADR-0090) | No Draft part; zero open questions; zero open P0/P1 issues |
+| B0.5: Pipeline & host hardening (ADR-0089, ADR-0071 Steps 1–2) | Provision locked host toolchains on `/srv/data` on the Dell: Amazon Corretto 25 (`JDK 25`), Gradle 9.x wrapper, Node 24 LTS, `pnpm 10.x`, Dagger, plus Tier 1 pending tools (Vale, markdownlint, lychee, gitleaks); verify PHP 8.5+, Composer 2.x, Docker Engine, `lefthook`, and `/srv/data` cache paths; run and record the Corretto 25, Dagger rootless-sandbox (ADR-0033), and `resources.cap_gb` (part 34) build spikes; enable Tier 3 Dagger CI (`pipeline/`) under a scoped service identity and GitHub path protection on `tools/hooks/`, `.claude/`, and `lefthook.yml`; verify R13 and R14 in CI | `java -version` (Corretto 25), `node -v` (24 LTS), `pnpm -v` (10.x), `php -v` (8.5+), `composer -V`, `docker info`, `lefthook version`, `/srv/data` cache paths, Corretto 25 / Dagger rootless-sandbox / `resources.cap_gb` build spikes, Tier 3 Dagger CI with R13/R14, and GitHub path protection on hooks/skills/`lefthook.yml` all pass at 100 percent |
 | B1: Walking skeleton | `kernel`, `security`, `observability`, `settings`, `storage`, `jobs`, `operations`, the Compose stack, a script-level weekend stage runner under `tools/` and the measurement harness | Slice 1 BDD scenarios pass (part 29); the measurement report of the services that exist passes; Modulith `verify()` and ArchUnit green; canonical exemplar files committed (ADR-0069) |
 | B2: Data and retrieval | `modelhub`, `xenforo`, `google`, `nlp`, `embedding`, `knowledge`, `linkgraph`, `retrieval`, `searchmodel`, `policy` | Slice 2 and Slice 3 BDD scenarios pass (part 29); WireMock and Testcontainers suites green; zero surviving mutants on changed classes; the measurement report is repeated for the services that now exist |
 | B3: Engines and decisions | `contentmethods`, `linkmethods`, `ranking`, `meta`, `ledger`, `bridge` | Slice 4, Slice 5, and Slice 6 BDD scenarios pass; golden regression baseline recorded (part 32) |
@@ -111,7 +117,7 @@ scheduled scan, gate run, restore drill, or waiver is overdue (part 23).
 | Monthly | Feature flag expiry audit (part 32) and Aegis waiver review (ADR-0032) | Agent + Owner | Zero expired flags or overdue waivers |
 | Quarterly | Tier 4 backup restore drill on scratch target (Runbook 5, part 31) | Operator / Agent | RTO/RPO drill report saved in Aegis |
 | Quarterly | Synthetic test-data refresh and anonymization blocklist check (part 14) | Automated job | Blocklist scan passes with zero leaks |
-| On schedule or on demand | Credential and HMAC key rotation (Runbook 10, part 31) | Owner | `audit_log` rotation entries |
+| On schedule or on demand | Credential and Ed25519 key rotation (Runbook 10, part 31, ADR-0088) | Owner | `audit_log` rotation entries |
 
 ## Test cases
 

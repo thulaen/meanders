@@ -6,6 +6,9 @@ Related: [ADR-0019](../adr/0019-license-and-site-privacy.md),
 [ADR-0029](../adr/0029-owner-approval-of-the-specification.md),
 [ADR-0039](../adr/0039-path-aware-review-hook-enforcement.md),
 [ADR-0040](../adr/0040-ganitevolve-mandatory-coding-workflow.md),
+[ADR-0085](../adr/0085-review-receipts-and-ci-backstop.md),
+[ADR-0086](../adr/0086-mandatory-ganitevolve-all-coding-tasks.md),
+[ADR-0088](../adr/0088-modular-monolith-topology-outbox-and-repo-layout.md),
 [ADR-0016](../adr/0016-part-17-process-decisions.md),
 [ADR-0015](../adr/0015-bootstrap-skills-and-hooks-before-spec-approval.md),
 [handoff brief](../handoff-brief.md), [AGENTS.md](../../AGENTS.md)
@@ -146,7 +149,7 @@ Rules:
   and the paths of the brief and ADRs. The review doesn't use a separate
   provider or session (ADR-0016).
 
-#### Domain reviews and GanitEvolve (ADR-0037 to ADR-0040)
+#### Domain reviews, review receipts, and GanitEvolve (ADR-0037 to ADR-0040, ADR-0085, ADR-0086)
 
 Beyond the nine reviews, `.claude/skills/` holds 19 domain review skills
 (ADR-0037) and the `ganitevolve` skill (ADR-0038). Agents run every
@@ -155,38 +158,42 @@ applicable skill on their own, without waiting for the owner to ask.
 * **`Domain-Reviews:` line.** Every commit carries a
   `Domain-Reviews: <names>` line. The commit-message hook requires
   `privacy-redaction` and `aegis-lessons` on every commit, and adds the
-  other domain reviews that the staged paths call for (ADR-0039). Extra names
-  are accepted. The path-to-skill matrix is in ADR-0039, and
-  `tools/hooks/check-commit-msg.sh` implements it.
-* **`GanitEvolve:` line.** A commit that stages `*.java`, `*.ts`, `*.tsx` or
-  `*.php` carries `GanitEvolve: <run-id>` for algorithmic or performance
-  sensitive code, or `GanitEvolve: skipped (plumbing)` for DTOs, configuration
-  beans, SQL migrations, layout and simple CRUD controllers (ADR-0040).
+  other domain reviews that the staged paths call for (ADR-0039, ADR-0085,
+  ADR-0088 including `pipeline/* -> container-deploy`). Extra names are
+  accepted.
+* **Diff-bound review receipt (ADR-0085).** Before committing, the agent runs
+  `tools/hooks/review-receipt.sh init --author-session <id>` and
+  `review-receipt.sh record --skill <name> --verdict PASS --session <id>` for
+  every required core and domain skill (with a distinct session ID for
+  `adversarial`). On commit, `check-commit-msg.sh` validates the staged receipt
+  and appends `Review-Receipt:` and `Review-Skills:` trailers alongside
+  `Gates-Passed:`. When amending an unpushed commit, set `MEANDERS_AMEND=1`.
+  `check-push.sh` and Tier 3 run `review-receipt.sh verify-commit` on every
+  outgoing commit.
+* **`GanitEvolve:` line (zero skip, ADR-0086).** Every commit that stages
+  `*.java`, `*.ts`, `*.tsx`, `*.php`, or `tools/hooks/**/*.sh` (excluding
+  `tools/hooks/tests/*`) carries `GanitEvolve: <run-id>` backed by
+  `${MEANDERS_EVIDENCE_DIR:-{DATA_ROOT}/ganitevolve}/<run-id>/evidence.json`
+  (part 24, readiness rule R13): Mode A (`standard`) for non-algorithmic code
+  or Mode B (`ultra`) for algorithmic/performance-sensitive code.
+  `GanitEvolve: skipped (plumbing)` is permanently retired and rejected.
   Documentation-only commits need no `GanitEvolve:` line.
-* The hook checks only that the lines exist and name the required reviews.
-  The same limits apply as for `Reviews:`: tier 3 and the owner's spot checks
-  are the proof. Mirroring the matrix in tier 3 is a task for part 15
-  (ADR-0039, ADR-0040).
 
-The hook checks that the line exists. It can't check that the reviews ran.
-The push hook checks the `Gates-Passed` version against the accepted list in
-`tools/hooks/GATE_VERSION`, but a hand-written trailer with an accepted
-version still passes. Tier 3 must verify the trailer too, and the owner's
-spot checks are the real proof.
+The push hook checks `Gates-Passed:` against `tools/hooks/GATE_VERSION` and
+verifies `Review-Receipt:` and `Review-Skills:`. Tier 3 and the owner's spot
+checks remain the final server-side backstop (ADR-0085).
 The commit body should say what each review found when a finding mattered.
 
 ### Coordination between agents
 
 #### Module ownership
 
-Each module in part 3 has one owning agent at a time. The owner of a module is
-the only agent that changes its specification or code, except for small
-fixes that the owning agent accepts. Ownership is recorded in
-`docs/ownership.md` (one row per module: module, owner, since, last
-activity, status). Changing ownership is a commit to that file.
-
-Until part 3 fixes the module list, ownership applies to specification parts
-instead. The agent that drafts a part owns it.
+Each module in part 25 (all 24 modules plus `kernel`, and the 8 canonical
+top-level directories; ADR-0088) has one owning agent at a time. The owner of
+a module is the only agent that changes its specification or code, except for
+small fixes that the owning agent accepts. Ownership is recorded in
+`docs/ownership.md` (one row per module or top-level area: module, owner,
+since, last activity, status). Changing ownership is a commit to that file.
 
 Ownership expires. If the owner has no commit and no board update for a
 period set in the setting `process.ownership_expiry_days` (default 7 days), any agent may ask the project owner
