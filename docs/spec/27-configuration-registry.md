@@ -88,6 +88,8 @@ R14 (implemented in `tools/hooks/readiness/rules-r14.sh`, ADR-0086, `REQ-23-090`
 | `traces.retention_days` | 4 | 14 | 7 to 90 | days | Owner | Yes | approved (ADR-0093) |
 | `traces.retention_size_gb` | 4 | 2 | 1 to 16 | GB | Owner | Yes | approved (ADR-0093) |
 | `postgres.wal.max_local_gb` | 4 | 8 | 2 to 32 | GB | Owner | No | approved (ADR-0096) |
+| `opensearch.knn.circuit_breaker_mb` | 4 | 256 | 128 to 512 | MB | Owner | Yes | approved (ADR-0097, Gap 251) |
+| `opensearch.bool.max_clause_count` | 4 | 4096 | 1024 to 16384 | clauses | Owner | Yes | approved (ADR-0097, Gap 251) |
 | `opensearch.watermark.low_pct` | 4 | 80 | 70 to 90 | percent | Owner | No | approved (ADR-0096) |
 | `opensearch.watermark.high_pct` | 4 | 92 | 85 to 95 | percent | Owner | No | approved (ADR-0096) |
 | `opensearch.watermark.flood_stage_pct` | 4 | 97 | 90 to 98 | percent | Owner | No | approved (ADR-0096) |
@@ -107,6 +109,10 @@ R14 (implemented in `tools/hooks/readiness/rules-r14.sh`, ADR-0086, `REQ-23-090`
 | `crawl.concurrency` | 5 | 1 | 1 to 4 | concurrent requests | Owner | No | proposed |
 | `migration.parallel_run_weeks` | 5 | 2 | 1 to 8 | weeks | Owner | No | proposed |
 | `wikidata.min_distinct_threads` | 5 | 3 | 2 to 20 | distinct threads | Owner | No | approved (ADR-0096, Gap 114 / #18) |
+| `nlp.corenlp.english_min_confidence` | 6 | 0.85 | 0.50 to 0.99 | confidence | Owner | No | approved (ADR-0097, Gap 259) |
+| `nlp.corenlp.max_sentence_tokens` | 6 | 120 | 40 to 250 | tokens | Owner | No | approved (ADR-0097, Gap 259) |
+| `nlp.corenlp.max_mentions_per_post` | 6 | 250 | 50 to 1000 | mentions | Owner | No | approved (ADR-0097, Gap 259) |
+| `nlp.corenlp.post_timeout_seconds` | 6 | 30 | 5 to 120 | seconds | Owner | No | approved (ADR-0097, Gap 259) |
 | `retrieval.first_pass.candidates` | 6 | 200 | 50 to 1000 | candidates | Owner | No | proposed |
 | `retrieval.rerank.top_n` | 6 | 50 | 10 to 200 | candidates | Owner | No | proposed |
 | `retrieval.late_interaction.min_gain` | 6 | 0.01 | 0.001 to 0.05 | absolute nDCG@10 | Owner | No | proposed |
@@ -198,6 +204,7 @@ R14 (implemented in `tools/hooks/readiness/rules-r14.sh`, ADR-0086, `REQ-23-090`
 | `addon.health.error_window_minutes` | 10 | 60 | 15 to 1440 | minutes | Owner | No | proposed |
 | `addon.health.cron_stale_minutes` | 10 | 60 | 15 to 1440 | minutes | Owner | No | proposed |
 | `mcp.approval.inbox_expiry_hours` | 11 | 72 | 24 to 168 | hours | Owner | No | approved (ADR-0094; replaces `mcp.approval.expiry_minutes`) |
+| `mcp.response.max_bytes` | 11 | 65536 | 16384 to 262144 | bytes | Owner | No | approved (ADR-0097, Gap 258) |
 | `policy.smt.timeout_ms` | 11 | 2000 | 500 to 30000 | milliseconds | Owner | No | proposed |
 | `policy.preference.min_decisions` | 11 | 20 | 5 to 500 | decisions | Owner | No | proposed |
 | `policy.prv.min_step_score` | 11 | 0.40 | 0.10 to 0.90 | score | Owner | No | proposed |
@@ -219,7 +226,7 @@ R14 (implemented in `tools/hooks/readiness/rules-r14.sh`, ADR-0086, `REQ-23-090`
 | `checkpoint.retention_min_runs` | 14 | 3 | 1 to 20 | successful runs per job | Owner | No | proposed |
 | `checkpoint.hysteresis_minutes` | 14 | 10 | 10 (fixed) | minutes | Owner (ADR) | Yes | stated (part 14 gives one fixed value) |
 | `aegis.lessons_cache.ttl_minutes` | 14 | 15 | 1 to 60 | minutes | Operator | No | approved |
-| `gates.mutation.min_score` | 15 | 100 | 80 to 100 | percent | Owner (ADR) | No | approved |
+| `gates.mutation.min_score` | 15 | 90 | 80 to 100 | percent | Owner (ADR) | No | approved (ADR-0098; all other tests and coverage remain 100 percent) |
 | `process.ownership_expiry_days` | 17 | 7 | 1 to 30 | days | Owner | No | proposed |
 | `knowledge.temporal.decay_half_life_days` | 21 | 90 | 14 to 365 | days | Owner | No | proposed |
 | `search_model.mcts.max_rollouts` | 21 | 500 | 50 to 5000 | rollouts | Owner | No | proposed |
@@ -397,7 +404,9 @@ Cross-field invariants validated at startup:
 Readiness rule R14 is a whole-tree rule implemented in
 `tools/hooks/readiness/rules-r14.sh` (`tools/hooks/check-readiness.sh --all`,
 ADR-0086) and documented in part 23's rule table (`REQ-23-090`). R14 enforces
-two automated checks across `docs/spec/*.md` and `docs/traceability/*.md`:
+two automated checks across `docs/spec/*.md`, `docs/traceability/*.md`, and
+`docs/methods/*.md` (respecting `uses <setting> (owned by ...)` references in
+`docs/methods/`, ADR-0097 / Gap 234):
 
 1. **No restated value.** If a file other than the owning part or its
    traceability file (and other than

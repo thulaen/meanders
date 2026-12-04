@@ -145,6 +145,11 @@ Evolution safeguards:
 * A Tier 2 replay test deserializes committed historical event fixtures from
   `contracts/events/fixtures/` through the upcaster chain and asserts exact
   output equality.
+* **Temporal workflow N-1 rollback safety (Gap 250 / ADR-0097):** Structural
+  workflow changes use Expand/Contract versioned workflow types or versioned
+  task queues so rolling `worker` back to Release N-1 (Runbook 3) never throws
+  `NonDeterministicException` on running workflows; `PayloadCodec` keys include
+  a `key_id` envelope header retaining retired decryption keys for `>= 60` days.
 
 ## 5. API `/api/v1`, MCP, and XenForo add-on protocol policy
 

@@ -43,7 +43,10 @@ rules live in part 32.
 1. **Preconditions:** Confirm `{DATA_ROOT}` is mounted with at least `storage.free_warn_pct` (part 4)
    free space, the environment file is readable (mode `0600`), and the parent
    cgroup limit matches `resources.cap_gb` (part 34).
-2. **Start:** Run `docker compose up -d` from the Compose project directory.
+2. **Start:** Run `meanders-ctl compose up -d` from the Compose project
+   directory (decrypting SOPS/age secrets into memory-backed tmpfs mounts and
+   booting `worker` strictly in `day` mode before scheduler reconciliation;
+   Gaps 252–253 / ADR-0097).
 3. **Verify:** Wait for all 16 services in day state (including 24/7 `loki` and
    `tempo`, ADR-0093) to pass their readiness probes (part 30) and confirm
    `meanders.degradation.level == 0`.
@@ -70,13 +73,14 @@ rules live in part 32.
    `{BACKUP_HOST}` serve as fallback per Gap 177 / #81). If the pinned
    `temporal` server image upgrades, run `temporal-sql-tool` against `temporal`
    and `temporal_visibility` after the pre-update backup and before starting the
-   new container (Gap 159 / #63). Run `docker compose up -d --remove-orphans`,
-   and verify expand-only Flyway migrations succeed (part 32).
+   new container (Gap 159 / #63). Run
+   `meanders-ctl compose up -d --remove-orphans`, and verify expand-only Flyway
+   migrations succeed (part 32).
 3. **Verify:** Confirm all 16 readiness probes turn green within 3 minutes and
    run the smoke check (health endpoint + read-only query).
 4. **Rollback (if verification fails):** Restore the previous pinned image
-   digests in the Compose override, run `docker compose up -d`, and confirm
-   readiness green. Because migrations follow expand/contract and Flyway
+   digests in the Compose override, run `meanders-ctl compose up -d`, and
+   confirm readiness green. Because migrations follow expand/contract and Flyway
    configures `ignoreMigrationPatterns("*:future")` (part 32, ADR-0077), the
    previous application version passes startup validation and runs safely
    against the expanded schema. If an OpenSearch alias swapped during the
@@ -93,7 +97,7 @@ rules live in part 32.
    checksums. If restoring onto a replacement drive or new host (including
    dead-source-PC recovery for Runbook 11), run the one-shot audited
    `operations` drive-rebind command (Runbook 11 step 4) before starting
-   writer services. Then start the remaining services (`docker compose up -d`).
+   writer services. Then start the remaining services (`meanders-ctl compose up -d`).
 4. **Reindex, tombstone replay, and `{FORUM_ROOT}` split-brain reconciliation
    (Gaps 160, 173, 178 / #64, #77, #82):** Run post-restore verification
    (part 28):
@@ -128,11 +132,14 @@ rules live in part 32.
    dumps, `loki` logs, `tempo` traces, or WAL archive backlog).
 2. **Reclaim safely:**
    * Prune unused Docker images older than 7 days (`docker image prune`,
-     ADR-0011).
-   * Verify the local `pg_wal` spool stayed within `postgres.wal.max_local_gb`
-     (part 4), confirm pgBackRest WAL archiving to `{BACKUP_HOST}` is
-     succeeding, and reset the archive circuit breaker once caught up
-     (Gap 147 / #51).
+     ADR-0011), Docker BuildKit cache (`docker builder prune --keep-storage`),
+     Dagger BuildKit snapshots, and label-scoped Testcontainers volumes
+     (Gap 254 / ADR-0097).
+   * Verify the local `{DATA_ROOT}/wal-spool` stayed within
+     `postgres.wal.max_local_gb` (part 4), confirm `backup` SSH WAL shipping to
+     `{BACKUP_HOST}` is succeeding, and if the archive circuit breaker ever
+     dropped unarchived WAL segments, run an immediate forced full pgBackRest
+     backup before resetting the breaker (Gap 147, Gap 240 / ADR-0097).
    * Verify log, trace, and metric retention janitors (`logs.retention_days`,
      `logs.retention_size_gb`, `traces.retention_days`,
      `traces.retention_size_gb`, `metrics.retention_days`,
@@ -165,14 +172,15 @@ rules live in part 32.
 ## 8. Window transition stuck (`WindowTransitionStuck`)
 
 1. **Inspect:** Query the single window transition state row (part 26) and
-   `docker ps` to see which step (`DRAINING`, `ENTERING`, or `LEAVING`) stalled, or whether the row is `FAILED`.
+   `docker ps` to see which step (`DRAINING`, `ENTERING`, `SWITCHING_HEAVY`, or
+   `LEAVING`) stalled, or whether the row is `FAILED`.
 2. **Unstick:**
    * If stuck in `DRAINING`: check which lease job failed to checkpoint, revoke
      its fencing token, and requeue it (part 26).
-   * If stuck in `ENTERING` or `LEAVING`: verify `grafana`, `prometheus`, and
-     `aegis` container states match the target state, restart `worker` with the
-     matching day or heavy override, and let the scheduler resume from the
-     first incomplete step (part 34).
+   * If stuck in `ENTERING`, `SWITCHING_HEAVY`, or `LEAVING`: verify `grafana`,
+     `prometheus`, and `aegis` container states match the target state, restart
+     `worker` with the matching day or heavy override, and let the scheduler
+     resume from the first incomplete step (part 34).
    * If `FAILED`: read the incident, fix the failed step, and trigger
      `FAILED -> LEAVING -> IDLE` recovery via an owner action in the dashboard
      (part 26), which reconciles container states (`worker` in day override and
@@ -197,9 +205,11 @@ rules live in part 32.
 
 1. **Generate new secret:** Rotate the target credential (XenForo API key,
    add-on Ed25519 signing key pair per part 10 and ADR-0088, Google OAuth
-   token, Bing API key, local TLS leaf certificate, or database envelope KEK
-   wrapping OAuth/pgBackRest DEKs per Gap 184 / #88) at the provider or add-on
-   ACP.
+   token, Bing API key, local TLS leaf certificate via `operations` private CA
+   with Spring Boot `SslBundle` hot reload, Temporal `PayloadCodec` encryption
+   key with `key_id` envelope header keeping prior decryption keys for `>= 60`
+   days per Gap 250 / ADR-0097, or database envelope KEK wrapping
+   OAuth/pgBackRest DEKs per Gap 184 / #88) at the provider or add-on ACP.
 2. **Update encrypted settings:** Write the new credential (or Ed25519 private
    signing key; the add-on holds only the current and previous public
    verification keys during rotation, part 10; KEK rotation re-wraps existing
@@ -209,7 +219,7 @@ rules live in part 32.
    updated when master keys change.
 3. **Reload or restart:** For dynamic credentials, trigger reload via the
    `settings` module; for environment-injected secrets, recreate only the
-   affected container (`docker compose up -d <service>`).
+   affected container (`meanders-ctl compose up -d <service>`).
 4. **Verify:** Run the integration health check, confirm `AuthFailureBurst`
    clears, remove the retired previous Ed25519 public key from the add-on once
    in-flight batches drain, and record the rotation in `audit_log`.
@@ -227,15 +237,15 @@ rules live in part 32.
    * Copy the single Compose file, override files, and the environment file
      (mode `0600`) to the target PC.
 4. **Re-bind target filesystem UUID (part 4 drive identity):**
-   * Start `postgres` alone (`docker compose up -d postgres`) and confirm
+   * Start `postgres` alone (`meanders-ctl compose up -d postgres`) and confirm
      `SELECT 1`.
    * Run the one-shot audited `operations` drive-rebind CLI invocation
-     (`docker compose run --rm --no-deps app ...`), which updates the target
-     PC's `{DATA_ROOT}` filesystem UUID via `storage.api` and logs the re-bind
-     via `observability.api` in `audit_log` (preventing part 4's drive-UUID
-     write lockout on startup).
-5. **Start remaining services on target PC:** Run `docker compose up -d` on the
-   target PC.
+     (`meanders-ctl compose run --rm --no-deps app ...`), which updates the
+     target PC's `{DATA_ROOT}` filesystem UUID via `storage.api` and logs the
+     re-bind via `observability.api` in `audit_log` (preventing part 4's
+     drive-UUID write lockout on startup).
+5. **Start remaining services on target PC:** Run `meanders-ctl compose up -d`
+   on the target PC.
 6. **Verify:**
    * Confirm all 16 services pass their readiness probes (part 30) and the
      `storage` drive-UUID check is green.
@@ -287,8 +297,8 @@ rules live in part 32.
    `{DATA_ROOT}` and the environment file to a second directory/host with a new
    filesystem UUID, verifying that starting writers before UUID re-bind fails
    closed per part 4, then running step 4 (`postgres` + one-shot `operations`
-   drive-rebind CLI) followed by `docker compose up -d`; expect all 16 probes
-   green, `storage` drive-UUID check green, cross-CPU SIMD parity within
+   drive-rebind CLI) followed by `meanders-ctl compose up -d`; expect all 16
+   probes green, `storage` drive-UUID check green, cross-CPU SIMD parity within
    epsilon, and identical watermarks (REQ-31-007).
 
 ## Edge cases

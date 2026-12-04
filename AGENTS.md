@@ -44,8 +44,11 @@ Appendix A) plus accepted ADRs in `docs/adr/`, which supersede
    check Aegis (or latest gate results and GitHub Issues) for failures and open
    P0 and P1 issues in the area you touch, and fix them before new work. Never
    ignore, retry until green, or bypass a gate.
-10. Everything passes at 100 percent: every test and quality gate. If you
-    believe 100 percent is not realistically reachable for the objective, say so
+10. Everything passes at 100 percent: every unit, integration, E2E, smoke,
+    contract, fuzzing, property-based test, code coverage, static-analysis,
+    accessibility, and readiness gate, except mutation testing, which must
+    pass at **90 percent** (`gates.mutation.min_score`, ADR-0098). If you
+    believe the bar is not realistically reachable for the objective, say so
     with evidence. After at most 3 fix attempts you may ask the owner for a
     waiver. Only the owner grants one.
 11. Use Aegis (ADR-0030). Read its lessons before work, report every failure
@@ -118,9 +121,9 @@ matching `git write-tree`, and carry `GanitEvolve: <run-id>`:
 * **Mode A (`"mode": "standard"`, Standard Evolution):** Required for
   non-algorithmic code (DTOs, config beans, SQL migrations, layout, CRUD,
   hook/tooling scripts). Evaluates at least 2–3 distinct candidate
-  implementations and proves F1–F6 and F8 (tests green, zero surviving mutants,
-  reviews PASS, lessons checked, pre-flight mutants listed, winning candidate
-  recorded).
+  implementations and proves F1–F6 and F8 (100 percent tests/coverage green,
+  >= 90 percent mutation score per ADR-0098, reviews PASS, lessons checked,
+  pre-flight mutants listed, winning candidate recorded).
 * **Mode B (`"mode": "ultra"`):** Required automatically whenever the diff
   contains `// EVOLVE-BLOCK-START` or touches algorithmic paths (`ranking`,
   `retrieval`, `embedding`, `nlp`, `knowledge`, `linkgraph`, `searchmodel`,

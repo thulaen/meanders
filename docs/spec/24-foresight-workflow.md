@@ -1,6 +1,6 @@
 # Foresight workflow
 
-Status: Approved by the owner on 2026-12-03 (ADR-0070, ADR-0086, ADR-0095)
+Status: Approved by the owner on 2026-12-04 (ADR-0070, ADR-0086, ADR-0095, ADR-0097, ADR-0098)
 Part: 24 of the Meanders specification
 Related: [part 15](15-quality-gates.md), [part 23](23-aegis-and-quality-loop.md),
 [part 34](34-operating-profile-and-resource-budget.md),
@@ -14,27 +14,29 @@ Related: [part 15](15-quality-gates.md), [part 23](23-aegis-and-quality-loop.md)
 ## Purpose
 
 Every coding task runs `GanitEvolve` with zero skip paths (ADR-0086) so an
-agent writes code that passes every test, kills every mutant, checks Aegis
-lessons, and passes every review before the commit. This part defines the two
-mandatory execution modes, the evidence record schema, and readiness rule R13.
+agent writes code that passes every test at 100 percent, meets the 90 percent
+mutation bar (`gates.mutation.min_score`, ADR-0098), checks Aegis lessons, and
+passes every review before the commit. This part defines the two mandatory
+execution modes, the evidence record schema, and readiness rule R13.
 
-## Two mandatory modes (ADR-0086)
+## Two mandatory modes (ADR-0086, ADR-0098)
 
 `GanitEvolve: skipped (plumbing)` is permanently retired and rejected by the
 commit hook and Tier 3. Every code commit (`*.java`, `*.ts`, `*.tsx`, `*.php`,
 and `tools/hooks/**/*.sh` excluding `tools/hooks/tests/*`) carries
 `GanitEvolve: <run-id>` and runs one of two modes:
 
-* **Mode A — Standard Evolution (`"mode": "standard"`):** Mandatory for
+* **Mode A (Standard Evolution, `"mode": "standard"`):** Mandatory for
   non-algorithmic code (DTOs, Spring configuration beans, SQL migrations,
   dashboard layout, simple CRUD controllers, and hook/tooling shell scripts).
   Reads Aegis lessons (F6), declares pre-flight expected mutants per edge case
-  (F8), evaluates at least 2–3 distinct candidate implementations against
-  clarity, complexity, allocation/latency, 100% test pass (F3), zero surviving
-  mutants (F4), and all required reviews (F5), and records the evaluated
-  candidates and winning candidate in `evidence.json`. Does not run
-  multi-island MAP-Elites search or holdout verification (F10–F12).
-* **Mode B — Full Ultra Evolution (`"mode": "ultra"`):** Mandatory for
+  (F8), evaluates at least 2 to 3 distinct candidate implementations against
+  clarity, complexity, allocation/latency, 100 percent test and coverage pass
+  (F3), `>= 90` percent mutation score (F4, ADR-0098), and all required reviews
+  (F5), and records the evaluated candidates and winning candidate in
+  `evidence.json`. Does not run multi-island MAP-Elites search or holdout
+  verification (F10–F12).
+* **Mode B (Full Ultra Evolution, `"mode": "ultra"`):** Mandatory for
   algorithmic, ranking, retrieval, embedding, NLP, knowledge-graph,
   link-graph, search-model, content/link method, meta-algorithm, or
   performance-sensitive code. Triggered automatically whenever a staged diff
@@ -51,10 +53,12 @@ A `GanitEvolve` run writes
 (always on `/srv/data`, outside the repository) before the commit. It never
 holds site names, secrets, or private details (ADR-0019).
 
-Required JSON schema (flat top-level keys parseable by bash/awk without
+Required JSON schema (flat top-level keys parseable by bash/awk/jq without
 Python; all ten core review keys including `"maintainability": "PASS"` are
-required in installed `GATE_VERSION` `0.7.0`, while historical `0.6.0` runs
-used the nine pre-`0.7.0` core keys):
+required in `GATE_VERSION` `0.7.0+`, and `GATE_VERSION` `0.8.0` adds
+`mutants_total`, `mutants_killed`, and `mutation_score_pct` for the 90 percent
+mutation bar of ADR-0098 while historical `0.6.0`/`0.7.0` commits with
+`surviving_mutants: 0` remain valid):
 
 ```json
 {
@@ -63,7 +67,10 @@ used the nine pre-`0.7.0` core keys):
   "mode": "standard",
   "tree_hash": "<git write-tree hash>",
   "tests_passed": true,
-  "surviving_mutants": 0,
+  "mutants_total": 21,
+  "mutants_killed": 19,
+  "surviving_mutants": 1,
+  "mutation_score_pct": 95,
   "equivalent_mutants": [
     {"id": "mut-1", "reason": "documented equivalent mutant reason"}
   ],
@@ -86,8 +93,8 @@ used the nine pre-`0.7.0` core keys):
     {"edge_case": "malformed run id", "expected_mutant": "skip regex check", "test_ref": "test-readiness-r13.sh"}
   ],
   "candidates_evaluated": [
-    {"id": "cand-1", "summary": "awk line parser", "tests_passed": true, "surviving_mutants": 0},
-    {"id": "cand-2", "summary": "POSIX regex parser", "tests_passed": true, "surviving_mutants": 0}
+    {"id": "cand-1", "summary": "awk line parser", "tests_passed": true, "mutation_score_pct": 95},
+    {"id": "cand-2", "summary": "POSIX regex parser", "tests_passed": true, "mutation_score_pct": 90}
   ],
   "winning_candidate": "cand-1"
 }
@@ -130,16 +137,23 @@ When `"mode": "ultra"`, the JSON object must also include:
 * **F2 Tree.** `tree_hash` equals `git write-tree` of the staged index (or
   `git rev-parse <sha>^{tree}` for `--commit <sha>`).
 * **F3 Tests.** `tests_passed` is `true`.
-* **F4 Mutants.** `surviving_mutants` is `0`. Every entry in
-  `equivalent_mutants` carries a non-empty `reason` string; no other exception
-  exists.
+* **F4 Mutants (ADR-0098).** Under `GATE_VERSION` `0.8.0+`, `evidence.json`
+  records `mutants_total`, `mutants_killed`, `surviving_mutants`, and
+  `mutation_score_pct`. Let `non_equiv = mutants_total - len(equivalent_mutants)`.
+  When `non_equiv == 0`, F4 fails closed unless `mutants_total == 0` with an
+  explicit pre-flight explanation; otherwise `mutants_killed + surviving_mutants
+  == non_equiv`, `mutants_killed * 100 >= 90 * non_equiv`, and
+  `mutation_score_pct >= 90` (matching `gates.mutation.min_score` in part 15).
+  Every entry in `equivalent_mutants` carries a non-empty `reason` string.
+  Historical `0.6.0`/`0.7.0` commits carrying `surviving_mutants: 0` without
+  `mutation_score_pct` remain accepted during `--commit` verification.
 * **F5 Reviews.** `reviews` holds `"PASS"` for every review token in the
   commit's `Reviews:` and `Domain-Reviews:` trailers.
 * **F6 Lessons.** `lessons_checked` is a non-empty list naming the Aegis
   lessons (or pre-Aegis gate results and issues) read before the work.
 * **F7 Zero-skip (two modes).** `GanitEvolve: skipped (plumbing)` is forbidden
   on every code commit (ADR-0086). `mode` must be `"standard"` or `"ultra"`.
-  In `"standard"` mode (Mode A — Standard Evolution), `candidates_evaluated`
+  In `"standard"` mode (Mode A Standard Evolution), `candidates_evaluated`
   holds at least 2 distinct candidate implementations and `winning_candidate`
   names the selected winner (ADR-0086 item 2). If the staged diff contains
   `// EVOLVE-BLOCK-START` or touches any algorithmic path (`ranking`,
@@ -147,8 +161,13 @@ When `"mode": "ultra"`, the JSON object must also include:
   `contentmethods`, `linkmethods`, `meta`), `mode` must be `"ultra"`.
 * **F8 Pre-flight.** `preflight_mutants` is non-empty and lists expected
   mutants (and test references) per edge case before code is committed.
-* **F9 Backstop.** Tier 3 recomputes F1 through F8 from the pushed commit and
-  checks that F10 through F12 are present whenever Mode B applies.
+* **F9 Backstop & clean-room Tier 3 CI mode (Gap 233 / ADR-0097).** In clean-room
+  Tier 3 CI (`MEANDERS_CI=1` / `--ci`), where the untracked local
+  `{DATA_ROOT}/ganitevolve` directory is absent, `rules-r13.sh` validates the
+  `GanitEvolve:` trailer syntax and bans `skipped*` without failing closed on
+  the missing local directory, while Tier 3 CI detects algorithmic Mode B paths
+  and directly recomputes 100 percent tests/coverage and `>= 90` percent
+  changed-module mutation on the checked-out commit.
 * **F10 Research (Mode B).** `research` is non-empty and lists primary sources
   read, each with a clean-room note, or explicitly states that none was found.
 * **F11 Improvement (Mode B).** `evolution` records `islands >= 1`,
@@ -165,10 +184,11 @@ When `"mode": "ultra"`, the JSON object must also include:
 1. Trailer names a run id with no record, expect refused (F1).
 2. Record made for an earlier tree (`tree_hash` mismatch), expect refused (F2).
 3. Record with `tests_passed: false`, expect refused (F3).
-4. Record with `surviving_mutants: 1` (or equivalent mutant with empty reason),
-   expect refused (F4).
-5. Record with `surviving_mutants: 0` and an equivalent mutant with a written
-   reason, expect accepted (F4).
+4. Record with `mutation_score_pct: 89` (`17/19` killed, below 90 percent) or
+   equivalent mutant with empty reason, expect refused (F4, ADR-0098).
+5. Record with `mutants_total: 21`, 1 equivalent mutant with a written reason,
+   `mutants_killed: 18`, `surviving_mutants: 2`, and `mutation_score_pct: 90`
+   (`18/20` non-equivalent killed), expect accepted (F4, ADR-0098).
 6. Commit claims a review token in `Reviews:` or `Domain-Reviews:` without a
    `"PASS"` entry in `reviews`, expect refused (F5).
 7. Record with empty `lessons_checked`, expect refused (F6).
@@ -178,8 +198,10 @@ When `"mode": "ultra"`, the JSON object must also include:
    `winning_candidate` for a non-algorithmic staged tree, expect accepted
    (F1–F8); a Mode A record with fewer than 2 candidates or missing
    `winning_candidate`, expect refused (F7).
-10. Push of a commit whose record was deleted or fails recomputation, expect
-    Tier 3 to fail (F9).
+10. Push of a commit that fails clean-room CI trailer validation or recomputed
+    tests/coverage/mutation fails Tier 3, while a valid commit passes
+    `MEANDERS_CI=1` without the local `{DATA_ROOT}/ganitevolve` directory
+    (F9, Gap 233 / ADR-0097).
 11. Mode B (`"ultra"`) target with a record missing `research`, expect refused
     (F10).
 12. Mode B record with `holdout.regressed: true`, expect refused (F12).
@@ -194,14 +216,16 @@ When `"mode": "ultra"`, the JSON object must also include:
 
 * Staged tree changes after the run (amend or extra file): `tree_hash` differs,
   so the commit is refused.
-* Evidence directory missing or unreadable: refused, fail closed (exit 2).
+* Evidence directory missing or unreadable in local mode: refused, fail closed
+  (exit 2); clean-room Tier 3 CI runs with `MEANDERS_CI=1` (F9).
 * Run id containing `..`, `/`, whitespace, or shell metacharacters: refused as
   malformed (F1).
 * Mutation tool unavailable: the run fails and no record is written.
 * Commit stages code in several languages: one record covers all languages, and
   each language's mutation tool runs.
 * Equivalent mutant claimed for a mutant that a test can kill: the pipeline
-  mutation run still fails (ADR-0049).
+  mutation run still fails whenever score drops below `gates.mutation.min_score`
+  (ADR-0049, ADR-0098).
 * No primary source found for a Mode B target: `research` records
   `none_found: true` with search scope, and evolution still searches islands.
 * Research idea covered by a patent claim: clean-room rule applies; the record

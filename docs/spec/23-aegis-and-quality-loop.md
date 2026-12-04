@@ -111,8 +111,8 @@ is also sent as an `aegis.gate.result` event once Aegis exists. Until then the s
 | R10 Code column | For each cited ID, its traceability row is staged and its Code cell, trimmed and compared in lower case, is no longer `none yet`, empty or `-` | commit |
 | R11 Hooks and skills | A staged change to `.claude/skills/*`, `tools/hooks/*`, `.claude/hooks/*`, any file whose name contains `lefthook` (any case, extension `.yml`, `.yaml`, `.toml`, `.json` or none, any depth, never under `docs/` and never Markdown: `lefthook.yml`, `lefthook-local.toml`, `lefthook.json`, `.lefthook.toml`, `.config/lefthook.json`), `.githooks/*` (and the bare directory path `.githooks`, `.claude/skills`, `.claude/hooks` or `tools/hooks`, as a gitlink or symlink), `.claude/settings.json` or `.claude/settings.local.json` (they wire hooks) has an `Owner-Approval: ADR-<NNNN>` trailer that names an existing ADR (found by the glob `docs/adr/NNNN-*.md`, which must match exactly one file; the file is read from the parent commit, so it must already exist there and the commit must not change it) with the line `Status: Accepted` and a line that starts `Decided by: Owner`. The check cannot prove who typed the ADR, so Tier 3 also compares it with the commit history of the ADR (known limit, see below) | commit |
 | R12 Conflicting defaults | A setting name in backticks followed, in the same cell or sentence, by the word `default` and a value is a default. The value is the next token made of letters, digits and `.` `_` `:` `/` `%` `-`, with a trailing `.` or `,` removed (so `default 0.5` is the value `0.5`). The same name with two different values anywhere in the spec or traceability files fails until one is fixed. Forms such as "off by default" are ignored | whole tree |
-| R13 Foresight evidence | For every non-exempt commit (after `tools/hooks/readiness/BASELINE`, skipping commits whose `Gates-Passed:` precedes `0.6.0` on `--commit`) that stages code (`*.java`, `*.ts`, `*.tsx`, `*.php`, or `tools/hooks/**/*.sh` excluding `tools/hooks/tests/*`), verifies `GanitEvolve: <run-id>` (rejecting `skipped (plumbing)` per ADR-0086) against `${MEANDERS_EVIDENCE_DIR:-{DATA_ROOT}/ganitevolve}/<run-id>/evidence.json` (part 24, ADR-0070): valid `run_id` (`^[A-Za-z0-9._-]{1,64}$`, no `..`), `schema_version` = `1`, `tree_hash` matching staged `git write-tree` (or `<sha>^{tree}`), `tests_passed: true`, `surviving_mutants: 0`, every `equivalent_mutants` entry has non-empty `reason`, `"PASS"` in `reviews` for every token in `Reviews:` and `Domain-Reviews:`, non-empty `lessons_checked`, non-empty `preflight_mutants`, Mode A (`"standard"`) requires `candidates_evaluated` (`>= 2`) and `winning_candidate` (ADR-0086 item 2), and Mode B (`"ultra"`) is mandatory when `// EVOLVE-BLOCK-START` or any algorithmic path from part 24 is touched and enforces non-empty `research`, `evolution` (`islands >= 1`, `generations >= 1`, `candidates >= 1`), and `holdout` (`regressed: false`, `kept` in `champion|baseline`). Fails closed (exit 2) if the evidence directory is missing or unreadable | commit |
-| R14 Part 27 SSOT compliance | Enforces both checks owned by part 27 (`Readiness rule R14 specification`, ADR-0074, ADR-0086) across `docs/spec/*.md` and `docs/traceability/*.md`: (1) **No restated value** — fails when a non-owning spec or traceability file writes a backticked Part 27 setting followed in the same sentence or cell by a numeric literal with a unit or an explicit `default <val>`; (2) **No unowned setting** — fails when any spec file introduces a backticked setting matching `^[a-z][a-z0-9_]*\.[a-z][a-z0-9_.]*$` next to `default <val>` (R12 grammar) that is not registered in Part 27. Honors all Part 27 exemptions (fenced code blocks, Part 27 registry table, historical ADRs, `OWNER-DECISIONS.md`, non-setting tokens such as `llama.cpp` and naming patterns such as `module.feature`) | whole tree |
+| R13 Foresight evidence | For every non-exempt commit (after `tools/hooks/readiness/BASELINE`, skipping commits whose `Gates-Passed:` precedes `0.6.0` on `--commit`) that stages code (`*.java`, `*.ts`, `*.tsx`, `*.php`, or `tools/hooks/**/*.sh` excluding `tools/hooks/tests/*`), verifies `GanitEvolve: <run-id>` (rejecting `skipped (plumbing)` per ADR-0086) against `${MEANDERS_EVIDENCE_DIR:-{DATA_ROOT}/ganitevolve}/<run-id>/evidence.json` (part 24, ADR-0070, ADR-0097, ADR-0098): valid `run_id` (`^[A-Za-z0-9._-]{1,64}$`, no `..`), `schema_version` = `1`, `tree_hash` matching staged `git write-tree` (or `<sha>^{tree}`), `tests_passed: true`, `mutation_score_pct >= 90` with `mutants_killed * 100 >= 90 * non_equiv` and `mutants_killed + surviving_mutants == non_equiv` (historical `0.6.0`/`0.7.0` records with `surviving_mutants: 0` remain accepted), every `equivalent_mutants` entry has non-empty `reason`, `"PASS"` in `reviews` for every token in `Reviews:` and `Domain-Reviews:`, non-empty `lessons_checked`, non-empty `preflight_mutants`, Mode A (`"standard"`) requires `candidates_evaluated` (`>= 2`) and `winning_candidate`, and Mode B (`"ultra"`) is mandatory when `// EVOLVE-BLOCK-START` or any algorithmic path from part 24 is touched and enforces non-empty `research`, `evolution`, and `holdout` (`regressed: false`, `kept` in `champion|baseline`). Fails closed (exit 2) if the local evidence directory is missing or unreadable, except in clean-room Tier 3 CI (`MEANDERS_CI=1` / `--ci`, Gap 233) where R13 validates trailer format and `skipped*` ban while CI triggers Mode B checks on algorithmic paths and recomputes tests/coverage/mutation directly | commit |
+| R14 Part 27 SSOT compliance | Enforces both checks owned by part 27 (`Readiness rule R14 specification`, ADR-0074, ADR-0086, ADR-0097 / Gap 234) across `docs/spec/*.md`, `docs/traceability/*.md`, and `docs/methods/*.md` (respecting `uses <setting> (owned by ...)` references in `docs/methods/`): (1) **No restated value:** fails when a non-owning file writes a backticked Part 27 setting followed in the same sentence or cell by a numeric literal with a unit or an explicit `default <val>`; (2) **No unowned setting:** fails when any spec file introduces a backticked setting matching `^[a-z][a-z0-9_]*\.[a-z][a-z0-9_.]*$` next to `default <val>` (R12 grammar) that is not registered in Part 27. Honors all Part 27 exemptions (fenced code blocks, Part 27 registry table, historical ADRs, `OWNER-DECISIONS.md`, non-setting tokens such as `llama.cpp` and naming patterns such as `module.feature`) | whole tree |
 
 **Test cases** (`tools/hooks/tests/test-readiness.sh`, one fixture repository per
 case, run by the `readiness-tests` hook and in Tier 2):
@@ -150,16 +150,18 @@ case, run by the `readiness-tests` hook and in Tier 2):
     families, a missing paired family file in `docs/methods/`, and a method
     heading with no non-withdrawn row each fail; a withdrawn method row keeps
     its ID and passes R2 while not satisfying method-heading coverage.
-19. R13 Foresight evidence (ADR-0070, ADR-0086, part 24): Mode A (`standard`)
-    passes on a non-algorithmic commit with matching `tree_hash`, green tests,
-    zero surviving mutants, all claimed reviews `PASS`, non-empty
-    `lessons_checked` and `preflight_mutants`, `>= 2` `candidates_evaluated`,
-    and `winning_candidate`; `GanitEvolve: skipped (plumbing)`, malformed
-    `run_id` (`..`), missing record, stale `tree_hash`, failing tests,
-    surviving mutant, missing review verdict, empty lessons/preflight, fewer
-    than 2 candidates in Mode A, missing evidence dir (exit 2), and Mode A on
-    an algorithmic path or `// EVOLVE-BLOCK-START` diff each fail; valid Mode B
-    (`ultra`) passes.
+19. R13 Foresight evidence (ADR-0070, ADR-0086, ADR-0097, ADR-0098, part 24):
+    Mode A (`standard`) passes on a non-algorithmic commit with matching
+    `tree_hash`, green tests, `mutation_score_pct >= 90` (`mutants_killed * 100
+    >= 90 * non_equiv`), all claimed reviews `PASS`, non-empty `lessons_checked`
+    and `preflight_mutants`, `>= 2` `candidates_evaluated`, and
+    `winning_candidate`; `GanitEvolve: skipped (plumbing)`, malformed `run_id`
+    (`..`), missing local record, stale `tree_hash`, failing tests, mutation
+    score below 90 percent (`89%`), missing review verdict, empty
+    lessons/preflight, fewer than 2 candidates in Mode A, missing local evidence
+    dir (exit 2), and Mode A on an algorithmic path or `// EVOLVE-BLOCK-START`
+    diff each fail; valid Mode B (`ultra`) passes, and clean-room Tier 3 CI
+    (`MEANDERS_CI=1`) passes trailer checks without the local evidence dir.
 20. R14 Part 27 SSOT compliance (ADR-0074, ADR-0086, part 27): a clean tree
     passes; restating `(default ...)` or a numeric literal with a unit next to
     a backticked Part 27 setting in a non-owning spec or traceability file
@@ -188,14 +190,23 @@ case, run by the `readiness-tests` hook and in Tier 2):
     skills while requiring all 10 on `commit@0.7.0`+; `common.sh` `FAM_RE`
     accepts `L21`–`L30` and `M6`–`M20` while rejecting `L31` and `M21`;
     `tools/hooks/tests/mutate-hooks.sh` runs deterministic shell mutation
-    checks across `tools/hooks/**/*.sh`; `GATE_VERSION` adds `0.7.0`; and in
-    Stage B0.5 the isolated Linux-user receipt-registrar daemon rejects direct
-    writes from the agent user while signing valid socket requests (Gap 183 /
-    #87).
+    checks across `tools/hooks/**/*.sh` (enforcing `>= 90` percent per ADR-0098
+    in `GATE_VERSION` `0.8.0`); `GATE_VERSION` adds `0.7.0` and `0.8.0`
+    (ADR-0097, ADR-0098); and in Stage B0.5 the isolated Linux-user
+    receipt-registrar daemon guards against accidental local skips while Tier 3
+    CI recomputation remains the security boundary (Gap 183 / #87, Gap 253).
+23. Pre-coding hook hardening and 90 percent mutation bar (ADR-0097, ADR-0098,
+    Gaps 233–234): `rules-r13.sh` supports `MEANDERS_CI=1` / `--ci` clean-room
+    CI validation and enforces `mutation_score_pct >= 90` (with historical
+    `0.6.0`/`0.7.0` compatibility); `common.sh` and `review-receipt.sh` cover
+    `compose/*`, `contracts/*`, and `*libs.versions.toml` (with `#` marker for
+    `*.toml`); `rules-r14.sh` scans `docs/methods/`; `check-staged.sh` allows
+    400 lines on non-class `pipeline/*.ts` scripts and container `tmpfs` `/tmp`
+    settings inside `compose/*.yml` and `Dockerfile*`.
 
-**Comment syntax for R8.** `// REQ: ...` in `.java`, `.ts`, `.tsx`, `.php`, `.gradle`, and `.kts`; `/* REQ: ... */` in `.css`; `-- REQ: ...` in `.sql`; `# REQ: ...` in `.sh`, `.yml`, `.yaml`, `.rego`, `Dockerfile*` and `GATE_VERSION`. A file type that is not in this list has no annotation and is exempt from R8, but R7 still applies to it. A new annotated type needs a new row here (a hook-owned change under R11).
+**Comment syntax for R8.** `// REQ: ...` in `.java`, `.ts`, `.tsx`, `.php`, `.gradle`, and `.kts`; `/* REQ: ... */` in `.css`; `-- REQ: ...` in `.sql`; `# REQ: ...` in `.sh`, `.yml`, `.yaml`, `.toml`, `.rego`, `Dockerfile*` and `GATE_VERSION`. A file type that is not in this list has no annotation and is exempt from R8, but R7 still applies to it. A new annotated type needs a new row here (a hook-owned change under R11).
 
-**What counts as code for R7.** A staged path under `src/`, `backend/`, `frontend/`, `xenforo/`, `pipeline/`, `tools/`, `.claude/`, `.github/`, `.githooks/`, or any file whose name contains `lefthook` in any case and ends in `.yml`, `.yaml`, `.toml` or `.json` or has no extension (any depth, so `lefthook.yml`, `lefthook-local.toml`, `lefthook.json`, `.lefthook.toml` and `.config/lefthook.json` count; nothing under `docs/` and no Markdown file does, so `docs/lefthook-guide.md` is documentation), `Dockerfile*`, `docker-compose*`, `build.gradle*`, `settings.gradle*`, `package.json`, `composer.json`, or ending in `.java`, `.ts`, `.tsx`, `.php`, `.css`, `.sql`, `.sh`, `.rego`. It is a superset of the paths that `tools/hooks/check-commit-msg.sh` treats as code-bearing. Documentation (`docs/`, `reference/`, root Markdown) is not code. Build files with no comment syntax (`package.json`, `composer.json`) need R7 only; `.gradle` and `.kts` use `//`, `.rego` and `Dockerfile*` use `#`.
+**What counts as code for R7.** A staged path under `src/`, `backend/`, `frontend/`, `xenforo/`, `pipeline/`, `compose/`, `contracts/`, `tools/`, `.claude/`, `.github/`, `.githooks/`, or any file whose name contains `lefthook` in any case and ends in `.yml`, `.yaml`, `.toml` or `.json` or has no extension (any depth, so `lefthook.yml`, `lefthook-local.toml`, `lefthook.json`, `.lefthook.toml` and `.config/lefthook.json` count; nothing under `docs/` and no Markdown file does, so `docs/lefthook-guide.md` is documentation), `Dockerfile*`, `docker-compose*`, `build.gradle*`, `settings.gradle*`, `*libs.versions.toml`, `package.json`, `composer.json`, or ending in `.java`, `.ts`, `.tsx`, `.php`, `.css`, `.sql`, `.sh`, `.rego`. It is a superset of the paths that `tools/hooks/check-commit-msg.sh` treats as code-bearing. Documentation (`docs/`, `reference/`, root Markdown) is not code. Build files with no comment syntax (`package.json`, `composer.json`) need R7 only; `.gradle` and `.kts` use `//`, `.toml`, `.rego`, and `Dockerfile*` use `#`.
 
 **Baseline and exemptions.** `tools/hooks/readiness/BASELINE` holds the commit that R7 to R11 start from. `--commit` skips that commit and its ancestors, so old history is not judged; R13 on `--commit` additionally grandfathers historical commits whose `Gates-Passed:` trailer precedes `0.6.0`. `--all` runs the tree rules R1 to R6, R12, and R14 only, so the baseline does not apply to it. A merge commit by a pipeline author is exempt, as in the existing hooks; a revert commit by a pipeline author is exempt only when it is a genuine revert (below), otherwise it is judged as an ordinary commit. A revert commit by anyone else takes its `Spec:` IDs from the commit named in `This reverts commit <sha>` (R7); when that commit carries no `Spec:` trailer (any commit before the baseline, or a revert itself), the revert's own single `Spec:` trailer is used and R7 applies to it. It is exempt from R8, R9 and R10 (a revert may put `none yet` back in a Code cell and may remove a test), and still needs `Owner-Approval:` when it touches hook or skill files (R11).
 
@@ -218,11 +229,14 @@ case, run by the `readiness-tests` hook and in Tier 2):
 * The check never prints row text that could carry private details; it prints
   IDs and file names only (ADR-0019).
 * R13 edge cases: missing or unreadable `${MEANDERS_EVIDENCE_DIR}` exits 2
-  fail-closed; `run_id` containing `..` or `/` fails F1; mixing a
+  fail-closed in local mode (clean-room Tier 3 CI uses `MEANDERS_CI=1` / `--ci`,
+  Gap 233); `run_id` containing `..` or `/` fails F1; mixing a
   non-algorithmic file with an algorithmic path or `// EVOLVE-BLOCK-START`
   requires Mode B (`"ultra"`); commits touching only `tools/hooks/tests/*` stay
   under R7–R11 without requiring `GanitEvolve:`; historical commits predating
-  `GATE_VERSION` `0.6.0` are grandfathered on `--commit`.
+  `GATE_VERSION` `0.6.0` are grandfathered on `--commit`, and historical
+  `0.6.0`/`0.7.0` records carrying `surviving_mutants: 0` remain valid
+  (ADR-0098).
 * R14 edge cases: fenced code blocks, example payloads, historical ADRs,
   `OWNER-DECISIONS.md`, Part 27's own registry table, each setting's owning
   spec/traceability pair, and non-setting tokens (`llama.cpp`,
@@ -248,37 +262,47 @@ case, run by the `readiness-tests` hook and in Tier 2):
 2. `tools/hooks/check-push.sh`: run `--commit <sha>` for each outgoing commit
    and `--all` once per push.
 3. `tools/hooks/GATE_VERSION`: `0.4.0` (ADR-0042), `0.5.0` (ADR-0085),
-   `0.6.0` (ADR-0086), and `0.7.0` (ADR-0095).
+   `0.6.0` (ADR-0086), `0.7.0` (ADR-0095), and `0.8.0` (ADR-0097, ADR-0098).
 4. `tools/hooks/check-commit-msg.sh`: enforces ADR-0085 review receipts (all
-   10 core reviews including `maintainability` in installed `0.7.0`, ADR-0095),
-   rejects `GanitEvolve: skipped (plumbing)`, requires `GanitEvolve: <run-id>` on
+   10 core reviews including `maintainability` in `0.7.0+`, ADR-0095), rejects
+   `GanitEvolve: skipped (plumbing)`, requires `GanitEvolve: <run-id>` on
    `*.java`, `*.ts`, `*.tsx`, `*.php`, and `tools/hooks/**/*.sh` (excluding
    `tools/hooks/tests/*`), and verifies genuine reverts on pipeline `Revert "`
    commits (ADR-0086).
 5. `tools/hooks/check-staged.sh`: enforces `<= 300` lines for class files
    (`*.java`, `*.ts`, `*.tsx`, `*.php`) and `<= 400` lines for non-class
-   scripts (ADR-0069, ADR-0086).
-6. `tools/hooks/readiness/common.sh` and `tools/hooks/review-receipt.sh`: add
-   `pipeline/*` to R7 code paths and `container-deploy` domain review
-   (ADR-0088), expand `FAM_RE` to 70 method families (`C1`–`C20`, `L1`–`L30`,
-   `M1`–`M20`, ADR-0091/ADR-0095), add `maintainability` to `CORE`, make
-   `verify-commit` inspect `Gates-Passed: commit@<ver>` for the `0.6.0 -> 0.7.0`
-   transition (ADR-0095), add `.kts` (`// REQ:`) to R8 markers, honor
-   `MEANDERS_AMEND=1` alongside `READINESS_AMEND=1`, and verify genuine reverts
-   on pipeline `Revert "` commits (ADR-0086).
+   scripts including `pipeline/*.ts` Dagger scripts (ADR-0069, ADR-0086,
+   ADR-0097 / Gap 234), and exempts container-only `tmpfs` `/tmp` mounts inside
+   `compose/*.yml` and `Dockerfile*`.
+6. `tools/hooks/readiness/common.sh`, `tools/hooks/readiness/rules-r13.sh`,
+   `tools/hooks/readiness/rules-r14.sh`, and `tools/hooks/review-receipt.sh`:
+   add `pipeline/*`, `compose/*`, `contracts/*`, and `*libs.versions.toml` to
+   R7 code paths and `container-deploy` / `api-contract` /
+   `supply-chain-license` domain reviews (ADR-0088, ADR-0097 / Gap 234), expand
+   `FAM_RE` to 70 method families (`C1`–`C20`, `L1`–`L30`, `M1`–`M20`,
+   ADR-0091/ADR-0095), add `maintainability` to `CORE`, make `verify-commit`
+   inspect `Gates-Passed: commit@<ver>` for the `0.6.0 -> 0.7.0+` transition
+   (ADR-0095), add `.kts` (`// REQ:`) and `.toml` (`# REQ:`) to R8 markers,
+   support `MEANDERS_CI=1` / `--ci` and `>= 90` percent mutation in
+   `rules-r13.sh` (ADR-0097, ADR-0098), extend `rules-r14.sh` across
+   `docs/methods/` (Gap 234), honor `MEANDERS_AMEND=1` alongside
+   `READINESS_AMEND=1`, and verify genuine reverts on pipeline `Revert "`
+   commits (ADR-0086).
 7. `.claude/skills/*`: add `.claude/skills/maintainability-review/SKILL.md`
    (10th mandatory core review covering the 14 clean-code principles plus
    readability, scalability/extendability, and easy rollback; `Owner-Approval:
    ADR-0095`); update `ganitevolve/SKILL.md` to `{DATA_ROOT}`, 300 lines/class,
-   and Mode A / Mode B zero-skip rules; update `code-review/SKILL.md` to 300
-   lines/class; add ADR-0085 receipt recording guidance across review skills.
+   Mode A / Mode B zero-skip rules, and `>= 90` percent mutation score
+   (ADR-0098); update `code-review/SKILL.md` to 300 lines/class; add ADR-0085
+   receipt recording guidance across review skills.
 8. `tools/hooks/tests/mutate-hooks.sh`: deterministic shell mutation harness
-   verifying `0` surviving mutants across `tools/hooks/**/*.sh` for `R13`
-   (ADR-0095, Gap 207 / #111).
-9. Receipt-registrar isolation (Gap 183 / #87): in Stage B0.5 host hardening,
-   local review-receipt signing isolates behind a dedicated Linux-user socket
-   daemon so coding agents running under the agent user cannot forge local
-   receipts prior to Tier 3 CI verification.
+   enforcing `>= 90` percent integer kill ratio (`killed * 100 >= 90 * total`,
+   matching `gates.mutation.min_score` in part 15) across `tools/hooks/**/*.sh`
+   for `R13` (ADR-0095, ADR-0098, Gap 207 / #111).
+9. Receipt-registrar isolation (Gap 183 / #87, Gap 253 / ADR-0097): in Stage
+   B0.5 host hardening, local review-receipt signing moves behind a dedicated
+   Linux-user socket daemon as an honest-skip local guardrail while Tier 3 CI
+   recomputation remains the authoritative security boundary.
 10. When Aegis is down or does not exist yet, the script prints its failures
     locally and still fails the check for the rule that failed; it never fails
     because it could not report to Aegis.
@@ -375,8 +399,10 @@ and approves the hook edit (ADR-0031, R11).
   remain verified against the 9-skill pre-`0.7.0` core set during
   `verify-commit` (ADR-0095).
 * Path-triggered domain skills: the ADR-0039 path matrix evaluated over
-  NUL-separated, lower-cased changed paths, extended with `pipeline/* ->
-  container-deploy` (ADR-0086, ADR-0088).
+  NUL-separated, lower-cased changed paths, extended with `pipeline/*` and
+  `compose/*` -> `container-deploy`, `contracts/*` -> `api-contract`, and
+  `*libs.versions.toml` -> `supply-chain-license` (ADR-0086, ADR-0088, ADR-0097
+  / Gap 234).
 * Unmatched code file amendment (ADR-0085): any `*.java`, `*.ts`, `*.tsx` or
   `*.php` file that triggers no domain skill through the ADR-0039 matrix (for
   example a `*.ts` file outside `src/`, `backend/` and `frontend/`) adds
@@ -637,8 +663,9 @@ Once the application runs, the program adds:
 
 ### The weekend bar and heavy tests on the Dell
 
-All quality gates and tests run on the Dell and must pass at 100 percent, or
-list their waivers.
+All non-mutation quality gates and tests run on the Dell and must pass at 100
+percent (with mutation testing at `gates.mutation.min_score`, part 15, ADR-0098),
+or list their waivers.
 
 * **Isolation.** Test jobs run in their own parent cgroup, with a low CPU weight
   and low disk priority, and their own Compose project and network. They never
@@ -654,14 +681,17 @@ list their waivers.
   34 (ADR-0079).
 * **Stop rules.** A test job stops at its checkpoint when the application's latency
   passes its threshold or memory pressure rises, and restarts from it.
-* **Window and priority (ADR-0080).** The run may last until `weekend.window_end`
-  (default Sunday 23:59, site time zone). A stage not finished then is flagged
-  overdue and runs at the next weekend run or on demand. An agent may start one
-  heavy stage any time. On a weekday it must fit the day job ceiling, and a
-  larger stage waits for the weekend run. An agent build or test wins over a
-  running weekend stage: the stage tears down its containers at its checkpoint
-  (a paused container keeps its memory) and restarts from the checkpoint when
-  the agent job ends. Part 34 owns the memory proof.
+* **Window and priority (ADR-0080, ADR-0097 / Gap 235).** The run may last until
+  `weekend.window_end` (default Sunday 23:59, site time zone). A stage not
+  finished then is flagged overdue and runs at the next weekend run or on
+  demand. An agent may start one heavy stage any time: on a weekday, stages up
+  to `resources.day_job_ceiling_gb` run directly and stages up to
+  `resources.test_stage_ceiling_gb` (`S2`, `S3a`, `S3b`) may enter an on-demand
+  weekday `heavy` test-stage transition (stopping `grafana`, `prometheus`, and
+  `aegis` temporarily, part 34). An agent build or test wins over a running
+  weekend stage: the stage tears down its containers at its checkpoint (a paused
+  container keeps its memory) and restarts from the checkpoint when the agent
+  job ends. Part 34 owns the memory proof.
 * **Not feasible.** If a suite cannot fit its budget, the agent says so with
   measurements. After at most three attempts the owner may grant a waiver or
   raise the budget.

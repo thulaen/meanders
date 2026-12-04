@@ -141,7 +141,7 @@ result that the row reads (item 38).
 | 29 | Code duplication and maintainability smells | 2 | Duplication detector, complexity limits | Within limits |
 | 30 | Modified Condition/Decision Coverage of 100% | 2 | Approach below | 100 percent on core logic |
 | 31 | API versioning and backward compatibility breaks | 2 | OpenAPI diff and versioning rules; suite (4) | Compatible |
-| 32 | Tests that execute code without proving behavior | 2 | Multi-language mutation testing (`PITest` Java, `StrykerJS` TS/React, `Infection` PHP, `tools/hooks/tests/mutate-hooks.sh` shell; ADR-0049, ADR-0095, Gap 207 / #111; incremental in 2, full in 3), assertion rules | 100 percent mutation score, or an owner waiver |
+| 32 | Tests that execute code without proving behavior | 2 | Multi-language mutation testing (`PITest` Java, `StrykerJS` TS/React, `Infection` PHP, `tools/hooks/tests/mutate-hooks.sh` shell; ADR-0049, ADR-0095, ADR-0097, ADR-0098, Gap 207 / #111, Gap 235; changed modules in 2 and 3, full-repo in Weekend S4), assertion rules | `gates.mutation.min_score` (default 90 percent, ADR-0098), or an owner waiver |
 | 33 | Generated or vendored code accidentally edited | 1 | Path and checksum rule | No edits to generated paths |
 | 34 | Database tables must have Row-Level Security | 2 | Catalog test over all tables | Every table has RLS |
 | 35 | Does the system stay consistent when things get messy | 4 | Fault injection suite (part 14) | Consistent |
@@ -167,12 +167,16 @@ result that the row reads (item 38).
 | 55 | Responsive layout, browser compatibility, keyboard, focus, ARIA, contrast, screen reader | 2 | Component tests with axe, keyboard and focus tests; Playwright across browsers (3); automated audit (4) | Zero violations |
 | 56 | Platform and environment incompatibilities | 3 | Clean-room CI rerun, path-handling rules | Pass |
 | 57 | Flaky tests, weak assertions, missing mutation, contract, integration and end-to-end tests | 4 | Repeat runs, mutation coverage, contract and e2e inventory | No flaky test, inventory complete |
-| 58 | Coverage 100%, meaningful assertions, branch, mutation and contract coverage | 2 | JaCoCo, Vitest coverage, PCOV; mutation (2, 3, 4) | 100 percent everywhere, or an owner waiver (ADR-0032) |
+| 58 | Coverage 100%, meaningful assertions, branch, mutation and contract coverage | 2 | JaCoCo, Vitest coverage, PCOV; mutation (2, 3, 4) | 100 percent everywhere except mutation at `gates.mutation.min_score` (default 90 percent, ADR-0098), or an owner waiver (ADR-0032) |
 
 ### Further required gates
 
-* **Pass bar.** Every test and gate passes at 100 percent (ADR-0032). A flaky test
-  is a failure. Waivers come only from the owner and expire.
+* **Pass bar.** Every test and gate (unit, integration, E2E, smoke, contract,
+  fuzzing, property-based testing, line/branch/MC-DC coverage, static analysis,
+  accessibility, and readiness) passes at 100 percent (ADR-0032), while
+  mutation testing passes at `gates.mutation.min_score` (default 90 percent,
+  ADR-0098). A flaky test is a failure. Waivers come only from the owner and
+  expire.
 * **Pipeline.** Each gate is a Dagger function in TypeScript that Lefthook and the
   runner both call (ADR-0033).
 * **Aegis.** Every failure and every review finding is posted to Aegis, and open
@@ -200,9 +204,13 @@ result that the row reads (item 38).
   * **Playwright 200%–400% zoom reflow & grey-failure socket tests:** verify
     WCAG 1.4.10 zero overflow and clean virtual-thread/StructuredTaskScope
     cancellation on hung/slow-drip sockets.
-  * **Java 25 AOT & Virtual Thread JFR gates:** smoke tests run with
-    `-XX:AOTMode=on` (failing loudly if AOT cache misses) and assert zero
-    `jdk.VirtualThreadPinned` events `> 20 ms` in integration JFR recordings.
+  * **Java 25 AOT & Virtual Thread JFR gates (Gap 215, Gap 237 / ADR-0097):**
+    Build-time AOT training runs under a dedicated `aot-training` profile
+    (bypassing DB/SOPS network init) and emits role/heap-matched AOT caches
+    (`app.aot`, `worker-day.aot`, `worker-heavy-jvm.aot`,
+    `worker-heavy-native.aot`); smoke tests run with `-XX:AOTMode=on` (failing
+    loudly if AOT cache misses) and assert zero `jdk.VirtualThreadPinned`
+    events `> 20 ms` in integration JFR recordings.
   * **Unbounded query & model-weight license gates:** ArchUnit bans unbounded
     jOOQ `fetch()` / `SELECT` without `LIMIT` on growing tables; Tier 4
     verifies Hugging Face model-card and container OS licenses against
@@ -216,13 +224,15 @@ result that the row reads (item 38).
 
 ### Core logic
 
-The "core logic" that must reach 100 percent line, branch, MC/DC and mutation
-coverage is: ranking and scoring, the methods engines and every method, the
+The "core logic" that must reach 100 percent line, branch, and MC/DC coverage
+(with mutation at `gates.mutation.min_score`, default 90 percent per ADR-0098)
+is: ranking and scoring, the methods engines and every method, the
 ledger and its state machine, the settings module and its limits, the policy
 rules, data safety (RLS binding, deletion mirroring, idempotency and fencing),
 and the XenForo bridge's signing and placement checks. A file `core-logic.yml`
-lists the packages. It marks where MC/DC applies. ADR-0032 replaces the lower
-thresholds: every test and gate passes at 100 percent everywhere, and the only
+lists the packages. It marks where MC/DC applies. ADR-0032 and ADR-0098 replace
+the older lower thresholds: every non-mutation test and gate passes at 100
+percent everywhere and mutation passes at 90 percent everywhere, and the only
 exception is a waiver that the owner grants after at most three fix attempts.
 
 ### MC/DC approach
@@ -242,12 +252,14 @@ As far as known, no mature MC/DC coverage tool exists for Java. The approach:
    bytecode analysis and fails if a decision has no truth-table test. JaCoCo
    proves line and branch coverage, and the helper proves independence.
 4. **Mutation as a cross-check.** PIT with conditional-boundary, negate and
-   remove-conditional mutators on core logic must kill every mutant. A surviving
-   mutant on a condition means the independence test is weak.
+   remove-conditional mutators on core logic must reach at least
+   `gates.mutation.min_score` (default 90 percent, ADR-0098). Surviving mutants
+   below the bar mean the independence test is weak.
 5. **Elsewhere.** Outside core logic, MC/DC is not claimed. Line and branch
-   coverage and the mutation score still must reach 100 percent (ADR-0032), or
-   carry an owner waiver. For TypeScript and PHP, the same truth-table
-   helper pattern applies to core logic of the add-on (placement checks).
+   coverage still must reach 100 percent (ADR-0032) and mutation score must
+   reach `gates.mutation.min_score` (default 90 percent, ADR-0098), or carry an
+   owner waiver. For TypeScript and PHP, the same truth-table helper pattern
+   applies to core logic of the add-on (placement checks).
 6. **Review.** The build re-checks the market for a mature tool at each major
    upgrade, and an ADR records any change.
 
@@ -287,18 +299,23 @@ real services), contract, end-to-end and visual. Property tests (jqwik) cover
 invariants. Contract tests (Spring Cloud Contract or Pact) cover APIs and
 events. WireMock stands in for outside services in tests only.
 
-### Mutation testing gate (ADR-0049, ADR-0095)
+### Mutation testing gate (ADR-0049, ADR-0095, ADR-0097, ADR-0098)
 
 * **Toolchain (ADR-0021, ADR-0095, Gap 207 / #111):** PITest (Apache-2.0) for
   Java 25 modules, StrykerJS (Apache-2.0) for TypeScript dashboard and pipeline
   code, Infection (BSD-3-Clause) for PHP add-on code, and
   `tools/hooks/tests/mutate-hooks.sh` (GPL-3.0-or-later) for shell hook scripts
   (all test-time only).
-* **Enforcement:** Runs incrementally on changed files in **Tier 2** and
-  full-repo in **Tier 3**, enforcing the **100 percent** mutation score floor
-  (`gates.mutation.min_score`, default `100`) per ADR-0032.
-* **Waivers:** Surviving equivalent mutants require an explicit, time-bounded
-  owner waiver under ADR-0032.
+* **Enforcement (Gap 235, ADR-0098):** Runs incrementally on changed files in
+  **Tier 2**, on changed/affected modules in **Tier 3** (keeping Tier 3 within
+  its 45-minute window), and in full-repo mode across all 700 methods in
+  **Weekend Stage S4** (part 29). The enforced mutation score floor is
+  `gates.mutation.min_score` (default `90` percent, limits `80 to 100`,
+  computed over non-equivalent mutants: `mutants_killed * 100 >= 90 *
+  (mutants_total - equivalent_count)`) per ADR-0098, while all other tests and
+  coverage gates stay at 100 percent.
+* **Waivers:** Scores below `gates.mutation.min_score` require an explicit,
+  time-bounded owner waiver under ADR-0032.
 
 ### Ultra-quality engineering gates (ADR-0069)
 
@@ -350,5 +367,8 @@ Open questions: none. Resolved by ADR-0029 and ADR-0032.
 
 * **Function length.** The limit is 40 lines, and exceptions are recorded in
   the register of the Power of Ten section (ADR-0029).
-* **Thresholds.** 100 percent everywhere, with owner waivers (ADR-0032).
-* **Mutation score.** 100 percent everywhere, with owner waivers (ADR-0032).
+* **Thresholds.** 100 percent everywhere for all non-mutation tests, coverage,
+  fuzzing, PBT, static analysis, and readiness gates, with owner waivers
+  (ADR-0032).
+* **Mutation score.** `gates.mutation.min_score` (default 90 percent everywhere,
+  with owner waivers below 90 percent; ADR-0098).

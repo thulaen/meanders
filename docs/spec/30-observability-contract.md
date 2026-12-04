@@ -33,10 +33,16 @@ part 34.
 
 ## Structured log fields and MDC keys
 
-All application and worker logs emit single-line JSON to stdout, collected by
-`otel-collector` and stored in dedicated 24/7 **`loki`** under
-`logs.retention_days` (part 14) and `logs.retention_size_gb` (part 4, ADR-0093).
-Secrets, OAuth tokens, OAuth loopback `code=`/`state=` query parameters
+All application and worker logs emit single-line JSON to stdout and via
+non-blocking async OTLP export to a minimal custom `ocb`-built `otel-collector`
+configured with `GOMEMLIMIT` inside its part 34 cap (Gap 249 / ADR-0097),
+stored in dedicated 24/7 **`loki`** under `logs.retention_days` (part 14) and
+`operations`-managed soft disk cap `logs.retention_size_gb` (part 4, ADR-0093).
+Loki indexed stream labels are restricted strictly to `{service, module, level,
+site_id}` while high-cardinality fields (`trace_id`, `span_id`, `run_id`,
+`job_id`, `event_code`) are stored as Loki v3 `structured_metadata` and Loki's
+`embedded_cache` is capped at `16 MB` so Loki stays safely within its memory
+budget. Secrets, OAuth tokens, OAuth loopback `code=`/`state=` query parameters
 (Gap 194 / #98), Ed25519 private keys, raw credentials, and unredacted personal
 data are scrubbed before emission (part 13, ADR-0019).
 
@@ -85,7 +91,7 @@ tags (`page_id`, `thread_id`, `url`, `token`, raw error text) are forbidden.
 | `meanders.storage.growth_bytes_per_day` | Gauge | bytes_per_day | `directory` | 30-day growth slope per directory (`postgres`, `opensearch`, `kafka`, `models`, `loki`, `tempo`, `docker`) for months-to-80% forecast (Gap 226 / #130) |
 | `meanders.host.cpu.temp_celsius` | Gauge | celsius | `sensor` | Dell `hwmon` CPU package temperature (Gap 169 / #73) |
 | `meanders.postgres.xid_age_pct` | Gauge | percent | — | PostgreSQL transaction-ID wraparound age percentage (Gap 151 / #55) |
-| `meanders.method.execution.duration` | Timer | seconds | `family`, `method_id`, `mode` | Bounded 700-method execution timing (`C1`–`C20`, `L1`–`L30`, `M1`–`M20`; ADR-0091, ADR-0093) |
+| `meanders.method.execution.duration` | Native Histogram | seconds | `family`, `method_id`, `mode` | Bounded 700-method execution timing using Prometheus native histograms / compact buckets so active series fit inside `prometheus`'s part 34 cap (`C1`–`C20`, `L1`–`L30`, `M1`–`M20`; ADR-0091, ADR-0093, Gap 249) |
 | `meanders.method.weight.current` | Gauge | weight | `family`, `method_id` | Current autopilot-tuned weight inside `[floor, ceiling]` across all 700 methods (ADR-0091, ADR-0093) |
 | `meanders.slo.burn_rate` | Gauge | ratio | `slo`, `window` | Multi-window Google SRE error-budget burn rate (`5m`, `1h`, `6h`, ADR-0093) |
 | `meanders.connector.rows_ratio_7d` | Gauge | ratio | `connector` | Current pull row count divided by 7-day rolling median (Gap 222 / #126) |
@@ -169,6 +175,11 @@ denial).
 | `outcome` | `TEXT` | No | `ALLOWED`, `DENIED`, `FAILED` |
 | `reason` | `TEXT` | Yes | Operator-supplied reason or typed error code |
 | `correlation_id` | `UUID` | No | Trace/request correlation id |
+| `client_program` | `TEXT` | Yes | Authenticated MCP client program (`claude-code`, `claude-desktop`, `gemini`, `antigravity`, Gap 258 / ADR-0097) |
+| `server_session_id` | `UUID` | Yes | Server-issued opaque `Mcp-Session-Id` (indexed, Gap 248 / Gap 258) |
+| `session_label` | `TEXT` | Yes | Optional caller display label (audit only, never used for taint keying) |
+| `taint_state` | `TEXT` | Yes | Session taint state at call time (`CLEAN`, `UNTRUSTED_TEXT_READ`, `CONFIRMED_CLEAN`, Gap 258) |
+| `approval_request_id` | `UUID` | Yes | Linked Async Approval Inbox request id when applicable (Gap 258) |
 | `details_json` | `JSONB` | No | Redacted before/after summary (never secrets or PII) |
 
 Rows in `audit_log` are append-only: PostgreSQL role permissions grant `INSERT`

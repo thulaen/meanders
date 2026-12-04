@@ -114,11 +114,13 @@ ADR-0096 Gap 219). The restore-on-a-scratch-machine drill is a Tier 4 check
 * **Profiling.** Java Flight Recorder with event streaming at under one percent
   overhead. A dump on demand attaches to an incident and exposes a redacted
   summary via MCP (part 30).
-* **Slow queries & session timeouts (Gaps 88, 151 / #55):** `pg_stat_statements`
-  and `auto_explain` record slow queries, a Tier 2 check fails on N+1 patterns,
-  and PostgreSQL enforces `postgres.statement_timeout_ms` (default 30000 ms),
-  `postgres.lock_timeout_ms` (default 5000 ms), and
-  `postgres.idle_in_transaction_timeout_ms` (default 60000 ms) alongside XID
+* **Slow queries & session timeouts (Gaps 88, 151, 250 / ADR-0097):**
+  `pg_stat_statements` and `auto_explain` record slow queries, a Tier 2 check
+  fails on N+1 patterns, and PostgreSQL enforces `postgres.statement_timeout_ms`
+  (default 30000 ms) on application/worker query roles while explicitly
+  exempting Flyway DDL (`CREATE INDEX CONCURRENTLY`, `VALIDATE CONSTRAINT`)
+  and `pgBackRest` sessions, alongside `postgres.lock_timeout_ms` (default 5000
+  ms), `postgres.idle_in_transaction_timeout_ms` (default 60000 ms), and XID
   wraparound-age alerts (part 30).
 * **Disk share.** `loki`, `tempo`, and `prometheus` each hold their own bounded
   local storage under `{DATA_ROOT}` inside the retention caps of part 4, so
@@ -170,13 +172,15 @@ load must stay within the memory cap (`resources.cap_gb`, part 34, REQ-34-001).
 
 ### Test data (gap 52)
 
-Tests use realistic, anonymized data: an anonymized copy of the forum
-database for the test forum (part 10), and synthetic data generators for other
-modules that follow the distribution of real data (page counts, post lengths,
-link graph degrees, query patterns). A refresh job regenerates them on a
-schedule. A staleness check fails Tier 4 if the data is older than a setting.
-Anonymization removes personal data and real names, and it is verified by a
-test that scans the output for the blocklist (part 13).
+Tests use two complementary fixtures: (1) a committed, clean-room **synthetic
+bootstrap corpus generator** (multi-page BBCode threads, nested/custom markup,
+stack-trace logs, non-English snippets, and synthetic GSC/GA4/owner-decision
+histories with zero real forum data, Gap 260 / ADR-0097) powering Stages B1 to
+B4 and public Tier 3 CI before live forum connection; and (2) an anonymized copy
+of the forum database for the local test forum (part 10) plus scheduled refresh
+and staleness checks in Tier 4. Anonymization removes personal data and real
+names, and it is verified by a test that scans the output for the blocklist
+(part 13).
 
 ### Host care
 

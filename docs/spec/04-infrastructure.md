@@ -25,7 +25,9 @@ decisions in ADR-0026.
 
 ### Goals
 
-1. A stack that starts with `docker compose up` and stays under the cap of part 34.
+1. A stack that starts with `meanders-ctl compose up` (decrypting SOPS/age
+   secrets into tmpfs and booting `worker` in `day` mode, ADR-0097 / Gaps
+   252–253) and stays under the cap of part 34.
 2. Nothing on the OS drive except the operating system and Docker's program
    files. Data, caches, builds and temp files live on the second SSD.
 3. A scheduler that never lets heavy-window jobs, tests and builds pass the cap.
@@ -56,7 +58,7 @@ decisions in ADR-0026.
 | `worker` | Same image as `app` with the worker role | yes |
 | `grafana` | Pinned official image | yes |
 | `prometheus` | Pinned official image | yes |
-| `otel-collector` | Pinned official OpenTelemetry Collector image | yes |
+| `otel-collector` | Project-built minimal custom `ocb` OpenTelemetry Collector image with `GOMEMLIMIT` (Gap 249 / ADR-0097) | yes |
 | `loki` | Pinned official Grafana Loki image (single-binary monolithic TSDB, ADR-0093) | yes (24/7) |
 | `tempo` | Pinned official Grafana Tempo image (single-binary monolithic local blocks, ADR-0093) | yes (24/7) |
 | `aegis` | Built from the repository (part 23) | yes |
@@ -86,45 +88,67 @@ the cap are owned by [part 34](34-operating-profile-and-resource-budget.md)
 (ADR-0074, ADR-0076, ADR-0078, ADR-0087). Queue scope rules live in [part 26](26-idempotency-locking-and-state-machines.md)
 (ADR-0075). This part does not restate them.
 
-The 20 Postgres connections are shared as the connection budget below states.
+The 30 Postgres connections (`max_connections` default 30, range 28 to 32,
+inclusive of `superuser_reserved_connections = 2` accounted for inside the 4
+`backup` and administration slots: 2 `backup` + 2 superuser administration,
+leaving 28 non-superuser slots = `8 + 4 + 12 + 2 + 2`, total 30 matching Part
+34's 30-session proof; Gap 250 / ADR-0097) are shared as the connection budget
+below states.
 
 | Client | Connections |
 |---|---|
 | `app` | 8 |
 | `worker` | 4 |
-| `temporal` (default and visibility databases) | 4 |
+| `temporal` (default 6 + visibility 6 databases) | 12 |
 | `aegis` | 2 |
-| `backup` and administration | 2 |
+| `backup` and administration | 4 |
 
-The split is a default (confirmed by the owner in ADR-0041). Each client has a pool
-maximum that equals its row, and a Tier 3 test checks that the sum does not
-exceed the Postgres limit.
+The split is a default (confirmed by the owner in ADR-0041 and amended by
+ADR-0097). Each client has a pool maximum that equals its row, and a Tier 3
+test checks that the sum does not exceed the Postgres limit.
 
 Prometheus keeps metrics for the setting `metrics.retention_days` (default 15
 days) and at most the size `metrics.retention_size_gb` (default 2 GB on disk),
 and the oldest data goes first when either limit is reached (confirmed by the
-owner in ADR-0041). Dedicated `loki` logs cap disk use at `logs.retention_size_gb`
-(default 4 GB, paired with `logs.retention_days` in part 14), and dedicated
-`tempo` traces keep `traces.retention_days` (default 14 days) and at most
-`traces.retention_size_gb` (default 2 GB on disk) (ADR-0093).
+owner in ADR-0041). Dedicated `loki` logs enforce time-based compactor retention
+via `logs.retention_days` (part 14) plus `operations`-driven rate shedding and
+compactor API cleanup at soft disk cap `logs.retention_size_gb` (default 4 GB,
+Gap 249 / ADR-0097); dedicated `tempo` traces keep `traces.retention_days`
+(default 14 days) with `operations` volume shedding at `traces.retention_size_gb`
+(default 2 GB on disk) (ADR-0093, ADR-0097).
 
-### Data engine, Linux host, and network hardening (ADR-0096)
+### Data engine, Linux host, and network hardening (ADR-0096, ADR-0097)
 
-* **PostgreSQL WAL spool cap and archive circuit breaker (Gap 147 / #51):**
-  When `{BACKUP_HOST}` is unreachable or powered off, `archive_command` writes
-  to a bounded local spool capped at `postgres.wal.max_local_gb` (default 8 GB);
-  crossing the cap trips the archive circuit breaker, pauses non-critical batch
-  writes, and fires a P1 alert so unarchived `pg_wal` segments can never exhaust
-  `{DATA_ROOT}`. PostgreSQL initializes with `data_checksums = on` (Gap 152 /
-  #56), and `pgBackRest` verifies page checksums during weekly backups.
-* **OpenSearch single-node green health & watermark alignment (Gaps 154–155 /
-  #58–#59):** All single-node index templates set `number_of_replicas: 0`
-  (scaling automatically when multi-node is configured later) so healthy cluster
-  status is cleanly `green`. OpenSearch disk watermarks are explicitly aligned
-  with `storage.free_hard_pct`: `opensearch.watermark.low_pct` (default 80
-  percent), `opensearch.watermark.high_pct` (default 92 percent), and
+* **PostgreSQL local WAL spool, `backup` SSH shipper, and archive circuit
+  breaker (Gap 147 / #51, Gap 240 / ADR-0097):** Because `postgres` stays
+  strictly on `internal: true` with zero outbound route, `archive_command`
+  writes WAL segments strictly to a shared local `{DATA_ROOT}/wal-spool` volume
+  capped at `postgres.wal.max_local_gb` (default 8 GB), and the `backup`
+  container ships spooled segments to `{BACKUP_HOST}` over SSH every 1 to 2
+  minutes. Crossing the cap trips the archive circuit breaker, pauses
+  non-critical batch writes, and fires a P1 alert; if unarchived WAL segments
+  are ever discarded to preserve `{DATA_ROOT}` headroom above
+  `storage.free_hard_pct`, `operations` marks the PITR chain broken and triggers
+  an automatic forced full backup as soon as `{BACKUP_HOST}` returns. PostgreSQL
+  initializes with `data_checksums = on` (Gap 152 / #56), `PGDATA` uses `0750`
+  group read permissions so `backup` (`cap_drop: [ALL]`) reads cleanly without
+  `EACCES`, and `pgBackRest` verifies page checksums during weekly backups.
+* **OpenSearch single-node green health, Faiss circuit breaker, & watermark
+  alignment (Gaps 154–155, Gap 251 / ADR-0097):** All single-node index
+  templates set `number_of_replicas: 0`, `dynamic: strict`, and
+  `bootstrap.memory_lock: false` (safe with container swap disabled under
+  `cap_drop: [ALL]`). Faiss native memory is bounded by
+  `opensearch.knn.circuit_breaker_mb` (default 256 MB, `knn.memory.circuit_breaker.limit`),
+  and `ADR-0052` learned-sparse queries configure
+  `opensearch.bool.max_clause_count` (default 4096) with top-K sparse term
+  pruning so multi-sentence queries never fail with `400 TooManyClauses`.
+  OpenSearch disk watermarks align with `storage.free_hard_pct`:
+  `opensearch.watermark.low_pct` (default 80 percent),
+  `opensearch.watermark.high_pct` (default 92 percent), and
   `opensearch.watermark.flood_stage_pct` (default 97 percent), with automatic
-  `read_only_allow_delete` recovery in Runbook 6.
+  `read_only_allow_delete` recovery in Runbook 6. Disk capacity budgets 3x
+  OpenSearch vector index size (live + blue/green + local `fs` snapshot staging
+  before `backup` archives to `{BACKUP_HOST}`, Gap 240).
 * **Kafka 4.x KRaft retention and power-loss fsync (Gap 156 / #60):** Kafka
   enforces `kafka.log.retention_hours` (default 168 hours, covering a long
   weekend while `aegis` is stopped) and `kafka.log.retention_bytes_gb` (default
@@ -135,17 +159,23 @@ owner in ADR-0041). Dedicated `loki` logs cap disk use at `logs.retention_size_g
   * `docker.service` requires `RequiresMountsFor={DATA_ROOT}` and the underlying
     empty mount directory is marked immutable (`chattr +i`) so Docker can never
     write to the OS boot SSD if `{DATA_ROOT}` fails to unlock/mount at boot.
-  * `docker.service` orders after `time-sync.target` (`chrony` NTP sync verified
-    before starting containers, protecting OAuth `iat/exp`, TLS, and Ed25519
-    replay windows against CMOS clock drift).
+  * `docker.service` orders after `time-sync.target` with `chrony-wait` bounded
+    to a `60`-second timeout plus an RTC sanity check and degraded-clock
+    incident flag (preventing offline boot hangs after a power outage while
+    protecting OAuth `iat/exp`, TLS, and Ed25519 replay windows; Gap 254 /
+    ADR-0097).
   * Docker Engine `daemon.json` configures `json-file` log rotation with
     `docker.log.max_size_mb` (default 50 MB) and `docker.log.max_files` (default
-    3 files).
+    3 files). Weekly maintenance also runs `docker builder prune`, Dagger
+    BuildKit GC (`buildkitd.toml`), and label-scoped `docker volume prune` so
+    BuildKit and Testcontainers caches never fill `{DATA_ROOT}` (Gap 254).
   * `{DATA_ROOT}` mounts with `noatime`, enables weekly `fstrim.timer`, tracks
     NVMe/SATA Total Bytes Written (TBW) write-wear budget alongside SMART health
     (part 14, alerting whenever cumulative wear or heavy-run write amplification
-    approaches the drive endurance budget; Gap 164 / #68), disables
-    Ubuntu host swap (`/swap.img` `swapoff`), disables surprise `02:00`
+    approaches the drive endurance budget; Gap 164 / #68), disables disk swap
+    (`/swap.img` `swapoff`) while permitting a host-only `1 to 2 GB` `zram`
+    safety buffer for Ubuntu and coding agents (`meanders.slice` stays strictly
+    `MemorySwapMax=0`, Gap 254 / ADR-0097), disables surprise `02:00`
     `unattended-upgrades` reboots (gating OS reboots through maintenance
     notices), and monitors filesystem inode utilization against
     `storage.inode_warn_pct` (default 80 percent) alongside gigabyte free space.
@@ -162,17 +192,23 @@ owner in ADR-0041). Dedicated `loki` logs cap disk use at `logs.retention_size_g
   * Backend, AI, database, and observability services (`postgres`, `opensearch`,
     `kafka`, `temporal`, `llm-embed`, `llm-rerank`, `onnx`, `opa`, `prometheus`,
     `grafana`, `otel-collector`, `loki`, `tempo`, `aegis`) attach strictly to an
-    `internal: true` Docker network with zero outbound internet route; only the
-    dedicated outbound connector network reaches external APIs (enforcing Gap 42
-    at the kernel firewall layer).
-  * Local short-lived TLS leaf certificates renew automatically before expiry,
-    and Windows `mcp-remote` clients trust the private root CA via
-    `NODE_EXTRA_CA_CERTS`.
-  * `{BACKUP_HOST}` restricts the Dell's SSH key to append-only `pgbackrest`
-    commands (`{BACKUP_HOST}` performs retention pruning locally so a Dell-side
-    error cannot wipe remote history), and supports periodic `age`-encrypted
-    off-site / rotated offline 3rd copies (3-2-1 rule) preserving 16+ month
-    historical Search Console data.
+    `internal: true` Docker network with zero direct internet route; outbound
+    connectors and `aegis` GitHub/advisory sync route through a host-level
+    allowlist egress proxy (outside the 16-service container budget, enforced
+    with `nftables`) that blocks all RFC-1918 home-LAN targets (Gap 253 /
+    ADR-0097).
+  * Stack startup uses `meanders-ctl compose up` (decrypting SOPS/age secrets
+    into memory-backed tmpfs mounts before starting containers), `operations`
+    manages the local private CA and auto-renews short-lived TLS leaf
+    certificates with Spring Boot `SslBundle` hot reload, and Windows
+    `mcp-remote` clients trust the private root CA via `NODE_EXTRA_CA_CERTS`
+    (Gap 185, Gap 253).
+  * `{BACKUP_HOST}` restricts the Dell's SSH key via forced-command `pgbackrest`
+    server filtering with `expire-auto=n` (never literal `chattr +a`, which
+    would block atomic `backup.info` updates; `{BACKUP_HOST}` performs retention
+    pruning locally so a Dell-side error cannot wipe remote history, Gap 240),
+    and supports periodic `age`-encrypted off-site / rotated offline 3rd copies
+    (3-2-1 rule) preserving 16+ month historical Search Console data.
 * **Apache AGE vs PostgreSQL CVE decoupling (Gap 224 / #128):** A custom image
   rebuild pipeline builds Apache AGE against each pinned PostgreSQL 19 minor
   security release; if AGE lags an urgent PostgreSQL CVE fix, the verified
@@ -268,11 +304,14 @@ verifies a sample before a target is accepted (ADR-0013).
 Backups run in a separate `backup` container that is not part of the data path.
 It runs pgBackRest for Postgres with point-in-time recovery (part 14) and
 archives OpenSearch snapshots, Kafka offsets that matter, the settings and the
-registry. It mounts the backup target on the second machine read-write and the data volumes read-only.
-The `archive-push` command of pgBackRest must run next to Postgres, so the
-`postgres` image includes the pgBackRest binary for archiving, and the `backup`
-container runs the scheduled backups and restores against the same repository
-target. The archive command is the only backup step in the data path.
+registry. It reaches `{BACKUP_HOST}` over SSH, mounts `{DATA_ROOT}/wal-spool`
+read-write (to prune shipped WAL segments), and mounts `PGDATA` (with `0750`
+group read permissions) and OpenSearch data volumes read-only.
+The `archive_command` writes WAL segments to the shared local
+`{DATA_ROOT}/wal-spool` volume inside `postgres`'s `internal: true` network, and
+the `backup` container ships spooled segments and scheduled backups to
+`{BACKUP_HOST}` over SSH (Gap 240 / ADR-0097). The local archive spool step is
+the only backup step in the data path.
 It is a job-like container: the scheduler admits it with a memory estimate of
 0.5 GB, and it is not part of the always-on total.
 OpenSearch can be rebuilt from Postgres except for vectors, so vector
@@ -320,8 +359,10 @@ based on weighted work units and measured service times.
 ### Network layout
 
 * An `internal: true` zero-egress Compose network holds backend, database, AI,
-  and observability services, while only dedicated outbound connectors attach to
-  the external connector network (Gap 189 / #93). In production only `app`
+  and observability services, while outbound connectors and `aegis` GitHub sync
+  reach external APIs only through a host-level allowlist egress proxy
+  (enforced with `nftables` blocking RFC-1918 home-LAN targets, Gap 189 / #93,
+  Gap 253 / ADR-0097). In production only `app`
   publishes a port, bound to the Dell's home-network address and to 127.0.0.1
   (the Google connection of part 5 redirects to localhost), with TLS (part 13).
   The only other published port is the password-protected test forum in the
@@ -339,10 +380,14 @@ based on weighted work units and measured service times.
 
 * The runner runs as a container in the `ci` profile, off by default and
   started for the length of a pipeline.
-* **Docker access.** Testcontainers needs a Docker daemon. The runner uses a
-  rootless Docker daemon inside the runner's own sandbox, not the host's
-  socket, so the runner cannot control the production stack. The daemon's data
-  root is on the second SSD. This follows the rootless runner idea of part 22.
+* **Docker access (Gap 236 / ADR-0097).** Testcontainers needs a Docker daemon
+  without privileged DinD (`cap_drop: [ALL]`) or mounting the production host
+  socket. A dedicated rootless CI Docker daemon runs on the host under
+  `user-<ci-uid>.slice` with its data root on `{DATA_ROOT}`; whenever CI runs,
+  systemd dynamically reduces `meanders.slice` `MemoryMax` by the active CI
+  slice ceiling (`resources.day_job_ceiling_gb` or
+  `resources.test_stage_ceiling_gb`, part 34) so both top-level slices always
+  sum to at most `resources.cap_gb` (part 34).
 * The workspace and caches are on the second SSD. A build check fails if any
   path resolves to the OS drive (brief).
 * Test containers carry the labels that ADR-0011 uses, and seven-day pruning

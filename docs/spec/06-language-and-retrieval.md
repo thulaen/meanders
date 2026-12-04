@@ -70,7 +70,7 @@ of family C15 (question and answer detection).
 | 1 | Zero-shot entity recognition | Overnight | Online mode for one new post. GLiNER through `onnx` |
 | 2 | Zero-shot relation extraction | Overnight | Batches of posts |
 | 3 | Entity linking to Wikidata | Overnight | Filtered local subset plus cached lookups, never the full dump |
-| 4 | Neural coreference resolution | Overnight | Runs on every post via Stanford CoreNLP Pass 2 inside `Heavy-JVM` (ADR-0092, part 34) |
+| 4 | Statistical coreference resolution | Overnight | Runs on English-gated posts via isolated Stanford CoreNLP Pass 2 subprocess (`coref.algorithm=statistical`, `coref.md.type=dep`) inside the `Heavy-JVM` subprocess profile (ADR-0092, ADR-0097, Gaps 241 & 259, part 34) |
 | 5 | Embedding-based keyphrase extraction | Online | Uses stored chunk vectors |
 | 6 | Embedding-based topic modeling | Overnight | Clustering over vectors, then labels |
 | 7 | Semantic segmentation | Overnight | Splits long posts at topic shifts |
@@ -131,20 +131,35 @@ state. No method silently uses a weaker technique.
    item 1).
 5. **Index.** Chunk text, metadata and vectors go to OpenSearch through an
    idempotent write with a generation (part 22 item 9).
-6. **Enrich & Stanford CoreNLP in `Heavy-JVM` (ADR-0092, Gaps 110–111, 115 /
-   #14–#15, #19).** Daytime enrichment writes lightweight entities, claims,
-   keyphrases, attachment/caption signals, and near-duplicate hashes. Inside
-   the scheduled `Heavy-JVM` window (memory and heap caps owned by part 34 /
-   `REQ-34-020`), **Stanford CoreNLP** (GPLv3, pinned in part 33) runs two
-   sequential model-releasing passes over every post with durable Temporal
+6. **Enrich & Stanford CoreNLP in `Heavy-JVM` (ADR-0092, ADR-0097, Gaps
+   110–111, 115, 241, 259):** Daytime enrichment writes lightweight entities,
+   claims, keyphrases, attachment/caption signals, and near-duplicate hashes.
+   Inside the scheduled `Heavy-JVM` window (memory and heap caps owned by part
+   34 / `REQ-34-020`), **Stanford CoreNLP** (GPLv3, pinned in part 33) runs in a
+   dedicated Gradle subproject / isolated Java subprocess launched by `worker`
+   (eliminating Lucene 4.x/7.x and legacy `protobuf-java` classpath collisions
+   with the monolith and freeing 100 percent of OS memory and static
+   `AnnotatorPool` state automatically on exit, Gap 241). CoreNLP English model
+   JARs live on `{DATA_ROOT}/models/corenlp/` verified by SHA-256 at startup
+   (Gap 180). Before invoking CoreNLP, the preprocessor strips `[CODE]`,
+   `[QUOTE]`, raw log/stack-trace blocks, and long URLs, skips posts whose
+   `C16.1` English language confidence falls below
+   `nlp.corenlp.english_min_confidence` (default `0.85`), caps sentence length
+   at `nlp.corenlp.max_sentence_tokens` (default `120`) and mentions per post
+   at `nlp.corenlp.max_mentions_per_post` (default `250`), and enforces
+   `nlp.corenlp.post_timeout_seconds` (default `30` s) routing hanging inputs
+   to a poison-pill dead-letter state without stalling the nightly batch
+   (Gap 259). Two sequential subprocess passes run with durable Temporal
    checkpointing:
-   * **Pass 1:** `tokenize, ssplit, pos, lemma, ner, depparse, openie` — persists
-     Universal Dependencies grammar/negation scopes, fine-grained NER, and
-     OpenIE `(subject, relation, object)` fact triples into PostgreSQL
-     (`nlp` / `knowledge`) and releases Pass 1 models.
-   * **Pass 2:** `coref` — resolves pronouns and anaphora back to canonical
-     entities/topics across forum discussions on every post and releases Pass 2
-     models.
+   * **Pass 1:** `tokenize, ssplit, pos, lemma, ner, depparse, openie, mention`
+     persists Universal Dependencies grammar/negation scopes, fine-grained NER,
+     OpenIE `(subject, relation, object)` fact triples, and serialized mention
+     annotations into PostgreSQL (`nlp` / `knowledge`) and exits cleanly.
+   * **Pass 2:** `coref` pinned to `coref.algorithm=statistical` with
+     `coref.md.type=dep` resolves pronouns and anaphora from Pass 1 annotations
+     across forum discussions inside `Heavy-JVM`'s isolated subprocess budget
+     (`<= 1,900 MB` child RSS alongside the `816 MB` thin parent profile inside
+     part 34's `3.7 GB` container cap) and exits cleanly.
    CoreNLP outputs also power reply-correction / debunking detection across
    thread replies (Gap 111 / #15, preventing myths in Post #1 from being treated
    as facts when later replies correct them) and bootstrap an owner-editable
@@ -297,7 +312,9 @@ fit a browser (part 12).
 
 ## Open questions
 
-Open questions: none. Resolved by ADR-0029 and ADR-0092. The accepted decisions are in the design:
-the entity subset (Knowledge graph), full Stanford CoreNLP Pass 1 & Pass 2 on every post in `Heavy-JVM`
-(technique 4, ADR-0092), and late interaction deferred until evaluation shows a gain
+Open questions: none. Resolved by ADR-0029, ADR-0092, and ADR-0097. The accepted
+decisions are in the design: the entity subset (Knowledge graph), isolated
+Stanford CoreNLP Pass 1 and Pass 2 subprocesses (`coref.algorithm=statistical`)
+on English-gated posts inside `Heavy-JVM`'s subprocess profile (technique 4,
+ADR-0092, ADR-0097), and late interaction deferred until evaluation shows a gain
 (technique 14 and its gain rule).

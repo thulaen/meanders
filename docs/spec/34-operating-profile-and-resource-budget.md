@@ -1,6 +1,6 @@
 # Operating profile and resource budget
 
-Status: Approved by the owner on 2026-12-03 (ADR-0076, ADR-0078, ADR-0079, ADR-0087, ADR-0092, ADR-0093, ADR-0096)
+Status: Approved by the owner on 2026-12-04 (ADR-0076, ADR-0078, ADR-0079, ADR-0087, ADR-0092, ADR-0093, ADR-0096, ADR-0097)
 Part: 34 of the Meanders specification
 Related: [part 4](04-infrastructure.md), [part 14](14-reliability-and-operations.md),
 [part 22](22-operations-and-reliability.md), [part 23](23-aegis-and-quality-loop.md),
@@ -48,7 +48,7 @@ MB, with 1 GB = 1024 MB shown in GB for reading.
 
 | Service | Limit (GB) | Inside the limit |
 |---|---|---|
-| `postgres` | 1.6 | `shared_buffers` 512 MB, `work_mem` 8 MB, `maintenance_work_mem` 128 MB, `autovacuum_work_mem` 64 MB, 20 connections, `temp_file_limit` 2 GB (`1,638 MB` limit vs `1,418 MB` worst case = `220 MB` margin, ADR-0093) |
+| `postgres` | 1.6 | `shared_buffers` 448 MB, `work_mem` 6 MB, `maintenance_work_mem` 128 MB, `autovacuum_work_mem` 64 MB, 30 connections (`max_connections` 28 to 32), `temp_file_limit` 2 GB (`1,638 MB` limit vs `1,494 MB` worst case = `144 MB` margin, ADR-0093, ADR-0097) |
 | `opensearch` | 1.8 | heap 1024 MB (min = max), `MaxDirectMemorySize` 256 MB, `mode: on_disk` binary-quantized HNSW vectors (Gap 138 / #42), logs moved to `loki`, rest is reclaimable page cache (ADR-0093) |
 | `kafka` | 0.8 | heap 384 MB, metaspace 64 MB, direct 64 MB |
 | `app` | 1.5 | heap 1024 MB, metaspace 192 MB, direct 128 MB, code cache 96 MB, stacks 64 MB, native 32 MB |
@@ -60,7 +60,7 @@ MB, with 1 GB = 1024 MB shown in GB for reading.
 | `opa` | 0.15 | Go memory limit 120 MB |
 | `grafana` | 0.25 | Go memory limit 200 MB |
 | `prometheus` | 0.25 | retention by size (part 4 setting) |
-| `otel-collector` | 0.1 | memory limiter at 70 percent |
+| `otel-collector` | 0.1 | minimal custom `ocb` collector, Go `GOMEMLIMIT=70MiB`, memory limiter at 70 percent (Gap 249 / ADR-0097) |
 | `loki` | 0.2 | single-binary monolithic mode, Go `GOMEMLIMIT=160MiB`, TSDB local store on `{DATA_ROOT}` (ADR-0093) |
 | `tempo` | 0.2 | single-binary monolithic mode, Go `GOMEMLIMIT=160MiB`, local block store on `{DATA_ROOT}` (ADR-0093) |
 | `aegis` | 0.4 | heap 192 MB, metaspace 96 MB, direct 32 MB, code cache 32 MB, stacks 16 MB, native 32 MB |
@@ -88,7 +88,7 @@ exclusive 3.7 GB heavy overrides (ADR-0087, ADR-0092):
 | Service | Limit (GB) | Inside the limit |
 |---|---|---|
 | `postgres` (1.6), `opensearch` (1.8), `kafka` (0.8), `app` (1.5), `temporal` (0.5), `llm-embed` (0.8), `llm-rerank` (0.8), `onnx` (0.6), `opa` (0.15), `otel-collector` (0.1), `loki` (0.2), `tempo` (0.2) | as in the day state, total 9.05 | `loki` and `tempo` stay active 24/7 (ADR-0093) |
-| `worker` (Heavy-JVM override) | 3.7 | heap 2560 MB (`307 MB` online lookups + `<= 2,253 MB` job heap for staged Stanford CoreNLP passes `<= 1,100 MB` / `<= 1,600 MB`, two-speed `L21`–`L30`/`M6`–`M20` graph pre-compute, XGBoost4J, Smile), metaspace 160 MB, direct 128 MB, code cache 64 MB, stacks 32 MB, native 845 MB (3,789 MB total) |
+| `worker` (Heavy-JVM override) | 3.7 | In-process JVM profile: heap 2560 MB (`307 MB` online lookups + `<= 2,253 MB` job heap for `L21`–`L30`/`M6`–`M20` graph pre-compute, XGBoost4J, Smile), metaspace 160 MB, direct 128 MB, code cache 64 MB, stacks 32 MB, native 845 MB (3,789 MB total). CoreNLP subprocess profile (Gap 241 / ADR-0097): thin parent JVM (`-Xmx512m`, `816 MB` total parent RSS matching `worker-heavy-native.aot`) + isolated sequential Stanford CoreNLP child JVM (`Pass 1 -Xmx1100m <= 1,400 MB` RSS; `Pass 2 -Xmx1600m <= 1,900 MB` RSS -> `2,716 MB` peak `<= 3,788 MB` container cap, `1,072 MB` margin) |
 | `worker` (Heavy-Native-AI override) | 3.7 | heap 512 MB (307 MB online lookup stubs + 205 MB orchestration), metaspace 128 MB, direct 96 MB, code cache 48 MB, stacks 32 MB, native 2,972 MB (3,788 MB total; sequential `llama.cpp` C++ jobs including `8,192`-token late chunking `C20.6` at ~1.20 GB RSS, ADR-0092) |
 | **Total (either override)** | **12.75** | |
 
@@ -153,21 +153,28 @@ non-reclaimable memory plus the cache each service is allowed to keep.
 * The sum of heap, metaspace, direct, code cache, stacks and native of each JVM
   does not exceed its container limit in MB (1 GB = 1024 MB, so 3.7 GB is 3789
   MB after rounding up).
-* PostgreSQL worst case: `shared_buffers` 512 MB + 20 sessions at 2 sort nodes of
-  `work_mem` 8 MB (320 MB) + `maintenance_work_mem` 128 MB + three autovacuum
-  workers at 64 MB (192 MB) + session overhead 200 MB + WAL buffers and
-  postmaster 66 MB = 1418 MB, leaving 220 MB margin below the 1638 MB (`1.6 GB`)
-  limit (ADR-0093).
-* OpenSearch off-heap vector safety (Gap 138 / #42): OpenSearch 3 HNSW vector
-  indexes configure `mode: on_disk` with binary quantization in RAM so blue/green
-  double-index swaps (part 32) never exceed the `1.8 GB` container limit.
-* Rootless Docker CI cgroup binding & host limits (Gap 140 / #44, Gap 163 / #67,
-  Gap 166 / #70): Rootless CI Docker (`user-<uid>.slice`) is explicitly assigned
-  to the shared budgeted extra-job cgroup slice so CI containers never allocate
-  RAM outside `resources.cap_gb`; Ubuntu host swap (`/swap.img`) is disabled
-  (`swapoff`, verified in Stage B0.5); every container sets `pids_limit`; and
-  Stage B0.5 verifies `vm.max_map_count >= 262144`, `nofile`, and cgroup v2
-  `Delegate=memory cpu pids`.
+* PostgreSQL worst case (30 connections, Gap 250 / ADR-0097): `shared_buffers`
+  448 MB + 30 sessions at 2 sort nodes of `work_mem` 6 MB (360 MB) +
+  `maintenance_work_mem` 128 MB + three autovacuum workers at 64 MB (192 MB) +
+  30-session overhead at 10 MB (300 MB) + WAL buffers and postmaster 66 MB =
+  1494 MB, leaving 144 MB margin below the 1638 MB (`1.6 GB`) limit (ADR-0093,
+  ADR-0097).
+* OpenSearch off-heap vector safety (Gap 138 / #42, Gap 251 / ADR-0097):
+  OpenSearch 3 HNSW vector indexes configure `mode: on_disk` with binary
+  quantization in RAM, `knn.memory.circuit_breaker.limit` capped via
+  `opensearch.knn.circuit_breaker_mb` (part 4), `bootstrap.memory_lock: false`,
+  and `dynamic: strict` so blue/green double-index swaps (part 32) never exceed
+  the `1.8 GB` container limit.
+* Rootless Docker CI cgroup coordination & host limits (Gap 140 / #44, Gap 163 /
+  #67, Gap 166 / #70, Gap 236, Gap 254 / ADR-0097): Because Linux systemd
+  parents `user-<ci-uid>.slice` under `user.slice`, running CI jobs dynamically
+  lowers `meanders.slice` `MemoryMax` by the active CI slice ceiling (`1.50 GB`
+  day / `2.40 GB` test stage) so both top-level slices sum strictly to
+  `<= resources.cap_gb` (`13.00 GB`); disk swap (`/swap.img`) is disabled while
+  host-only `1 to 2 GB` `zram` protects Ubuntu and coding agents
+  (`meanders.slice` stays strictly `MemorySwapMax=0`); every container sets
+  `pids_limit`; and Stage B0.5 verifies `vm.max_map_count >= 262144`, `nofile`,
+  and cgroup v2 `Delegate=memory cpu pids`.
 * Active local coding-agent headroom (Gap 139 / #43): On a 16 GB host
   (`resources.cap_gb < 20.0`), when `resources.agent_active_pause_extra_jobs` is
   `true` and a local coding agent session is detected, the scheduler pauses
@@ -175,7 +182,7 @@ non-reclaimable memory plus the cache each service is allowed to keep.
   from whole-host memory exhaustion.
 * Apache AGE traversal cap & Virtual-Thread connection hygiene (Gap 149 / #53,
   Gap 153 / #57): Cypher hop depth is capped at `<= 3` so graph traversals stay
-  within `work_mem = 8 MB`, and ArchUnit bans `@Transactional` across HTTP/RPC
+  within `work_mem = 6 MB`, and ArchUnit bans `@Transactional` across HTTP/RPC
   calls plus unbounded jOOQ `fetch()` / `SELECT` without `LIMIT` (Gap 217 / #121)
   ahead of HikariCP bulkheads.
 * Model containers cap the context size, so the key-value cache cannot grow
@@ -206,11 +213,23 @@ non-reclaimable memory plus the cache each service is allowed to keep.
 * **Leave the heavy window.** (1) Checkpoint or finish the running job.
   (2) Stop the worker. (3) Start it with the day override. (4) When
   `resources.cap_gb < 20.0`, start `aegis`, `prometheus` and `grafana`.
-* **Enter the weekend state.** The steps are those of the heavy window, except
-  that step (5) starts the worker with the day override (1.3 GB), so the proof
-  row of the weekend test stage holds. **Leave the weekend state** is the leave
-  sequence of the heavy window. A weekend stage then starts and ends inside
-  this state (part 23).
+* **Safe boot, direct heavy swap, & Z3 headroom (Gap 252 / ADR-0097):** Base
+  Compose startup (`meanders-ctl compose up`) always boots `worker` in `day`
+  mode first so a crash/reboot during quiet hours can never boot 16 day
+  services alongside a `3.70 GB` heavy worker (`13.65 GB > 13.00 GB`). While in
+  `ACTIVE` heavy state, the scheduler supports direct `SWITCHING_HEAVY` swaps
+  between `Heavy-JVM` and `Heavy-Native-AI` (checkpointing and restarting only
+  `worker`) without restarting `aegis`, `prometheus`, and `grafana`. Whenever
+  Z3 SMT (`256 MB` native subprocess) runs inside `Heavy-Native-AI`, the
+  scheduler reserves `256 MB` from `llama.cpp`'s native cap (`<= 2,716 MB` max
+  RSS) so total `worker` memory stays strictly inside `3.70 GB`.
+* **Enter the weekend or on-demand weekday `heavy` test-stage state (Gap 235 /
+  ADR-0097):** The steps are those of the heavy window, except that step (5)
+  starts the worker with the day override (1.3 GB), unlocking
+  `resources.test_stage_ceiling_gb` (`2.4 GB`) for weekend stages `S1`–`S6`
+  (including split `S3a`/`S3b`) and for on-demand weekday pushes needing
+  OpenSearch, Kafka, or Temporal Testcontainers. **Leave** follows the heavy
+  window leave sequence.
 * A job that overruns the window end checkpoints and stops (part 22). It
   resumes in the next window.
 * Online lookups during a worker restart wait up to 30 seconds with a retry
@@ -223,14 +242,16 @@ non-reclaimable memory plus the cache each service is allowed to keep.
   restore drills).
 * In the day state, an extra-container job with an estimate above
   `resources.day_job_ceiling_gb` (`1.5 GB`) and at most
-  `resources.test_stage_ceiling_gb` (`2.4 GB`) waits for the **weekend
-  test-stage state** (never the heavy window, where extra containers are
-  excluded, ADR-0087); an extra-container job above
-  `resources.test_stage_ceiling_gb` is rejected at enqueue with `JobTooLarge`
-  and must be split. A worker job above the worker's day room (`0.6 GB`) and
-  up to `resources.heavy_job_ceiling_gb` (`3.0 GB`, `<= 2.90 GB` pure-native
-  RSS) waits for the heavy window; larger worker jobs are rejected immediately
-  at enqueue with `JobTooLarge`.
+  `resources.test_stage_ceiling_gb` (`2.4 GB`) triggers either the **weekend
+  test-stage state** or an on-demand **weekday `heavy` test-stage transition**
+  (stopping `grafana`, `prometheus`, and `aegis` temporarily to unlock `2.4 GB`
+  while keeping `worker` in day mode, ADR-0097 / Gap 235); an extra-container
+  job above `resources.test_stage_ceiling_gb` is rejected at enqueue with
+  `JobTooLarge` and must be split. A worker job above the worker's day room
+  (`0.6 GB`) and up to `resources.heavy_job_ceiling_gb` (`3.0 GB`, `<= 2.90 GB`
+  pure-native RSS, or `<= 2,716 MB` when Z3 SMT runs concurrently per Gap 252)
+  waits for the heavy window; larger worker jobs are rejected immediately at
+  enqueue with `JobTooLarge`.
 * In the heavy window, the scheduler selects the matching 3.7 GB worker
   override (`Heavy-JVM` or `Heavy-Native-AI`, ADR-0087). A worker job above
   `resources.heavy_job_ceiling_gb` (`3.0 GB`, or pure-native RSS above
@@ -278,9 +299,10 @@ non-reclaimable memory plus the cache each service is allowed to keep.
    no memory (REQ-34-006).
 6. A 3.2 GB worker job in the heavy window, expect `JobTooLarge` at enqueue
    (REQ-34-009).
-7. A 2.0 GB extra-container build in the day state, expect it to wait for the
-   weekend test-stage state (not the heavy window); a 2.6 GB extra-container
-   build, expect `JobTooLarge` at enqueue (REQ-34-009).
+7. A 2.0 GB extra-container build in the day state, expect it to trigger either
+   an on-demand weekday `heavy` test-stage transition or the weekend test-stage
+   state (ADR-0097 / Gap 235); a 2.6 GB extra-container build, expect
+   `JobTooLarge` at enqueue (REQ-34-009).
 8. Kill `postgres` with `SIGKILL`, expect only `postgres` to restart (REQ-34-010).
 9. Worker with the day flags receives a job needing 2 GB heap, expect
    `ExitOnOutOfMemoryError` to end only the worker (REQ-34-008).
@@ -300,14 +322,18 @@ non-reclaimable memory plus the cache each service is allowed to keep.
     `tempo` (`0.2 GB`) to remain running inside the `9.05 GB` base while
     `postgres` (`1.6 GB`) and `opensearch` (`1.8 GB`) stay within limit and
     total equals `12.75 GB` (`<= 13.00 GB` with headroom) (REQ-34-019).
-16. Run staged Stanford CoreNLP Pass 1 (`<= 1,100 MB`) and Pass 2 (`<= 1,600 MB`)
-    inside `Heavy-JVM` (`-Xmx2560m`) alongside `307 MB` online lookups, and run
-    `8,192`-token late chunking inside `Heavy-Native-AI`, expect zero OOMs and
-    daytime `llm-embed` strictly capped at `1,024` tokens / `0.80 GB` (REQ-34-020).
+16. Run staged Stanford CoreNLP Pass 1 (`<= 1,400 MB` child RSS) and Pass 2
+    (`<= 1,900 MB` child RSS) inside the `Heavy-JVM` subprocess profile
+    (`816 MB` thin parent + child `<= 2,716 MB <= 3,788 MB`), and run
+    `8,192`-token late chunking (`C20.6` streaming `--pooling none`) inside
+    `Heavy-Native-AI`, expect zero OOMs and daytime `llm-embed` strictly capped
+    at `1,024` tokens / `0.80 GB` (REQ-34-020).
 17. Run a blue/green OpenSearch vector swap with `mode: on_disk` binary
-    quantization, verify rootless Docker runs inside the budgeted extra-job
-    cgroup slice with host swap disabled, and verify optional extra-container
-    day jobs pause when a local coding agent is active on a 16 GB host (REQ-34-021).
+    quantization and Faiss circuit breaker (`opensearch.knn.circuit_breaker_mb`),
+    verify top-level cgroup budget coordination (`meanders.slice` +
+    `user-<ci-uid>.slice <= 13.00 GB`) with disk swap disabled and
+    `meanders.slice` `MemorySwapMax=0`, and verify optional extra-container day
+    jobs pause when a local coding agent is active on a 16 GB host (REQ-34-021).
 
 ## Edge cases
 

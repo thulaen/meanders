@@ -161,11 +161,14 @@ in Tier 3, and full runs in Tier 4. A crash or a hang fails the gate.
 
 ### Supply chain (gaps 77 to 80)
 
-* **Locked dependencies & supply-chain cool-off (Gap 192 / #96):** Gradle
-  dependency locking and pnpm and Composer lock files are committed. A change to
-  a lock file is reviewed like code. pnpm and Composer run with
-  `ignore-scripts=true` (disabling arbitrary postinstall scripts), and
-  dependency bumps enforce a minimum publication cool-off age of
+* **Locked dependencies & supply-chain cool-off (Gap 192 / #96, Gap 237 /
+  ADR-0097):** Gradle dependency locking and pnpm and Composer lock files are
+  committed. A change to a lock file is reviewed like code. Composer runs with
+  `--no-scripts`, pnpm replaces global `ignore-scripts=true` with a strict
+  lockfile-verified `onlyBuiltDependencies` allowlist (`esbuild`, `lefthook`,
+  `playwright`, `@dagger.io/dagger`) so required native build binaries install
+  without enabling arbitrary postinstall scripts, and a Tier 2 CI check verifies
+  Maven Central, npm, and Packagist artifact publication timestamps against
   `supply_chain.min_package_age_days` (default 7 days; emergency verified CVE
   overrides require an explicit owner note).
 * **Model weight & OS container license gate (Gap 218 / #122):** Tier 4 verifies

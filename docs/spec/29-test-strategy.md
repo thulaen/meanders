@@ -152,8 +152,9 @@ and boundary/idempotency behavior before code is accepted (ADR-0031).
     `tools/hooks/tests/mutate-hooks.sh` (mutating conditionals, exit codes,
     regex anchors, and arithmetic operators).
   * The minimum score across all four engines is governed by
-    `gates.mutation.min_score` (part 15) and proves `surviving_mutants: 0` for
-    `GanitEvolve` (`R13`, ADR-0086).
+    `gates.mutation.min_score` (part 15, ADR-0098) for `GanitEvolve` (`R13`,
+    ADR-0086, ADR-0098), while every unit, integration, E2E, smoke, contract,
+    fuzz, property-based, and coverage gate stays strictly at 100 percent.
 * **Fuzz targets (Jazzer).** Continuous and weekend fuzzing targets every
   untrusted input boundary:
   1. XenForo BBCode AST parser and round-trip serializer.
@@ -169,7 +170,7 @@ and boundary/idempotency behavior before code is accepted (ADR-0031).
 
 | Level | Required evidence before marking done |
 |---|---|
-| Task | Spec requirement ID cited (`Spec: REQ-...`), code and test annotations present (R7–R10), all Tier 1 and Tier 2 gates pass at 100 percent (ADR-0032), real `GanitEvolve: <run-id>` (Mode A Standard or Mode B Ultra, zero skips, ADR-0086) verified by R13, all ten mandatory core reviews (including `maintainability-review` in installed `0.7.0`, ADR-0095) + applicable domain reviews passed (including fresh-subagent adversarial review) with verified patch-bound review receipt (ADR-0085) |
+| Task | Spec requirement ID cited (`Spec: REQ-...`), code and test annotations present (R7–R10), all Tier 1 and Tier 2 tests and coverage gates pass at 100 percent (ADR-0032) with mutation meeting `gates.mutation.min_score` (part 15, ADR-0098), real `GanitEvolve: <run-id>` (Mode A Standard or Mode B Ultra, zero skips, ADR-0086) verified by R13, all ten mandatory core reviews (including `maintainability-review`, ADR-0095) + applicable domain reviews passed (including fresh-subagent adversarial review) with verified patch-bound review receipt (ADR-0085) |
 | Vertical slice | All BDD scenarios for the slice's journeys pass against real Testcontainers/WireMock, mutation gate passes, module diagrams regenerated if topology changed (part 25), zero open P0/P1 issues in the slice |
 | Build stage | All slices in the build stage (`B0`, `B0.5`, `B1`..`B5`) complete, build stage exit gate in part 33 passes, Tier 3 weekend stages green, Aegis (or GitHub Issues through B3) lessons updated |
 | Release | All seven release gates (part 16) pass, golden regression suite passes with zero regressions (part 32), Tier 4 restore drill and load test pass, SBOM and provenance signed |
@@ -184,11 +185,12 @@ setting (part 34), one stage at a time, inside a parent cgroup capped at
 | Stage | Suite | Containers started | Checkpoint boundary | Weekday on-demand allowed? |
 |---|---|---|---|---|
 | S1 | PostgreSQL, Flyway, RLS, jOOQ, and locking integration | `postgres` | Per module test class | Yes (fits `resources.day_job_ceiling_gb`, part 34) |
-| S2 | OpenSearch indexing, alias swap, and retrieval integration | `opensearch` | Per index fixture | No (waits for weekend) |
-| S3 | Kafka outbox relay, dead-letter, and Temporal replay | `postgres`, `kafka`, `temporal` | Per workflow/event suite | No (waits for weekend) |
-| S4 | Full multi-language mutation run (`PITest` Java, `StrykerJS` TS/React, `Infection` PHP, `mutate-hooks.sh` shell; ADR-0095, Gap 207 / #111) | none (bounded runtime processes) | Per module / package | Yes (one module/package at a time within `resources.day_job_ceiling_gb`) |
-| S5 | Jazzer fuzz corpus and time-bounded fuzzing | none (JVM only) | Per fuzz target | Yes (one target at a time) |
-| S6 | Gatling load, Playwright journeys, and fault/chaos injection | target subset per test | Per scenario | No (waits for weekend) |
+| S2 | OpenSearch indexing, alias swap, and retrieval integration | `opensearch` | Per index fixture | Yes via on-demand weekday `heavy` test-stage (`resources.test_stage_ceiling_gb`, ADR-0097 / Gap 235) |
+| S3a | Kafka outbox relay and dead-letter integration (split per Gap 235 / ADR-0097) | `postgres`, `kafka` | Per event suite | Yes via on-demand weekday `heavy` test-stage |
+| S3b | Temporal workflow replay, continue-as-new, and `PayloadCodec` integration (split per Gap 235 / ADR-0097) | `postgres`, `temporal` | Per workflow suite | Yes via on-demand weekday `heavy` test-stage |
+| S4 | Full multi-language mutation run across all 700 methods (`PITest` Java, `StrykerJS` TS/React, `Infection` PHP, `mutate-hooks.sh` shell; ADR-0095, ADR-0097, ADR-0098; floor `gates.mutation.min_score` in part 15) | none (bounded runtime processes) | Per module / package | Yes (one module/package at a time within `resources.day_job_ceiling_gb`) |
+| S5 | Jazzer fuzz corpus and time-bounded fuzzing (100 percent pass) | none (JVM only) | Per fuzz target | Yes (one target at a time) |
+| S6 | Gatling load, Playwright journeys, and fault/chaos injection (100 percent pass) | target subset per test | Per scenario | No (waits for weekend) |
 
 Priority and resume rules (ADR-0080):
 * If an agent starts a build or test during a weekend stage, the stage stops at
@@ -219,9 +221,10 @@ Priority and resume rules (ADR-0080):
    resume from its checkpoint afterward (REQ-29-006).
 7. Reach `weekend.window_end` while stage S6 is unfinished; expect the report
    to be written and S6 flagged overdue (REQ-29-006).
-8. Request an on-demand run of stage S3 on a weekday; expect rejection/queuing
-   for the weekend because it exceeds `resources.day_job_ceiling_gb`
-   (REQ-29-006).
+8. Request an on-demand run of stage `S2`, `S3a`, or `S3b` on a weekday; expect
+   an on-demand weekday `heavy` test-stage transition under
+   `resources.test_stage_ceiling_gb`, while requesting stage `S6` on a weekday
+   queues for the weekend (REQ-29-006, ADR-0097 / Gap 235).
 9. Attempt to mark a task done without a real `GanitEvolve: <run-id>` evidence
    record or verified review receipt; expect task DoD check to fail
    (REQ-29-005).

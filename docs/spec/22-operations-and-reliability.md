@@ -54,8 +54,13 @@ matches.
   SHA-256 digest. Each output table has a unique constraint on the digest.
 * A new model or settings digest creates a new target. Old output stays until
   the new output is complete, then is superseded, never deleted at once.
-* Temporal workflow ids are derived from the key, so a duplicate start is
-  rejected by Temporal while the workflow runs. The workflow-id reuse policy is `REJECT_DUPLICATE`, so a closed workflow can't restart with the same key.
+* Temporal workflow ids are derived from the key (with an `episode_id` suffix
+  for owner-triggered retry episodes), using
+  `WorkflowIdReusePolicy.ALLOW_DUPLICATE_FAILED_ONLY` (Gap 250 / ADR-0097) so
+  a running workflow blocks duplicates while failed/terminated workflows and
+  new retry episodes can restart cleanly without waiting out
+  `temporal.closed_workflow_retention_days` (PostgreSQL `DerivationKey`
+  uniqueness enforces output idempotency).
 
 Tests: same key twice gives one row; a changed settings digest gives a new
 row; a replayed Kafka event doesn't create a second output.
@@ -243,8 +248,10 @@ approval gate.
 * A cooldown limits promotions to one per day. A safety rollback is exempt.
 * Meanders doesn't serve live ranking traffic, so no traffic canary applies.
   The shadow comparison in part 8 takes its place.
-* Java: Hipparchus and a small `StatsKit` class in the `search-model`
-  module. Library choice is subject to ADR-0021.
+* Java: Apache Commons Statistics and Numbers for statistical distributions and
+  hypothesis tests and Hipparchus strictly for linear algebra and numerical
+  optimization (ADR-0036, Gap 237 / ADR-0097). Library choice is subject to
+  ADR-0021.
 
 ### 12. Threat model rows and a no-socket rule (home: part 13)
 

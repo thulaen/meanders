@@ -80,24 +80,35 @@ replaces the part 3 wording "only toward a lower layer" with this rule. The tabl
 | 4 Engines | `contentmethods` | kernel, settings, observability, nlp, embedding, knowledge, retrieval, xenforo, policy |
 | 4 Engines | `linkmethods` | kernel, settings, observability, nlp, embedding, knowledge, linkgraph, retrieval, xenforo, policy |
 | 5 Decision | `ranking` | kernel, settings, observability, jobs, modelhub, retrieval, knowledge, searchmodel, contentmethods, linkmethods, policy |
-| 5 Decision | `meta` | kernel, settings, observability, jobs, policy, searchmodel, contentmethods, linkmethods, ranking |
+| 5 Decision | `meta` | kernel, settings, observability, jobs, modelhub, policy, searchmodel, contentmethods, linkmethods, ranking |
 | 5 Decision | `ledger` | kernel, settings, security, observability, policy, contentmethods, retrieval, knowledge, ranking, xenforo, google |
 | 5 Decision | `bridge` | kernel, settings, security, observability, policy, ledger, ranking, xenforo |
 | 6 Top | `mcp` | kernel, security, settings, observability, jobs, modelhub, policy, retrieval, knowledge, linkgraph, searchmodel, ranking, meta, ledger, bridge, operations |
 | 6 Top | `web` | kernel, security, settings, observability, jobs, modelhub, policy, retrieval, knowledge, linkgraph, searchmodel, ranking, meta, ledger, bridge, mcp, operations |
-| 6 Top | `operations` | kernel, settings, security, observability, storage, jobs |
+| 6 Top | `operations` | kernel, settings, security, observability, storage, jobs, modelhub, xenforo, embedding, knowledge, retrieval, ranking, bridge |
 
-The graph has no cycle (ADR-0088). `bridge` delivers owner link decisions to
-`ranking.api` and `ranking` never depends on `bridge`, breaking the latent
-`ranking -> bridge -> ledger -> ranking` cycle. `observability` depends on
-`security` and `kernel` only, so `settings` can use it, and `observability`
-reads its own configuration through typed Spring properties, not the `settings`
-module. Other modules reach the audit trail and `IncidentKey` incident grouping
-through the `observability` api. `modelhub` is the sole owner of the PostgreSQL
-model registry (part 32). A change to this table is a change to this part and
-to the annotations in the same commit. A top module that needs another module's
-data gets a new row entry through that change, never an exception in code.
-The migration order of part 3 is the layer order of this table, 0 to 6.
+The graph has no cycle (ADR-0088, amended by ADR-0097 / Gap 238). `bridge`
+delivers owner link decisions to `ranking.api` and `ranking` never depends on
+`bridge`, breaking the latent `ranking -> bridge -> ledger -> ranking` cycle.
+`observability` depends on `security` and `kernel` only, so `settings` can use
+it, and `observability.api` exposes a pure push-reload SPI so `settings` pushes
+hot updates for `logs.retention_days`, `traces.sampling_rate_pct`, and
+`aegis.lessons_cache.ttl_minutes` without introducing a reverse dependency.
+`contentmethods` and `linkmethods` stay pure and stateless by receiving
+immutable snapshot records defined in `kernel` (populated by `ranking`, `meta`,
+`ledger`, or `searchmodel`, including their scheduled worker jobs, from
+`google`, `linkgraph`, and `modelhub`), while `meta` depends on `modelhub` so
+`M5.6` records tuned versions directly.
+`operations` depends on `modelhub`, `xenforo`, `embedding`, `knowledge`,
+`retrieval`, `ranking`, and `bridge` so Runbooks 4 and 6, the daily synthetic
+canary, and ADR-0094 self-healing execute directly without cycles (only `mcp`
+and `web` depend on `operations`). Other modules reach the audit trail and
+`IncidentKey` incident grouping through the `observability` api. `modelhub` is
+the sole owner of the PostgreSQL model registry (part 32). A change to this
+table is a change to this part and to the annotations in the same commit. A top
+module that needs another module's data gets a new row entry through that
+change, never an exception in code. The migration order of part 3 is the layer
+order of this table, 0 to 6.
 
 ## Shared kernel
 
@@ -129,11 +140,17 @@ An ArchUnit rule fails any kernel class that imports `org.springframework`,
 
 ## Events
 
-* All events go through the Spring Modulith event publication registry, which is
-  the outbox, stored in one dedicated PostgreSQL `outbox` schema (ADR-0088). A
-  publication is written in the same transaction as the state change while the
-  22 module domain schemas retain strict per-module roles and `SET LOCAL ROLE`
-  isolation.
+* All events go through the Spring Modulith event publication registry, stored
+  in dedicated role-isolated outbox tables (`outbox.event_publication_app` and
+  `outbox.event_publication_worker` inside the PostgreSQL `outbox` schema;
+  ADR-0088, amended by ADR-0097 / Gap 239). Cross-process `app <-> worker`
+  reactions always travel via `@Externalized` Kafka topics (never cross-JVM
+  `@ApplicationModuleListener` rows), and each JVM's scheduled resubmission job
+  polls only its own table using `FOR UPDATE SKIP LOCKED` after
+  `events.resubmit_after_seconds` (default 60) so slow worker listeners never
+  double-execute or run inside `app`'s heap. A publication is written in the
+  same transaction as the state change while the 22 module domain schemas
+  retain strict per-module roles and `SET LOCAL ROLE` isolation.
 * A listener is annotated `@ApplicationModuleListener` and is idempotent by
   `DerivationKey` (part 26).
 * Only an event annotated `@Externalized` in a module's `events` package is
@@ -143,9 +160,8 @@ An ArchUnit rule fails any kernel class that imports `org.springframework`,
   listeners, so consumers tolerate reordering.
 * Completed publications are kept, and a janitor deletes those older than
   `events.completed_retention_days` (default 30).
-* The registry's own automatic republish on restart stays off, because the app
-  and the worker both run the registry. One scheduled job in the app resubmits
-  incomplete publications older than `events.resubmit_after_seconds` (default 60).
+* Automatic republish on restart stays off; each JVM role (`app` and `worker`)
+  resubmits only its own incomplete rows via `FOR UPDATE SKIP LOCKED`.
 * After the retry limit of its retry class (part 22 item 3) a publication is
   failed, becomes a dead letter and raises an incident. A failed publication is
   resubmitted only by an MCP tool call with a reason.
@@ -217,8 +233,11 @@ An ArchUnit rule fails any kernel class that imports `org.springframework`,
   listens (no cycle in the table).
 * The same event delivered twice after a restart: the listener ignores the
   second by `DerivationKey`.
-* The app and the worker both start while publications are incomplete: only the
-  app's job resubmits.
+* The app and the worker both start while publications are incomplete: each JVM
+  role (`app` and `worker`) polls and resubmits only its own role-isolated
+  outbox table (`outbox.event_publication_app` or
+  `outbox.event_publication_worker`) using `FOR UPDATE SKIP LOCKED`, with zero
+  cross-JVM listener execution (Gap 239 / ADR-0097).
 * A published event with an unknown `schemaVersion`: the consumer rejects it to
   the dead letter with a typed error and never guesses (ADR-0077).
 * A kernel record needs a new field: it is added as an optional field with a

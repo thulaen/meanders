@@ -51,13 +51,13 @@ this part cites them and does not restate them.
 | Feedback poll and acknowledge | decision id | unique decision id, ack by id | skipped, ack repeated | re-poll, unacked items return |
 | MCP write tool | client idempotency key and tool name | unique `(key, tool)` record | first result returned | key record shows the outcome |
 | Dashboard REST write | `Idempotency-Key` header | same key record | first result returned | same |
-| Modulith listener | `DerivationKey` digest | unique digest on the output | ignored | the app's resubmission job redelivers incomplete publications (part 25) |
+| Modulith listener | `DerivationKey` digest | unique digest on the output | ignored | each JVM role's resubmission job (`outbox.event_publication_app` / `outbox.event_publication_worker`) redelivers its own incomplete rows via `FOR UPDATE SKIP LOCKED` (part 25, Gap 239) |
 | Kafka consumer | `event_id` (or `DerivationKey` digest, never `(event_id, schemaVersion)`) | unique processed-event record on `event_id` | ignored (even if replayed after upcasting) | offset commit after output commit |
 | OpenSearch generation-stamped bulk write | `(index_generation, doc_id, source_revision)` | generation check + doc version | stale generation rejected; same revision no-op | re-queue failed bulk item ids |
 | Apache AGE bitemporal edge upsert/close | `(site_id, src_id, edge_type, dst_id, valid_from)` | idempotent Cypher `MERGE` + `valid_to` close check | skipped if already closed/merged | replay from source revision |
 | Privacy deletion tombstone replay | `(site_id, entity_type, entity_id)` | unique tombstone record | idempotent delete across PG, OpenSearch, AGE | re-apply pending tombstones on startup/restore |
 | Lease job | job id | unique job id, lease fencing token | one lease holder | lease expiry requeues |
-| Temporal workflow | key-derived workflow id | `REJECT_DUPLICATE` (part 22) | start rejected | Temporal replay |
+| Temporal workflow | key-derived workflow id (+ `episode_id` on new retry episodes) | `ALLOW_DUPLICATE_FAILED_ONLY` + PostgreSQL `DerivationKey` uniqueness (part 22, Gap 250) | running duplicate rejected; failed/terminated retryable | Temporal replay |
 | Output promotion | key and revision | compare-and-set on `revision` | `STALE` or `SUPERSEDED` | retry with a fresh revision |
 | Backup run | backup label | one running backup lock | second start refused | pgBackRest resume or restart |
 | Weekend test-stage checkpoint | `(weekend_run_id, stage, unit_id)` | unique checkpoint row | skipped on resume | resume from last completed unit after agent yield |
@@ -108,10 +108,12 @@ module.
     details in an encrypted and redacted `PayloadCodec` so post snippets or
     deleted user text never persist in plaintext inside Temporal's PostgreSQL
     `executions` / `history_node` tables.
-  * High-churn `jobs` lease tables and `outbox` publication tables configure
-    `fillfactor = 80` and aggressive fixed-tuple per-table autovacuum settings
-    so 20-second lease heartbeats and outbox completions never cause dead-tuple
-    table bloat.
+  * High-churn `jobs` lease tables, `outbox` publication tables, and Temporal's
+    `executions`, `history_node`, `transfer_tasks`, `timer_tasks`, and
+    `executions_visibility` tables configure `fillfactor = 80` and aggressive
+    fixed-tuple per-table autovacuum settings (Gap 150, Gap 250 / ADR-0097) so
+    20-second lease heartbeats, Temporal transitions, and outbox completions
+    never cause dead-tuple table bloat.
   * Every pooled PostgreSQL connection checkout/return resets `ROLE` and
     `search_path` cleanly (including Apache AGE `ag_catalog`, Gap 153 / #57)
     even after uncaught exceptions.
@@ -130,12 +132,12 @@ transition table in code and a test that tries every illegal pair.
 | Lease job | `QUEUED`, `LEASED`, `PAUSING`, `PAUSED`, `SUCCEEDED`, `FAILED`, `BLOCKED`, `DEAD` | `jobs` (this part, ADR-0044) |
 | Event publication | `PUBLISHED`, `PROCESSING`, `COMPLETED`, `FAILED` | Spring Modulith `outbox` schema (read-only sealed view, part 25) |
 | Suggestion | `PROPOSED`, `PUSHED`, `ACCEPTED`, `REJECTED`, `EXPIRED`, `STALE`, `APPLIED`, `REVERTED` | `bridge` (this part; parts 9 and 10 own actions) |
-| Window transition | `IDLE`, `DRAINING`, `ENTERING`, `ACTIVE`, `LEAVING`, `FAILED` | `jobs` (this part; part 34 owns steps) |
+| Window transition | `IDLE`, `DRAINING`, `ENTERING`, `ACTIVE`, `SWITCHING_HEAVY`, `LEAVING`, `FAILED` | `jobs` (this part; part 34 owns steps, Gap 252) |
 | Backup run | `IDLE`, `RUNNING`, `VERIFYING`, `DONE`, `FAILED` | `operations` (this part) |
 | Ledger article | `PLANNED`, `WRITTEN`, `PUBLISHED`, `NOT_FOUND`, `NOT_INDEXED`, `EXPIRED_PLAN` | `ledger` (part 9) |
 | Ledger page state | `ACTIVE`, `HOLDING`, `GRADUATED`, `RETIRED` | `ledger` (part 9) |
 | Ledger reservation | `ACTIVE`, `RENEWED`, `RELEASED`, `EXPIRED`, `CONSUMED` | `ledger` (part 9, part 11) |
-| MCP dangerous approval | `PENDING`, `APPROVED`, `REJECTED`, `EXPIRED`, `EXECUTED` | `mcp` (part 11) |
+| MCP dangerous approval | `PENDING`, `APPROVED`, `REJECTED`, `EXPIRED`, `STALE`, `SUPERSEDED`, `FAILED`, `EXECUTED` | `mcp` (part 11, Gap 248) |
 | Model registry entry | `STAGED`, `SHADOW`, `ACTIVE`, `RETIRED` | `modelhub` (part 32, ADR-0088) |
 | Search Status update | `PRE_ANNOUNCED`, `ROLLING_OUT`, `COMPLETE`, `UNCONFIRMED` | `searchmodel` (part 21) |
 
@@ -178,17 +180,20 @@ suggestion is replaced by a new suggestion with a new id, never revived.
 
 Window transition transitions: `IDLE` to `DRAINING` (a request), `DRAINING` to
 `ENTERING` (steps 1 to 3 of the enter sequence of part 34 are done), `ENTERING`
-to `ACTIVE` (steps 4 and 5 are done), `ACTIVE` to `LEAVING` (a leave request or
-the end of the window), `LEAVING` to `IDLE` (the leave sequence of part 34 is
-done). `DRAINING`, `ENTERING` or `LEAVING` to `FAILED` when a step fails past its
-retry budget (an incident opens, and the scheduler stays in the last safe
-state). Recovery from `FAILED` goes through `FAILED` to `LEAVING` (which
-reconciles container states, restarts `worker` in day mode, and brings back
-`aegis`, `prometheus`, and `grafana`) and then `LEAVING` to `IDLE`, preventing
-split-brain between the transition row and running containers. One row holds the
-state, a transition id and the target (`heavy_jvm`, `heavy_native`,
-`weekend_state`, or `weekend_stage`). After a daemon restart the transition
-resumes at the first incomplete step.
+to `ACTIVE` (steps 4 and 5 are done), `ACTIVE` to `SWITCHING_HEAVY` to `ACTIVE`
+(direct `Heavy-JVM <-> Heavy-Native-AI` worker swap without rebooting
+`aegis`/`prometheus`/`grafana`, Gap 252 / ADR-0097), `ACTIVE` to `LEAVING` (a
+leave request or the end of the window), `LEAVING` to `IDLE` (the leave
+sequence of part 34 is done). `DRAINING`, `ENTERING`, `SWITCHING_HEAVY`, or
+`LEAVING` to `FAILED` when a step fails past its retry budget (an incident
+opens, and the scheduler stays in the last safe state). Recovery from `FAILED`
+goes through `FAILED` to `LEAVING` (which reconciles container states, restarts
+`worker` in day mode, and brings back `aegis`, `prometheus`, and `grafana`) and
+then `LEAVING` to `IDLE`, preventing split-brain between the transition row and
+running containers. One row holds the state, a transition id and the target
+(`heavy_jvm`, `heavy_native`, `weekday_heavy_test`, `weekend_state`, or
+`weekend_stage`). After a daemon restart the transition resumes at the first
+incomplete step.
 
 Backup run transitions: `IDLE` to `RUNNING`, `RUNNING` to `VERIFYING` to `DONE`,
 `RUNNING` or `VERIFYING` to `FAILED`, `DONE` or `FAILED` to `IDLE`.
@@ -206,8 +211,9 @@ and illegal-transition tests):
 * **Ledger reservation (`ledger`):** `ACTIVE -> RENEWED | CONSUMED | RELEASED |
   EXPIRED`, `RENEWED -> RENEWED | CONSUMED | RELEASED | EXPIRED`; `CONSUMED`,
   `RELEASED`, and `EXPIRED` are terminal.
-* **MCP dangerous approval (`mcp`):** `PENDING -> APPROVED | REJECTED |
-  EXPIRED`, `APPROVED -> EXECUTED | EXPIRED`; `REJECTED`, `EXPIRED`, and
+* **MCP dangerous approval (`mcp`, Gap 248 / ADR-0097):** `PENDING -> APPROVED |
+  REJECTED | EXPIRED | STALE | SUPERSEDED`, `APPROVED -> EXECUTED | EXPIRED |
+  STALE | FAILED`; `REJECTED`, `EXPIRED`, `STALE`, `SUPERSEDED`, `FAILED`, and
   `EXECUTED` are terminal (bound to exact request hash).
 * **Model registry (`modelhub`):** `STAGED -> SHADOW | RETIRED`,
   `SHADOW -> ACTIVE | RETIRED`, `ACTIVE -> RETIRED`; `RETIRED` is terminal
