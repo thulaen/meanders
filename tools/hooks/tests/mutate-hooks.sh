@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Deterministic shell mutation harness for tools/hooks/ (ADR-0095, Gap 207).
+# Deterministic shell mutation harness for tools/hooks/ (ADR-0095, ADR-0098).
 # Runs targeted non-equivalent mutations in a scratch repo copy on /srv/data
-# and fails if any mutant survives its owning hook test suite.
+# and fails if the kill score falls below 90 percent (gates.mutation.min_score).
 # Usage: tools/hooks/tests/mutate-hooks.sh [--target <rel-path>]
 # REQ: REQ-23-092
 # REQ: REQ-23-093
@@ -141,10 +141,23 @@ mut M19 tools/hooks/readiness/rules-r14.sh \
   's/mdef\[key\] != f/mdef[key] == f/' \
   test-gate-080-hooks.sh
 
+mut M20 tools/hooks/readiness/rules-r13.sh \
+  's/\(90 \* \$ne\)/(50 * $ne)/' \
+  test-gate-080-hooks.sh
+
+mut M21 tools/hooks/readiness/rules-r13.sh \
+  's/\.surviving_mutants\) != \$ne/.surviving_mutants) == $ne/' \
+  test-gate-080-hooks.sh
+
+mut M22 tools/hooks/readiness/rules-r13.sh \
+  's/elif \$ne == 0 then/elif $ne == -99 then/' \
+  test-gate-080-hooks.sh
+
 if [ "$total" -eq 0 ]; then
   echo "mutate-hooks: no mutants matched filter '$filter'" >&2
   exit 2
 fi
-printf 'mutate-hooks: %s/%s killed, %s survived\n' \
-  "$killed" "$total" "$survived"
-[ "$survived" -eq 0 ]
+score=$((killed * 100 / total))
+printf 'mutate-hooks: %s/%s killed (%s%%), %s survived (min 90%%)\n' \
+  "$killed" "$total" "$score" "$survived"
+[ $((killed * 100)) -ge $((90 * total)) ]

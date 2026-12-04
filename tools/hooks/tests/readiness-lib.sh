@@ -156,7 +156,10 @@ rt_make_ev() { # [RUN_ID] [TREE_REF]
   "mode": "standard",
   "tree_hash": "$tree",
   "tests_passed": true,
+  "mutants_total": 10,
+  "mutants_killed": 10,
   "surviving_mutants": 0,
+  "mutation_score_pct": 100,
   "equivalent_mutants": [],
   "reviews": {
     "code": "PASS", "performance": "PASS", "architecture": "PASS",

@@ -218,4 +218,118 @@ printf '\n* Duplicates `c1.knob` (default 5, limits 1 to 10).\n' \
 ta "g234 docs/methods duplicating method default fails R14" 1 \
   'R14 .*c1\.knob.*duplicated'
 
+# 5. ADR-0098: 90 percent mutation score bar in R13 and mutate-hooks.sh.
+mk_ev90() { # RUNID EXTRA_JQ
+  local rid=$1 jqx=${2:-.} tree
+  tree=$(g write-tree)
+  mkdir -p "$EDIR/$rid"
+  cat <<EOF | jq "$jqx" > "$EDIR/$rid/evidence.json"
+{
+  "schema_version": 1,
+  "run_id": "$rid",
+  "mode": "standard",
+  "tree_hash": "$tree",
+  "tests_passed": true,
+  "mutants_total": 20,
+  "mutants_killed": 18,
+  "surviving_mutants": 2,
+  "mutation_score_pct": 90,
+  "equivalent_mutants": [],
+  "reviews": {
+    "code": "PASS", "performance": "PASS", "architecture": "PASS",
+    "security": "PASS", "tdd": "PASS", "observability": "PASS",
+    "qa": "PASS", "docs": "PASS", "maintainability": "PASS",
+    "adversarial": "PASS",
+    "privacy-redaction": "PASS", "aegis-lessons": "PASS"
+  },
+  "lessons_checked": ["gate-results-and-issues"],
+  "preflight_mutants": [
+    {"edge_case": "e1", "expected_mutant": "m1", "test_ref": "t1"}
+  ],
+  "candidates_evaluated": [{"id": "c1"}, {"id": "c2"}],
+  "winning_candidate": "c1"
+}
+EOF
+}
+
+setup_java; mk_ev90 run-90
+msg "feat(b): 90" "$REV" "$DOM" "Spec: REQ-01-002" "GanitEvolve: run-90"
+tm "m90 18/20 (90%) mutation score passes R13" 0
+
+setup_java
+mk_ev90 run-90eq '.mutants_total=21 | .equivalent_mutants=[{"reason":"eq"}]'
+msg "feat(b): eq" "$REV" "$DOM" "Spec: REQ-01-002" "GanitEvolve: run-90eq"
+tm "m90 18/20 non-equiv (1 equiv of 21) passes R13" 0
+
+setup_java
+q89='.mutants_total=100 | .mutants_killed=89 | .surviving_mutants=11'
+q89="${q89} | .mutation_score_pct=89"
+mk_ev90 run-89 "$q89"
+msg "feat(b): 89" "$REV" "$DOM" "Spec: REQ-01-002" "GanitEvolve: run-89"
+tm "m90 89/100 (89%) mutation score fails R13" 1 'R13 .*90 percent'
+
+setup_java
+qf1='.mutants_killed=17 | .surviving_mutants=3 | .mutation_score_pct=95'
+mk_ev90 run-forge "$qf1"
+msg "feat(b): f1" "$REV" "$DOM" "Spec: REQ-01-002" "GanitEvolve: run-forge"
+tm "m90 forged 95% on 17/20 fails R13" 1 'R13 .*90 percent'
+
+setup_java
+mk_ev90 run-forge2 '.mutation_score_pct=99'
+msg "feat(b): f2" "$REV" "$DOM" "Spec: REQ-01-002" "GanitEvolve: run-forge2"
+tm "m90 inconsistent mutation_score_pct (99 vs 18/20) fails R13" 1 \
+  'R13 .*inconsistent'
+
+setup_java
+mk_ev90 run-sum '.surviving_mutants=1'
+msg "feat(b): s1" "$REV" "$DOM" "Spec: REQ-01-002" "GanitEvolve: run-sum"
+tm "m90 killed+surviving != non_equiv fails R13" 1 'R13 .*non-equivalent'
+
+setup_java
+qn0='.mutants_total=1 | .mutants_killed=0 | .surviving_mutants=0'
+qn0="${qn0} | .mutation_score_pct=100"
+qn0="${qn0} | .equivalent_mutants=[{\"reason\":\"eq\"}]"
+mk_ev90 run-ne0 "$qn0"
+msg "feat(b): ne0" "$REV" "$DOM" "Spec: REQ-01-002" "GanitEvolve: run-ne0"
+tm "m90 non_equiv==0 with mutants_total>0 fails R13" 1 'R13 .*non-equivalent'
+
+setup_java
+qz0='.mutants_total=0 | .mutants_killed=0 | .surviving_mutants=0'
+qz0="${qz0} | .mutation_score_pct=100"
+qz0="${qz0} | .preflight_mutants=[{\"edge_case\":\"c\","
+qz0="${qz0}\"reason_no_mutant\":\"constants\"}]"
+mk_ev90 run-z0 "$qz0"
+msg "feat(b): z0" "$REV" "$DOM" "Spec: REQ-01-002" "GanitEvolve: run-z0"
+tm "m90 mutants_total==0 with reason_no_mutant passes R13" 0
+
+setup_java
+qzb='.mutants_total=0 | .mutants_killed=0 | .surviving_mutants=0'
+qzb="${qzb} | .mutation_score_pct=100"
+mk_ev90 run-zbad "$qzb"
+msg "feat(b): zb" "$REV" "$DOM" "Spec: REQ-01-002" "GanitEvolve: run-zbad"
+tm "m90 mutants_total==0 without reason_no_mutant fails R13" 1 \
+  'R13 .*reason_no_mutant'
+
+setup_java
+ql0='del(.mutants_total,.mutants_killed,.mutation_score_pct)'
+ql0="${ql0} | .surviving_mutants=0"
+mk_ev90 run-nomt "$ql0"
+msg "feat(b): no08" "$REV" "$DOM" "Spec: REQ-01-002" "GanitEvolve: run-nomt"
+tm "m90 omitting mutants_total fails on 0.8.0 --message" 1 'R13 .*integers'
+
+setup_java
+qp1='del(.mutants_total,.mutants_killed) | .surviving_mutants=0'
+qp1="${qp1} | .mutation_score_pct=50"
+mk_ev90 run-part "$qp1"
+msg "feat(b): p1" "$REV" "$DOM" "Spec: REQ-01-002" "GanitEvolve: run-part" \
+  "Gates-Passed: commit@0.7.0"
+tc "m90 partial fields bypass rejected even on 0.7.0 --commit" 1 \
+  'R13 .*integers'
+
+setup_java
+mk_ev90 run-leg7 "$ql0"
+msg "feat(b): leg7" "$REV" "$DOM" "Spec: REQ-01-002" "GanitEvolve: run-leg7" \
+  "Gates-Passed: commit@0.7.0"
+tc "m90 historical 0.7.0 surviving_mutants=0 passes --commit" 0
+
 rt_summary "test-gate-080-hooks"

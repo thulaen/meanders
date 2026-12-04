@@ -25,7 +25,10 @@ mk_ev() { # RUNID MODE EXTRA_JQ
   "mode": "$mode",
   "tree_hash": "$tree",
   "tests_passed": true,
+  "mutants_total": 10,
+  "mutants_killed": 10,
   "surviving_mutants": 0,
+  "mutation_score_pct": 100,
   "equivalent_mutants": [],
   "reviews": {
     "code": "PASS", "performance": "PASS", "architecture": "PASS",
@@ -103,7 +106,7 @@ msg "feat(b): q" "$REV" "$DOM" "Spec: REQ-01-002" "GanitEvolve: run-eqbad"
 tm "r13 empty equivalent mutant reason rejected" 1 'R13 .*equivalent'
 
 setup_java; mk_ev run-eqok standard \
-  '.equivalent_mutants = [{"id":"m1","reason":"dead branch"}]'
+  '.mutants_total = 11 | .equivalent_mutants = [{"id":"m1","reason":"dead"}]'
 msg "feat(b): q" "$REV" "$DOM" "Spec: REQ-01-002" "GanitEvolve: run-eqok"
 tm "r13 documented equivalent mutant accepted" 0
 

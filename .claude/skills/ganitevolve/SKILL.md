@@ -1,6 +1,6 @@
 ---
 name: ganitevolve
-description: Zero-skip evolutionary coding agent skill (clean-room inspired by AlphaEvolve) mandatory for every coding task in Mode A (Standard Evolution) or Mode B (Full Ultra Evolution) under resources.cap_gb and 100% quality gates (ADR-0038, ADR-0070, ADR-0086).
+description: Zero-skip evolutionary coding agent skill (clean-room inspired by AlphaEvolve) mandatory for every coding task in Mode A (Standard Evolution) or Mode B (Full Ultra Evolution) under resources.cap_gb, 100% tests/coverage, and >= 90% mutation score (ADR-0038, ADR-0070, ADR-0086, ADR-0098).
 ---
 
 # GanitEvolve
@@ -38,8 +38,10 @@ scripts):
    while Aegis is not yet built).
 2. Declare pre-flight expected mutants and test references per edge case (F8).
 3. Evaluate at least **2–3 distinct candidate implementations** against clarity,
-   complexity, allocation/latency, 100% test pass (F3), zero surviving mutants
-   (F4), and all required reviews (F5).
+   complexity, allocation/latency, 100% test/coverage/fuzzing/PBT pass (F3),
+   **>= 90% mutation score** (`gates.mutation.min_score`, ADR-0098; F4 recording
+   `mutants_total`, `mutants_killed`, `surviving_mutants`, and
+   `mutation_score_pct`), and all required reviews (F5).
 4. Record the evaluated candidates (`candidates_evaluated`, length `>= 2`) and
    `winning_candidate` in
    `${MEANDERS_EVIDENCE_DIR:-{DATA_ROOT}/ganitevolve}/<run-id>/evidence.json`

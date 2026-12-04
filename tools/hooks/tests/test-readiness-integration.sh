@@ -16,7 +16,7 @@ REV="${REV},observability,qa,docs,maintainability,adversarial"
 DOM_SH="Domain-Reviews: privacy-redaction,aegis-lessons"
 DOM_J="${DOM_SH},spec-compliance,concurrency-idempotency"
 DOM_J="${DOM_J},resilience-fault,caching-consistency"
-GATE="Gates-Passed: commit@0.7.0"
+GATE="Gates-Passed: commit@0.8.0"
 
 hmsg() { # SUBJECT LINES...: a message with the review record
   local s=$1

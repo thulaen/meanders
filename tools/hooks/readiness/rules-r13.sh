@@ -36,6 +36,17 @@ r13_pre_v060() { # On --commit, grandfather historical commits before 0.6.0
   return 1
 }
 
+r13_legacy_mut() { # On --commit, allow 0.6.0/0.7.0 surviving_mutants-only
+  local ver
+  [ "$SRC" = commit ] || return 1
+  ver=$(printf '%s\n' "$MSG" \
+    | sed -n 's/^Gates-Passed: commit@\(.*\)$/\1/p' | head -1)
+  case "$ver" in
+    0.6.0|0.7.0) return 0 ;;
+  esac
+  return 1
+}
+
 r13_needs_ultra() { # returns 0 if any changed code path or diff triggers B
   local i p diff_out
   local -a ev_paths=()
@@ -68,11 +79,47 @@ r13_claimed_reviews() { # prints newline-separated review tokens from MSG
   printf '%s,%s\n' "$r1" "$r2" | tr ',' '\n' | grep -v '^$' | sort -u || true
 }
 
-r13_check_json() { # EFILE RUNID TREE ULTRA REVS_CSV
-  local ef=$1 rid=$2 tree=$3 ultra=$4 rcsv=$5 err
+r13_check_json() { # EFILE RUNID TREE ULTRA REVS_CSV LEGACY_MUT
+  local ef=$1 rid=$2 tree=$3 ultra=$4 rcsv=$5 lmut=${6:-0} err
   err=$(jq -r --arg rid "$rid" --arg tree "$tree" --arg ultra "$ultra" \
-    --arg rcsv "$rcsv" '
+    --arg rcsv "$rcsv" --arg lmut "$lmut" '
     def fail(m): m;
+    def is_nat(x):
+      (x | type) == "number" and (x | isfinite) and x >= 0 and (x | floor) == x;
+    def chk_mut:
+      ((.equivalent_mutants // []) | length) as $eq |
+      if ($lmut == "1") and
+         ((has("mutants_total") or has("mutants_killed") or
+           has("mutation_score_pct")) | not) then
+        if .surviving_mutants != 0 then fail("surviving_mutants must be 0")
+        else "" end
+      elif (is_nat(.mutants_total) | not) or (is_nat(.mutants_killed) | not) or
+           (is_nat(.surviving_mutants) | not) or
+           (is_nat(.mutation_score_pct) | not) then
+        fail("mutation counts and mutation_score_pct must be integers >= 0")
+      else
+        (.mutants_total - $eq) as $ne |
+        if $ne < 0 then fail("equivalent_mutants exceeds mutants_total")
+        elif $ne == 0 then
+          if (.mutants_total == 0) and (.mutants_killed == 0) and
+             (.surviving_mutants == 0) and (.mutation_score_pct == 100) and
+             ((.preflight_mutants // []) | length > 0) and
+             ((.preflight_mutants // []) | all(
+               (.reason_no_mutant | type == "string") and
+               (.reason_no_mutant | length > 0))) then ""
+          else fail("non-equivalent mutants must be > 0 (or reason_no_mutant)")
+          end
+        elif (.mutants_killed + .surviving_mutants) != $ne then
+          fail("mutants_killed + surviving_mutants must equal non-equivalent")
+        elif (.mutants_killed * 100) < (90 * $ne) then
+          fail("mutation score below 90 percent minimum (ADR-0098)")
+        elif (.mutation_score_pct < 90) or (.mutation_score_pct > 100) or
+             (.mutation_score_pct < ((.mutants_killed * 100 / $ne) | floor)) or
+             (.mutation_score_pct > (((.mutants_killed * 100 + $ne - 1) / $ne)
+               | floor)) then
+          fail("mutation_score_pct inconsistent with killed/non-equivalent")
+        else "" end
+      end;
     if type != "object" then fail("evidence.json is not a JSON object")
     elif .schema_version != 1 then fail("schema_version must be 1")
     elif .run_id != $rid then fail("run_id does not match trailer")
@@ -80,12 +127,12 @@ r13_check_json() { # EFILE RUNID TREE ULTRA REVS_CSV
       fail("mode must be standard or ultra")
     elif .tree_hash != $tree then fail("tree_hash does not match tree")
     elif .tests_passed != true then fail("tests_passed must be true")
-    elif .surviving_mutants != 0 then fail("surviving_mutants must be 0")
     elif ((.equivalent_mutants // []) | type != "array") then
       fail("equivalent_mutants must be an array")
     elif ((.equivalent_mutants // []) | any(
       (.reason | type != "string") or (.reason | length == 0))) then
       fail("equivalent mutant missing written reason")
+    elif (chk_mut != "") then chk_mut
     elif (.reviews | type != "object") or ((.reviews | length) < 1) then
       fail("reviews object missing or empty")
     elif (($rcsv | split(",") | map(select(length > 0))) as $req |
@@ -142,7 +189,7 @@ r13_check_json() { # EFILE RUNID TREE ULTRA REVS_CSV
 }
 
 rule_r13() {
-  local need=0 i p gn gline edir ef tree ultra=0 rcsv
+  local need=0 i p gn gline edir ef tree ultra=0 rcsv lmut=0
   [ "$REVERT" -eq 0 ] || return 0
   r13_pre_v060 && return 0
   for i in "${!CH_P[@]}"; do
@@ -190,6 +237,7 @@ rule_r13() {
       || die2 "cannot read commit tree hash" "$SHA"
   fi
   r13_needs_ultra && ultra=1
+  r13_legacy_mut && lmut=1
   rcsv=$(r13_claimed_reviews | tr '\n' ',' | sed 's/,$//')
-  r13_check_json "$ef" "$gline" "$tree" "$ultra" "$rcsv"
+  r13_check_json "$ef" "$gline" "$tree" "$ultra" "$rcsv" "$lmut"
 }

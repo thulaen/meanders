@@ -127,7 +127,7 @@ check "T1 valid receipt accepted" 0
 OUT=$(g log -1 --format=%B); RC=0
 check "T1 Review-Receipt added" 0 '^Review-Receipt: '
 check "T1 Review-Skills added" 0 '^Review-Skills: '
-check "T1 Gates-Passed 0.7.0 added" 0 '^Gates-Passed: commit@0\.7\.0$'
+check "T1 Gates-Passed 0.8.0 added" 0 '^Gates-Passed: commit@0\.8\.0$'
 run_push "$(g rev-parse HEAD)" "$(git -C "$REM" rev-parse main)"
 check "T1 valid commit passes push" 0
 run_vcommit "$(g rev-parse HEAD)"
