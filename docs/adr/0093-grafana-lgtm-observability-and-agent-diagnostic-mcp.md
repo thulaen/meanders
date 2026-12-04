@@ -1,6 +1,6 @@
 # ADR-0093: Full Grafana LGTM enterprise observability 24/7 inside 13.00 GB and Agent Diagnostic MCP Toolkit
 
-Status: Accepted
+Status: Accepted (amended in part by ADR-0097: OTLP async logs, Loki structured_metadata, rate shedding, and MCP max_bytes/advisory locks)
 Date: 2026-12-03
 Decided by: Owner (thulaen), who approved the expansion and hardening plan on
 2026-12-03 after the design interview. Drafted by an agent.

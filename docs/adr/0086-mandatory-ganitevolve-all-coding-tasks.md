@@ -1,6 +1,6 @@
 # ADR-0086: Mandatory GanitEvolve on every coding task and hook/skill enforcement updates
 
-Status: Accepted (amended in part by ADR-0095 — StrykerJS/Infection budgets and shell mutation harness)
+Status: Accepted (amended in part by ADR-0095, ADR-0097, and ADR-0098: Tier 3 CI mode and 90 percent mutation score bar)
 Date: 2026-12-03
 Decided by: Owner (thulaen), who approved the specification completion and
 pipeline hardening plan on 2026-12-03. Drafted by an agent.

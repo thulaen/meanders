@@ -1,6 +1,6 @@
 # ADR-0095: Tenth mandatory core review (maintainability-review), GATE_VERSION 0.7.0, FAM_RE expansion, and multi-language mutation gates
 
-Status: Accepted
+Status: Accepted (amended in part by ADR-0097 and ADR-0098: GATE_VERSION 0.8.0 hook hardening and 90 percent mutation score bar)
 Date: 2026-12-03
 Decided by: Owner (thulaen), who approved the expansion and hardening plan on
 2026-12-03 after the design interview. Drafted by an agent.

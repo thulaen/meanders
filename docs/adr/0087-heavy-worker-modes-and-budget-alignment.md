@@ -1,6 +1,6 @@
 # ADR-0087: Heavy-window worker memory modes, 3.0 GB job cap, and degradation trigger alignment
 
-Status: Accepted (amended in part by ADR-0092 and ADR-0093 — CoreNLP staged Heavy-JVM passes, 8k Heavy-Native-AI chunking, and 24/7 Loki/Tempo)
+Status: Accepted (amended in part by ADR-0092, ADR-0093, and ADR-0097: CoreNLP staged Heavy-JVM passes, 8k Heavy-Native-AI chunking, 24/7 Loki/Tempo, weekday heavy test-stage, safe day boot, SWITCHING_HEAVY, and Z3 headroom)
 Date: 2026-12-03
 Decided by: Owner (thulaen), who approved the specification completion and
 pipeline hardening plan on 2026-12-03. Drafted by an agent.

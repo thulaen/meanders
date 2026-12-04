@@ -1,6 +1,6 @@
 # ADR-0038: Add GanitEvolve evolutionary coding skill and require agents to run all skills autonomously
 
-Status: Accepted
+Status: Accepted (amended in part by ADR-0098: 90 percent mutation score bar in GanitEvolve)
 Date: 2026-12-02
 Decided by: Owner
 

@@ -1,6 +1,6 @@
 # ADR-0088: Modular monolith topology fixes, single ownership, outbox schema, and canonical repository layout
 
-Status: Accepted
+Status: Accepted (amended in part by ADR-0097: acyclic dependency fixes, pure kernel snapshots, and isolated outbox_app/outbox_worker)
 Date: 2026-12-03
 Decided by: Owner (thulaen), who approved the specification completion and
 pipeline hardening plan on 2026-12-03. Drafted by an agent.

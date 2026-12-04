@@ -1,6 +1,6 @@
 # ADR-0091: 700-method catalog expansion, bounded autopilot weights, and two-speed execution
 
-Status: Accepted
+Status: Accepted (amended in part by ADR-0097: two-level weights, typed M SPI, M5.1 DAG, correlation-cluster caps, and cold-start guards)
 Date: 2026-12-03
 Decided by: Owner (thulaen), who approved the expansion and hardening plan on
 2026-12-03 after the design interview. Drafted by an agent.

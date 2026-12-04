@@ -1,6 +1,6 @@
 # ADR-0096: Closing 136 real-world hardening gaps (Gaps 97–232) in Release 1
 
-Status: Accepted
+Status: Accepted (amended in part by ADR-0097: expanded Part 19 register to 261 gaps)
 Date: 2026-12-03
 Decided by: Owner (thulaen), who approved the expansion and hardening plan on
 2026-12-03 after the design interview. Drafted by an agent.

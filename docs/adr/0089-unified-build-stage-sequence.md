@@ -1,6 +1,6 @@
 # ADR-0089: Unified Day-1 build sequence reconciling ADR-0071, Part 33, and Part 23
 
-Status: Accepted
+Status: Accepted (amended in part by ADR-0099: atomic 400k-token self-contained task catalog in docs/build-plan/)
 Date: 2026-12-03
 Decided by: Owner (thulaen), who approved the specification completion and
 pipeline hardening plan on 2026-12-03. Drafted by an agent.

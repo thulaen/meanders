@@ -1,6 +1,6 @@
 # ADR-0070: Evidence-bound GanitEvolve foresight workflow
 
-Status: Accepted
+Status: Accepted (amended in part by ADR-0086, ADR-0097, and ADR-0098: Tier 3 CI mode and 90 percent mutation score bar)
 Amended by: ADR-0086 (Mode A/B zero skips; hook commits carry Owner-Approval: ADR-0086)
 Date: 2026-12-02
 Decided by: Owner (thulaen), who answered "approved" on 2026-12-02. Drafted by

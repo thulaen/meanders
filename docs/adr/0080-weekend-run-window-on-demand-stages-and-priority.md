@@ -1,6 +1,6 @@
 # ADR-0080: Weekend run window, on-demand stages and priority
 
-Status: Accepted
+Status: Accepted (amended in part by ADR-0097: on-demand weekday heavy test-stage and Stage S3a/S3b split)
 Date: 2026-12-02
 Decided by: Owner (thulaen), who answered four questions on 2026-12-02 after
 asking whether heavy weekend tests finish on time and what happens when agents

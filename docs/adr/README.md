@@ -103,6 +103,9 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0094 | Maximum autonomy self-healing, prompt-injection barrier, and Async Approval Inbox |
 | 0095 | Tenth mandatory core review (maintainability-review), GATE_VERSION 0.7.0, and multi-language mutation gates |
 | 0096 | Closing 136 real-world hardening gaps (Gaps 97–232) in Release 1 |
+| 0097 | Close 29 pre-coding blockers and real-world gaps (Gaps 233 to 261) and upgrade hooks to GATE_VERSION 0.8.0 |
+| 0098 | 90 percent mutation testing pass bar while keeping 100 percent on all other quality gates |
+| 0099 | Atomic 400k-token self-contained build task decomposition for Stages B0.5 to B5 |
 
 ## Where these decisions supersede the brief
 
@@ -164,4 +167,6 @@ ADR-0019, ADR-0074, and ADR-0076). Where an ADR changes it, the ADR wins.
 | OpenSearch log storage without Tempo/Loki; minimal agent MCP telemetry | ADR-0093 (full Grafana LGTM with 24/7 `loki` + `tempo` inside exact `13.00 GB` proof + Agent Diagnostic MCP Toolkit) |
 | Dashboard approval on restarts/re-embeds/model delete; 15-min approval expiry | ADR-0094 (Maximum Autonomy self-healing & tuning, clean-session prompt-injection barrier, Async Approval Inbox) |
 | 9 core reviews (`GATE_VERSION` 0.6.0); 45-family `FAM_RE`; unbudgeted TS/PHP & missing shell mutation harness | ADR-0095 (10th core review `maintainability-review`, `GATE_VERSION` `0.7.0`, 70-family `FAM_RE`, `StrykerJS`/`Infection` budgets + shell mutation harness) |
-| 96-gap register (`Part 19`) | ADR-0096 (232-gap register covering all 136 real-world hardening gaps in Release 1) |
+| 96-gap register (`Part 19`) | ADR-0096 (232-gap register), ADR-0097 (261-gap register closing 29 pre-coding blockers and real-world gaps; `GATE_VERSION` `0.8.0`) |
+| 100 percent mutation testing score bar (`ADR-0032`, `ADR-0038`, `ADR-0049`, `ADR-0070`, `ADR-0086`, `ADR-0095`) | ADR-0098 (90 percent mutation bar across all 4 languages and `GanitEvolve`; 100 percent retained on all other tests, coverage, fuzzing, PBT, integration, and E2E gates) |
+| Coarse stage-only build plan (`ADR-0089`, `Part 33`) | ADR-0099 (atomic `<= 400k`-token self-contained task catalog in `docs/build-plan/` for Stages `B0.5` to `B5`) |

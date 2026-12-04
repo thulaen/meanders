@@ -1,6 +1,6 @@
 # ADR-0094: Maximum autonomy self-healing, prompt-injection barrier, and Async Approval Inbox
 
-Status: Accepted
+Status: Accepted (amended in part by ADR-0097: Approval Inbox STALE/SUPERSEDED/FAILED states and server-bound persistent MCP taint)
 Date: 2026-12-03
 Decided by: Owner (thulaen), who approved the expansion and hardening plan on
 2026-12-03 after the design interview. Drafted by an agent.

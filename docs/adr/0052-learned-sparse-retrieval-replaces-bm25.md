@@ -1,6 +1,6 @@
 # ADR-0052: Learned sparse retrieval replacing BM25 across OpenSearch hybrid search
 
-Status: Accepted
+Status: Accepted (amended in part by ADR-0097: OpenSearch rank_features clause cap and L1/L7.3/C14.4 zero-BM25 cleanup)
 Date: 2026-12-02
 Decided by: Owner (thulaen), confirmed on 2026-12-02.
 
