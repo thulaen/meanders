@@ -17,6 +17,9 @@ RT_TMP=${TMPDIR:-$RT_ROOT/../tmp}
 mkdir -p "$RT_TMP" || { echo "no scratch directory" >&2; exit 2; }
 RT_WORK=$(mktemp -d "$RT_TMP/readiness-test.XXXXXX") || exit 2
 trap 'rm -rf "$RT_WORK"' EXIT
+export MEANDERS_HEAVY_STATE_FILE="$RT_WORK/no-heavy-state.json"
+export MEANDERS_HEAVY_REQUIRE_STATE=0
+unset MEANDERS_NOW_UTC
 
 rt_ok() { RT_PASS=$((RT_PASS + 1)); }
 rt_bad() {

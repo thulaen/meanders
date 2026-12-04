@@ -5,6 +5,7 @@
 # Usage: tools/hooks/tests/mutate-hooks.sh [--target <rel-path>]
 # REQ: REQ-23-092
 # REQ: REQ-23-093
+# REQ: REQ-23-094
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../.." && pwd)
@@ -152,6 +153,26 @@ mut M21 tools/hooks/readiness/rules-r13.sh \
 mut M22 tools/hooks/readiness/rules-r13.sh \
   's/elif \$ne == 0 then/elif $ne == -99 then/' \
   test-gate-080-hooks.sh
+
+mut M23 tools/hooks/check-heavy-gate.sh \
+  's/\[ "\$req" = "1" \]/[ "$req" = "9" ]/' \
+  test-heavy-gate.sh
+
+mut M24 tools/hooks/check-heavy-gate.sh \
+  's/\.open_faults == 0/.open_faults >= 0/' \
+  test-heavy-gate.sh
+
+mut M25 tools/hooks/check-heavy-gate.sh \
+  's/\.unreviewed_findings == 0/.unreviewed_findings >= 0/' \
+  test-heavy-gate.sh
+
+mut M26 tools/hooks/check-heavy-gate.sh \
+  's/-gt "\$now_ep"/-ge "$now_ep"/' \
+  test-heavy-gate.sh
+
+mut M27 tools/hooks/check-commit-msg.sh \
+  's/"\$\{here\}\/check-heavy-gate\.sh"/true/' \
+  test-heavy-gate.sh
 
 if [ "$total" -eq 0 ]; then
   echo "mutate-hooks: no mutants matched filter '$filter'" >&2

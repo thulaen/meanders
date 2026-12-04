@@ -1,6 +1,6 @@
 # Bootstrap: review skills and hooks
 
-Status: Approved by the owner on 2026-12-03 (ADR-0015, ADR-0039, ADR-0042, ADR-0085, ADR-0086, ADR-0095)
+Status: Approved by the owner on 2026-12-04 (ADR-0015, ADR-0039, ADR-0042, ADR-0085, ADR-0086, ADR-0095, ADR-0097, ADR-0098, ADR-0100)
 Part: 20 of the Meanders specification
 Related: [part 15](15-quality-gates.md), [part 17](17-process-and-documentation.md),
 [ADR-0015](../adr/0015-bootstrap-skills-and-hooks-before-spec-approval.md),
@@ -10,6 +10,9 @@ Related: [part 15](15-quality-gates.md), [part 17](17-process-and-documentation.
 [ADR-0042](../adr/0042-readiness-check-and-its-hook-changes.md),
 [ADR-0085](../adr/0085-review-receipts-and-ci-backstop.md),
 [ADR-0086](../adr/0086-mandatory-ganitevolve-all-coding-tasks.md),
+[ADR-0097](../adr/0097-pre-coding-hardening-gaps-233-to-261-and-gate-080.md),
+[ADR-0098](../adr/0098-ninety-percent-mutation-bar-hundred-percent-all-other-gates.md),
+[ADR-0100](../adr/0100-global-heavy-run-failure-and-fault-blocking.md),
 [handoff brief](../handoff-brief.md)
 
 ## Context
@@ -22,9 +25,10 @@ skills, the adversarial subagent definition, `AGENTS.md`, the Claude Code
 blocking hook and the Lefthook configuration first. This part documents what
 was built, so the specification describes every file that the repository
 holds. The exception ended when the owner approved the specification (ADR-0029),
-and ADR-0031 allows no exceptions now. This part covers the installed `0.7.0`
+and ADR-0031 allows no exceptions now. This part covers the installed `0.9.0`
 bootstrap files (including the ADR-0095 tenth core review, 70-family `FAM_RE`,
-and `mutate-hooks.sh`). No project code is covered.
+`mutate-hooks.sh`, the ADR-0097/ADR-0098 `0.8.0` hardening, and the ADR-0100
+`check-heavy-gate.sh` global heavy-run blocker). No project code is covered.
 
 ## Goals and non-goals
 
@@ -52,9 +56,10 @@ and `mutate-hooks.sh`). No project code is covered.
 | `.claude/settings.json` | Registers the blocking hook for Bash calls |
 | `.claude/hooks/block-unsafe-git.sh` | Blocks `--no-verify`, force and `-f` pushes, history rewrites of pushed commits, Python and WSL commands |
 | `lefthook.yml` | Entry points for the pre-commit, commit-msg and pre-push hooks |
-| `tools/hooks/check-staged.sh` | Tier 1 built-in checks on the staged change: no Python files, class line limit (`<= 300`), non-class script line limit (`<= 400`), 80-character line limit (ADR-0069), cache and temp paths off the OS drive, obvious secret patterns |
-| `tools/hooks/check-commit-msg.sh` | Conventional commit subject, `Reviews:` line, path-aware `Domain-Reviews:` line (ADR-0039, ADR-0085), diff-bound review receipt check and `Review-Receipt:` / `Review-Skills:` trailers (ADR-0085), zero-skip `GanitEvolve: <run-id>` for code and hook commits (ADR-0086), and `Gates-Passed` trailer |
-| `tools/hooks/check-push.sh` | Every outgoing commit has a valid `Gates-Passed` trailer with an accepted version, passes `review-receipt.sh verify-commit`, passes `check-readiness.sh --commit`, and passes `check-readiness.sh --all` |
+| `tools/hooks/check-heavy-gate.sh` | Global heavy-run failure and fault blocker (`GATE_VERSION` `0.9.0`, ADR-0100): blocks all commits, pushes, and releases with zero commit-type exceptions whenever `${MEANDERS_HEAVY_STATE_FILE:-/srv/data/meanders/heavy-runs/status.json}` reports `FAIL`, `open_faults > 0`, `unreviewed_findings > 0`, non-empty `fault_ids`, or invalid schema without an active unexpired `owner_override` |
+| `tools/hooks/check-staged.sh` | Tier 1 built-in checks on the staged change: invokes `check-heavy-gate.sh`, enforces no Python files, class line limit (`<= 300`), non-class script line limit (`<= 400`), 80-character line limit (ADR-0069), cache and temp paths off the OS drive, obvious secret patterns |
+| `tools/hooks/check-commit-msg.sh` | Invokes `check-heavy-gate.sh` first (before any pipeline `Revert`/`Merge` exemption, ADR-0100), then enforces conventional commit subject, `Reviews:` line, path-aware `Domain-Reviews:` line (ADR-0039, ADR-0085), diff-bound review receipt check and `Review-Receipt:` / `Review-Skills:` trailers (ADR-0085), zero-skip `GanitEvolve: <run-id>` for code and hook commits (ADR-0086), and `Gates-Passed` trailer |
+| `tools/hooks/check-push.sh` | Invokes `check-heavy-gate.sh` first (ADR-0100), then checks every outgoing commit has a valid `Gates-Passed` trailer with an accepted version, passes `review-receipt.sh verify-commit`, passes `check-readiness.sh --commit`, and passes `check-readiness.sh --all` |
 | `tools/hooks/check-readiness.sh` and `tools/hooks/readiness/*` | Readiness gate rules R1–R14 (ADR-0042, ADR-0070, ADR-0074, ADR-0082, ADR-0086; part 23) |
 | `tools/hooks/review-receipt.sh` | Diff-bound review receipt helper (`key`, `required`, `init`, `record`, `verify-commit`; ADR-0085) |
 | `tools/hooks/GATE_VERSION` | The accepted gate versions, one per line. The last line is the version that new trailers carry |
@@ -63,10 +68,10 @@ and `mutate-hooks.sh`). No project code is covered.
 
 ### How the hooks work
 
-* **Pre-commit.** Lefthook runs `check-staged.sh`, the ADR-0069 anti-cheating
+* **Pre-commit.** Lefthook runs `check-heavy-gate.sh` (ADR-0100), `check-staged.sh`, the ADR-0069 anti-cheating
   check, `check-readiness.sh --staged`, and `tools/hooks/tests/run-all.sh` when
   hook files change.
-* **Commit message.** `check-commit-msg.sh` requires a conventional-commit
+* **Commit message.** Lefthook runs `check-heavy-gate.sh` and `check-commit-msg.sh` (which also invokes `check-heavy-gate.sh` before any pipeline `Revert`/`Merge` exemption, ADR-0100) requiring a conventional-commit
   subject of at most 72 characters, the `Reviews:` line (all ten core tokens
   including `maintainability` in installed `0.7.0`; ADR-0095), a `Domain-Reviews:` line
   that names `privacy-redaction`, `aegis-lessons` and every domain review the
@@ -80,7 +85,7 @@ and `mutate-hooks.sh`). No project code is covered.
   Extends `check-staged.sh` beyond today's obvious secret patterns to decode
   Base64, URL-encoded (`%XX`), Punycode (`xn--`), and embedded SVG/text metadata
   when scanning against the local ADR-0019 blocklist.
-* **Pre-push.** `check-push.sh` checks every outgoing commit. It fails closed if
+* **Pre-push.** Lefthook runs `check-heavy-gate.sh` and `check-push.sh` (which also invokes `check-heavy-gate.sh`, ADR-0100) and checks every outgoing commit. It fails closed if
   the range cannot be computed. A new branch or a deleted branch sends an
   all-zero object id. The hook treats any id made only of zeros as zero, whatever
   its length, so it works in SHA-1 (40 characters) and SHA-256 (64 characters)

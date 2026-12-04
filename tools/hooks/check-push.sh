@@ -6,8 +6,10 @@
 # Fails closed when the range cannot be computed.
 # REQ: REQ-23-070
 # REQ: REQ-23-088
+# REQ: REQ-23-094
 set -eu
-here=$(dirname "$0")
+here=$(cd "$(dirname "$0")" && pwd)
+"${here}/check-heavy-gate.sh" < /dev/null
 bad=0
 iszero() { case "$1" in *[!0]*) return 1 ;; esac; }
 pushed=0

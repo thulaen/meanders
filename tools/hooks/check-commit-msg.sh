@@ -4,9 +4,11 @@
 # REQ: REQ-23-087
 # REQ: REQ-23-091
 # REQ: REQ-23-092
+# REQ: REQ-23-094
 set -eu
 msg_file=$1
 here=$(cd "$(dirname "$0")" && pwd)
+"${here}/check-heavy-gate.sh"
 subject=$(head -1 "$msg_file" | tr -d '\r')
 email=$(git config user.email || true)
 pipeline() {

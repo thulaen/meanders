@@ -1,11 +1,14 @@
 # Lefthook configuration (tier 1 and tier 2 entry points).
 # REQ: REQ-23-070
 # REQ: REQ-23-091
+# REQ: REQ-23-094
 # Bootstrap state (ADR-0015): built-in checks + ADR-0042/0069/0085/0086
 # gates run today. Stage B0.5 adds Vale, markdownlint, lychee, gitleaks,
 # Spotless, and language linters on /srv/data. Every check blocks.
 pre-commit:
   commands:
+    heavy-gate:
+      run: tools/hooks/check-heavy-gate.sh
     staged-checks:
       run: tools/hooks/check-staged.sh
     anti-cheating:
@@ -33,12 +36,16 @@ pre-commit:
       run: tools/hooks/tests/run-all.sh readiness
 commit-msg:
   commands:
+    heavy-gate:
+      run: tools/hooks/check-heavy-gate.sh
     message-and-trailer:
       run: tools/hooks/check-commit-msg.sh {1}
     readiness-message:
       run: tools/hooks/check-readiness.sh --message {1}
 pre-push:
   commands:
+    heavy-gate:
+      run: tools/hooks/check-heavy-gate.sh
     gate-trailers:
       use_stdin: true
       run: tools/hooks/check-push.sh

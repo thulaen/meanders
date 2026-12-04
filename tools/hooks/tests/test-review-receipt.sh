@@ -13,8 +13,9 @@ tmp=${TMPDIR:-$root/../tmp}
 mkdir -p "$tmp" || exit 2
 work=$(mktemp -d "$tmp/receipt-test.XXXXXX") || exit 2
 trap 'rm -rf "$work"' EXIT
+export MEANDERS_HEAVY_STATE_FILE="$work/no-hv" MEANDERS_HEAVY_REQUIRE_STATE=0
+unset MEANDERS_NOW_UTC
 for v in $(env | sed -n 's/^\(GIT_[A-Z_]*\)=.*/\1/p'); do unset "$v"; done
-
 pass=0; fail=0; fx_n=0
 REV="Reviews: code,performance,architecture,security,tdd"
 REV="${REV},observability,qa,docs,maintainability,adversarial"
@@ -127,7 +128,7 @@ check "T1 valid receipt accepted" 0
 OUT=$(g log -1 --format=%B); RC=0
 check "T1 Review-Receipt added" 0 '^Review-Receipt: '
 check "T1 Review-Skills added" 0 '^Review-Skills: '
-check "T1 Gates-Passed 0.8.0 added" 0 '^Gates-Passed: commit@0\.8\.0$'
+check "T1 Gates-Passed 0.9.0 added" 0 '^Gates-Passed: commit@0\.9\.0$'
 run_push "$(g rev-parse HEAD)" "$(git -C "$REM" rev-parse main)"
 check "T1 valid commit passes push" 0
 run_vcommit "$(g rev-parse HEAD)"

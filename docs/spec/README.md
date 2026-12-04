@@ -36,7 +36,7 @@ to them.
 | 17 | [Process and documentation](17-process-and-documentation.md) | Trunk rules, all 10 mandatory core reviews (`0.7.0`, ADR-0095), agent coordination, documentation standard. | Approved 2026-12-03 |
 | 18 | [Open questions](18-open-questions.md) | Each decision and action with zero open questions (ADR-0029, ADR-0090, ADR-0091–ADR-0099). | Approved 2026-12-04 |
 | 19 | [Gap traceability](19-gap-traceability.md) | Table mapping all 261 gaps (96 initial + 136 from ADR-0096 + 29 pre-coding blockers and real-world gaps from ADR-0097) to the parts that cover them. | Approved 2026-12-04 |
-| 20 | [Bootstrap](20-bootstrap.md) | The review skills and hooks built under ADR-0015, ADR-0085, ADR-0086, and ADR-0095. | Approved 2026-12-03 |
+| 20 | [Bootstrap](20-bootstrap.md) | The review skills and hooks built under ADR-0015, ADR-0085, ADR-0086, ADR-0095, ADR-0097, ADR-0098, and ADR-0100 (`GATE_VERSION` `0.9.0`). | Approved 2026-12-04 |
 | 21 | [Search model](21-search-model.md) | Learns how Google ranks the forum from recorded history, and publishes signal weights (ADR-0018). | Approved 2026-12-03 |
 | 22 | [Operations and reliability additions](22-operations-and-reliability.md) | Twelve selected ideas from the owner's retired design pack, specified for Java (ADR-0024, ADR-0091, ADR-0097). | Approved 2026-12-04 |
 | 23 | [Aegis and the quality loop](23-aegis-and-quality-loop.md) | Defect and lessons system, readiness rules R1–R14, review receipts, global heavy-run failure/fault blocking (`check-heavy-gate.sh`, `GATE_VERSION` `0.9.0`, ADR-0100), 100 percent bar (90 percent mutation per ADR-0098), weekend run, maintenance program (ADR-0030 to ADR-0034, ADR-0085 to ADR-0100). | Approved 2026-12-04 |
