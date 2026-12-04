@@ -1,6 +1,6 @@
 # Build order and maintenance
 
-Status: Approved by the owner on 2026-12-04 (ADR-0081, ADR-0074, ADR-0089, ADR-0091, ADR-0092, ADR-0093, ADR-0095, ADR-0096, ADR-0097, ADR-0098)
+Status: Approved by the owner on 2026-12-04 (ADR-0081, ADR-0074, ADR-0089, ADR-0091, ADR-0092, ADR-0093, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0099)
 Part: 33 of the Meanders specification
 Related: [part 3](03-architecture.md), [part 4](04-infrastructure.md),
 [part 15](15-quality-gates.md), [part 16](16-release.md),
@@ -10,6 +10,7 @@ Related: [part 3](03-architecture.md), [part 4](04-infrastructure.md),
 [part 27](27-configuration-registry.md), [part 29](29-test-strategy.md),
 [part 31](31-runbooks.md), [part 32](32-evolution-strategy.md),
 [part 34](34-operating-profile-and-resource-budget.md),
+[build plan](../build-plan/README.md),
 [ADR-0021](../adr/0021-library-licences-and-versions.md),
 [ADR-0022](../adr/0022-java-se-25-lts.md),
 [ADR-0032](../adr/0032-hundred-percent-pass-bar-and-waivers.md),
@@ -18,7 +19,10 @@ Related: [part 3](03-architecture.md), [part 4](04-infrastructure.md),
 [ADR-0069](../adr/0069-ultra-quality-engineering-gates.md),
 [ADR-0074](../adr/0074-single-source-of-truth-for-specification.md),
 [ADR-0088](../adr/0088-modular-monolith-topology-outbox-and-repo-layout.md),
-[ADR-0089](../adr/0089-unified-build-stage-sequence.md)
+[ADR-0089](../adr/0089-unified-build-stage-sequence.md),
+[ADR-0097](../adr/0097-pre-coding-hardening-gaps-233-to-261-and-gate-080.md),
+[ADR-0098](../adr/0098-ninety-percent-mutation-bar-hundred-percent-all-other-gates.md),
+[ADR-0099](../adr/0099-atomic-400k-context-build-task-decomposition.md)
 
 ## Purpose
 
@@ -60,6 +64,31 @@ OpenFeature flags (part 32) strictly while unbuilt during `B1`–`B4` developmen
 and graduate before Release 1 launch. Post-Release-1 evolution (`v2`, `v3`,
 `v4`) adds multi-site onboarding, remote GPU workers, and expanded-host
 `pyroscope` under part 32.
+
+## Atomic 400k-token task decomposition (ADR-0099)
+
+Every build stage after `B0` (`B0.5` through `B5`) is decomposed into small,
+self-contained atomic tasks in [docs/build-plan/README.md](../build-plan/README.md)
+so no single task spans multiple days or exceeds a **400,000-token context
+window** (targeting `80k to 280k` tokens per fresh session, leaving at least 30
+percent headroom for reading, coding, `GanitEvolve`, and all mandatory reviews).
+
+| Stage | Atomic task plan | Task count | Notes |
+|---|---|---|---|
+| `B0.5` | [B0.5-pipeline-and-host.md](../build-plan/B0.5-pipeline-and-host.md) | 16 (`B0.5-01`..`B0.5-15` + `B0.5-EXIT`) | Host toolchains, cgroups, egress proxy, `meanders-ctl`, 3 spikes, Dagger CI, path protection |
+| `B1` | [B1-walking-skeleton.md](../build-plan/B1-walking-skeleton.md) | 20 (`B1-01`..`B1-19` + `B1-EXIT`) | Gradle skeleton, synthetic corpus, core modules, 16-service Compose stack, Slice 1 BDD, measurement harness |
+| `B2` | [B2-data-and-retrieval.md](../build-plan/B2-data-and-retrieval.md) | 27 (`B2-01`..`B2-26` + `B2-EXIT`) | `modelhub`, `xenforo`, `google`, `nlp` (CoreNLP + Qwen BPE + late chunking), `embedding`, `knowledge`, `linkgraph`, `retrieval`, `policy` (OPA/Z3/ADR-0056/ADR-0063), `searchmodel` |
+| `B3` | [B3-engines-and-decisions.md](../build-plan/B3-engines-and-decisions.md) | 104 (`B3-01`..`B3-103` + `B3-EXIT`) | `settings.yaml` extractor/codegen, engine SPIs, 70 one-family-per-task modules (`C1`–`C20`, `L1`–`L30`, `M1`–`M20`), `ranking`, `meta` (autotuner + ADR-0059 synthesis), `ledger`, `bridge`, `xenforo/` add-on |
+| `B4` | [B4-surfaces-and-aegis.md](../build-plan/B4-surfaces-and-aegis.md) | 28 (`B4-01`..`B4-27` + `B4-EXIT`) | `mcp`, `web` backend REST/SSE/OpenAPI + all 14 `frontend/` dashboard pages, isolated `backend/aegis/` service & weekend runner, 24h 16-service soak, Slice 7 BDD |
+| `B5` | [B5-hardening-and-release.md](../build-plan/B5-hardening-and-release.md) | 12 (`B5-01`..`B5-11` + `B5-EXIT`) | 4-language mutation audit (`>= gates.mutation.min_score`), fuzzing, load, chaos, Runbooks 1–12 drills, SBOM/signing, flag graduation & gain-rule eval, all 7 release gates |
+| **Total** | **6 stage plans** | **207 atomic tasks** | One focused commit on `main` per task (`<= 400` non-test lines, zero hidden context) |
+
+Every atomic task card declares `Task ID`, `Stage`, `Depends On`, `Owning
+Module / Paths`, `Required Reading`, `REQ IDs`, `Deliverable`, `Verification
+Commands`, and `Est. Context Budget`, and passes `100` percent on every
+non-mutation gate plus `>= gates.mutation.min_score` on mutation testing
+(ADR-0098) before commit. Stage `N+1` starts only after Stage `N`'s `*-EXIT`
+task passes.
 
 ## Authoritative stack version table
 
@@ -149,6 +178,13 @@ scheduled scan, gate run, restore drill, or waiver is overdue (part 23).
 4. Simulate an overdue quarterly restore drill (> 90 days since last report)
    and an overdue Aegis waiver; expect the maintenance reminder check to flag
    both to the owner in chat (REQ-33-004).
+5. Audit `docs/build-plan/` (`README.md` plus `B0.5` through `B5`) against
+   ADR-0099: verify all 207 atomic tasks (`16 + 20 + 27 + 104 + 28 + 12`),
+   verify every `Required Reading` path and `REQ-*` citation exists, verify
+   every method family `C1`–`C20`, `L1`–`L30`, and `M1`–`M20` has its own
+   dedicated atomic task in `B3`, and verify every task declares a context
+   budget `<= 400k` tokens and depends strictly on topologically prior
+   (acyclic) task or stage-exit IDs (REQ-33-006).
 
 ## Edge cases
 
@@ -158,6 +194,11 @@ scheduled scan, gate run, restore drill, or waiver is overdue (part 23).
 * Walking-skeleton measurement reveals a service exceeds its part 34 limit:
   build stage B2 does not start until part 34 is amended (lowering another limit or
   optimizing the service) and the arithmetic proof holds again.
+* An atomic task in `docs/build-plan/` discovers unexpected scope pushing it
+  above 400 non-test changed lines or `280k` estimated tokens: the agent stops
+  before implementation, splits the card into two sequential atomic tasks in
+  the stage plan file with explicit dependencies, and updates the stage task
+  count in `docs/build-plan/README.md` and part 33.
 
 ## Module contract
 
