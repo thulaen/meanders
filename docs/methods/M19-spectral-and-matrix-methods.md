@@ -78,7 +78,9 @@ M1.10). M1 guardrails always veto any downstream change exceeding hard bounds.
   Decompositions*, SIAM Review 53(2), 2011, pages 217 to 288, DOI
   10.1137/090771806.
 * **Clean-room note:** Uses the published randomized range-finder with power
-  iterations and seeded RNG implemented independently in Java.
+  iterations and seeded RNG implemented independently in Java over sparse
+  matrix-vector products bounded by `M5.4`'s nightly wall-clock cap (never
+  materializing dense page-by-page matrices; Gap 260 / ADR-0097).
 * **Settings:** `m19.rsvd.rank_k` (default 32, limits 8 to 128),
   `m19.rsvd.power_iters` (default 2, limits 1 to 5).
 * **Weight:** start 0.12, floor 0.04, ceiling 0.22, share cap 0.26. Makes
@@ -138,7 +140,9 @@ M1.10). M1 guardrails always veto any downstream change exceeding hard bounds.
   1967, pages 457 to 483, DOI 10.1070/SM1967v001n04ABEH001994.
 * **Clean-room note:** Uses the published random-matrix upper bulk edge
   eigenvalue clipping rule derived from the aspect ratio of dimension to
-  sample count, implemented independently in Java.
+  sample count, implemented independently in Java; returns `"not run"` during
+  Day 1–60 cold start whenever observations fall below `m19.mp.min_obs_ratio`
+  times the matrix dimension or zero variance occurs (Gap 260 / ADR-0097).
 * **Settings:** `m19.mp.edge_margin` (default 1.05, limits 1.00 to 1.30),
   `m19.mp.min_obs_ratio` (default 2.0, limits 1.2 to 10.0).
 * **Weight:** start 0.10, floor 0.03, ceiling 0.18, share cap 0.22. Separates
@@ -153,7 +157,10 @@ M1.10). M1 guardrails always veto any downstream change exceeding hard bounds.
 * **What it does:** Clusters the 70 method families (or topic cohorts) using
   row-normalized eigenvectors of the symmetric normalized affinity Laplacian
   so coordinate search (M3.5) groups strongly correlated families together
-  without fighting itself.
+  without fighting itself, and publishes the resulting correlation-cluster
+  memberships to `M1.1` so `guard.bounds.max_cluster_share` prevents 5 to 8
+  collinear families from summing together to drown out orthogonal signals
+  (Part 7, Part 8, Gap 261 / ADR-0097).
 * **Sources:** Andrew Y. Ng, Michael I. Jordan, and Yair Weiss, *On Spectral
   Clustering: Analysis and an algorithm*, Advances in Neural Information
   Processing Systems 14 (NeurIPS 2001), MIT Press, pages 849 to 856.
@@ -197,7 +204,9 @@ M1.10). M1 guardrails always veto any downstream change exceeding hard bounds.
   via Convex Optimization*, Foundations of Computational Mathematics 9(6),
   2009, pages 717 to 772, DOI 10.1007/s10208-009-9045-5.
 * **Clean-room note:** Uses the published nuclear-norm soft-thresholding SVD
-  completion loop written independently in Java during `Heavy-JVM`.
+  completion loop written independently in Java via sparse randomized SVD
+  bounded by `M5.4`'s nightly wall-clock cap during `Heavy-JVM` (Gap 260 /
+  ADR-0097).
 * **Settings:** `m19.mc.svt_tau` (default 0.50, limits 0.05 to 5.00),
   `m19.mc.max_iters` (default 80, limits 20 to 300).
 * **Weight:** start 0.09, floor 0.03, ceiling 0.17, share cap 0.21. Fills
@@ -217,7 +226,10 @@ M1.10). M1 guardrails always veto any downstream change exceeding hard bounds.
   least squares solutions*, Numerische Mathematik 14(5), 1970, pages 403 to
   420, DOI 10.1007/BF02163027.
 * **Clean-room note:** Uses the published SVD-based condition-number audit
-  implemented via Hipparchus SVD in Java.
+  implemented via Hipparchus SVD in Java, with explicit zero-denominator guard
+  when $\sigma_{\min} = 0$ (triggering immediate ridge stabilization or
+  `"not run"` on empty Day 1–60 matrices without `Inf`/`NaN`; Gap 260 /
+  ADR-0097).
 * **Settings:** `m19.cond.max_kappa` (default 1000.0, limits 50.0 to
   100000.0), `m19.cond.auto_ridge_scale` (default 0.01, limits 0.0001 to 0.50).
 * **Weight:** start 0.08, floor 0.03, ceiling 0.16, share cap 0.20. Prevents

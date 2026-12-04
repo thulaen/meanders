@@ -18,7 +18,9 @@ estimates non-linear feature dependence via k-NN mutual information.
 
 All ten methods are paper-inspired from foundational peer-reviewed information-
 theory and optimal-transport literature and implemented clean-room in Java
-(Hipparchus and Java Vector API, ADR-0018). Under the two-speed execution
+(Apache Commons Statistics and Numbers for distributions and special functions;
+Hipparchus strictly for matrices/solvers; Java Vector API per ADR-0036, Gap 237
+/ ADR-0097). Under the two-speed execution
 architecture (ADR-0091, Part 34), Sinkhorn matrix scaling, MMD Gram kernels,
 and k-NN mutual-information sweeps run during `Heavy-JVM` weekly search cycles.
 
@@ -198,8 +200,10 @@ M1.10). M1 guardrails can always veto or reverse M11 proposals.
   *Estimating mutual information*, Physical Review E 69(6), 2004, 066138, DOI
   10.1103/PhysRevE.69.066138.
 * **Clean-room note:** Uses the published Chebyshev-norm k-NN digamma mutual
-  information estimator implemented independently in Java (Hipparchus digamma)
-  during `Heavy-JVM`.
+  information estimator implemented independently in Java (Apache Commons
+  Numbers digamma per ADR-0036) during `Heavy-JVM`; returns `"not run"` during
+  Day 1–60 cold start when sample count `n <= m11.ksg.k_neighbors + 1` or zero
+  spread occurs (Gap 260 / ADR-0097).
 * **Settings:** `m11.ksg.k_neighbors` (default 5, limits 3 to 15),
   `m11.ksg.jitter_eps` (default 0.000001, limits 0.0000001 to 0.0001).
 * **Weight:** start 0.09, floor 0.03, ceiling 0.17, share cap 0.21. Spots

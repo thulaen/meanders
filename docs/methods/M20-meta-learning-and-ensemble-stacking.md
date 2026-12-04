@@ -19,7 +19,9 @@ within ADR-0017 bounded weight floors and ceilings.
 
 All ten methods are paper-inspired from foundational peer-reviewed ensemble-
 learning, online-aggregation, and hyperparameter-optimization literature and
-implemented clean-room in Java (Hipparchus, Tribuo, and XGBoost4J, ADR-0018).
+implemented clean-room in Java (Apache Commons Statistics and Numbers for
+distributions; Hipparchus strictly for Cholesky/matrix solvers; Tribuo and
+XGBoost4J per ADR-0036, Gap 237 / ADR-0097).
 Under the two-speed execution architecture (ADR-0091, Part 34), out-of-fold
 stacking fits, Gaussian-process surrogates, and meta-warm-starts compute during
 `Heavy-JVM` weekly search cycles and publish immutable versioned weight tables
@@ -124,7 +126,8 @@ guardrails always veto any stacked or proposed weight violating hard bounds.
   Global Optimization 13(4), 1998, pages 455 to 492, DOI
   10.1023/A:1008306431147.
 * **Clean-room note:** Uses the published Expected Improvement acquisition
-  formula with Hipparchus normal distribution evaluations in Java.
+  formula with Apache Commons Statistics normal distribution evaluations in
+  Java (ADR-0036).
 * **Settings:** `m20.ego.xi_explore` (default 0.01, limits 0.00 to 0.15),
   `m20.ego.init_lhs_points` (default 15, limits 5 to 60).
 * **Weight:** start 0.11, floor 0.04, ceiling 0.20, share cap 0.24. Proven

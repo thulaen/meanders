@@ -81,9 +81,12 @@ disable a method for safety via M1.10).
   10464 to 10472, DOI 10.1523/JNEUROSCI.18-24-10464.1998.
 * **Clean-room note:** Uses the published asymmetric time-window potentiation
   versus depression curve, implemented independently in Java over ordered GA4
-  session transition timestamps.
+  session transition timestamps; returns `"not run"` during Day 1–60 cold start
+  when fewer than `l23.stdp.min_transitions` transitions exist (zero `NaN`/0-div,
+  Gap 260 / ADR-0097).
 * **Settings:** `l23.stdp.tau_plus_sec` (default 180, limits 30 to 900),
-  `l23.stdp.tau_minus_sec` (default 180, limits 30 to 900).
+  `l23.stdp.tau_minus_sec` (default 180, limits 30 to 900),
+  `l23.stdp.min_transitions` (default 20, limits 5 to 200).
 * **Weight:** start 0.12, floor 0.04, ceiling 0.22, share cap 0.26. Preserves
   natural reading order from problem threads to solution guides.
 * **Tests:** consistent A-then-B session transitions score A -> B strictly

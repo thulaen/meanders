@@ -229,8 +229,8 @@ proposals until outcome data exists.
 * **Sources:** `v3-prompt.md` section 6 item 8; `check_article.py`
   (`GENERIC_ANCHORS`).
 * **Clean-room note:** Not applicable. The method is the owner's own design.
-* **Settings:** uses `article.min_anchor_words` (default 3, limits 3 to 8)
-  and C9.6's generic-anchor list (can be extended, never shortened).
+* **Settings:** uses `article.min_anchor_words` (owned by C9 / C9.6; Gap 245 /
+  ADR-0097) and C9.6's generic-anchor list (can be extended, never shortened).
 * **Weight:** none (rule).
 * **Tests:** `"read more"` and `"heat pump"` (2 words) fail; `"heat pump
   sizing guide"` passes.

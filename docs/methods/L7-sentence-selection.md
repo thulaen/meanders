@@ -32,7 +32,7 @@ proposals until outcome data exists.
 |---|---|---|---|---|---|---|
 | L7.1 | Dense sentence-to-destination cosine relevance | Paper-inspired (Reimers & Gurevych 2019) | 0.16 | 0.05 | 0.28 | 0.32 |
 | L7.2 | Cross-encoder sentence-destination reranking | Paper-inspired (Nogueira & Cho 2019) | 0.16 | 0.05 | 0.28 | 0.32 |
-| L7.3 | Lexical BM25 sentence overlap | Paper-inspired (Robertson & Zaragoza 2009) | 0.10 | 0.03 | 0.18 | 0.22 |
+| L7.3 | Learned sparse and exact-term sentence overlap | Paper-inspired (Formal et al. 2021; ADR-0052) | 0.10 | 0.03 | 0.18 | 0.22 |
 | L7.4 | Target-entity presence and salience match | Paper-inspired (Xiong et al. 2017 SIGIR) | 0.14 | 0.04 | 0.24 | 0.28 |
 | L7.5 | Surrounding-window contextual coherence | Paper-inspired (Hearst 1997) | 0.10 | 0.03 | 0.18 | 0.22 |
 | L7.6 | Body-position preference curve | Paper-inspired (Callan 1994) | 0.08 | 0.03 | 0.16 | 0.20 |
@@ -80,23 +80,26 @@ proposals until outcome data exists.
   candidates.
 * **Verified:** 2026-12-02.
 
-### L7.3 Lexical BM25 sentence overlap
+### L7.3 Learned sparse and exact-term sentence overlap
 
-* **Origin:** paper-inspired (Robertson & Zaragoza 2009).
-* **What it does:** Computes lightweight BM25 lexical overlap between each
-  candidate sentence and the destination page's title and best search
-  (C14.3), ensuring exact technical terms and model names anchor cleanly.
-* **Sources:** Stephen Robertson and Hugo Zaragoza, *The Probabilistic
-  Relevance Framework: BM25 and Beyond*, FnTIR 2009
-  (https://doi.org/10.1561/1500000019).
-* **Clean-room note:** In-memory sentence-level BM25 scoring in Java over
-  Lucene-tokenized terms (ADR-0025).
-* **Settings:** `sentence.bm25_k1` (default 1.2, limits 0.5 to 2.0).
+* **Origin:** paper-inspired (Formal et al. 2021; ADR-0052, Gap 243 / ADR-0097).
+* **What it does:** Computes weighted dot-product overlap between each
+  candidate sentence's exact tokens / ONNX learned-sparse term weights and the
+  destination page's title and best search (C14.3, zero BM25 per ADR-0052),
+  ensuring exact technical terms and model names anchor cleanly.
+* **Sources:** Thibault Formal, Benjamin Piwowarski, and Stephane Clinchant,
+  *SPLADE: Sparse Lexical and Expansion Model for First Stage Ranking*, ACM
+  SIGIR 2021 (https://doi.org/10.1145/3404835.3463098).
+* **Clean-room note:** In-memory sparse-vector dot-product and exact-phrase
+  matching in Java over ONNX learned-sparse weights indexed in `rank_features`
+  (zero BM25 per ADR-0052).
+* **Settings:** `sentence.sparse_overlap_min_weight` (default 0.10, limits 0.01
+  to 0.50).
 * **Weight:** start 0.10, floor 0.03, ceiling 0.18, share cap 0.22.
   Complements dense matching on exact product/model mentions.
 * **Tests:** a sentence containing the destination's exact model name
-  outscores a vague paraphrase.
-* **Verified:** 2026-12-02.
+  outscores a vague paraphrase with zero BM25 scoring calls.
+* **Verified:** 2026-12-04.
 
 ### L7.4 Target-entity presence and salience match
 

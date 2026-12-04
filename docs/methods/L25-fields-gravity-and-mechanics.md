@@ -140,8 +140,10 @@ disable a method for safety via M1.10).
   Dimensionality Reduction and Data Representation*, Neural Computation 15(6),
   2003, pages 1373 to 1396, DOI 10.1162/089976603321780317.
 * **Clean-room note:** Uses the published graph-Laplacian manifold embedding
-  concept, computed independently in Java during `Heavy-JVM` and scored live
-  with Vector API SIMD distance kernels.
+  concept, computed independently in Java using sparse iterative Lanczos /
+  Arnoldi top-`k` eigensolvers bounded by `M5.4`'s per-family wall-clock cap
+  during `Heavy-JVM` (never dense `O(V^3)` eigendecomposition; Gap 260 /
+  ADR-0097) and scored live with Vector API SIMD distance kernels.
 * **Settings:** `l25.eigenmap.components` (default 24, limits 8 to 64),
   `l25.eigenmap.knn_neighbors` (default 15, limits 5 to 40).
 * **Weight:** start 0.10, floor 0.03, ceiling 0.18, share cap 0.22. Preserves

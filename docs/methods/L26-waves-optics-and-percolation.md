@@ -225,7 +225,9 @@ disable a method for safety via M1.10).
   to 422, DOI 10.1007/BFb0013365.
 * **Clean-room note:** Uses the published phase-coherence order parameter
   concept, computed independently in Java from 52-week Search Console cyclical
-  phase angles.
+  phase angles; returns `"not run"` during Day 1–60 cold start whenever history
+  is shorter than `l26.kuramoto.min_history_weeks` or total impressions are
+  zero (zero `NaN`/0-div, Gap 260 / ADR-0097).
 * **Settings:** `l26.kuramoto.coupling_k` (default 0.50, limits 0.10 to 1.50),
   `l26.kuramoto.min_history_weeks` (default 26, limits 12 to 52).
 * **Weight:** start 0.08, floor 0.03, ceiling 0.16, share cap 0.20. Aligns

@@ -330,9 +330,10 @@ exists yet):
 * **Clean-room note:** Not applicable.
 * **Settings:** `siteindex.variant_count` (default 2, limits 2 to 5, so the
   search covers at least the plugin's two variants),
-  `siteindex.min_relevance` (default set by calibration on fixtures, limits
-  never above that default, so a lower floor scans more and is stricter; a
-  lowest allowed value is set at calibration to keep the scan affordable).
+  `siteindex.min_relevance` (provisional default 0.45, limits 0.20 to 0.45;
+  calibrated on fixtures before launch, never raised above its calibrated
+  ceiling so a lower floor scans more and is stricter, while the 0.20 floor
+  keeps scans affordable; Gap 245 / ADR-0097).
 * **Weight:** none (rule).
 * **Tests:** a page whose title answers the question is found for a reworded
   query. A page that ranks low for the plain query but still clears the floor
@@ -394,14 +395,14 @@ exists yet):
   rules.
 * **Clean-room note:** Not applicable. The threshold is a calibrated value,
   not a rule from the plugin.
-* **Settings:** `variants.min_similarity` (default and ceiling set once by
-  calibration on fixtures of the plugin's listed variant kinds, then recorded
-  in this file before the method is built; a later recalibration may only lower
-  it; the lowest allowed value is 0.50, so the matcher can't refuse almost
-  everything). If calibration lands below 0.50, the calibration is rejected and
-  redone. A lower value matches more variants and is stricter. It also makes the
-  keyword-pool near-duplicate filter drop more keywords, which the sub-topic
-  rule limits.
+* **Settings:** `variants.min_similarity` (provisional default 0.78, limits
+  0.50 to 0.78; calibrated once on fixtures of the plugin's listed variant
+  kinds and recorded in `contracts/methods/settings.yaml`, Gap 245 / ADR-0097;
+  a later recalibration may only lower it and never below 0.50 so the matcher
+  can't refuse almost everything). If calibration lands below 0.50, the
+  calibration is rejected and redone. A lower value matches more variants and
+  is stricter. It also makes the keyword-pool near-duplicate filter drop more
+  keywords, which the sub-topic rule limits.
 * **Boundary with family C7:** C7 measures similarity between texts. C6.5 uses
   that similarity for meaning, adds the plugin's wording cleaning, and sets the
   variant threshold for searches.
@@ -522,10 +523,11 @@ exists yet):
   makes and records. It is labelled "judged" and not presented as measured.
 * **Settings:** `overlap.recent_days` (default 7, limits 7 to 30),
   `overlap.pillar_restate_max` (default 0.33, limits 0.10 to 0.33),
-  `overlap.min_similarity` (default and ceiling set once by calibration on
-  fixtures and then recorded in this file; the lowest allowed value is 0.50; a
-  lower value counts more pairs as overlapping and is stricter). If calibration
-  lands below 0.50, it is rejected and redone.
+  `overlap.min_similarity` (provisional default 0.75, limits 0.50 to 0.75;
+  calibrated once on fixtures and recorded in `contracts/methods/settings.yaml`,
+  Gap 245 / ADR-0097; the lowest allowed value is 0.50; a lower value counts
+  more pairs as overlapping and is stricter). If calibration lands below 0.50,
+  it is rejected and redone.
 * **Weight:** none (rule).
 * **Date basis:** the "last 7 days" count from the ledger run date, and they
   include "Planned", "Written", "Published" and "Not indexed" rows, because an

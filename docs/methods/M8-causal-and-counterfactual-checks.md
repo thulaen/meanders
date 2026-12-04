@@ -18,7 +18,9 @@ sensitivity checks directly into the M2 evidence gate.
 
 All ten methods are paper-inspired from foundational peer-reviewed causal
 inference and econometrics literature and implemented clean-room in Java
-(Hipparchus and Tribuo, ADR-0018). Under the two-speed execution architecture
+(Apache Commons Statistics and Numbers for distributions/tests; Hipparchus
+strictly for Kalman matrices and QP solvers; Tribuo for cross-fitted learners
+per ADR-0036, Gap 237 / ADR-0097). Under the two-speed execution architecture
 (ADR-0091, Part 34), cross-fitted propensity/outcome models, synthetic-control
 quadratic programs, and sensitivity bounds run during `Heavy-JVM` and store
 auditable lift verdicts in PostgreSQL.
@@ -246,7 +248,9 @@ M1.10). M1 guardrails can always veto or reverse M8 outputs.
   pages 467 to 475, DOI 10.2307/2951620.
 * **Clean-room note:** Uses the published Wald/two-stage instrumental-variable
   ratio with first-stage F-statistic strength guard, written independently in
-  Java over randomized ACP queue order logs.
+  Java over randomized ACP queue order logs; returns `"not run"` during Day
+  1–60 cold start whenever complier denominator is zero or below
+  `m8.iv.min_complier_share` (zero `NaN`/0-div, Gap 260 / ADR-0097).
 * **Settings:** `m8.iv.min_first_stage_f` (default 10.0, limits 5.0 to 30.0),
   `m8.iv.min_complier_share` (default 0.15, limits 0.05 to 0.50).
 * **Weight:** start 0.08, floor 0.03, ceiling 0.16, share cap 0.20. Isolates

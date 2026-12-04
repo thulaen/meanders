@@ -37,18 +37,34 @@ and no clean-room rule applies.
 ### M5.1 Priority arbitration
 
 * **Origin:** design record (Appendix A).
-* **What it does:** Orders meta-algorithms by layer and priority when several
-  have work at once. The default order is M1, then M2, then M3 and M4 as
-  equals, then M5's own reporting.
-* **Sources:** Appendix A (M5.1 scope row); the layer table of Appendix A.
+* **What it does:** Orders meta-algorithms by layer, priority, and a strict
+  intra-cycle DAG spanning all 20 meta families (`M1`–`M20`) across Part 7's
+  five typed Java SPI roles (`DiagnosticGuard`, `EvidenceEvaluator`,
+  `SolverSubroutine`, `ProposalGenerator`, `AllocationPolicy`; Gap 244 /
+  ADR-0097):
+  1. `M1` hard guardrails (`DiagnosticGuard`, always first, un-overridable).
+  2. Data-hygiene & spectral preprocessing (`M12`, `M13`, `M14`, `M15`, `M19`
+     via `DiagnosticGuard` / `SolverSubroutine`: drift, changepoints, survival,
+     tail-risk, covariance shrinkage, and `M19.6` correlation clusters).
+  3. Statistical & causal evidence (`M2`, `M6`, `M8`, `M9`, `M10`:
+     `EvidenceEvaluator` ensemble).
+  4. Constrained optimization & proposals (`M3`, `M11`, `M16`, `M17`, `M20`
+     using `SolverSubroutine` + `ProposalGenerator`) and traffic allocation
+     (`M4`, `M7`, `M18` via `AllocationPolicy`) as peers arbitrated by
+     `gov.priority.tie_rule`.
+  5. `M5` conflict resolution, reporting, and reproducibility recording.
+* **Sources:** Appendix A (M5.1 scope row); the layer table of Appendix A;
+  Part 7 (`ADR-0091`, `ADR-0097` Gap 244).
 * **Clean-room note:** Not applicable. This is the owner's own design.
-* **Settings:** `gov.priority.order` (default "M1,M2,M3=M4,M5"; M1 may not be
+* **Settings:** `gov.priority.order` (default
+  "M1,M12-M15+M19,M2+M6+M8-M10,M3+M11+M16-M17+M20=M4+M7+M18,M5"; M1 may not be
   moved from first place), `gov.priority.tie_rule` (default "oldest first",
   values "oldest first" and "smallest change first").
 * **Weight:** none (rule).
-* **Tests:** with work from every layer the order matches the setting; M1 is
-  always first; equal peers run oldest first.
-* **Verified:** 2026-12-02.
+* **Tests:** with work from every layer and extended family (`M6`–`M20`), the
+  intra-cycle DAG runs strictly in topological order; M1 is always first; equal
+  peers run oldest first.
+* **Verified:** 2026-12-04.
 
 ### M5.2 Cooldown manager
 
@@ -84,18 +100,24 @@ and no clean-room rule applies.
 
 * **Origin:** design record (Appendix A, brief).
 * **What it does:** Schedules the cycles (offline tuning weekly by default) and
-  avoids busy hours, using the resource view of M1.8. The scheduling uses the
-  workflow engine named in ADR-0023.
+  avoids busy hours, using the resource view of M1.8, and enforces per-family
+  nightly `Heavy-JVM` CPU/wall-clock budgets (`gov.schedule.family_budget_sec`)
+  across `L21`–`L30` and `M6`–`M20` so no heavy matrix or graph job can starve
+  subsequent families inside the quiet window (Gap 260 / ADR-0097). The
+  scheduling uses the workflow engine named in ADR-0023.
 * **Sources:** Appendix A (M5.4 scope row); the handoff brief (autotuner);
-  ADR-0023.
+  ADR-0023; ADR-0097 (Gap 260).
 * **Clean-room note:** Not applicable. This is the owner's own design.
 * **Settings:** `gov.schedule.tuning_cron` (default weekly, owner-local night
   hours), `gov.schedule.busy_hours` (default taken from observed load, limits:
-  at most 12 hours a day).
+  at most 12 hours a day), `gov.schedule.family_budget_sec` (default 300,
+  limits 30 to 1800).
 * **Weight:** none (rule).
 * **Tests:** a cycle due in a busy hour starts at the next quiet hour; a
-  missed run is run once, not repeated.
-* **Verified:** 2026-12-02.
+  missed run is run once, not repeated; a family exceeding
+  `gov.schedule.family_budget_sec` checkpoints cleanly without starving other
+  families.
+* **Verified:** 2026-12-04.
 
 ### M5.5 Explanation writer
 

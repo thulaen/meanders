@@ -208,22 +208,29 @@ setting defaults to the owner's rule and may never be loosened.
   acceptance aborts insertion without modifying the post.
 * **Verified:** 2026-12-02.
 
-### L10.10 GA4 tracking-tag integrity and escaping guard
+### L10.10 Clean URL, render-time tracking, and BBCode safety guard
 
 * **Origin:** owner-designed (port of `handoff-brief.md`, Autotuner
-  day-one prerequisite and XenForo add-on).
+  day-one prerequisite and XenForo add-on; amended by ADR-0096 Gap 97 and
+  ADR-0097 Gap 245).
 * **What it does:** Verifies that every link placed by the XenForo add-on
-  carries the configured GA4 tracking tag (so clicks are recorded as a
-  custom event from day one) and escapes any special BBCode or URL
-  characters so insertion can never break markup or inject BBCode.
-* **Sources:** `handoff-brief.md` (Autotuner and XenForo add-on sections).
+  writes a clean canonical URL into `[URL="..."]anchor[/URL]` with zero
+  `?meanders=` or UTM query parameters, attaches render-time `data-meanders-*`
+  HTML attributes by matching `(post_id, canonical_url,
+  normalized_plain_anchor_tokens, occurrence_index)` against active `APPLIED`
+  link records (Part 10, Gap 255 / ADR-0097), and **rejects** (FAIL) any
+  candidate anchor containing literal `[` or `]` characters or unsafe URL
+  characters rather than attempting lossy BBCode bracket escaping.
+* **Sources:** `handoff-brief.md` (Autotuner and XenForo add-on sections);
+  Part 10 (`ADR-0096`, `ADR-0097`).
 * **Clean-room note:** Not applicable. The method is the owner's own design.
-* **Settings:** `links.ga4_tracking_attr` (configurable tag convention per
-  ADR-0001 Phase 1).
+* **Settings:** none (clean canonical URLs, render-time `data-meanders-*`
+  matching, and `[`/`]` anchor rejection are fixed by Part 10).
 * **Weight:** none (rule).
-* **Tests:** a placed link missing the GA4 tag fails; brackets inside an
-  anchor are safely escaped before insertion.
-* **Verified:** 2026-12-02.
+* **Tests:** a link containing `?meanders=` query parameters fails; a rendered
+  `<a>` element for an `APPLIED` placement missing `data-meanders-id` fails; an
+  anchor containing literal `[` or `]` is rejected cleanly.
+* **Verified:** 2026-12-04.
 
 ## Feature flags and telemetry
 

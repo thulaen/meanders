@@ -16,8 +16,10 @@ Under ADR-0091, the nine statistical evidence methods (M2.1 to M2.9) carry
 bounded autopilot weights (`floor > 0`, ceiling, share cap) inside the M2
 evidence ensemble while M2.10 (ADR-0003 label quality audit) stays a hard rule
 (`none (rule)`). Nine methods (M2.1 to M2.9) are paper-inspired or follow a
-standard statistical text, and are implemented clean-room in Java (Hipparchus,
-ADR-0018) from the published idea only. M2.10 is a rule based on ADR-0003,
+standard statistical text, and are implemented clean-room in Java (Apache
+Commons Statistics and Numbers for distributions and hypothesis tests;
+Hipparchus strictly for matrix algebra and optimization per ADR-0036, Gap 237 /
+ADR-0097) from the published idea only. M2.10 is a rule based on ADR-0003,
 approved in ADR-0029.
 
 ## Weight balance (ADR-0017, ADR-0091)
@@ -234,9 +236,9 @@ safety (M1.10). M1 guardrails always outrank M2 weights.
   a sample goes to the owner for review.
 * **Sources:** ADR-0003; L18.10.
 * **Clean-room note:** Not applicable. This is a design rule, not a published method.
-* **Settings:** `evidence.labels.owner_sample` (default 0.05 of agent labels,
-  limits 0.01 to 0.5), `evidence.labels.min_agreement` (default 0.8, limits
-  0.5 to 0.99).
+* **Settings:** uses `ranking.audit.sample_per_week` and
+  `ranking.audit.min_agreement` (owned by part 8 and indexed in part 27; Gap
+  245 / ADR-0097).
 * **Weight:** none (rule).
 * **Tests:** a label from the same model that is graded is rejected; an owner
   label replaces a conflicting agent label; agreement below the limit blocks

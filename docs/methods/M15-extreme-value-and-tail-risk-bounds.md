@@ -19,7 +19,9 @@ signals to M2 gates and M1.3 rollback guards.
 
 All ten methods are paper-inspired from foundational peer-reviewed extreme-
 value theory, risk-management, and concentration-inequality literature and
-implemented clean-room in Java (Hipparchus, ADR-0018). Under the two-speed
+implemented clean-room in Java (Apache Commons Statistics and Numbers for
+distributions/tests; Hipparchus strictly for optimization/solvers per ADR-0036,
+Gap 237 / ADR-0097). Under the two-speed
 execution architecture (ADR-0091, Part 34), GEV/GPD maximum-likelihood fits
 and CVaR drawdown profiles compute during `Heavy-JVM` and expose fast lookup
 bounds for daytime promotion checks.
@@ -137,7 +139,9 @@ guardrails always retain absolute veto authority over M15 signals.
   Tail of a Distribution*, The Annals of Statistics 3(5), 1975, pages 1163 to
   1174, DOI 10.1214/aos/1176343247.
 * **Clean-room note:** Uses the published log-spacing Hill tail-index estimator
-  with stability plateau averaging in Java.
+  with stability plateau averaging in Java; returns `"not run"` during Day
+  1–60 cold start when positive tail samples are `< 10` or the log-ratio
+  denominator is zero (zero `NaN`/0-div, Gap 260 / ADR-0097).
 * **Settings:** `m15.hill.top_k_fraction` (default 0.05, limits 0.01 to 0.20),
   `m15.hill.heavy_tail_alpha_cap` (default 2.5, limits 1.5 to 4.0).
 * **Weight:** start 0.10, floor 0.03, ceiling 0.18, share cap 0.22. Detects

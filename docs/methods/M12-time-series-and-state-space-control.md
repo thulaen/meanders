@@ -17,7 +17,9 @@ and reporting lag so the autopilot never mistakes a seasonal dip for a failed
 update.
 
 All ten methods are paper-inspired from classic peer-reviewed state-space and
-time-series literature and implemented clean-room in Java (Hipparchus, ADR-0018).
+time-series literature and implemented clean-room in Java (Apache Commons
+Statistics and Numbers for distributions/tests; Hipparchus strictly for Kalman
+matrices and L1/L2 solvers per ADR-0036, Gap 237 / ADR-0097).
 Under the two-speed execution architecture (ADR-0091, Part 34), Kalman
 smoothers, state-space MLE fits, and seasonal decompositions run during
 `Heavy-JVM` and persist filtered state estimates in PostgreSQL.
@@ -230,7 +232,8 @@ guardrails can always veto or reverse M12 outputs.
 * **Sources:** George E. P. Box and Gwilym M. Jenkins, *Time Series Analysis:
   Forecasting and Control*, Holden-Day, 1970, ISBN 9780816210947.
 * **Clean-room note:** Uses the published residual autocorrelation diagnostic
-  check implemented independently in Java with Hipparchus chi-square tests.
+  check implemented independently in Java with Apache Commons Statistics
+  chi-square tests (ADR-0036).
 * **Settings:** `m12.arma.max_lag` (default 14, limits 5 to 30),
   `m12.arma.whiteness_alpha` (default 0.05, limits 0.005 to 0.15).
 * **Weight:** start 0.08, floor 0.03, ceiling 0.16, share cap 0.20. Prevents

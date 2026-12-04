@@ -18,8 +18,10 @@ control, it keeps lift and quality verdicts steady even when 10% of threads
 behave wildly.
 
 All ten methods are paper-inspired from foundational peer-reviewed robust and
-nonparametric statistics literature and implemented clean-room in Java
-(Hipparchus, ADR-0018). Under the two-speed execution architecture (ADR-0091,
+nonparametric statistics literature and implemented clean-room in Java (Apache
+Commons Statistics and Numbers for distributions and rank/nonparametric tests;
+Hipparchus strictly for matrices/solvers per ADR-0036, Gap 237 / ADR-0097).
+Under the two-speed execution architecture (ADR-0091,
 Part 34), iterative M-estimators, LMS subsampling, and 10k-resample bootstraps
 run during `Heavy-JVM` and store robust test summaries in PostgreSQL.
 
@@ -95,7 +97,8 @@ M1.10). M1 guardrails can always veto or reverse M10 outputs.
 * **Sources:** Frank Wilcoxon, *Individual Comparisons by Ranking Methods*,
   Biometrics Bulletin 1(6), 1945, pages 80 to 83, DOI 10.2307/3001968.
 * **Clean-room note:** Uses the published signed-rank test with tie-correction
-  and exact small-sample / normal-approximation p-values in Java (Hipparchus).
+  and exact small-sample / normal-approximation p-values in Java (Apache Commons
+  Statistics, ADR-0036).
 * **Settings:** `m10.wilcoxon.alpha` (default 0.05, limits 0.005 to 0.15),
   `m10.wilcoxon.min_nonzero_pairs` (default 10, limits 6 to 50).
 * **Weight:** start 0.11, floor 0.04, ceiling 0.20, share cap 0.24. Dependable
@@ -115,7 +118,8 @@ M1.10). M1 guardrails can always veto or reverse M10 outputs.
   Mathematical Statistics 18(1), 1947, pages 50 to 60, DOI
   10.1214/aoms/1177730491.
 * **Clean-room note:** Uses the published rank-sum U statistic with tie
-  adjustment and rank-biserial effect size in Java (Hipparchus).
+  adjustment and rank-biserial effect size in Java (Apache Commons Statistics,
+  ADR-0036).
 * **Settings:** `m10.mw.alpha` (default 0.05, limits 0.005 to 0.15),
   `m10.mw.min_group_size` (default 12, limits 5 to 100).
 * **Weight:** start 0.11, floor 0.04, ceiling 0.20, share cap 0.24. Clean

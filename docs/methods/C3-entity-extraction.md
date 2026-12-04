@@ -33,7 +33,7 @@ until outcome data exists.
 |---|---|---|---|---|---|---|
 | C3.1 | Zero-shot named entity recognition (GLiNER) | Paper-inspired (Zaratiana et al. 2024) | 0.14 | 0.04 | 0.24 | 0.28 |
 | C3.2 | Zero-shot entity relation extraction | Paper-inspired (Zaratiana et al. 2024) | 0.08 | 0.03 | 0.16 | 0.20 |
-| C3.3 | Neural coreference resolution | Paper-inspired (Lee et al. 2017) | 0.09 | 0.03 | 0.18 | 0.22 |
+| C3.3 | CoreNLP statistical coreference resolution | Paper-inspired (Clark & Manning 2016; ADR-0092, ADR-0097) | 0.09 | 0.03 | 0.18 | 0.22 |
 | C3.4 | Wikidata local-subset entity linking | Paper-inspired (Wu et al. 2020) | 0.11 | 0.04 | 0.20 | 0.24 |
 | C3.5 | Knowledge-base candidate disambiguation | Patent-inspired (`US9864808B2`) | 0.08 | 0.03 | 0.16 | 0.20 |
 | C3.6 | Salient entity scoring | Patent-inspired (`US9619457B1`) | 0.12 | 0.04 | 0.22 | 0.26 |
@@ -84,25 +84,31 @@ until outcome data exists.
   records it in the graph fixture.
 * **Verified:** 2026-12-02.
 
-### C3.3 Neural coreference resolution
+### C3.3 CoreNLP statistical coreference resolution
 
-* **Origin:** paper-inspired (Lee et al. 2017; brief NLP technique 4).
+* **Origin:** paper-inspired (Clark & Manning 2016; brief NLP technique 4,
+  ADR-0092, Gap 241 / ADR-0097).
 * **What it does:** Links pronouns and nominal references ("it", "the unit",
   "that model") back to their antecedent entity spans so entity mention
   counts, salience scores (C3.6), and extracted claims (C2) attribute
-  references to the right entity. Runs in overnight batches on CPU when long
-  threads exceed latency budgets.
-* **Sources:** Kenton Lee, Luheng He, Mike Lewis, and Luke Zettlemoyer,
-  *End-to-end Neural Coreference Resolution*, EMNLP 2017
-  (https://aclanthology.org/D17-1018/).
-* **Clean-room note:** Uses the published span-ranking coreference concept,
-  run via ONNX Runtime in Java with a configurable sentence lookback window.
+  references to the right entity. Runs exclusively inside Stanford CoreNLP
+  Pass 2 (`coref.algorithm=statistical`, `coref.md.type=dep`) in the isolated
+  `Heavy-JVM` Java subprocess (Part 6, Part 34; zero ONNX coreference model)
+  so 100 percent of native/heap memory frees on subprocess exit.
+* **Sources:** Kevin Clark and Christopher D. Manning, *Improving Coreference
+  Resolution by Learning Entity-Level Distributed Representations*, ACL 2016
+  (https://aclanthology.org/P16-1061/).
+* **Clean-room note:** Invokes Stanford CoreNLP (GPLv3, ADR-0021) Pass 2
+  statistical coreference inside the isolated `Heavy-JVM` subprocess over
+  Pass 1 persisted mentions, bounded by `nlp.corenlp.max_mentions_per_post`
+  (Part 27, Gap 259) and `entities.coref_max_sentence_distance`.
 * **Settings:** `entities.coref_max_sentence_distance` (default 5, limits 2
   to 10).
 * **Weight:** start 0.09, floor 0.03, ceiling 0.18, share cap 0.22. Prevents
   under-counting entities referred to by pronouns.
-* **Tests:** resolves "it" in sentence 2 to the named product in sentence 1.
-* **Verified:** 2026-12-02.
+* **Tests:** resolves "it" in sentence 2 to the named product in sentence 1
+  using CoreNLP Pass 2 statistical coref with zero ONNX dependency.
+* **Verified:** 2026-12-04.
 
 ### C3.4 Wikidata local-subset entity linking
 

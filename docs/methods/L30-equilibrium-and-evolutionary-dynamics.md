@@ -58,35 +58,47 @@ disable a method for safety via M1.10).
   pages 325 to 362, DOI 10.1680/ipeds.1952.11259.
 * **Clean-room note:** Uses the published user-equilibrium path-equalization
   principle, solved independently in Java via Frank-Wolfe traffic assignment
-  over GA4 session flows during `Heavy-JVM`.
+  over GA4 session flows during `Heavy-JVM`; returns `"not run"` during Day
+  1–60 cold start whenever observed session transitions fall below
+  `l30.wardrop.min_observations` or any path-flow denominator is zero (Gap 260
+  / ADR-0097).
 * **Settings:** `l30.wardrop.fw_iters` (default 25, limits 10 to 80),
-  `l30.wardrop.congestion_beta` (default 1.5, limits 1.0 to 3.0).
+  `l30.wardrop.congestion_beta` (default 1.5, limits 1.0 to 3.0),
+  `l30.wardrop.min_observations` (default 30, limits 10 to 500).
 * **Weight:** start 0.12, floor 0.04, ceiling 0.22, share cap 0.26. Aligns
   new links with natural multi-path reader traffic equilibrium.
 * **Tests:** adding a fast parallel route around a congested intermediate node
-  reduces equilibrium travel cost and scores higher than adding an unused spur.
-* **Verified:** 2026-12-03.
+  reduces equilibrium travel cost and scores higher than adding an unused spur;
+  zero-flow cold start returns `"not run"` with zero `NaN`.
+* **Verified:** 2026-12-04.
 
 ### L30.2 Braess-paradox link-addition guard
 
 * **Origin:** paper-inspired (Braess 1968).
 * **What it does:** Simulates the post-insertion traffic and link-equity
-  equilibrium for each top candidate and penalizes counter-intuitive "Braess"
-  shortcuts that divert readers or internal crawl equity away from a strong
-  pillar onto a dead-end or bounce-prone thread, leaving overall cluster
-  performance worse off.
+  equilibrium for each top candidate (capped at `l30.braess.max_candidates`
+  within `M5.4`'s nightly wall-clock budget, Gap 260 / ADR-0097) and penalizes
+  counter-intuitive "Braess" shortcuts that divert readers or internal crawl
+  equity away from a strong pillar onto a dead-end or bounce-prone thread,
+  leaving overall cluster performance worse off. Returns `"not run"` during Day
+  1–60 cold start when baseline flow observations fall below
+  `l30.wardrop.min_observations` or total cluster flow is zero.
 * **Sources:** Dietrich Braess, *Uber ein Paradoxon aus der Verkehrsplanung*,
   Unternehmensforschung 12(1), 1968, pages 258 to 268, DOI 10.1007/BF01918335.
 * **Clean-room note:** Uses the published paradox check (comparing equilibrium
   total cost before and after adding one edge), computed independently in Java
-  during `Heavy-JVM` over cluster flow graphs.
+  during `Heavy-JVM` over sparse cluster flow graphs bounded by
+  `l30.braess.max_candidates` and `M5.4` wall-clock caps with explicit
+  zero-denominator guards.
 * **Settings:** `l30.braess.max_cost_increase` (default 0.0, limits 0.0 to
-  0.05), `l30.braess.penalty_scale` (default 0.60, limits 0.20 to 1.00).
+  0.05), `l30.braess.penalty_scale` (default 0.60, limits 0.20 to 1.00),
+  `l30.braess.max_candidates` (default 100, limits 20 to 500).
 * **Weight:** start 0.12, floor 0.04, ceiling 0.22, share cap 0.26. Guards
   against harmful shortcut links that degrade overall navigation quality.
 * **Tests:** on a synthetic 4-node Braess diamond network, the paradoxical
-  cross-edge increases equilibrium cost and receives the Braess penalty.
-* **Verified:** 2026-12-03.
+  cross-edge increases equilibrium cost and receives the Braess penalty; empty
+  Day 1–60 flow data returns `"not run"` with zero `NaN`.
+* **Verified:** 2026-12-04.
 
 ### L30.3 Exact potential-game layout convergence
 
@@ -180,14 +192,17 @@ disable a method for safety via M1.10).
   Conflict*, Nature 246, 1973, pages 15 to 18, DOI 10.1038/246015a0.
 * **Clean-room note:** Uses the published evolutionary-stability invasion-
   resistance condition over pairwise strategy payoff matrices built in Java
-  from first-party accept/click outcomes.
+  from first-party accept/click outcomes; returns `"not run"` during Day 1–60
+  cold start whenever observations fall below `l30.ess.min_observations` (zero
+  `NaN`/0-div, Gap 260 / ADR-0097).
 * **Settings:** `l30.ess.min_observations` (default 20, limits 10 to 100),
   `l30.ess.invasion_margin` (default 0.05, limits 0.01 to 0.25).
 * **Weight:** start 0.09, floor 0.03, ceiling 0.17, share cap 0.21. Prefers
   proven durable linking patterns over brittle short-term tricks.
 * **Tests:** a strategy archetype with consistently positive payoff against
-  all tested variants outscores an archetype easily dominated by a mutant.
-* **Verified:** 2026-12-03.
+  all tested variants outscores an archetype easily dominated by a mutant;
+  fewer than `l30.ess.min_observations` decisions returns `"not run"`.
+* **Verified:** 2026-12-04.
 
 ### L30.8 Replicator dynamics anchor-target fitness
 
@@ -195,20 +210,24 @@ disable a method for safety via M1.10).
 * **What it does:** Evolves smooth bounded population shares across anchor-
   style and destination-role templates in proportion to each template's excess
   fitness above the site mean, clamping every share above a positive floor so
-  diversity never collapses.
+  diversity never collapses. Returns `"not run"` during Day 1–60 cold start
+  when total observed clicks/accepts fall below `l30.replicator.min_observations`
+  or mean site fitness is zero (Gap 260 / ADR-0097).
 * **Sources:** Peter D. Taylor and Leo B. Jonker, *Evolutionary stable
   strategies and game dynamics*, Mathematical Biosciences 40(1-2), 1978, pages
   145 to 156, DOI 10.1016/0025-5564(78)90077-9.
 * **Clean-room note:** Uses the published discrete-time replicator dynamics
-  update with explicit ADR-0017 positive floor clamping in Java over GA4 click
-  and owner-acceptance fitness scores.
+  update with explicit ADR-0017 positive floor clamping and zero-denominator
+  guard in Java over GA4 click and owner-acceptance fitness scores.
 * **Settings:** `l30.replicator.step_eta` (default 0.10, limits 0.02 to 0.30),
-  `l30.replicator.min_share_floor` (default 0.05, limits 0.02 to 0.15).
+  `l30.replicator.min_share_floor` (default 0.05, limits 0.02 to 0.15),
+  `l30.replicator.min_observations` (default 20, limits 10 to 200).
 * **Weight:** start 0.09, floor 0.03, ceiling 0.17, share cap 0.21. Adapts
   linking style proportions organically as reader behavior evolves.
 * **Tests:** templates outperforming mean fitness increase share smoothly while
-  underperforming templates stay above `l30.replicator.min_share_floor`.
-* **Verified:** 2026-12-03.
+  underperforming templates stay above `l30.replicator.min_share_floor`; zero
+  mean fitness or cold start returns `"not run"` with zero `NaN`.
+* **Verified:** 2026-12-04.
 
 ### L30.9 Regret-matching adaptive pair selection
 

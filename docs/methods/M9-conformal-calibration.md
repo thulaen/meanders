@@ -16,7 +16,9 @@ sets that remain valid under heavy-tailed forum traffic, covariate shift, and
 non-exchangeable time-series drift.
 
 All ten methods are paper-inspired from primary peer-reviewed conformal
-inference literature and implemented clean-room in Java (Hipparchus, ADR-0018).
+inference literature and implemented clean-room in Java (Apache Commons
+Statistics and Numbers for distributions/tests; Hipparchus strictly for
+matrices/solvers per ADR-0036, Gap 237 / ADR-0097).
 Under the two-speed execution architecture (ADR-0091, Part 34), calibration
 quantiles, covariate-shift likelihood ratios, and rolling coverage trackers
 recompute during `Heavy-JVM` and persist lookup thresholds in PostgreSQL and
@@ -245,7 +247,8 @@ guardrails can always veto or reverse M9 outputs.
   Prediction*, Journal of Machine Learning Research 9(12), 2008, pages 371 to
   421 (arXiv:0706.3188).
 * **Clean-room note:** Uses the published conformal p-value validity diagnostic
-  implemented independently in Java with Hipparchus KS tests.
+  implemented independently in Java with Apache Commons Statistics KS tests
+  (ADR-0036).
 * **Settings:** `m9.audit.window_size` (default 200, limits 50 to 2000),
   `m9.audit.ks_alpha` (default 0.01, limits 0.001 to 0.10).
 * **Weight:** start 0.08, floor 0.03, ceiling 0.16, share cap 0.20. Self-

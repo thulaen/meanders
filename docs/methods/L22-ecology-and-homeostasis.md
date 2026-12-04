@@ -118,7 +118,9 @@ disable a method for safety via M1.10).
   111(50), 2014, pages 17923 to 17928, DOI 10.1073/pnas.1409077111.
 * **Clean-room note:** Uses the published trophic-level incoherence parameter,
   computed independently in Java over directed internal-link adjacency matrices
-  with basal entry pages defined from Search Console landing queries.
+  with basal entry pages defined from Search Console landing queries; returns
+  `"not run"` during Day 1–60 cold start when zero basal entry pages or zero
+  directed edges exist (zero `NaN`/0-div, Gap 260 / ADR-0097).
 * **Settings:** `l22.trophic.target_step` (default 1.0, limits 0.5 to 1.5),
   `l22.trophic.cycle_penalty` (default 0.40, limits 0.10 to 0.90).
 * **Weight:** start 0.11, floor 0.04, ceiling 0.20, share cap 0.24. Keeps
@@ -158,7 +160,9 @@ disable a method for safety via M1.10).
   41 to 49, DOI 10.1038/23876.
 * **Clean-room note:** Uses the published patch-occupancy colonization versus
   extinction balance concept, implemented independently in Java using rolling
-  GA4 session arrival counts and semantic patch distance.
+  GA4 session arrival counts and semantic patch distance; returns `"not run"`
+  during Day 1–60 cold start when observed GA4 history is shorter than
+  `l22.meta.dormant_days` or patch denominator is zero (Gap 260 / ADR-0097).
 * **Settings:** `l22.meta.dormant_days` (default 45, limits 14 to 180),
   `l22.meta.dispersal_alpha` (default 0.25, limits 0.05 to 1.0).
 * **Weight:** start 0.10, floor 0.03, ceiling 0.18, share cap 0.22. Revives

@@ -22,26 +22,29 @@ Java from the published idea only.
 
 ## Weight balance (ADR-0017)
 
-Here the weights decide how much each learning method counts in the final
+Here the weights decide how much each runtime scoring method counts in the final
 ensemble score, and they are separate from the model parameters that each
-method learns. L13.10 is a rule (`Weight: none (rule)`). The nine scoring
-methods have proposed starting weights that sum to 1.00, each with a floor
-above zero, a ceiling and a share cap. No method can be set to zero or
-switched off by an agent or meta-algorithm; only the owner can, for safety
-(M1.10). Starting weights are proposals until outcome data exists.
+method learns. `L13.10` is a rule (`Weight: none (rule)`), and `L13.7` and
+`L13.8` are **training loss objectives** (`Weight: none (training loss)`) used
+during offline model fitting rather than runtime ensemble scorers (Gap 244 /
+ADR-0097). The seven runtime scoring methods (`L13.1`–`L13.6`, `L13.9`) have
+proposed starting weights that sum to 1.00, each with a floor above zero, a
+ceiling and a share cap. No method can be set to zero or switched off by an
+agent or meta-algorithm; only the owner can, for safety (M1.10). Starting
+weights are proposals until outcome data exists.
 
 | ID | Method | Origin | Start | Floor | Ceiling | Share cap |
 |---|---|---|---|---|---|---|
-| L13.1 | Metric-weighted boosted-tree ranking | Paper-inspired (Burges 2010) | 0.18 | 0.06 | 0.30 | 0.36 |
-| L13.2 | Regularized scalable tree boosting | Paper-inspired (Chen & Guestrin 2016) | 0.14 | 0.04 | 0.24 | 0.28 |
-| L13.3 | Histogram leaf-wise boosting challenger | Paper-inspired (Ke et al. 2017) | 0.12 | 0.04 | 0.20 | 0.24 |
-| L13.4 | Pairwise preference ranking | Paper-inspired (Joachims 2002) | 0.10 | 0.03 | 0.18 | 0.22 |
-| L13.5 | Listwise softmax ranking | Paper-inspired (Cao et al. 2007) | 0.10 | 0.03 | 0.18 | 0.22 |
-| L13.6 | Listwise likelihood ranking | Paper-inspired (Xia et al. 2008) | 0.08 | 0.03 | 0.16 | 0.20 |
-| L13.7 | Metric-bound loss framework | Paper-inspired (Wang et al. 2018) | 0.10 | 0.03 | 0.18 | 0.22 |
-| L13.8 | Softmax cross-entropy for binary labels | Paper-inspired (Bruch et al. 2019) | 0.08 | 0.03 | 0.16 | 0.20 |
-| L13.9 | Neural ranker with feature transforms | Paper-inspired (Qin et al. 2021) | 0.10 | 0.03 | 0.18 | 0.22 |
-| L13.10 | Feature contract and leakage guard | Owner-designed (ADR-0003, ADR-0018) | none (rule) | — | — | — |
+| L13.1 | Metric-weighted boosted-tree ranking | Paper-inspired (Burges 2010) | 0.22 | 0.06 | 0.36 | 0.40 |
+| L13.2 | Regularized scalable tree boosting | Paper-inspired (Chen & Guestrin 2016) | 0.18 | 0.05 | 0.30 | 0.34 |
+| L13.3 | Histogram leaf-wise boosting challenger | Paper-inspired (Ke et al. 2017) | 0.16 | 0.04 | 0.26 | 0.30 |
+| L13.4 | Pairwise preference ranking | Paper-inspired (Joachims 2002) | 0.12 | 0.03 | 0.22 | 0.26 |
+| L13.5 | Listwise softmax ranking | Paper-inspired (Cao et al. 2007) | 0.12 | 0.03 | 0.22 | 0.26 |
+| L13.6 | Listwise likelihood ranking | Paper-inspired (Xia et al. 2008) | 0.10 | 0.03 | 0.18 | 0.22 |
+| L13.7 | Metric-bound loss framework | Paper-inspired (Wang et al. 2018) | none (training loss) | - | - | - |
+| L13.8 | Softmax cross-entropy for binary labels | Paper-inspired (Bruch et al. 2019) | none (training loss) | - | - | - |
+| L13.9 | Feature-transformed CPU surrogate / neural ranker | Paper-inspired (Qin et al. 2021) | 0.10 | 0.03 | 0.18 | 0.22 |
+| L13.10 | Feature contract and leakage guard | Owner-designed (ADR-0003, ADR-0018) | none (rule) | - | - | - |
 
 ## Methods
 
@@ -61,7 +64,7 @@ switched off by an agent or meta-algorithm; only the owner can, for safety
 * **Settings:** `ltr.trees` (default 400, limits 50 to 2,000),
   `ltr.depth` (default 6, limits 3 to 10), `ltr.learning_rate` (default 0.05,
   limits 0.01 to 0.3).
-* **Weight:** start 0.18, floor 0.06, ceiling 0.30, share cap 0.36. The
+* **Weight:** start 0.22, floor 0.06, ceiling 0.36, share cap 0.40. The
   strongest proven choice for tabular features.
 * **Tests:** on the golden set it beats the unweighted baseline on
   nDCG@10; training with a fixed seed gives the same model twice.
@@ -81,7 +84,7 @@ switched off by an agent or meta-algorithm; only the owner can, for safety
   (ADR-0021) and writes its own feature handling and settings.
 * **Settings:** `ltr.lambda` (default 1.0, limits 0.1 to 10),
   `ltr.min_child_weight` (default 5, limits 1 to 50).
-* **Weight:** start 0.14, floor 0.04, ceiling 0.24, share cap 0.28.
+* **Weight:** start 0.18, floor 0.05, ceiling 0.30, share cap 0.34.
 * **Tests:** a candidate with a missing feature gets a score, and the score
   changes when the feature is supplied.
 * **Verified:** 2026-12-02.
@@ -99,7 +102,7 @@ switched off by an agent or meta-algorithm; only the owner can, for safety
   settings, and compares it to the champion in shadow mode (M4.6).
 * **Settings:** `ltr.leaves` (default 31, limits 8 to 255),
   `ltr.bins` (default 255, limits 32 to 511).
-* **Weight:** start 0.12, floor 0.04, ceiling 0.20, share cap 0.24. The
+* **Weight:** start 0.16, floor 0.04, ceiling 0.26, share cap 0.30. The
   LightGBM native code runs in an isolated process (ADR-0021), as does
   XGBoost4J.
 * **Tests:** the challenger trains on the same data and its scores correlate
@@ -120,7 +123,7 @@ switched off by an agent or meta-algorithm; only the owner can, for safety
   its own pair rules and a Java linear solver.
 * **Settings:** `ltr.pair.max_per_sentence` (default 6, limits 2 to 20),
   `ltr.pair.l2` (default 0.01, limits 0.0001 to 1).
-* **Weight:** start 0.10, floor 0.03, ceiling 0.18, share cap 0.22.
+* **Weight:** start 0.12, floor 0.03, ceiling 0.22, share cap 0.26.
 * **Tests:** preferences in the training set are respected on held-out pairs
   above chance; pairs from one sentence never cross into the test set.
 * **Verified:** 2026-12-02.
@@ -135,13 +138,17 @@ switched off by an agent or meta-algorithm; only the owner can, for safety
   2007, pages 129 to 136, DOI 10.1145/1273496.1273513
   ([record](https://doi.org/10.1145/1273496.1273513)).
 * **Clean-room note:** The published idea is a list-level probability model.
-  Meanders writes its own loss and training loop for a small neural scorer.
+  In Release 1 on CPU (`ADR-0097` Gap 237), Meanders runs a clean-room Java
+  linear/GBDT listwise softmax surrogate trained with `L13.7`/`L13.8` loss
+  gradients; deep neural listwise training is deferred to `v2+` GPU workers
+  (Part 8, Part 32).
 * **Settings:** `ltr.list.size` (default 20, limits 6 to 50),
   `ltr.list.epochs` (default 30, limits 5 to 200).
-* **Weight:** start 0.10, floor 0.03, ceiling 0.18, share cap 0.22.
-* **Tests:** with one accepted candidate per list the loss falls over epochs;
-  list order within the input doesn't change the output.
-* **Verified:** 2026-12-02.
+* **Weight:** start 0.12, floor 0.03, ceiling 0.22, share cap 0.26.
+* **Tests:** with one accepted candidate per list the loss falls over epochs
+  on CPU without GPU dependencies; list order within the input doesn't change
+  the output.
+* **Verified:** 2026-12-04.
 
 ### L13.6 Listwise likelihood ranking
 
@@ -157,19 +164,20 @@ switched off by an agent or meta-algorithm; only the owner can, for safety
   under a sequential choice model. Meanders implements its own version for the
   decision orders it records.
 * **Settings:** `ltr.mle.min_lists` (default 300, limits 100 to 5,000).
-* **Weight:** start 0.08, floor 0.03, ceiling 0.16, share cap 0.20. It can
+* **Weight:** start 0.10, floor 0.03, ceiling 0.18, share cap 0.22. It can
   only learn once enough ordered lists exist.
 * **Tests:** below `min_lists`, the method reports "not enough data" and
   contributes a neutral score; above it, the learned order matches a fixed
   ground truth on synthetic lists.
-* **Verified:** 2026-12-02.
+* **Verified:** 2026-12-04.
 
 ### L13.7 Metric-bound loss framework
 
 * **Origin:** paper-inspired.
-* **What it does:** Chooses a training loss that bounds the ranking measure
-  directly, which gives a principled version of the weighting in L13.1 and
-  lets the neural scorers in L13.5 and L13.9 optimize nDCG@10.
+* **What it does:** Provides a training loss objective that bounds the ranking
+  measure directly (`ndcg@10`, `precision@6`) during offline fitting of the
+  `L13.1`–`L13.6` and `L13.9` scorers. It is strictly a training objective and
+  never emits a runtime ensemble score (Gap 244 / ADR-0097).
 * **Sources:** Xuanhui Wang, Cheng Li, Nadav Golbandi, Michael Bendersky and
   Marc Najork, *The LambdaLoss Framework for Ranking Metric Optimization*,
   CIKM 2018, pages 1313 to 1322, DOI 10.1145/3269206.3271784
@@ -179,17 +187,18 @@ switched off by an agent or meta-algorithm; only the owner can, for safety
   against the L13.1 gradients.
 * **Settings:** `ltr.loss.measure` (default `ndcg@10`, allowed `ndcg@10`,
   `precision@6`).
-* **Weight:** start 0.10, floor 0.03, ceiling 0.18, share cap 0.22.
+* **Weight:** none (training loss).
 * **Tests:** on a toy list the loss falls when an out-of-order pair is
   corrected, and by more for higher-value pairs.
-* **Verified:** 2026-12-02.
+* **Verified:** 2026-12-04.
 
 ### L13.8 Softmax cross-entropy for binary labels
 
 * **Origin:** paper-inspired.
-* **What it does:** Uses a softmax cross-entropy loss for the common case
-  where labels are only accepted or rejected. The loss bounds reciprocal rank
-  and nDCG for binary labels, so it fits the owner's decisions.
+* **What it does:** Provides a softmax cross-entropy training loss objective
+  for the common case where labels are binary accepted/rejected decisions. It
+  is strictly a training objective and never emits a runtime ensemble score
+  (Gap 244 / ADR-0097).
 * **Sources:** Sebastian Bruch, Xuanhui Wang, Michael Bendersky and Marc
   Najork, *An Analysis of the Softmax Cross Entropy Loss for
   Learning-to-Rank with Binary Relevance*, ICTIR 2019, pages 75 to 78, DOI
@@ -199,29 +208,33 @@ switched off by an agent or meta-algorithm; only the owner can, for safety
   Meanders uses its own implementation and switches to graded labels when
   the owner adds them.
 * **Settings:** `ltr.sce.temperature` (default 1.0, limits 0.2 to 5).
-* **Weight:** start 0.08, floor 0.03, ceiling 0.16, share cap 0.20.
+* **Weight:** none (training loss).
 * **Tests:** with binary labels the loss matches a hand-computed value; with
   graded labels the method reports that it is not applicable.
-* **Verified:** 2026-12-02.
+* **Verified:** 2026-12-04.
 
-### L13.9 Neural ranker with feature transforms
+### L13.9 Feature-transformed CPU surrogate / neural ranker
 
 * **Origin:** paper-inspired.
-* **What it does:** Trains a neural ranker that matches the boosted trees by
-  transforming raw features (log scale, ranks within the list) before the
-  network. It adds a different kind of model to the ensemble.
+* **What it does:** Applies list-normalized and log-scaled feature transforms
+  before fitting a complementary ranker. In Release 1 on CPU (Gap 237 /
+  ADR-0097, Part 8), `L13.9` runs a clean-room Java GBDT/linear surrogate over
+  the transformed features with zero GPU requirements; deep neural training
+  with ONNX Runtime (MIT license, pinned in Part 33 per ADR-0097 Gap 237,
+  closing ADR-0021's check) is deferred to `v2+` GPU workers (Part 32).
 * **Sources:** Zhen Qin and seven co-authors, *Are Neural Rankers still
   Outperformed by Gradient Boosted Decision Trees?*, ICLR 2021
   ([ICLR page](https://iclr.cc/virtual/2021/poster/2911)).
 * **Clean-room note:** The published idea is input transforms and careful
-  training for neural rankers. Meanders designs its own transforms from its
-  own features and trains on its own labels.
-* **Settings:** `ltr.nn.hidden` (default 128, limits 32 to 512),
-  `ltr.nn.layers` (default 3, limits 1 to 6).
+  training for tabular rankers. Meanders designs its own transforms from its
+  own features and runs the CPU GBDT/linear surrogate in Release 1.
+* **Settings:** `ltr.nn.hidden` (default 128, limits 32 to 512; used in `v2+`
+  GPU mode), `ltr.nn.layers` (default 3, limits 1 to 6; used in `v2+` GPU mode).
 * **Weight:** start 0.10, floor 0.03, ceiling 0.18, share cap 0.22.
 * **Tests:** transformed features give a lower loss than raw features on the
-  same data; the model exports to ONNX and gives the same scores in Java.
-* **Verified:** 2026-12-02.
+  same data on CPU with zero GPU dependencies; extreme outlier feature values
+  stay bounded without `Inf`/`NaN`.
+* **Verified:** 2026-12-04.
 
 ### L13.10 Feature contract and leakage guard
 
@@ -260,13 +273,14 @@ methods in the family, so they are stated once here.
 
 ## Notes on L13.7 and L13.8
 
-These two methods are training losses. Their weights are the blend shares of
-the neural scorer variants that they train (the scorers of L13.5 and L13.9), not
-separate scores.
+These two methods are offline training loss objectives (`Weight: none (training
+loss)`, Gap 244 / ADR-0097) rather than runtime ensemble scorers; the seven
+runtime scorers (`L13.1`–`L13.6`, `L13.9`) carry weights summing to `1.00`.
 
-The neural scorers train on a GPU worker when one exists and on the CPU in
-Java before then, and export to ONNX Runtime for use. ONNX Runtime's licence
-still needs the check that ADR-0021 asks for.
+In Release 1 on CPU (`ADR-0097` Gap 237), `L13.5` and `L13.9` run clean-room
+Java GBDT/linear surrogates without GPU dependencies; neural training with
+ONNX Runtime (MIT license, pinned in Part 33 per ADR-0097 Gap 237, closing
+ADR-0021's check) is deferred to `v2+` GPU workers (Part 32).
 
 ## Decisions on the open questions
 

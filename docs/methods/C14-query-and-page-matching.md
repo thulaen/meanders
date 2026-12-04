@@ -56,7 +56,7 @@ outcome data exists.
 
 | ID | Method | Origin | Start | Floor | Ceiling | Share cap |
 |---|---|---|---|---|---|---|
-| C14.4 | Probabilistic term matching | Paper-inspired (Robertson & Zaragoza 2009) | 0.16 | 0.05 | 0.26 | 0.30 |
+| C14.4 | Learned sparse term matching | Paper-inspired (Formal et al. 2021; ADR-0052) | 0.16 | 0.05 | 0.26 | 0.30 |
 | C14.5 | Dense passage matching | Paper-inspired (Karpukhin et al. 2020) | 0.14 | 0.04 | 0.22 | 0.26 |
 | C14.6 | Query-flow reformulation links | Paper-inspired (Boldi et al. 2008) | 0.14 | 0.04 | 0.22 | 0.26 |
 | C14.7 | Query relation from logs | Paper-inspired (Baeza-Yates & Tiberi 2007) | 0.14 | 0.04 | 0.22 | 0.26 |
@@ -144,16 +144,16 @@ outcome data exists.
   page whose top query is unrelated skips that query and selects the second
   query if it matches. A page with no matching queries is skipped.
 
-### C14.4 Probabilistic term matching
+### C14.4 Learned sparse term matching
 
-* **Origin:** paper-inspired.
-* **What it does:** Scores how well the words of a query match the words of a page, with a term-frequency and length-aware formula, as a strong plain-text baseline.
-* **Sources:** Stephen Robertson and Hugo Zaragoza, "The probabilistic relevance framework: BM25 and beyond", *Foundations and Trends in Information Retrieval* 3(4), 2009, pages 333 to 389 ([DOI](https://doi.org/10.1561/1500000019)).
-* **Clean-room note:** The published idea is a saturating term-frequency weight with length normalization. Meanders uses OpenSearch scoring settings (ADR-0009) and its own field weights.
-* **Settings:** `match.bm25.k1` (default 1.2, limits 0.5 to 3.0), `match.bm25.b` (default 0.75, limits 0.0 to 1.0).
+* **Origin:** paper-inspired (Formal et al. 2021; ADR-0052, Gap 243 / ADR-0097).
+* **What it does:** Scores how well the words of a query match the words of a page using ONNX Learned Sparse term weights (`rank_features` / `neural_sparse`) paired with exact/phrase filters (zero BM25 per ADR-0052), as a strong sparse-lexical baseline.
+* **Sources:** Thibault Formal, Benjamin Piwowarski, and Stephane Clinchant, "SPLADE: Sparse Lexical and Expansion Model for First Stage Ranking", *Proceedings of ACM SIGIR 2021*, pages 2288 to 2292 ([DOI](https://doi.org/10.1145/3404835.3463098)).
+* **Clean-room note:** The published idea is learned sparse expansion over vocabulary terms. Meanders uses OpenSearch `rank_features` / `neural_sparse` and exact/phrase filters (ADR-0009, ADR-0052; zero BM25) with ONNX encoding strictly inside the `onnx` and `worker` containers (ADR-0075).
+* **Settings:** `match.sparse.min_weight` (default 0.05, limits 0.01 to 0.50), `match.sparse.top_k` (default 50, limits 10 to 300).
 * **Weight:** start 0.16, floor 0.05, ceiling 0.26, share cap 0.30.
-* **Tests:** a page with the query words scores above one without; a very long page is not favored only for its length.
-* **Verified:** 2026-12-02.
+* **Tests:** a page with the query words scores above one without, using zero BM25 clauses; a very long page is not favored only for its length.
+* **Verified:** 2026-12-04.
 
 ### C14.5 Dense passage matching
 

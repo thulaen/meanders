@@ -16,8 +16,10 @@ configurations while respecting positive minimum floor shares for every arm
 seasonality shifts the best arm over time.
 
 All ten methods are paper-inspired from primary peer-reviewed bandit and
-sequential-decision literature and implemented clean-room in Java (Hipparchus,
-ADR-0018). Under the two-speed execution architecture (ADR-0091, Part 34),
+sequential-decision literature and implemented clean-room in Java (Apache
+Commons Statistics and Numbers for distributions/quantiles; Hipparchus strictly
+for ridge matrices and solvers per ADR-0036, Gap 237 / ADR-0097). Under the
+two-speed execution architecture (ADR-0091, Part 34),
 contextual ridge covariance matrices and non-stationary arm posteriors update
 during `Heavy-JVM` and on daily outcome ingest, while daytime allocation picks
 run in microseconds inside `StructuredTaskScope`.
@@ -158,8 +160,8 @@ guardrails can always veto or reverse M7 allocations.
   2012, PMLR 22, pages 592 to 600
   (https://proceedings.mlr.press/v22/kaufmann12.html).
 * **Clean-room note:** Uses the published posterior-quantile index over
-  conjugate Beta/Normal-Gamma posteriors computed in Java with Hipparchus
-  inverse CDF routines.
+  conjugate Beta/Normal-Gamma posteriors computed in Java with Apache Commons
+  Statistics inverse CDF routines (ADR-0036).
 * **Settings:** `m7.bayesucb.quantile_c` (default 0.0, limits 0.0 to 2.0),
   `m7.bayesucb.horizon_floor` (default 20, limits 10 to 200).
 * **Weight:** start 0.10, floor 0.03, ceiling 0.18, share cap 0.22. Bridges

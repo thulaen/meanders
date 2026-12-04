@@ -47,19 +47,25 @@ can switch a measurement off (ADR-0017). Only the owner can, for safety
 ### C18.1 Placed-link click measurement
 
 * **Origin:** owner-designed (brief: link tagging fixed in Phase 1, GA4
-  tagging from the first placed link).
-* **What it does:** Records every click on a placed internal link, using the
-  tag that the add-on writes into the link. A click belongs to one link
-  placement, one source page and one destination page. A missing tag is
-  recorded as untagged, never as zero clicks.
-* **Sources:** the handoff brief, XenForo add-on and GA4 sections.
+  tagging from the first placed link; amended by ADR-0096 Gap 97 and ADR-0097
+  Gaps 245, 256).
+* **What it does:** Records every click on a placed internal link using the
+  clean render-time `data-meanders-*` HTML attributes and client click listener
+  (never URL query parameters, Part 10), paired with the optional zero-PII
+  first-party aggregate click counter polled via `/feedback` when GA4 `(other)`
+  row grouping hides long-tail `suggestion_id` rows (Part 5, Part 10). A click
+  belongs to one link placement, one source page and one destination page. An
+  unattributed click is recorded as untagged, never as zero clicks.
+* **Sources:** the handoff brief, XenForo add-on and GA4 sections; Part 5 and
+  Part 10 (`ADR-0096`, `ADR-0097`).
 * **Clean-room note:** Not applicable. This is the owner's own design.
-* **Settings:** `c18.link_tag_param` (default set in part 10),
-  `c18.min_click_window_days` (default 7, limits 3 to 28).
+* **Settings:** `c18.min_click_window_days` (default 7, limits 3 to 28); clean
+  render-time tracking attributes are fixed by Part 10 (no URL query parameter).
 * **Weight:** none (measurement).
-* **Tests:** a tagged click joins the right placement; an untagged click is
-  counted as untagged; a bot-flagged session is excluded.
-* **Verified:** 2026-12-02.
+* **Tests:** a `data-meanders-*` click event joins the right placement; an
+  unattributed click is counted as untagged; a bot-flagged or non-`isTrusted`
+  event is excluded.
+* **Verified:** 2026-12-04.
 
 ### C18.2 Data-driven multi-touch credit
 

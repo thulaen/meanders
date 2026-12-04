@@ -16,7 +16,9 @@ overreacts to small-sample noise on quiet forum sections nor waits forever when
 strong hierarchical evidence accumulates across related clusters.
 
 All ten methods are paper-inspired from foundational peer-reviewed statistical
-literature and implemented clean-room in Java (Hipparchus, ADR-0018). Under
+literature and implemented clean-room in Java (Apache Commons Statistics and
+Numbers for distributions/tests; Hipparchus strictly for matrices/solvers per
+ADR-0036, Gap 237 / ADR-0097). Under
 the two-speed execution architecture (ADR-0091, Part 34), iterative posterior
 samplers and variational updates run during the nightly `Heavy-JVM` window and
 persist posterior summaries into PostgreSQL for fast daytime decision checks.

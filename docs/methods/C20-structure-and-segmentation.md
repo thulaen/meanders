@@ -170,27 +170,34 @@ until outcome data exists.
   Embeddings Using Long-Context Embedding Models*, arXiv 2024
   (https://arxiv.org/abs/2409.04701).
 * **Clean-room note:** Uses the published embed-then-pool late chunking
-  method, executed against Meanders' local `llama.cpp` server with chunk
-  span offsets tracked in Java.
+  method, executed against Meanders' local `llama.cpp` server with
+  `--pooling none` via a single streaming `JsonParser` pass that accumulates
+  chunk-span mean vectors in `< 8 MB` of JVM heap (never materializing the full
+  `~205 MB` per-token JSON response body; Gap 242 / ADR-0097), with chunk span
+  offsets tracked in Java.
 * **Settings:** `chunking.late_chunk_target_tokens` (default 512, limits
   256 to 2048).
 * **Weight:** start 0.14, floor 0.04, ceiling 0.24, share cap 0.28. Highest
   weight in C20 because it preserves cross-chunk anaphora and context in
   dense retrieval (L1.9).
 * **Tests:** a long post exceeding `chunking.day_max_tokens` upgrades during
-  `Heavy-Native-AI` so a chunk referring to "the unit" retains high cosine
-  similarity to the product named in chunk 1; a short post within
-  `chunking.day_max_tokens` keeps its daytime embedding without redundant
-  re-embedding.
-* **Verified:** 2026-12-03.
+  `Heavy-Native-AI` via streaming `--pooling none` (`< 8 MB` heap) so a chunk
+  referring to "the unit" retains high cosine similarity to the product named
+  in chunk 1; a short post within `chunking.day_max_tokens` keeps its daytime
+  embedding without redundant re-embedding.
+* **Verified:** 2026-12-04.
 
 ### C20.7 Heading- and BBCode-aware structural splitting
 
 * **Origin:** paper-inspired (Callan 1994).
 * **What it does:** Parses XenForo BBCode and Markdown structure (`[QUOTE]`,
-  `[CODE]`, headings, post boundaries) so chunking never splits inside a
-  code block or quote, and attaches each chunk's parent thread title and
-  nearest heading as structural metadata.
+  `[CODE]`, headings, post boundaries) so chunking keeps normal code blocks and
+  quotes intact, and attaches each chunk's parent thread title and nearest
+  heading as structural metadata. If a single `[CODE]` or `[QUOTE]` block
+  exceeds `chunking.day_max_tokens` (or `chunking.max_tokens` during
+  `Heavy-Native-AI`), C20.7 falls back to line-aligned sub-chunks carrying the
+  parent block metadata so token ceilings are never violated (Gap 242 /
+  ADR-0097).
 * **Sources:** James P. Callan, *Passage-Level Evidence in Document
   Retrieval*, ACM SIGIR 1994
   (https://doi.org/10.1145/188490.188589).
@@ -198,10 +205,12 @@ until outcome data exists.
   structural splitter in Java (fuzz-tested with Jazzer per ADR-0025).
 * **Settings:** `chunking.preserve_code_blocks` (default true).
 * **Weight:** start 0.10, floor 0.03, ceiling 0.18, share cap 0.22. Keeps
-  forum markup intact across chunk boundaries.
-* **Tests:** a post containing a 40-line `[CODE]` block keeps the entire
-  block inside a single chunk.
-* **Verified:** 2026-12-02.
+  forum markup intact across chunk boundaries while preventing token overflow.
+* **Tests:** a post containing a 40-line `[CODE]` block within
+  `chunking.day_max_tokens` stays intact in a single chunk; a 3,000-token
+  `[CODE]` block splits cleanly into line-aligned sub-chunks within the active
+  token cap with parent block metadata preserved.
+* **Verified:** 2026-12-04.
 
 ### C20.8 Graph-centrality extractive snippet (LexRank)
 

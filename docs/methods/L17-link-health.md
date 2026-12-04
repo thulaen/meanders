@@ -144,9 +144,13 @@ outcome data exists.
   section).
 * **What it does:** Whenever the owner accepts a link suggestion in the
   XenForo add-on, stores an immutable reversible edit record containing the
-  source post ID, original BBCode span, inserted link BBCode (including the
-  GA4 tracking tag), suggestion ID, and timestamp. Allows exact one-click
-  reversal if the link target later breaks, moves, or is retired by L17.4.
+  source post ID, original BBCode span, clean inserted `[URL="..."]anchor[/URL]`
+  BBCode (zero query-parameter or inline GA4 tags in stored BBCode; render-time
+  `data-meanders-*` attributes attach at HTML render per Part 10, Gaps 245 &
+  255 / ADR-0097), `(normalized_plain_anchor_tokens, occurrence_index)`,
+  suggestion ID, and timestamp. Allows exact
+  one-click reversal if the link target later breaks, moves, or is retired by
+  L17.4.
 * **Source:** `handoff-brief.md` (XenForo add-on section).
 * **Clean-room note:** Not applicable. The method is the owner's own design.
 * **Settings:** none. Reversibility of every placed link is fixed.

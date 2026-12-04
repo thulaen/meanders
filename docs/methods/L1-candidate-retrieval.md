@@ -8,8 +8,9 @@ Verified: 2026-12-02
 ## Purpose
 
 This family generates the initial set of candidate destination pages for
-internal linking across 60,000+ forum threads using OpenSearch (ADR-0009):
-lexical BM25, dense HNSW vectors, binary-quantized first pass with full
+internal linking across 60,000+ forum threads using OpenSearch (ADR-0009,
+ADR-0052): ONNX learned sparse retrieval with exact/phrase filters (zero BM25,
+Gap 243 / ADR-0097), dense HNSW vectors, binary-quantized first pass with full
 1024-dimensional rescoring (NLP technique 12), hybrid fusion, and query/term
 expansion (NLP technique 13).
 
@@ -30,39 +31,41 @@ until outcome data exists.
 
 | ID | Method | Origin | Start | Floor | Ceiling | Share cap |
 |---|---|---|---|---|---|---|
-| L1.1 | BM25 lexical candidate retrieval | Paper-inspired (Robertson & Zaragoza 2009) | 0.14 | 0.04 | 0.24 | 0.28 |
+| L1.1 | Learned sparse lexical candidate retrieval | Paper-inspired (Formal et al. 2021; ADR-0052) | 0.14 | 0.04 | 0.24 | 0.28 |
 | L1.2 | Dense HNSW vector retrieval | Paper-inspired (Malkov & Yashunin 2020) | 0.14 | 0.04 | 0.24 | 0.28 |
 | L1.3 | Binary-quantized first pass with full rescoring | Paper-inspired (Gong et al. 2013) | 0.12 | 0.04 | 0.22 | 0.26 |
 | L1.4 | Reciprocal Rank Fusion (RRF) hybrid merge | Paper-inspired (Cormack et al. 2009) | 0.12 | 0.04 | 0.22 | 0.26 |
 | L1.5 | Normalized linear hybrid score fusion | Paper-inspired (Bruch et al. 2023) | 0.08 | 0.03 | 0.16 | 0.20 |
 | L1.6 | Pseudo-relevance feedback term expansion (RM3) | Paper-inspired (Lavrenko & Croft 2001) | 0.08 | 0.03 | 0.16 | 0.20 |
 | L1.7 | Multi-term phrase synonym expansion | Patent-inspired (`US8321201B1`) | 0.07 | 0.02 | 0.14 | 0.18 |
-| L1.8 | Multi-field title and heading boost retrieval | Paper-inspired (Robertson et al. 2004) | 0.09 | 0.03 | 0.18 | 0.22 |
+| L1.8 | Multi-field title and heading boost retrieval | Paper-inspired (Formal et al. 2021; ADR-0052) | 0.09 | 0.03 | 0.18 | 0.22 |
 | L1.9 | Chunk-level MaxP passage retrieval | Paper-inspired (Dai & Callan 2019) | 0.09 | 0.03 | 0.18 | 0.22 |
 | L1.10 | Search Console query-bridge retrieval | Paper-inspired (Craswell & Szummer 2007) | 0.07 | 0.02 | 0.14 | 0.18 |
 
 ## Methods
 
-### L1.1 BM25 lexical candidate retrieval
+### L1.1 Learned sparse lexical candidate retrieval
 
-* **Origin:** paper-inspired (Robertson & Zaragoza 2009).
+* **Origin:** paper-inspired (Formal et al. 2021; ADR-0052, Gap 243 / ADR-0097).
 * **What it does:** Retrieves top-`k` candidate destination threads from
-  OpenSearch using Okapi BM25 over normalized thread text, capturing exact
-  model numbers, technical terms, and rare forum vocabulary that dense
-  vectors can smooth over.
-* **Sources:** Stephen Robertson and Hugo Zaragoza, *The Probabilistic
-  Relevance Framework: BM25 and Beyond*, Foundations and Trends in
-  Information Retrieval 2009 (https://doi.org/10.1561/1500000019).
-* **Clean-room note:** Standard OpenSearch BM25 query with configurable
-  `k1` and `b` parameters.
-* **Settings:** `retrieval.bm25_top_k` (default 100, limits 20 to 300),
-  `retrieval.bm25_k1` (default 1.2, limits 0.5 to 2.0), `retrieval.bm25_b`
-  (default 0.75, limits 0.3 to 1.0).
+  OpenSearch using ONNX Learned Sparse Retrieval (`neural_sparse` /
+  `rank_features`, doc-only inference-free mode on real-time paths and optional
+  asymmetric mode in batch per ADR-0052) paired with exact/phrase/fuzzy filters
+  (zero BM25), capturing exact model numbers, technical terms, and rare forum
+  vocabulary that dense vectors can smooth over.
+* **Sources:** Thibault Formal, Benjamin Piwowarski, and Stephane Clinchant,
+  *SPLADE: Sparse Lexical and Expansion Model for First Stage Ranking*, ACM
+  SIGIR 2021 (https://doi.org/10.1145/3404835.3463098).
+* **Clean-room note:** Standard OpenSearch `neural_sparse` / `rank_features`
+  query with exact/phrase filter clauses (zero BM25 scoring per ADR-0052); ONNX
+  encoding runs strictly inside the `onnx` and `worker` containers (ADR-0075).
+* **Settings:** `retrieval.sparse_top_k` (default 100, limits 20 to 300),
+  `retrieval.sparse_min_weight` (default 0.05, limits 0.01 to 0.50).
 * **Weight:** start 0.14, floor 0.04, ceiling 0.24, share cap 0.28. Strong
-  exact-term recall baseline.
+  exact-term and learned-sparse recall baseline.
 * **Tests:** a query containing a rare model number retrieves the exact
-  matching thread in the top 5.
-* **Verified:** 2026-12-02.
+  matching thread in the top 5 with zero BM25 query clauses.
+* **Verified:** 2026-12-04.
 
 ### L1.2 Dense HNSW vector retrieval
 
@@ -110,10 +113,10 @@ until outcome data exists.
 ### L1.4 Reciprocal Rank Fusion (RRF) hybrid merge
 
 * **Origin:** paper-inspired (Cormack, Clarke & Buettcher 2009).
-* **What it does:** Merges ranked candidate lists from lexical (L1.1) and
+* **What it does:** Merges ranked candidate lists from learned sparse (L1.1) and
   dense (L1.2/L1.3) retrieval using reciprocal rank fusion
   `sum(1 / (k + rank))`, producing a unified candidate ranking without
-  needing to calibrate incompatible BM25 and cosine score scales.
+  needing to calibrate incompatible learned-sparse and cosine score scales.
 * **Sources:** Gordon V. Cormack, Charles L. A. Clarke, and Stefan
   Buettcher, *Reciprocal Rank Fusion outperforms Condorcet and individual
   Rank Learning Methods*, ACM SIGIR 2009
@@ -123,8 +126,8 @@ until outcome data exists.
 * **Settings:** `retrieval.rrf_k` (default 60, limits 10 to 100).
 * **Weight:** start 0.12, floor 0.04, ceiling 0.22, share cap 0.26. Robust
   scale-free hybrid baseline.
-* **Tests:** a thread ranked top-3 in both BM25 and dense outranks a thread
-  ranked #1 in only one list and absent from the other.
+* **Tests:** a thread ranked top-3 in both learned-sparse and dense outranks a
+  thread ranked #1 in only one list and absent from the other.
 * **Verified:** 2026-12-02.
 
 ### L1.5 Normalized linear hybrid score fusion
@@ -150,10 +153,11 @@ until outcome data exists.
 
 * **Origin:** paper-inspired (Lavrenko & Croft 2001; brief NLP technique
   13).
-* **What it does:** Takes the top-`m` initial BM25 hits for a source post's
-  query, extracts the highest-weight feedback terms from those hits, blends
-  them with the original query terms, and runs a second lexical pass to
-  recover relevant threads using adjacent forum terminology.
+* **What it does:** Takes the top-`m` initial learned-sparse (L1.1) hits for a
+  source post's query, extracts the highest-weight feedback terms from those
+  hits, blends them with the original query terms, and runs a second
+  learned-sparse + exact-term pass to recover relevant threads using adjacent
+  forum terminology.
 * **Sources:** Victor Lavrenko and W. Bruce Croft, *Relevance-Based
   Language Models*, ACM SIGIR 2001
   (https://doi.org/10.1145/383952.383972).
@@ -195,16 +199,18 @@ until outcome data exists.
 
 ### L1.8 Multi-field title and heading boost retrieval
 
-* **Origin:** paper-inspired (Robertson, Zaragoza & Taylor 2004).
-* **What it does:** Applies BM25F-style field weighting across thread title,
-  H2 headings, forum tags, and body text in OpenSearch so destination pages
-  whose title or headings directly match the source context outrank pages
-  with only a passing body mention.
-* **Sources:** Stephen Robertson, Hugo Zaragoza, and Michael Taylor, *Simple
-  BM25 Extension to Multiple Weighted Fields*, ACM CIKM 2004
-  (https://doi.org/10.1145/1031171.1031181).
-* **Clean-room note:** Standard multi-field BM25F query configuration in
-  OpenSearch with tunable field boosts.
+* **Origin:** paper-inspired (Formal et al. 2021; ADR-0052, Gap 243 / ADR-0097).
+* **What it does:** Applies multi-field learned-sparse and exact/phrase field
+  weighting across thread title, H2 headings, forum tags, and body text in
+  OpenSearch (zero BM25/BM25F per ADR-0052) so destination pages whose title or
+  headings directly match the source context outrank pages with only a passing
+  body mention.
+* **Sources:** Thibault Formal, Benjamin Piwowarski, and Stephane Clinchant,
+  *SPLADE: Sparse Lexical and Expansion Model for First Stage Ranking*, ACM
+  SIGIR 2021 (https://doi.org/10.1145/3404835.3463098).
+* **Clean-room note:** Standard multi-field OpenSearch `rank_features` /
+  `neural_sparse` and exact-phrase query configuration with tunable field boosts
+  and zero BM25 scoring (ADR-0052).
 * **Settings:** `retrieval.boost_title` (default 3.0, limits 1.5 to 5.0),
   `retrieval.boost_headings` (default 2.0, limits 1.0 to 3.5),
   `retrieval.boost_tags` (default 1.5, limits 1.0 to 3.0).

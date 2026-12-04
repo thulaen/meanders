@@ -19,7 +19,9 @@ gain indexation or lose search visibility without biasing against newly
 published threads.
 
 All ten methods are paper-inspired from foundational peer-reviewed survival-
-analysis literature and implemented clean-room in Java (Hipparchus, ADR-0018).
+analysis literature and implemented clean-room in Java (Apache Commons
+Statistics and Numbers for distributions/tests; Hipparchus strictly for
+matrices and numerical optimization per ADR-0036, Gap 237 / ADR-0097).
 Under the two-speed execution architecture (ADR-0091, Part 34), survival curves,
 Cox partial-likelihood fits, and random survival forest ensembles pre-compute
 during `Heavy-JVM` and persist hazard tables in PostgreSQL.

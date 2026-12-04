@@ -38,18 +38,24 @@ setting in the 70-family catalog. Nine methods are design records and one
 * **Origin:** design record (ADR-0017).
 * **What it does:** Stores a minimum and a maximum for every setting. For every
   method weight it stores a floor above zero, a ceiling around the researched
-  default, and a cap on the share of the total weight. Every other component
-  must read these limits from M1.1 and may not hold its own copy.
-* **Sources:** ADR-0017; each family's weight table.
+  default, and a cap on the share of the total weight. For outer linear
+  blending across the 70 families (Part 7, Part 8, Gap 261 / ADR-0097), M1.1
+  also enforces `M19.6` **correlation-cluster share caps** (`guard.bounds.max_cluster_share`,
+  default `0.35`, limits `0.20` to `0.50`) so 5 to 8 collinear families cannot
+  sum together to drown out orthogonal signals. Every other component must read
+  these limits from M1.1 and may not hold its own copy.
+* **Sources:** ADR-0017, ADR-0097 (Gap 261); each family's weight table and
+  M19.6 correlation clusters.
 * **Clean-room note:** Not applicable. This is the owner's own design.
 * **Settings:** `guard.bounds.source` (default "family files", values "family
-  files" and "owner override"); the bounds themselves are the limits listed
-  in each method record.
+  files" and "owner override"), `guard.bounds.max_cluster_share` (default 0.35,
+  limits 0.20 to 0.50); the per-method bounds themselves are the limits listed
+  in each method record and `contracts/methods/settings.yaml`.
 * **Weight:** none (rule).
 * **Tests:** a setting outside its bounds is rejected with the reason code; a
-  weight of zero is rejected; a weight above its ceiling or share cap is
-  clamped and recorded.
-* **Verified:** 2026-12-02.
+  weight of zero is rejected; a weight above its ceiling, share cap, or `M19.6`
+  correlation-cluster share cap is clamped and recorded.
+* **Verified:** 2026-12-04.
 
 ### M1.2 Step limit
 

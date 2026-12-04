@@ -98,14 +98,18 @@ disable a method for safety via M1.10).
   to 1926, DOI 10.1137/080734029.
 * **Clean-room note:** Uses the published approximate effective-resistance
   embedding concept, implemented independently in Java with a seeded
-  conjugate-gradient Laplacian solver during `Heavy-JVM`.
+  conjugate-gradient Laplacian solver during `Heavy-JVM`; disconnected pairs
+  or zero-degree nodes use an explicit zero-denominator guard returning a
+  capped finite score (never `NaN`/`Infinity`, Gap 260 / ADR-0097).
 * **Settings:** `l24.resist.jl_projections` (default 24, limits 8 to 64),
   `l24.resist.cg_tolerance` (default 0.001, limits 0.0001 to 0.01).
 * **Weight:** start 0.11, floor 0.04, ceiling 0.20, share cap 0.24. Targets
   structural link bottlenecks directly.
 * **Tests:** a pair connected only by a single bridge edge exhibits higher
-  effective resistance (and higher relief gain) than a pair inside a clique.
-* **Verified:** 2026-12-03.
+  effective resistance (and higher relief gain) than a pair inside a clique;
+  disconnected or zero-degree inputs return bounded finite scores with zero
+  `NaN`.
+* **Verified:** 2026-12-04.
 
 ### L24.4 Kirchhoff total-resistance reduction
 
@@ -113,19 +117,29 @@ disable a method for safety via M1.10).
 * **What it does:** Computes the marginal drop in a topic cluster's Kirchhoff
   resistance index when a candidate edge is added, preferring links that reduce
   overall average electrical distance across the entire cluster rather than
-  only helping one node.
+  only helping one node. To eliminate `O(V^3)` compute bombs inside `Heavy-JVM`
+  (Gap 260 / ADR-0097), dense Laplacian pseudoinverse with Sherman-Morrison
+  updates runs strictly on induced cluster subgraphs of `<= 500` nodes
+  (`l24.kirchhoff.max_cluster_nodes` hard cap `500`); any cluster above `500`
+  nodes switches automatically to sparse iterative conjugate-gradient /
+  Hutchinson stochastic trace estimation under `M5.4`'s nightly CPU budget.
 * **Sources:** D. J. Klein and M. Randic, *Resistance distance*, Journal of
   Mathematical Chemistry 12(1), 1993, pages 81 to 95, DOI 10.1007/BF01164627.
 * **Clean-room note:** Uses the published resistance-distance sum concept,
   computed independently in Java via rank-one Sherman-Morrison updates on
-  cluster-level Laplacian pseudoinverses during `Heavy-JVM`.
-* **Settings:** `l24.kirchhoff.max_cluster_nodes` (default 1000, limits 100 to
-  5000), `l24.kirchhoff.norm_floor` (default 0.01, limits 0.001 to 0.10).
+  cluster-level Laplacian pseudoinverses for `<= 500` nodes and sparse
+  iterative CG / Hutchinson trace estimation above `500` nodes during
+  `Heavy-JVM` with explicit zero-denominator guards.
+* **Settings:** `l24.kirchhoff.max_cluster_nodes` (default 500, limits 100 to
+  500; dense pseudoinverse cap per Gap 260 / ADR-0097),
+  `l24.kirchhoff.norm_floor` (default 0.01, limits 0.001 to 0.10).
 * **Weight:** start 0.11, floor 0.04, ceiling 0.20, share cap 0.24. Optimizes
   whole-cluster crawl and reader flow efficiency.
 * **Tests:** adding a chord across a long path graph reduces the Kirchhoff
-  index strictly more than adding a parallel edge at one endpoint.
-* **Verified:** 2026-12-03.
+  index strictly more than adding a parallel edge at one endpoint; a 501-node
+  cluster switches cleanly to iterative CG / Hutchinson estimation without
+  dense inversion or OOM.
+* **Verified:** 2026-12-04.
 
 ### L24.5 Free-energy randomized shortest path
 

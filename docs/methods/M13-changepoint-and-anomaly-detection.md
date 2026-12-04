@@ -18,8 +18,10 @@ and Local Outlier Factor, it feeds early warnings to M1.3 rollback, M5.9
 conflict holds, and Aegis self-healing workflows.
 
 All ten methods are paper-inspired from foundational peer-reviewed changepoint
-and anomaly-detection literature and implemented clean-room in Java (Hipparchus,
-ADR-0018). Under the two-speed execution architecture (ADR-0091, Part 34),
+and anomaly-detection literature and implemented clean-room in Java (Apache
+Commons Statistics and Numbers for distributions/tests; Hipparchus strictly for
+matrices/solvers per ADR-0036, Gap 237 / ADR-0097). Under the two-speed
+execution architecture (ADR-0091, Part 34),
 offline PELT/Bai-Perron historical segmentations and Isolation Forest ensembles
 run during `Heavy-JVM`, while online CUSUM/EWMA/BOCPD updates evaluate in
 milliseconds on daily ingest.
