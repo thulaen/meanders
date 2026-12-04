@@ -7,6 +7,7 @@
 # REQ: REQ-23-088
 # REQ: REQ-23-091
 # REQ: REQ-23-092
+# REQ: REQ-23-093
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 CORE_06="code performance architecture security tdd observability qa docs"
@@ -160,10 +161,10 @@ compute_required() { # [COMMIT_SHA] [domain_only] [core_set]
       *.java)
         add_r concurrency-idempotency; add_r resilience-fault
         add_r caching-consistency; dhit=1 ;;&
-      *controller*|*openapi*|*kafka*|*mcp*)
+      contracts/*|*controller*|*openapi*|*kafka*|*mcp*)
         add_r api-contract; dhit=1 ;;&
-      *build.gradle*|*settings.gradle*|*gradle/*|*package.json|\
-      *pnpm-lock.yaml|*composer.json|*composer.lock)
+      *build.gradle*|*settings.gradle*|*gradle/*|*libs.versions.toml|\
+      *package.json|*pnpm-lock.yaml|*composer.json|*composer.lock)
         add_r supply-chain-license; dhit=1 ;;&
       frontend/*|*.tsx|*.css)
         add_r frontend-state; add_r accessibility-i18n
@@ -172,7 +173,7 @@ compute_required() { # [COMMIT_SHA] [domain_only] [core_set]
       *rank*|*feature*|*eval*) add_r ml-ranking-eval; dhit=1 ;;&
       *.rego|*opa*|*policy*) add_r policy-guardrail; dhit=1 ;;&
       *storage*|*backup*|*pgbackrest*) add_r storage-backup; dhit=1 ;;&
-      *docker-compose*|*dockerfile*|*dagger/*|.github/*|pipeline/*)
+      compose/*|*docker-compose*|*dockerfile*|*dagger/*|.github/*|pipeline/*)
         add_r container-deploy; dhit=1 ;;&
       *parser*|*bbcode*|*tika*|*fuzz*) add_r fuzz-parser; dhit=1 ;;
     esac

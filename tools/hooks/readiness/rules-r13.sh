@@ -1,5 +1,6 @@
 # Commit rule R13: Foresight GanitEvolve evidence check (part 24, ADR-0086).
 # REQ: REQ-23-089
+# REQ: REQ-23-093
 # Sourced by check-readiness.sh after rules-commit.sh.
 
 r13_is_ge_path() { # PATH: code paths requiring GanitEvolve
@@ -168,6 +169,9 @@ rule_r13() {
   if ! printf '%s' "$gline" | grep -qE '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' \
     || [[ "$gline" == *..* ]]; then
     viol R13 message 1 "malformed GanitEvolve run id"
+    return 0
+  fi
+  if [ "$SRC" = commit ] && [ "${MEANDERS_CI:-0}" = "1" ]; then
     return 0
   fi
   command -v jq >/dev/null 2>&1 || die2 "jq is required for R13" "jq"

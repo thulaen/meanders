@@ -4,6 +4,7 @@
 # and fails if any mutant survives its owning hook test suite.
 # Usage: tools/hooks/tests/mutate-hooks.sh [--target <rel-path>]
 # REQ: REQ-23-092
+# REQ: REQ-23-093
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../.." && pwd)
@@ -115,6 +116,30 @@ mut M12 tools/hooks/readiness/common.sh \
 mut M13 tools/hooks/check-staged.sh \
   's/300/999/' \
   test-r13-r14-hooks.sh
+
+mut M14 tools/hooks/readiness/rules-r13.sh \
+  's/"\$SRC" = commit/"$SRC" != nope/' \
+  test-gate-080-hooks.sh
+
+mut M15 tools/hooks/check-readiness.sh \
+  's/--message\) \[ "\$ci_flag" -eq 0 \]/--message) [ "$ci_flag" -ge 0 ]/' \
+  test-gate-080-hooks.sh
+
+mut M16 tools/hooks/readiness/common.sh \
+  's/compose\/\*\|contracts\/\*\|//' \
+  test-gate-080-hooks.sh
+
+mut M17 tools/hooks/review-receipt.sh \
+  's/contracts\/\*\|//' \
+  test-gate-080-hooks.sh
+
+mut M18 tools/hooks/check-staged.sh \
+  's/pipeline\/\*\.ts\) lim=400/pipeline\/*.ts) lim=300/' \
+  test-gate-080-hooks.sh
+
+mut M19 tools/hooks/readiness/rules-r14.sh \
+  's/mdef\[key\] != f/mdef[key] == f/' \
+  test-gate-080-hooks.sh
 
 if [ "$total" -eq 0 ]; then
   echo "mutate-hooks: no mutants matched filter '$filter'" >&2

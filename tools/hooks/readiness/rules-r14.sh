@@ -1,5 +1,6 @@
 # Tree rule R14: Part 27 SSOT compliance (ADR-0074, ADR-0086, part 27).
 # REQ: REQ-23-090
+# REQ: REQ-23-093
 # Sourced by check-readiness.sh after rules-tree.sh.
 
 read -r -d '' AWK_R14_REG <<'EOF' || true
@@ -44,8 +45,8 @@ function is_prose_word(w,   lw) {
     (lw ~ /^(when|if|from|with|that|which|only|not|no|value|values)$/) ||
     (lw ~ /^(setting|settings|range|limit|limits|per|within|above|below)$/)
 }
-function scan_r14(u, f, l, fp, is_spec,   segs, ns, k, s, tok, rest, pre,
-  key, v, units) {
+function scan_r14(u, f, l, fp, is_spec, is_meth,   segs, ns, k, s, tok, rest,
+  pre, key, v, units) {
   units = "(days|hours|minutes|seconds|weeks|gb|mb|kib|ms|percent|%)"
   gsub(/[.!?]+[ \t]+/, "\003", u)
   ns = split(u, segs, "\003")
@@ -81,6 +82,17 @@ function scan_r14(u, f, l, fp, is_spec,   segs, ns, k, s, tok, rest, pre,
                 owner[key])
           }
         }
+      } else if (is_meth && !is_exempt_tok(key)) {
+        if (match(pre, /^[ \t]*\([ \t]*default[ \t]+([^ \t,);]+)/)) {
+          v = substr(pre, RSTART, RLENGTH)
+          sub(/^.*default[ \t]+/, "", v)
+          if (!is_prose_word(v)) {
+            if ((key in mdef) && mdef[key] != f)
+              vio("R14", f, l, key " method default duplicated (first in " \
+                mdef[key] ")")
+            else mdef[key] = f
+          }
+        }
       } else if (is_spec && !is_exempt_tok(key)) {
         if (match(pre, /^[ \t]*(\([ \t]*)?default[ \t]+([^ \t,);]+)/)) {
           v = substr(pre, RSTART, RLENGTH)
@@ -104,6 +116,7 @@ $1 == "REG" { owner[$2] = $3; has_reg = 1; next }
     file ~ /\/CROSS-PART\.md$/ ||
     file ~ /\/overlaps-reviewed\.md$/)
   is_spec = (file ~ /^docs\/spec\//)
+  is_meth = (file ~ /^docs\/methods\//)
   fp = fpart(file)
   next
 }
@@ -115,10 +128,11 @@ $1 == "REG" { owner[$2] = $3; has_reg = 1; next }
   if (line ~ /^\|/) {
     s = line; gsub(/\\\|/, "\002", s)
     nc = split(s, cells, "|")
-    for (i = 1; i <= nc; i++) scan_r14(cells[i], file, ln, fp, is_spec)
+    for (i = 1; i <= nc; i++)
+      scan_r14(cells[i], file, ln, fp, is_spec, is_meth)
     next
   }
-  scan_r14(line, file, ln, fp, is_spec)
+  scan_r14(line, file, ln, fp, is_spec, is_meth)
 }
 END { exit viol }
 EOF

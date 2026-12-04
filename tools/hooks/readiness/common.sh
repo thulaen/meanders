@@ -5,6 +5,7 @@
 # REQ: REQ-23-081
 # REQ: REQ-23-091
 # REQ: REQ-23-092
+# REQ: REQ-23-093
 # Reads the staged index (or one commit's tree), never the working tree.
 # A violation prints one line: readiness: <rule> <file>:<line> <message>.
 # The functions below exit 2 only when called from the main shell; inside
@@ -135,11 +136,11 @@ is_code() { # PATH: the R7 definition of code
   b=${b##*/}
   case $p in
     src/*|backend/*|frontend/*|xenforo/*|pipeline/*|tools/*) return 0 ;;
-    .claude/*|.github/*) return 0 ;;
+    compose/*|contracts/*|.claude/*|.github/*) return 0 ;;
     .githooks|.githooks/*|*/.githooks|*/.githooks/*) return 0 ;;
   esac
   case $b in
-    dockerfile*|docker-compose*|build.gradle*) return 0 ;;
+    dockerfile*|docker-compose*|build.gradle*|*libs.versions.toml) return 0 ;;
     settings.gradle*|package.json|composer.json) return 0 ;;
     *.java|*.ts|*.tsx|*.php|*.css|*.sql|*.sh|*.rego) return 0 ;;
   esac
@@ -170,7 +171,7 @@ marker_of() { # PATH: regex of the comment opener for the file type
     *.java|*.ts|*.tsx|*.php|*.gradle|*.kts) printf '//' ;;
     *.css) printf '/[*]' ;;
     *.sql) printf '%s' '--' ;;
-    *.sh|*.yml|*.yaml|*.rego) printf '#' ;;
+    *.sh|*.yml|*.yaml|*.rego|*.toml) printf '#' ;;
     *) printf '' ;;
   esac
 }
