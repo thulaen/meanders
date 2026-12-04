@@ -1,6 +1,6 @@
 # ADR-0085: Review receipts bound to the staged patch, with a CI backstop
 
-Status: Accepted (amended in part by ADR-0095 — tenth core review maintainability and version-aware verify-commit)
+Status: Accepted (amended in part by ADR-0095 and ADR-0100: tenth core review maintainability, version-aware verify-commit, and GATE_VERSION 0.9.0 heavy-run blocking)
 Date: 2026-12-03
 Decided by: Owner on 2026-12-03 (accepted ADR-0085 and approved hook edits).
 Drafted by the build agent.

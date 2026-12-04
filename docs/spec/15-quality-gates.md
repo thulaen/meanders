@@ -1,6 +1,6 @@
 # Quality gates
 
-Status: Approved by the owner on 2026-12-03 (ADR-0032, ADR-0049, ADR-0069, ADR-0085, ADR-0086, ADR-0095, ADR-0096)
+Status: Approved by the owner on 2026-12-04 (ADR-0032, ADR-0049, ADR-0069, ADR-0085, ADR-0086, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0100)
 Part: 15 of the Meanders specification
 Related: [part 3](03-architecture.md), [part 7](07-methods-framework.md),
 [part 17](17-process-and-documentation.md), [part 16](16-release.md),
@@ -12,6 +12,7 @@ Related: [part 3](03-architecture.md), [part 7](07-methods-framework.md),
 [ADR-0085](../adr/0085-review-receipts-and-ci-backstop.md),
 [ADR-0086](../adr/0086-mandatory-ganitevolve-all-coding-tasks.md),
 [ADR-0089](../adr/0089-unified-build-stage-sequence.md),
+[ADR-0100](../adr/0100-global-heavy-run-failure-and-fault-blocking.md),
 [handoff brief](../handoff-brief.md)
 
 ## Context
@@ -179,8 +180,12 @@ result that the row reads (item 38).
   expire.
 * **Pipeline.** Each gate is a Dagger function in TypeScript that Lefthook and the
   runner both call (ADR-0033).
-* **Aegis.** Every failure and every review finding is posted to Aegis, and open
-  P0 and P1 issues block (part 23, ADR-0030).
+* **Aegis & heavy-run blocking.** Every failure and every review finding is
+  posted to Aegis, open P0 and P1 issues block (part 23, ADR-0030), and every
+  failed heavy run or unreviewed heavy-run fault/finding hard-blocks ALL
+  commits, pushes, and releases repo-wide with zero commit-type exceptions via
+  `tools/hooks/check-heavy-gate.sh` until fixed locally and re-run green or
+  explicitly cleared by an unexpired owner override (part 23, ADR-0100).
 * **Readiness.** A change to code needs a complete specification first
   (ADR-0031, part 23).
 * **Fuzzing** of every parser of outside data: short runs in Tier 3, full in

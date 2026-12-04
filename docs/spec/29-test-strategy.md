@@ -1,6 +1,6 @@
 # Test strategy and end-to-end BDD specification
 
-Status: Approved by the owner on 2026-12-03 (ADR-0049, ADR-0069, ADR-0079, ADR-0080, ADR-0086, ADR-0088, ADR-0089, ADR-0091, ADR-0093, ADR-0094, ADR-0095, ADR-0096)
+Status: Approved by the owner on 2026-12-04 (ADR-0049, ADR-0069, ADR-0079, ADR-0080, ADR-0086, ADR-0088, ADR-0089, ADR-0091, ADR-0093, ADR-0094, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0100)
 Part: 29 of the Meanders specification
 Related: [part 15](15-quality-gates.md), [part 16](16-release.md),
 [part 23](23-aegis-and-quality-loop.md), [part 24](24-foresight-workflow.md),
@@ -19,7 +19,8 @@ Related: [part 15](15-quality-gates.md), [part 16](16-release.md),
 [ADR-0080](../adr/0080-weekend-run-window-on-demand-stages-and-priority.md),
 [ADR-0086](../adr/0086-mandatory-ganitevolve-all-coding-tasks.md),
 [ADR-0088](../adr/0088-modular-monolith-topology-outbox-and-repo-layout.md),
-[ADR-0089](../adr/0089-unified-build-stage-sequence.md)
+[ADR-0089](../adr/0089-unified-build-stage-sequence.md),
+[ADR-0100](../adr/0100-global-heavy-run-failure-and-fault-blocking.md)
 
 ## Purpose
 
@@ -205,6 +206,13 @@ Priority and resume rules (ADR-0080):
   agent job completes.
 * Any stage still unfinished at `weekend.window_end` is flagged overdue in the
   weekend report and runs first on the next weekend or on-demand trigger.
+* Global failure and fault blocking (part 23, `ADR-0100`): whenever any weekend
+  stage (`S1` to `S6`), weekday on-demand `heavy` stage, `Heavy-JVM` run, or
+  `Heavy-Native-AI` run fails or reports any fault or unreviewed finding, it
+  records a red state under `{DATA_ROOT}/heavy-runs/status.json` that blocks all
+  commits, pushes, and releases repository-wide with zero commit-type exceptions
+  until fixed locally and re-run green, or explicitly overridden by a time-bound
+  owner override.
 
 ## Test cases
 
@@ -244,8 +252,10 @@ Priority and resume rules (ADR-0080):
   the stage is split into smaller stages; if it still cannot fit after
   splitting, it is reported as not feasible under ADR-0032.
 * A fuzz target discovers a crash during a weekend run: the reproducer artifact
-  is saved under `{DATA_ROOT}`, an Aegis P1 issue is opened, and the stage
-  marks failed.
+  is saved under `{DATA_ROOT}`, an Aegis P1 issue is opened, the stage marks
+  failed, and the global heavy-run blocker (part 23, `ADR-0100`) blocks all
+  commits, pushes, and releases until fixed and re-run green or explicitly
+  overridden by the owner.
 
 ## Module contract
 

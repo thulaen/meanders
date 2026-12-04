@@ -1,6 +1,6 @@
 # ADR-0032: 100 percent pass bar and waivers
 
-Status: Accepted (amended in part by ADR-0098: 90 percent mutation score bar; 100 percent retained on all other gates)
+Status: Accepted (amended in part by ADR-0098 and ADR-0100: 90 percent mutation score bar, 100 percent retained on all other gates, and global zero-exception heavy-run blocking)
 Date: 2026-12-02
 Decided by: Owner (thulaen)
 

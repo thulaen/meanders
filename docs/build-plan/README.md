@@ -1,6 +1,6 @@
 # Meanders Atomic Build Plan (Stages B0.5 to B5)
 
-Status: Approved by the owner on 2026-12-04 (ADR-0089, ADR-0097, ADR-0098, ADR-0099)
+Status: Approved by the owner on 2026-12-04 (ADR-0089, ADR-0097, ADR-0098, ADR-0099, ADR-0100)
 Authoritative parent: [Part 33: Build order and maintenance](../spec/33-build-order-and-maintenance.md)
 
 ## Purpose
@@ -53,9 +53,13 @@ history.
 
 Run these exact steps for every atomic task:
 
-1. **Sync and check health:** Run `git pull --rebase` and check Aegis (or
-   latest gate results and open P0/P1 GitHub Issues through Stage B3 per
-   ADR-0089). Fix any open P0/P1 in the target area first.
+1. **Sync and check health:** Run `git pull --rebase`, run
+   `bash tools/hooks/check-heavy-gate.sh` (ADR-0100: any failed heavy run or
+   unreviewed heavy-run fault/finding blocks all commits, pushes, and releases
+   globally until fixed locally and re-run green or explicitly overridden by
+   the owner), and check Aegis (or latest gate results and open P0/P1 GitHub
+   Issues through Stage B3 per ADR-0089). Fix any open P0/P1 or heavy-run block
+   first.
 2. **Claim the task:** Open or claim the task's GitHub Issue (`<Task ID>`) and
    check `docs/ownership.md` so no second agent edits the same paths in
    parallel.
@@ -72,7 +76,7 @@ Run these exact steps for every atomic task:
    * Write `${MEANDERS_EVIDENCE_DIR:-/srv/data/meanders/ganitevolve}/<run-id>/evidence.json`
      matching `git write-tree` with `tests_passed: true`, `mutants_total`,
      `mutants_killed`, `surviving_mutants`, and `mutation_score_pct >= 90`
-     (`GATE_VERSION` `0.8.0`).
+     (`GATE_VERSION` `0.8.0+`).
 5. **Verify 100% gates + >= 90% mutation:** Run every command listed in
    `Verification Commands`, annotate all changed code and test files with
    `REQ:` markers (R8/R9), update the `Code` cell in `docs/traceability/`

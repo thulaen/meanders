@@ -1,6 +1,6 @@
 # Aegis and the quality loop
 
-Status: Approved by the owner on 2026-12-03 (ADR-0042, ADR-0072, ADR-0085, ADR-0086, ADR-0091, ADR-0094, ADR-0095, ADR-0096)
+Status: Approved by the owner on 2026-12-04 (ADR-0042, ADR-0072, ADR-0085, ADR-0086, ADR-0091, ADR-0094, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0100)
 Part: 23 of the Meanders specification
 Related: [part 4](04-infrastructure.md), [part 11](11-mcp-toolkit-and-policy.md),
 [part 14](14-reliability-and-operations.md), [part 15](15-quality-gates.md),
@@ -21,7 +21,10 @@ Related: [part 4](04-infrastructure.md), [part 11](11-mcp-toolkit-and-policy.md)
 [ADR-0086](../adr/0086-mandatory-ganitevolve-all-coding-tasks.md),
 [ADR-0088](../adr/0088-modular-monolith-topology-outbox-and-repo-layout.md),
 [ADR-0089](../adr/0089-unified-build-stage-sequence.md),
-[ADR-0090](../adr/0090-close-method-setting-ownership-conflicts.md)
+[ADR-0090](../adr/0090-close-method-setting-ownership-conflicts.md),
+[ADR-0097](../adr/0097-pre-coding-hardening-gaps-233-to-261-and-gate-080.md),
+[ADR-0098](../adr/0098-ninety-percent-mutation-bar-hundred-percent-all-other-gates.md),
+[ADR-0100](../adr/0100-global-heavy-run-failure-and-fault-blocking.md)
 
 ## Context
 
@@ -203,6 +206,19 @@ case, run by the `readiness-tests` hook and in Tier 2):
     `*.toml`); `rules-r14.sh` scans `docs/methods/`; `check-staged.sh` allows
     400 lines on non-class `pipeline/*.ts` scripts and container `tmpfs` `/tmp`
     settings inside `compose/*.yml` and `Dockerfile*`.
+24. Global zero-exception heavy-run blocking (`GATE_VERSION` `0.9.0`,
+    ADR-0100): `tools/hooks/check-heavy-gate.sh` (invoked in `lefthook.yml`
+    `pre-commit`, `commit-msg`, `pre-push`, plus `check-staged.sh`,
+    `check-commit-msg.sh`, `check-push.sh`, and Tier 3 Dagger CI) passes when
+    no state file exists and `MEANDERS_HEAVY_REQUIRE_STATE` is not `1`
+    (pre-runtime Stages `B0`–`B3`), fails closed when
+    `MEANDERS_HEAVY_REQUIRE_STATE=1` and the file is missing, fails closed on
+    malformed JSON or invalid field types, passes when `status == "PASS"` AND
+    `open_faults == 0` AND `unreviewed_findings == 0`, blocks ALL commits,
+    pushes, and releases (zero exemptions, including `fix` and `Revert`) when
+    `status != "PASS"` OR `open_faults > 0` OR `unreviewed_findings > 0`, and
+    allows bypass only when an explicit unexpired `owner_override` (`owner`,
+    `reason`, future UTC `expires_at`) is present.
 
 **Comment syntax for R8.** `// REQ: ...` in `.java`, `.ts`, `.tsx`, `.php`, `.gradle`, and `.kts`; `/* REQ: ... */` in `.css`; `-- REQ: ...` in `.sql`; `# REQ: ...` in `.sh`, `.yml`, `.yaml`, `.toml`, `.rego`, `Dockerfile*` and `GATE_VERSION`. A file type that is not in this list has no annotation and is exempt from R8, but R7 still applies to it. A new annotated type needs a new row here (a hook-owned change under R11).
 
@@ -248,6 +264,15 @@ case, run by the `readiness-tests` hook and in Tier 2):
   unapproved suppressions while allowing documented/approved forms; forged
   pipeline `Revert "` commits that add extra files or alter content fail both
   readiness and review-receipt checks.
+* Heavy-run global blocking edge cases (ADR-0100, `GATE_VERSION` `0.9.0`):
+  missing `${MEANDERS_HEAVY_STATE_FILE:-/srv/data/meanders/heavy-runs/status.json}`
+  passes during pre-runtime Stages `B0`–`B3` unless
+  `MEANDERS_HEAVY_REQUIRE_STATE=1` (which fails closed); malformed JSON,
+  missing required keys, negative or non-integer `open_faults` /
+  `unreviewed_findings`, or an expired / empty-reason / malformed
+  `owner_override` all fail closed; fixing locally in the working tree and
+  re-running the heavy job green flips `status.json` back to `PASS` (`0`/`0`)
+  and immediately unblocks commit and push without deadlock.
 
 **Hook changes (need the owner's approval, R11 applies to them).**
 
@@ -306,6 +331,15 @@ case, run by the `readiness-tests` hook and in Tier 2):
 10. When Aegis is down or does not exist yet, the script prints its failures
     locally and still fails the check for the rule that failed; it never fails
     because it could not report to Aegis.
+11. `tools/hooks/check-heavy-gate.sh`, `lefthook.yml`, `check-staged.sh`,
+    `check-commit-msg.sh` (before any pipeline `Revert`/`Merge` exemption),
+    `check-push.sh`, and `GATE_VERSION` `0.9.0` (`Owner-Approval: ADR-0100`):
+    enforce global zero-exception commit, push, and release blocking against
+    `${MEANDERS_HEAVY_STATE_FILE:-/srv/data/meanders/heavy-runs/status.json}`
+    (with optional `MEANDERS_HEAVY_REQUIRE_STATE=1` fail-closed missing-file
+    enforcement and `MEANDERS_NOW_UTC` deterministic UTC test clock) whenever
+    any heavy run fails or leaves `open_faults > 0`, `unreviewed_findings > 0`,
+    or non-empty `fault_ids` without a valid unexpired `owner_override`.
 
 **Implementation reading (ADR-0042, amended by ADR-0086).** The implementation reads the rules like this, and a change to any item starts with a change here.
 
@@ -585,19 +619,54 @@ timestamps.
 
 Only symptom-based alerts create issues. Alert fatigue is tracked (part 14).
 
-### Blocking (ADR-0030)
+### Blocking (ADR-0030, amended by ADR-0100)
 
 * **Which issues block.** Open P0 and P1 issues block commit, push and release
   for changes in the same area. The area comes from the module of each changed
   path (part 3). A release is also blocked by any open P0 or P1 anywhere.
-* **Hooks.** The pre-commit, pre-push and release checks ask Aegis. A local cache
-  of open P0 and P1 issues, refreshed on every successful call, serves hooks when
-  Aegis is down. With no cache, a hook blocks unless it can prove there is no
-  open P0 and no open P1 for the area, and it tells the agent how to ask the owner. This matches the blocking rule above.
-* **Override.** The owner can override a block. The override records who, why,
-  scope and expiry in Aegis, and it appears in the weekend report.
-* **Hook changes.** The hook scripts that call Aegis are hook files. They need an
-  ADR, tests and the owner's approval before anyone edits them (ADR-0031).
+* **Global heavy-run stop-the-line block (ADR-0100, `GATE_VERSION` `0.9.0`).**
+  Every failed heavy run (`Heavy-JVM`, `Heavy-Native-AI`, weekday on-demand
+  `heavy` test stage, or weekend stage `S1`–`S6`) **and** every fault or
+  flagged finding produced by a heavy run (including test, fuzz, load, chaos,
+  mutation, restore, model/ranker regression, drift, RLAIF bias-quarantine,
+  data-integrity, and forum SEO findings) blocks **ALL commits, ALL pushes,
+  and ALL releases repo-wide with zero commit-type exceptions** until fixed or
+  reviewed locally and re-run green (`status: "PASS"`, `open_faults: 0`,
+  `unreviewed_findings: 0`, `fault_ids: []`) in
+  `${MEANDERS_HEAVY_STATE_FILE:-/srv/data/meanders/heavy-runs/status.json}`,
+  or explicitly cleared by an unexpired time-bound `owner_override` recorded by
+  the human owner (never self-granted by an agent).
+  * **State file schema (`status.json`):** Written atomically outside the
+    repository (zero `ADR-0019` private data) with required fields: integer
+    `schema_version` (`1`), `status` (`"PASS"` or `"FAIL"`), non-empty string
+    `run_id`, strict ISO-8601 UTC `updated_at` (`YYYY-MM-DDTHH:MM:SSZ`),
+    non-negative integers `open_faults` and `unreviewed_findings`, string array
+    `fault_ids` (must be empty `[]` when `open_faults == 0` and
+    `unreviewed_findings == 0`), and `owner_override` (`null` or
+    `{"owner": "<non-blank>", "reason": "<non-blank>", "expires_at": "YYYY-MM-DDTHH:MM:SSZ"}`
+    with `expires_at` strictly later than current UTC time). Missing `jq`,
+    unreadable/non-regular files, malformed JSON, wrong types, or invalid
+    timestamps fail closed (exit `1`). A missing file passes only when
+    `MEANDERS_HEAVY_REQUIRE_STATE` is not `1` (pre-runtime Stages `B0` to `B3`);
+    when `MEANDERS_HEAVY_REQUIRE_STATE=1` (Stage `B4+` and release gates), a
+    missing file fails closed. Optional `MEANDERS_NOW_UTC` (`YYYY-MM-DDTHH:MM:SSZ`)
+    provides a deterministic UTC clock for automated tests (malformed values
+    fail closed).
+* **Hooks.** The pre-commit, commit-msg (before any pipeline `Revert`/`Merge`
+  exemption), pre-push, Tier 3 CI, and release checks run
+  `tools/hooks/check-heavy-gate.sh` and ask Aegis (once shipped in Stage B4). A
+  local cache of open P0 and P1 issues, refreshed on every successful call,
+  serves hooks when Aegis is down. With no cache, a hook blocks unless it can
+  prove there is no open P0 and no open P1 for the area, and it tells the agent
+  how to ask the owner. This matches the blocking rule above.
+* **Override.** The owner can override a block. For a global heavy-run block,
+  `owner_override` in `status.json` records `owner`, `reason`, and strict UTC
+  `expires_at` (three keys, no `scope`, because heavy-run blocks are global).
+  Aegis records who, why, scope (for area-level P0/P1 blocks), and expiry, and
+  every override appears in the weekend report.
+* **Hook changes.** The hook scripts that enforce heavy-run blocking and call
+  Aegis are hook files. They need an ADR, tests and the owner's approval before
+  anyone edits them (ADR-0031, ADR-0100).
 
 ### Lessons and the coding harness
 
@@ -775,7 +844,10 @@ rootless sandbox with no host Docker socket mounted.
 * **GlitchTip or Sentry for errors.** Python (ADR-0034).
 * **SonarQube.** Replaced by SpotBugs and the other analyzers (ADR-0034).
 * **Heavy tests on the second machine.** Too little memory and CPU.
-* **A hard block on every open issue.** It would stop all work for cosmetic faults.
+* **A hard block on every non-heavy-run open issue.** It would stop all work for
+  non-heavy-run P2/P3 cosmetic faults; by contrast, every failed heavy run and
+  every fault or finding flagged by a heavy run hard-blocks all commits, pushes,
+  and releases globally (ADR-0100).
 
 ## Cross-cutting concerns
 

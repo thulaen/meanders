@@ -1,6 +1,6 @@
 # Traceability: part 16, release
 
-Status: Approved 2026-12-03 with its part (ADR-0029, ADR-0091) (format: [README](README.md))
+Status: Approved 2026-12-04 with its part (ADR-0029, ADR-0091, ADR-0100) (format: [README](README.md))
 Specification: [part 16](../spec/16-release.md)
 
 Format: see [README](README.md). A test or edge case marked (derived) is not

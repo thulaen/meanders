@@ -117,9 +117,9 @@ Exit gate: `B5-EXIT` (all 7 Release Gates of Part 16 pass at 100 percent; 4-lang
 * **Stage:** `B5`
 * **Depends On:** `B5-10`
 * **Owning Module / Paths:** `tools/release/check-release-gates.sh`, `tools/release/tests/test-release-gates.sh`, `docs/spikes/B5-release1-readiness-checklist.md`
-* **Required Reading:** `docs/spec/16-release.md`, `docs/spec/33-build-order-and-maintenance.md`, `docs/spec/13-security-and-privacy.md`
-* **REQ IDs:** `REQ-13-069`, `REQ-16-007`..`REQ-16-013`, `REQ-16-042`, `REQ-33-004`
-* **Deliverable:** Automated check verifying all 7 Part 16 Release Gates (1: every feature proven to work; 2: ranking quality `nDCG@10`; 3: `Precision@6`; 4: safety rules intact `L10`/`C17`/`C6`/`M1`; 5: digital signatures verified; 6: performance `p50`/`p95` + `resources.cap_gb`; 7: security vulnerabilities, CycloneDX SBOM, and signed provenance), verified offline break-glass decryption kit (Gap 176), active weekly/monthly/quarterly/annual maintenance calendar reminders in Aegis, and zero ADR-0019 privacy leaks.
+* **Required Reading:** `docs/spec/16-release.md`, `docs/spec/23-aegis-and-quality-loop.md`, `docs/spec/33-build-order-and-maintenance.md`, `docs/spec/13-security-and-privacy.md`, `docs/adr/0100-global-heavy-run-failure-and-fault-blocking.md`
+* **REQ IDs:** `REQ-13-069`, `REQ-16-007`..`REQ-16-013`, `REQ-16-042`, `REQ-23-094`, `REQ-33-004`
+* **Deliverable:** Automated check verifying all 7 Part 16 Release Gates (1: every feature proven to work; 2: ranking quality `nDCG@10`; 3: `Precision@6`; 4: safety rules intact `L10`/`C17`/`C6`/`M1`; 5: digital signatures verified; 6: performance `p50`/`p95` + `resources.cap_gb`; 7: security vulnerabilities, CycloneDX SBOM, and signed provenance), green heavy-run gate (`MEANDERS_HEAVY_REQUIRE_STATE=1 bash tools/hooks/check-heavy-gate.sh`, ADR-0100), verified offline break-glass decryption kit (Gap 176), active weekly/monthly/quarterly/annual maintenance calendar reminders in Aegis, and zero ADR-0019 privacy leaks.
 * **Verification Commands:** `bash tools/release/tests/test-release-gates.sh && bash tools/release/check-release-gates.sh` (`100%` pass).
 * **Est. Context Budget:** `155k` tokens (`<= 400k` cap; Mode A `GanitEvolve`).
 

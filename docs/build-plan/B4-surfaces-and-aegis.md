@@ -274,9 +274,9 @@ Per Part 23 and Part 25, `aegis` is a standalone Spring Boot service container i
 * **Stage:** `B4`
 * **Depends On:** `B4-22`, `B1-14`
 * **Owning Module / Paths:** `backend/aegis/src/main/java/org/meanders/aegis/weekend/`, `backend/aegis/src/test/java/org/meanders/aegis/weekend/`
-* **Required Reading:** `docs/spec/23-aegis-and-quality-loop.md`, `docs/spec/29-test-strategy.md`, `docs/spec/33-build-order-and-maintenance.md`
-* **REQ IDs:** `REQ-23-078`, `REQ-23-079`, `REQ-23-080`, `REQ-33-004`
-* **Deliverable:** Aegis-driven weekend orchestration reading `{DATA_ROOT}` weekend reports written while `aegis` slept, tracking overdue scans/restore drills/waivers, and exposing chat-ready maintenance reminders.
+* **Required Reading:** `docs/spec/23-aegis-and-quality-loop.md`, `docs/spec/29-test-strategy.md`, `docs/spec/33-build-order-and-maintenance.md`, `docs/adr/0100-global-heavy-run-failure-and-fault-blocking.md`
+* **REQ IDs:** `REQ-23-078`, `REQ-23-079`, `REQ-23-080`, `REQ-23-094`, `REQ-33-004`
+* **Deliverable:** Aegis-driven weekend orchestration reading `{DATA_ROOT}` weekend reports written while `aegis` slept, synchronizing heavy-run faults, unreviewed findings, and owner-recorded overrides into `${MEANDERS_HEAVY_STATE_FILE:-/srv/data/meanders/heavy-runs/status.json}` with `MEANDERS_HEAVY_REQUIRE_STATE=1` enforcement (ADR-0100), tracking overdue scans/restore drills/waivers, and exposing chat-ready maintenance reminders.
 * **Verification Commands:** `./gradlew -p backend :aegis:test --tests 'org.meanders.aegis.weekend.*' -PtargetPackage='org.meanders.aegis.weekend' :aegis:jacocoTestCoverageVerification :aegis:pitest` (`100%` cov, `>= 90%` mut).
 * **Est. Context Budget:** `195k` tokens (`<= 400k` cap; Mode A `GanitEvolve`).
 

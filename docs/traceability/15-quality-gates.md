@@ -1,6 +1,6 @@
 # Traceability: part 15, quality gates
 
-Status: Approved 2026-12-03 with its part (ADR-0029, ADR-0095, ADR-0096) (format: [README](README.md))
+Status: Approved 2026-12-04 with its part (ADR-0029, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0100) (format: [README](README.md))
 Specification: [part 15](../spec/15-quality-gates.md)
 
 Format: see [README](README.md). A test or edge case marked (derived) is not

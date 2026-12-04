@@ -106,6 +106,7 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0097 | Close 29 pre-coding blockers and real-world gaps (Gaps 233 to 261) and upgrade hooks to GATE_VERSION 0.8.0 |
 | 0098 | 90 percent mutation testing pass bar while keeping 100 percent on all other quality gates |
 | 0099 | Atomic 400k-token self-contained build task decomposition for Stages B0.5 to B5 |
+| 0100 | Global zero-exception commit, push, and release blocking on heavy-run failures and flagged findings (GATE_VERSION 0.9.0) |
 
 ## Where these decisions supersede the brief
 
@@ -170,3 +171,4 @@ ADR-0019, ADR-0074, and ADR-0076). Where an ADR changes it, the ADR wins.
 | 96-gap register (`Part 19`) | ADR-0096 (232-gap register), ADR-0097 (261-gap register closing 29 pre-coding blockers and real-world gaps; `GATE_VERSION` `0.8.0`) |
 | 100 percent mutation testing score bar (`ADR-0032`, `ADR-0038`, `ADR-0049`, `ADR-0070`, `ADR-0086`, `ADR-0095`) | ADR-0098 (90 percent mutation bar across all 4 languages and `GanitEvolve`; 100 percent retained on all other tests, coverage, fuzzing, PBT, integration, and E2E gates) |
 | Coarse stage-only build plan (`ADR-0089`, `Part 33`) | ADR-0099 (atomic `<= 400k`-token self-contained task catalog in `docs/build-plan/` for Stages `B0.5` to `B5`) |
+| Area-only P0/P1 commit blocking without heavy-run fault hook (`ADR-0030`, `ADR-0080`, `ADR-0085`) | ADR-0100 (global zero-exception commit, push, and release blocking on any failed heavy run or unreviewed heavy-run fault/finding via `check-heavy-gate.sh` and `GATE_VERSION` `0.9.0`) |

@@ -1,6 +1,6 @@
 # Release
 
-Status: Approved by the owner on 2026-12-03 (ADR-0002, ADR-0003, ADR-0027, ADR-0035, ADR-0091)
+Status: Approved by the owner on 2026-12-04 (ADR-0002, ADR-0003, ADR-0027, ADR-0035, ADR-0091, ADR-0100)
 Part: 16 of the Meanders specification
 Related: [part 4](04-infrastructure.md), [part 8](08-ranking-learning-evaluation.md),
 [part 13](13-security-and-privacy.md), [part 15](15-quality-gates.md),
@@ -13,6 +13,7 @@ Related: [part 4](04-infrastructure.md), [part 8](08-ranking-learning-evaluation
 [ADR-0022](../adr/0022-java-se-25-lts.md),
 [ADR-0027](../adr/0027-release-engineering-decisions.md),
 [ADR-0035](../adr/0035-java-vendor-signing-and-sibling-links.md),
+[ADR-0100](../adr/0100-global-heavy-run-failure-and-fault-blocking.md),
 [handoff brief](../handoff-brief.md)
 
 ## Context
@@ -91,9 +92,12 @@ and verifies, and only then the tag and the release are published.
    pipeline (ADR-0035). The pipeline refuses to start without that approval.
    There is no manual step after it.
 1. **Request and pre-sign gates.** A release is requested only from a green
-   `main`. Tags are protected. The pipeline refuses to sign or publish unless
-   gates 1 to 4 and 6, and the vulnerability and SBOM checks of gate 7, pass in
-   Tier 4. No tag exists yet.
+   `main` with a green heavy-run gate (`tools/hooks/check-heavy-gate.sh` with
+   `MEANDERS_HEAVY_REQUIRE_STATE=1`, zero failed heavy runs, zero open faults,
+   and zero unreviewed heavy-run findings per part 23 and ADR-0100). Tags are
+   protected. The pipeline refuses to sign or publish unless gates 1 to 4 and 6,
+   and the vulnerability and SBOM checks of gate 7, pass in Tier 4. No tag
+   exists yet.
 2. The pipeline builds from a clean checkout on the self-hosted runner with
    caches and workspace on the second SSD (part 4).
 3. It builds the application image with buildpacks (ADR-0026), the add-on archive

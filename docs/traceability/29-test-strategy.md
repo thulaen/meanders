@@ -1,6 +1,6 @@
 # Traceability: part 29, Test strategy and end-to-end BDD specification
 
-Status: Approved 2026-12-03 with its part (ADR-0049, ADR-0069, ADR-0079, ADR-0080, ADR-0086, ADR-0088, ADR-0089, ADR-0091, ADR-0093, ADR-0094, ADR-0095, ADR-0096) (format: [README](README.md))
+Status: Approved 2026-12-04 with its part (ADR-0049, ADR-0069, ADR-0079, ADR-0080, ADR-0086, ADR-0088, ADR-0089, ADR-0091, ADR-0093, ADR-0094, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0100) (format: [README](README.md))
 Part: [29](../spec/29-test-strategy.md)
 
 ## Requirements

@@ -1,6 +1,6 @@
 # ADR-0030: Aegis, the defect and lessons system
 
-Status: Accepted
+Status: Accepted (amended in part by ADR-0100: global zero-exception commit, push, and release blocking on heavy-run failures and flagged findings)
 Date: 2026-12-02
 Decided by: Owner (thulaen). The design details were drafted by an agent.
 

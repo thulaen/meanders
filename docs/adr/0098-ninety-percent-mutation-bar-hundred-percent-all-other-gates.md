@@ -1,6 +1,6 @@
 # ADR-0098: 90 percent mutation testing pass bar while keeping 100 percent on all other quality gates
 
-Status: Accepted
+Status: Accepted (amended in part by ADR-0100: GATE_VERSION 0.9.0 global heavy-run failure and fault blocking)
 Date: 2026-12-04
 Decided by: Owner (thulaen), who directed on 2026-12-04 that mutation testing
 must pass at 90 percent while every other test and quality gate remains at 100

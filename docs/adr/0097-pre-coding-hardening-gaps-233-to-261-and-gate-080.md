@@ -1,6 +1,6 @@
 # ADR-0097: Close 29 pre-coding blockers and real-world gaps (Gaps 233 to 261) and upgrade hooks to GATE_VERSION 0.8.0
 
-Status: Accepted
+Status: Accepted (amended in part by ADR-0100: GATE_VERSION 0.9.0 global heavy-run failure and fault blocking)
 Date: 2026-12-04
 Decided by: Owner (thulaen), who approved the pre-coding hardening plan on
 2026-12-04 after a full forensic audit of Parts 1 to 34, all 70 method families,

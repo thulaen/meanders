@@ -38,12 +38,19 @@ Appendix A) plus accepted ADRs in `docs/adr/`, which supersede
 8. Nothing is hardcoded. Record each significant decision as an ADR in
    `docs/adr/`. Cite canonical settings from Part 27 without restating defaults
    or limits outside their owning part (ADR-0074, R14).
-9. Fix failed quality gates (ADR-0032). Until `aegis` ships in Stage B4
-   (ADR-0089), use the latest gate results and GitHub Issues. At the start of
-   every session, before every push and in the middle of a task when asked,
-   check Aegis (or latest gate results and GitHub Issues) for failures and open
-   P0 and P1 issues in the area you touch, and fix them before new work. Never
-   ignore, retry until green, or bypass a gate.
+9. Fix failed quality gates and heavy-run blocks (ADR-0032, ADR-0100). Until
+   `aegis` ships in Stage B4 (ADR-0089), use the latest gate results,
+   `${MEANDERS_HEAVY_STATE_FILE:-/srv/data/meanders/heavy-runs/status.json}`,
+   and GitHub Issues. At the start of every session, before every push and in
+   the middle of a task when asked, check Aegis (or latest gate results and
+   GitHub Issues) for failures and open P0 and P1 issues, and fix them before
+   new work. Under ADR-0100 (`GATE_VERSION` `0.9.0`), **any failed heavy run
+   or any unreviewed fault/finding flagged by a heavy run blocks ALL commits,
+   pushes, and releases repo-wide with zero exceptions** (`check-heavy-gate.sh`)
+   until fixed locally and re-run green (`status: "PASS"`, `open_faults: 0`,
+   `unreviewed_findings: 0`) or explicitly cleared by a time-bound owner
+   override (`ADR-0032`, never self-granted by any agent). Never ignore, retry
+   until green, or bypass a gate.
 10. Everything passes at 100 percent: every unit, integration, E2E, smoke,
     contract, fuzzing, property-based test, code coverage, static-analysis,
     accessibility, and readiness gate, except mutation testing, which must
