@@ -59,10 +59,15 @@ settings version, so a result can be reproduced (gap 58).
 
 ### Features and the feature store (gap 61)
 
-* **Features.** Relevance scores from retrieval and rerankers, the
-  destination's need for links, graph position, anchor fit, Search Console
-  signals, entity coverage, the signal weights that the search model
-  publishes (part 21), and method scores from the families.
+* **Two-level aggregation & `L13` training losses (Gap 244 / ADR-0097):** Each
+  weighted method family outputs a `[0, 1]` intra-family weighted score (part
+  7); `L13` LambdaMART (`XGBoost4J`, running in `worker`) ranks candidates over
+  both per-family scores and orthogonalized `M19.3`/`M19.10` components, while
+  outer linear blending (cold-start fallback before `L13` has enough owner
+  labels) enforces `M1.1` / `M19.6` correlation-cluster share caps (Gap 261).
+  `L13.7` and `L13.8` are training loss objectives rather than runtime scorers,
+  and `L13.5`/`L13.9` use CPU GBDT/linear surrogates in Release 1 while neural
+  network training waits for a future GPU worker (Gap 237).
 * **One definition, two uses.** A feature is defined once, in a Java class that
   computes it from stored inputs. Training reads the stored values at the
   decision time, and serving computes the same class on current inputs. A test
@@ -176,8 +181,10 @@ check (Statistics for "no worse" below) never soften it.
 * Pareto selection among candidates uses a fixed, versioned tie-break order.
 * A holdout counter in PostgreSQL counts every look.
 * Promotions are limited to one a day. A safety rollback is exempt.
-* The library is Hipparchus (ADR-0018, ADR-0021) and Apache Commons Statistics (ADR-0025), with a
-  small `StatsKit` class.
+* The statistics libraries are Apache Commons Statistics and Numbers for
+  statistical distributions and hypothesis tests and Hipparchus strictly for
+  linear algebra and numerical optimization (ADR-0018, ADR-0021, ADR-0025,
+  ADR-0036, Gap 237 / ADR-0097).
 
 ### Shadow mode (gap 4)
 

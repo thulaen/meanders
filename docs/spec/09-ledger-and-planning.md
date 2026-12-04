@@ -112,9 +112,13 @@ steps of the plugin (autopilot section 3), in this order:
 3. Decode percent-encoding for comparison only. The stored URL is the one
    from the source after steps 1 and 2.
 4. Ensure one trailing slash.
-5. Use `(numeric_id, page_number)` (with `page_number = 1` when omitted) as the
-   page identity so slug renames preserve history while Page 1 and Page 4 never
-   collapse into one another.
+5. Use `(site_id, content_type, numeric_id, page_number)` (with `content_type`
+   in `thread | resource | external` and `page_number = 1` when omitted, matching
+   part 2 / Gap 246) as the page identity so slug renames preserve history,
+   Page 1 and Page 4 never collapse into one another, and threads never collide
+   with Resource Manager items. Post deletions, splits, merges, or
+   `messagesPerPage` changes recompute `(post_id -> page_number)` across the
+   whole thread and flag shifted `/page-k/` placed links.
 
 Page variants are summed with an impression-weighted average position. This runs in
 the `xenforo` module's `CanonicalUrl` class and is tested with a table of

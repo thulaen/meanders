@@ -75,7 +75,7 @@ single full Release 1 built strictly in stage order `B0 -> B0.5 -> B1 -> B2 ->
 B3 -> B4 -> B5` (part 33, ADR-0089). Every one of the **700 methods**
 (`200 C + 300 L + 200 M` across 70 families), the XenForo add-on, internal
 linking, learning-to-rank, autopilot tuning, Stanford CoreNLP (`ADR-0092`),
-24/7 Grafana LGTM observability (`ADR-0093`), and all 232 gaps (`ADR-0096`)
+24/7 Grafana LGTM observability (`ADR-0093`), and all 261 gaps (`ADR-0096`, `ADR-0097`)
 ship active in Release 1 (unfinished items stay behind OpenFeature flags only
 during development before Release 1 launch).
 

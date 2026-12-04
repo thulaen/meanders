@@ -150,14 +150,14 @@ screen readers. A build check fails if a setting has no tooltip text.
 | Opportunities | Candidates, plans from the ledger, and one-click **Copy Writer Brief** Markdown export for manual Claude writing (Gap 204 / #108) |
 | Link graph | A bounded WebGL view of the link graph and clusters paired with a synchronized keyboard-accessible table (Gap 197 / #101) |
 | Link suggestions | Suggestions, acceptance rates, rejection reasons, admin deep-link target (`/suggestions/<uuid>`, Gap 200 / #104), 30-day "Why Wasn't Page X Suggested?" veto lookup (Gap 227 / #131), and anonymized **Minimal Repro Bundle** export (Gap 231 / #135) |
-| Tuning and experiments | Tuned versions, experiments, plain-English Z3/stats explanations (Gap 198 / #102), "why this changed", rollback |
+| Tuning and experiments | Tuned versions, experiments, plain-English Z3/stats explanations (Gap 198 / #102), "why this changed", rollback with mandatory pre-rollback **Impact Preview** modal showing overwritten agent tweaks, re-embedding triggers, or bound changes (Gap 257 / ADR-0097) |
 | Search model | Signal weights, forecasts and update windows (part 21) |
-| Model hub | Browse, download, swap and delete models |
+| Model hub | Browse, download, swap and delete models (with pre-rollback Impact Preview) |
 | Runs and logs | Jobs, workflows, progress, and live Loki/Tempo links (ADR-0093) |
 | Health | All 16 services, resources, per-directory SSD growth forecaster ("months until 80%", Gap 226 / #130), incidents, and the XenForo panel |
-| Settings | All settings by module, versions, profiles, and interactive visual **What-If Preview** diff table before saving (Gap 203 / #107) |
+| Settings | All settings by module and collapsible family groups (generated from `contracts/methods/settings.yaml`, Gap 245), versions, profiles, interactive visual **What-If Preview** diff table before saving (Gap 203 / #107), and pre-rollback **Impact Preview** modal (Gap 257) |
 | Error center | Errors with "copy diagnostics" and plain-English Z3/error summaries |
-| Approvals | Durable **Async Approval Inbox** (`mcp.approval.inbox_expiry_hours`, part 11, ADR-0094, Gap 196 / #100) for `data.purge`, destructive `restore.start`, security/key writes, and tainted-session confirmation tokens |
+| Approvals | Durable **Async Approval Inbox** (`mcp.approval.inbox_expiry_hours`, part 11, ADR-0094, Gap 196 / #100) for `data.purge`, destructive `restore.start`, security/key writes, and tainted-session confirmation tokens, with `aria-live="polite"` announcements and deterministic next-row focus restoration on item removal (Gap 257) |
 
 ### Live progress and states (part 22 item 7)
 
@@ -174,6 +174,13 @@ screen readers. A build check fails if a setting has no tooltip text.
   names the limiting resource.
 * **Cancel.** Each operation says whether cancel is immediate, at the next
   checkpoint or not available, and what is kept.
+* **Multi-tab & live-agent concurrency (Gap 257 / ADR-0097).** Editable forms,
+  Settings, Model Hub, and Approval Inbox mutations send `If-Match` / `ETag`
+  version headers and synchronize open browser tabs via `BroadcastChannel` +
+  SSE invalidation; when an autonomous agent or second tab mutates state first,
+  the UI surfaces a structured conflict-diff modal instead of silently
+  overwriting changes. Virtualized batch queues announce row removal via
+  `aria-live="polite"` and restore keyboard focus to the next remaining row.
 * **Unsaved changes.** A form with edits warns before leaving, and keeps the
   draft in memory only, never in browser storage that outlives the session
   without consent.

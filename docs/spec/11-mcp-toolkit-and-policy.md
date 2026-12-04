@@ -45,9 +45,15 @@ against concurrent edits, and reservations. This part covers gaps 7 to 14, 55,
 * The HTTP transports are unauthenticated by default, so Spring Security is
   mandatory: an API key per client, or OAuth where the client supports it. Keys
   are scoped to a tier and to a site, are stored hashed, can be revoked, and
-  show their last use in the dashboard. There is one key per client program
-  (Claude Code, the Claude desktop app, Antigravity), not one per agent session.
-  Each call carries a session label, which the audit log records.
+  show their last use in the dashboard. Each client program (`claude-code`,
+  `claude-desktop`, `gemini`, `antigravity`; Gap 258 / ADR-0097) has distinct
+  hashed API keys (splitting Read keys from clean-only Tune keys so tainted
+  sessions cannot self-mint clean Tune sessions under one key, Gap 248). Every
+  MCP session receives a mandatory **server-issued opaque `Mcp-Session-Id`**
+  (Streamable HTTP session header; calls missing a valid server session ID are
+  rejected, removing any `"none"` fallback, Gap 248); optional `session_label`
+  is recorded for human readability in `audit_log` only and never governs taint
+  or security boundaries.
 * **Clients.** Claude Code connects directly to the Dell. The Claude desktop
   app connects through the `mcp-remote` bridge on Windows (ADR-0008). Its
   version is pinned and checked, and the bridge's own download is verified by
@@ -66,7 +72,7 @@ contributes its own tools. The groups:
 
 | Group | Examples | Tier |
 |---|---|---|
-| Inspect | `settings.get`, `metrics.query`, `runs.list`, `health.status`, `graph.neighbors`, `search.hybrid` | Read (`search.hybrid` and raw forum readers set `untrusted_text_read`, ADR-0094) |
+| Inspect | `settings.get`, `metrics.query`, `runs.list`, `health.status`, `graph.neighbors`, `search.hybrid`, `approvals.get`, `exports.read_chunk` | Read (`search.hybrid` and raw forum/untrusted readers set `untrusted_text_read`, ADR-0094, Gap 248, Gap 258) |
 | Observability (ADR-0093) | `observability.logs.search`, `observability.traces.get`, `observability.metrics.query`, `observability.incidents.diagnose`, `observability.profile.jfr_summary`, `observability.slo.status`, `observability.methods.telemetry` | Read (`Redactor`-scrubbed; never sets `untrusted_text_read`) |
 | Ledger | `ledger.start_run`, `ledger.get_candidates`, `ledger.check_duplicate`, `ledger.approve_plan`, `ledger.record_article` | Read, then Tune for writes of one's own reservation (backfill-completeness gate refuses/warns if sync < 100%, Gap 121 / #25) |
 | Reservations | `reservation.acquire`, `reservation.release`, `reservation.list` | Tune |
@@ -102,15 +108,21 @@ stable codes. Lists are paginated with a bounded size.
 | Dangerous | Actions that purge data (`data.purge`), perform destructive `restore.start`, or change owner-only security/key/site settings (ADR-0094) | The owner's approval in the dashboard Async Approval Inbox (`mcp.approval.inbox_expiry_hours`) for that exact request |
 | Owner | Key management and switching an item off for safety (M1.10) | The owner's session, never an agent key |
 
-**Async Approval Inbox (Gap 196 / #100, ADR-0094).** A `Dangerous` call (or a
-tainted-session mutation requesting explicit confirmation) returns
-`"pending approval"` with a request id stored in the durable dashboard **Async
-Approval Inbox**. The owner sees the exact request, its dry-run result, plain-English
-impact summary, and limits in the dashboard whenever they next check in, and
-approves or rejects. Approval is bound to the exact `request_hash`, re-verifies
-state freshness (version/staleness check) on execution, and expires after
+**Async Approval Inbox (Gap 196 / #100, Gap 248 / ADR-0097, ADR-0094).** A
+`Dangerous` call (or a tainted-session mutation requesting explicit
+confirmation) returns `"pending approval"` with a request id stored in the
+durable dashboard **Async Approval Inbox** (sealed Part 26 lifecycle: `PENDING`,
+`APPROVED`, `REJECTED`, `EXPIRED`, `STALE`, `SUPERSEDED`, `FAILED`, `EXECUTED`).
+The owner sees the exact request, its dry-run result, plain-English impact
+summary, and limits in the dashboard whenever they next check in, and approves
+or rejects. Approval is bound to the exact `request_hash`, re-verifies state
+freshness (transitioning cleanly to `STALE` or `SUPERSEDED` on drift/override
+or `FAILED` on execution error), and expires after
 `mcp.approval.inbox_expiry_hours` (default 72 hours, replacing the legacy
-15-minute timeout).
+15-minute timeout). For `Dangerous` calls, dashboard Approve executes the
+action immediately server-side; for tainted-session confirmations, dashboard
+Approve mints a single-use token bound to `(request_hash, client_key_id)`
+readable across transport reconnects via `approvals.get`.
 
 ### Policy with Open Policy Agent (gaps 68 and 90)
 
@@ -145,12 +157,17 @@ state freshness (version/staleness check) on execution, and expires after
   value, who and why. `settings.rollback` restores a version by creating a new
   version, so history is never rewritten.
 
-### Concurrent edits (gap 12)
+### Concurrent edits & operational advisory locks (gap 12, Gap 258 / ADR-0097)
 
 Each setting and each profile has a version number. A write carries the version
 it read. The server rejects a write with an old version using a conflict error
 that includes the current value. Bulk changes use a profile version. The tool
-returns the diff, so the agent can retry on purpose.
+returns the diff, so the agent can retry on purpose. In addition, when multiple
+live agent sessions (for example Claude and Gemini simultaneously) invoke
+operational mutations, short-lived server-side advisory locks serialize
+concurrent `observability.remediate.run` per `incident_key`, model operations
+per `model_role`, and multi-setting batches per `settings_profile`, returning a
+typed conflict with lock holder/expiry rather than racing.
 
 ### Reservations (gap 12)
 
@@ -161,11 +178,13 @@ can be renewed and are listed in the dashboard. The owner can release any.
 
 ### Audit (gap 10)
 
-Every tool call that is not a plain read writes an audit event: client, tier,
-tool, arguments (with secrets removed), result, versions, dry-run flag and
-request id. Reads are logged as metrics, and reads of restricted data are
-audited too. Audit events are append-only and are exported on a schedule. The
-dashboard lists them with filters.
+Every tool call that is not a plain read writes an audit event: client,
+`client_program`, `server_session_id`, `session_label`, `taint_state`,
+`approval_request_id`, tier, tool, arguments (with secrets removed), result,
+versions, dry-run flag and request id (part 30, Gap 258 / ADR-0097). Plain
+reads are logged as metrics, and reads of restricted or taint-triggering data
+are audited too. Audit events are append-only and are exported on a schedule.
+The dashboard lists them with filters.
 
 ### Meta-algorithm conflicts (gap 13)
 
@@ -179,27 +198,43 @@ Tuning tools show the sample size and the interval for any measure they quote.
 A setting that M1 guards refuses a change that the evidence does not support
 when the tool is asked to "apply recommended" (M2 evidence, part 8).
 
-### Rate limits and bounds
+### Rate limits and bounds (Gap 258 / ADR-0097)
 
-Each client has a rate limit and a concurrency limit. Tools have timeouts and
-result size limits. A tool that would return a huge list returns a pointer to an
-export job instead.
+Each client program has its own rate limit and concurrency limit. Tools enforce
+timeouts, row pagination, and a strict byte payload cap
+`mcp.response.max_bytes` (default `65536` bytes, part 27) alongside summary
+filter parameters (`family`, `top_k`, `changed_only`) so querying 700 methods
+or Loki logs never blows an agent's context window. A tool whose result exceeds
+`mcp.response.max_bytes` returns a bounded summary plus an export-job cursor
+readable remotely via `exports.read_chunk` (including over Windows `mcp-remote`).
 
-### Prompt-injection stance & clean-session taint barrier (Gap 182 / #86, ADR-0094)
+### Prompt-injection stance & clean-session taint barrier (Gap 182 / #86, Gap 248 / ADR-0097, ADR-0094)
 
 Text from the forum, the web or users is data. It is never passed to a tool as
 an instruction (part 22 item 12). Tools never return crawled text inside fields
 that an agent might treat as instructions without marking it as quoted data.
-In addition, any MCP read tool returning raw untrusted forum body text (such as
-`search.hybrid`) sets a server-side `untrusted_text_read` taint flag on that
-agent session; `Redactor`-scrubbed `observability.*` diagnostic tools never set
-this flag. A tainted session may continue calling Read/Inspect tools and dry-run
-previews (`settings.preview`, `dry_run=true`), but state-changing `Tune` or
-remediation calls (`settings.set`, `models.set_active`, `models.delete`,
-`reembed.start`, `observability.remediate.run`) fail closed with typed error
+`Redactor` scrubs or structurally quarantines all non-body untrusted text
+(forum usernames, thread/resource titles, BBCode attributes, and Search Console
+query strings) inside `observability.*` diagnostic tools and quoted `ledger.*`
+planning scopes (enforced with OPA field-type limits). Any MCP read tool
+returning raw untrusted forum text (such as `search.hybrid`) persists a
+server-side `untrusted_text_read` taint record keyed strictly on the
+server-issued opaque `Mcp-Session-Id` inside PostgreSQL (`mcp` schema,
+surviving `app` restarts and unbypassable by changing `session_label`). Split
+Read vs clean-only Tune keys prevent tainted sessions from self-minting fresh
+clean Tune sessions. A tainted session may continue calling Read/Inspect tools
+and dry-run previews (`settings.preview`, `dry_run=true`), but ALL
+state-changing `Tune` or remediation calls (`settings.set`,
+`settings.rollback`, `profile.apply`, `reservation.acquire`,
+`reservation.release`, `models.set_active`, `models.delete`, `reembed.start`,
+`observability.remediate.run`) fail closed with typed error
 `TAINTED_SESSION_MUTATION_BLOCKED` unless issued from a clean session or
-accompanied by a hash- and session-bound confirmation token from the Async
-Approval Inbox.
+accompanied by a single-use `(request_hash, client_key_id)` confirmation token
+from the Async Approval Inbox (fetched via `approvals.get`). Every audited MCP
+call (mutations, denials, and restricted or taint-triggering reads; plain reads
+remain metrics-only per `Audit` above) logs indexed `client_program`,
+`server_session_id`, `session_label`, `taint_state`, and `approval_request_id`
+into `audit_log` (part 30, Gap 258).
 
 ### Deterministic plain-English translator for Z3 & statistics (Gap 198 / #102)
 

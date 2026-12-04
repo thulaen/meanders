@@ -134,6 +134,12 @@ and boundary/idempotency behavior before code is accepted (ADR-0031).
 * **Deterministic clock and randomness.** Every test injects a fixed
   `java.time.Clock` and seeded random generator (part 25); no `Thread.sleep`
   (use Awaitility with bounded timeouts).
+* **Clean-room synthetic bootstrap corpus (Gap 260 / ADR-0097).** A committed
+  clean-room synthetic fixture corpus under `contracts/fixtures/synthetic-forum/`
+  (synthetic XenForo threads, BBCode edge cases, GSC/GA4/Bing time series, and
+  golden ranking labels with zero real site data per ADR-0019) powers Stages
+  `B1`–`B4` 24-hour soak tests, Tier 3 CI, Day 1–60 cold-start `NaN`/0-div
+  guards, and `L24.4` `<= 500`-node scale-cap tests before live forum sync.
 
 ## Mutation and fuzz targets
 

@@ -1,6 +1,6 @@
 # Open questions
 
-Status: Approved by the owner on 2026-12-03 (ADR-0029, ADR-0090, ADR-0091–ADR-0096)
+Status: Approved by the owner on 2026-12-04 (ADR-0029, ADR-0090, ADR-0091–ADR-0099)
 Part: 18 of the Meanders specification
 Related: [handoff brief](../handoff-brief.md), [ADR index](../adr/README.md),
 [specification index](README.md), [part 19](19-gap-traceability.md)
@@ -80,7 +80,7 @@ the recommendation is what the agents do. Rows Y, Z, AA, AC and AG changed later
 | Z | Java vendor build | 16, ADR-0035 | Resolved by ADR-0035: Amazon Corretto 25 |
 | AA | Keyless or key signing | 16, ADR-0035 | Resolved by ADR-0035: the pipeline signs with a key in the encrypted settings |
 | AB | Function length limit | 15 | 40 lines |
-| AC | Coverage and mutation thresholds | 15 | Superseded by ADR-0032 and ADR-0095: 100 percent line, branch, and 4-language mutation coverage everywhere, or an owner waiver after at most 3 attempts |
+| AC | Coverage and mutation thresholds | 15 | Superseded by ADR-0032, ADR-0095, and ADR-0098: 100 percent pass bar on all unit, integration, E2E, smoke, contract, fuzzing, PBT, line/branch/MC-DC coverage, static analysis, accessibility, and readiness gates, and `>= 90` percent 4-language mutation score (`gates.mutation.min_score`), or an owner waiver after at most 3 attempts |
 | AD | Wizard step order | 12 | As listed |
 | AE | Deletion tombstone retention | 13 | As long as the oldest backup |
 | AF | Trace sampling rate | 14 | 10 percent |
@@ -114,7 +114,7 @@ ADR-0090 (2026-12-03) and retained here as history:
 |---|---|---|---|
 | Method record setting ownership (C6.9, C13.1, C13.4, C18.10, C19.2–C19.4, C19.6–C19.9, C20.5) | C6.9, C13.1, C13.4, C18.10, C19.2–C19.4, C19.6–C19.9, C20.5, part 9, part 2, part 5, part 8, part 27 | Align the 12 method records to single canonical settings owned by parts 2, 5, 8, 9 and tighten Part 27 allowed ranges to plugin-tested safety limits | Closed by ADR-0090 (2026-12-03); supersedes ADR-0083 and ADR-0084 |
 
-### Status after ADR-0029 to ADR-0096
+### Status after ADR-0029 to ADR-0099
 
 All rows A to AI above were accepted by ADR-0029. The backup target (row Y) is
 resolved: the second machine, `{BACKUP_HOST}`, holds backups, the cold tier and a git
@@ -133,13 +133,13 @@ clean-session prompt-injection barrier and Async Approval Inbox (ADR-0094),
 the 10th core review (`maintainability-review`, 29 review skills / 30 skill
 directories, `GATE_VERSION` `0.7.0`, and `mutate-hooks.sh` installed under
 `Owner-Approval: ADR-0095`), and all 136 Release 1 hardening gaps (`Gaps
-97–232`, ADR-0096). The performance-review skill
+97–232`, ADR-0096; `Gaps 233–261`, ADR-0097). The performance-review skill
 already says 13 GB, so that edit is done.
 
 Under ADR-0031 every item that blocked code is closed: the traceability files
 and their findings (ADR-0041, ADR-0082), the readiness check with its hook
 changes (ADR-0042), all 12 method-record setting ownership conflicts (ADR-0090),
-and all 10 owner design decisions plus 136 hardening gaps (ADR-0091–ADR-0096).
+and all 10 owner design decisions, 136 hardening gaps, 29 pre-coding blockers/gaps, the 90 percent mutation bar, and the atomic `<= 400k`-token build plan (`ADR-0091–ADR-0099`).
 Zero open questions remain anywhere in the specification.
 
 One more item must close before the Dagger pipeline is built, not before code:

@@ -118,14 +118,23 @@ state. No method silently uses a weaker technique.
    / sleeper-spam weighting (account age, post count, moderation history), and
    content safety run before anything is stored for a post. A post that fails
    safety is kept with a flag and is never used as a link source or a snippet.
-3. **Chunk (two-speed, exact tokenizer parity; ADR-0092, Gaps 136–137 / #40–#41).**
-   Posts split into chunks at topic shifts using exact Qwen BPE / ONNX WordPiece
-   subword vocabularies in Java (zero silent truncation). Daytime indexing runs
-   inside `chunking.day_max_tokens` (part 2; daytime `llm-embed` budget in
-   part 34), while long posts exceeding `chunking.day_max_tokens` are upgraded
+3. **Chunk (two-speed, exact tokenizer parity, streaming late chunking;
+   ADR-0092, ADR-0097, Gaps 136–137 / #40–#41, Gap 242).** Posts split into
+   chunks at topic shifts using exact Qwen BPE / ONNX WordPiece subword
+   vocabularies in Java (zero silent truncation). Daytime indexing runs inside
+   `chunking.day_max_tokens` (part 2; daytime `llm-embed` budget in part 34),
+   while long posts exceeding `chunking.day_max_tokens` are upgraded
    asynchronously inside `Heavy-Native-AI` (part 34) via full `8,192`-token
    context late chunking (`C20.6`, bounded by `chunking.max_tokens`,
-   `chunking.target_tokens`, and `chunking.min_tokens` in part 2).
+   `chunking.target_tokens`, and `chunking.min_tokens` in part 2). To prevent
+   JVM OOM when `llama.cpp` `--pooling none` streams per-token float vectors
+   for an `8,192`-token post (`~205 MB` uncompressed JSON), `C20.6` accumulates
+   chunk-span mean vectors in a single streaming `JsonParser` pass holding `< 8
+   MB` of JVM heap without materializing the full response body. For `C20.7`
+   structured blocks, if a single `[CODE]` or `[QUOTE]` block exceeds
+   `chunking.day_max_tokens` (or `chunking.max_tokens` in `Heavy-Native-AI`), it
+   falls back to line-aligned sub-chunks carrying the parent block metadata so
+   chunk token caps are never violated.
 4. **Embed.** Chunks are embedded in batches at 1024 dimensions, never
    truncated. The vector version and the settings digest are stored (part 22
    item 1).
@@ -234,10 +243,11 @@ fit a browser (part 12).
 
 ### Learned sparse retrieval replacing BM25 (ADR-0052)
 
-* BM25 scoring is permanently removed from OpenSearch hybrid retrieval, L1, and
-  L7. Hybrid retrieval combines **Learned Sparse Retrieval (ONNX)** + **Dense
-  Vector Search** + **Exact/Phrase/Fuzzy filters** via **Reciprocal Rank Fusion
-  (RRF)** into the downstream LTR ranker (preserving ADR-0009).
+* BM25 scoring is permanently removed from OpenSearch hybrid retrieval, `L1`,
+  `L7` (`L7.3`), and `C14.4` (ADR-0052, Gap 243 / ADR-0097). Hybrid retrieval
+  combines **Learned Sparse Retrieval (ONNX)** + **Dense Vector Search** +
+  **Exact/Phrase/Fuzzy filters** via **Reciprocal Rank Fusion (RRF)** into the
+  downstream LTR ranker (preserving ADR-0009).
 * Real-time hot paths (such as composer-time duplicate checks) default to
   **doc-only inference-free mode** (e.g., OpenSearch Neural Sparse v3-gte /
   SPLADE-v3 doc-only); offline batch link discovery supports optional

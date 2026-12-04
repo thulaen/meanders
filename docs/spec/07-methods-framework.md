@@ -71,8 +71,17 @@ Each method is a Java class that implements a small interface for its kind.
   evidence)`. The input is an immutable record holding only the data the method
   declared.
 * Rule: `check(Input, Settings) -> Verdict(pass|fail|flag, reasonCode)`.
-* Meta-algorithm: `propose(Observations, Settings) -> Proposal` and `apply` is
-  done only by the settings module after M1 checks.
+* Meta-algorithm typed SPI roles (Gap 244 / ADR-0097): instead of forcing all
+  200 `M` methods through one generic `propose()` interface, `M1`–`M20`
+  implement one of five typed pure Java interfaces dispatched in `M5.1`'s
+  explicit intra-cycle DAG order: `EvidenceEvaluator` (statistical power,
+  lift, drift, and tail-risk checks), `DiagnosticGuard` (hard `M1` vetoes,
+  R-hat/KS/condition-number health checks), `SolverSubroutine` (simplex
+  projection, prox operators, duality-gap stopping, matrix decompositions
+  invoked by proposers), `ProposalGenerator` (candidate setting/weight
+  proposers in `M3`/`M16`–`M20`), and `AllocationPolicy` (`M4` bandits,
+  interleaving, shadow, pacing). Setting `apply` runs only inside the `settings`
+  module after `M1` checks.
 
 A method has no field that holds state between calls, performs no input or
 output and uses no clock or random source except one passed in. The engine
@@ -98,12 +107,35 @@ passes in a seeded random source and a clock.
 
 Each engine reads the registry of descriptors, resolves flags and settings for
 the site, runs methods in parallel where they are independent (bounded
-`StructuredTaskScope`), and merges results.
+`StructuredTaskScope`), and merges results. Zero BM25 scoring exists in any
+method (`C14.4`, `L1`, and `L7.3` use ONNX Learned Sparse + exact/phrase
+filters per ADR-0052 and Gap 243 / ADR-0097). Under Gap 260 / ADR-0097, heavy
+matrix/graph methods enforce strict scale and cold-start guards: `L24.4` dense
+pseudoinverse runs only on induced subgraphs `<= 500` nodes (switching to
+iterative conjugate-gradient / Hutchinson stochastic trace above `500` nodes),
+`M5.4` enforces per-family nightly CPU/wall-clock budgets across `L21`–`L30`
+and `M6`–`M20`, and every method requiring longitudinal history (`L22`–`L30`,
+`M8`/`M11`/`M15`/`M19`) enforces explicit `min_observations` / Day 1–60
+`"not run"` guards and zero-denominator protection so zero `NaN` or `Infinity`
+values ever propagate.
 
 ### Combining scores and weights
 
-* A family's scoring methods combine as a weighted sum. Weights come from the
-  family file's table, are per site and live in settings (versioned).
+* **Two-level weight hierarchy & correlation-cluster share caps (Gap 244, Gap
+  261 / ADR-0097).** Within each weighted family, the 10 methods combine as a
+  bounded weighted sum summing to `1.00` (producing one `[0, 1]` family score
+  plus individual method features). Across families, `C1`–`C20` and `L1`–`L30`
+  feed into two explicit aggregation layers: (1) nonlinear `L13` LambdaMART /
+  GBDT ranking (`ranking` module, part 8) consumes both per-family weighted
+  scores and `M19.3`/`M19.10` orthogonalized components (training loss entries
+  `L13.7` and `L13.8` are training objectives, not runtime scorers); and (2)
+  cold-start / outer linear score blending (`C` audit composite and pre-GBDT
+  `L` fallback) applies bounded inter-family weights (`floor > 0`, ceiling,
+  share cap) constrained further by `M19.6` **correlation-cluster share caps**
+  enforced in `M1.1` so 5 to 8 collinear families (for example overlapping
+  PageRank/similarity/clutter signals) cannot sum together to drown out
+  orthogonal signals. Weights come from the family tables, are per site, and
+  live in settings (versioned).
 * **Bounds.** M1.1 stores for each weight a floor above zero, a ceiling and a
   share cap. A weight outside bounds is rejected on write, and a computed
   weight is clamped and recorded. The engine reads weights only from the
@@ -162,8 +194,9 @@ user names.
 * Property tests (jqwik) for invariants: a score lies within bounds, the same
   input gives the same output, and a settings change inside limits never breaks
   the contract.
-* Core logic (the ranking, ledger, methods and data-safety paths) gets line,
-  branch and MC/DC-equivalent coverage and full mutation coverage (part 15).
+* Core logic (the ranking, ledger, methods and data-safety paths) gets 100
+  percent line, branch, and MC/DC-equivalent coverage and meets
+  `gates.mutation.min_score` (part 15, ADR-0098).
 * A contract test runs every method against the interface's rules, so a new
   method cannot break the engine.
 
@@ -189,12 +222,18 @@ sum to less than 1, the engine keeps the clamped weights, records "weight sum
 below 1", and divides the weighted sum by the weight sum so that the score
 stays between 0 and 1.
 
-### Catalog as source
+### Catalog as source & machine-readable settings schema (Gap 245 / ADR-0097)
 
-The family files are the source for the descriptors' text: names, sources,
-settings and tests. A build step reads them and generates the registry and the
-settings declarations, so the code and the catalog cannot drift. A mismatch
-fails Tier 2.
+The family files in `docs/methods/*.md` remain the human-readable research and
+clean-room source, paired with one canonical machine-readable schema file
+`contracts/methods/settings.yaml` declaring `key`, `owner_family`, `type`,
+`default`, `min`, `max`, `unit`, `tier`, `restart`, and structured tooltip
+(`what_it_does`, `pros`, `cons`, `recommended`) for all method settings and
+weights. A Tier 2 build generator reads `contracts/methods/settings.yaml`,
+verifies 1-to-1 parity against `docs/methods/*.md` (and `R14` catches
+cross-file duplicate declarations), and emits typed Java settings records,
+validation bounds, OpenAPI schemas, and collapsible family-grouped Settings UI
+metadata (part 12). Any drift fails Tier 2.
 
 ### Cross-cutting forum and SEO method guards (ADR-0096)
 

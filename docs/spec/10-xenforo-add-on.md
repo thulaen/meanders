@@ -47,19 +47,23 @@ forum. This shapes the whole design.
 | Flow | Direction | Mechanism |
 |---|---|---|
 | Suggestion batch | Dell to forum | Meanders calls the add-on's push endpoint over HTTPS with a signed body |
-| Decisions and feedback | Forum to Dell | Meanders polls the add-on's feedback endpoint and acknowledges what it read |
-| Health and status | Forum to Dell | Meanders polls the add-on's status endpoint |
-| Forum content | Forum to Dell | The normal sync of part 5 |
+| Decisions and feedback | Forum to Dell | Meanders polls the add-on's keyset-paginated feedback endpoint (`after_id`, `limit <= 500`, Gap 247) and acknowledges what it read |
+| Health, status, & delta sync | Forum to Dell | Meanders polls the add-on's status endpoint, keyset-paginated `/reconcile` (`after_id`, `limit <= 500`), signed guest-scoped read-only post-edit delta endpoint (`XF\Visitor::with(0)`), and `xf_bb_code` custom-tag registry endpoint (Gap 247 / ADR-0097) |
+| Forum content | Forum to Dell | Initial backfill via part 5 REST sync plus incremental edits/deletions via the signed guest-scoped delta endpoint |
 
 The add-on never opens a connection to the Dell. If Meanders is offline,
 decisions wait in the add-on's table until the next poll. The poll interval
 is `addon.poll.interval_minutes`, default 5 (confirmed by the owner in ADR-0041).
 
-### Signing and replay protection (part 22 item 10)
+### Signing and replay protection (part 22 item 10, Gap 253 / ADR-0097)
 
-* Every request from Meanders is signed with Ed25519 over exact canonical raw
-  HTTP body bytes (`php://input`, never reconstructed parsed arrays, Gap 187 /
-  #91), timestamp, and nonce. The Dell holds the signing key in encrypted
+* Every request from Meanders is signed with Ed25519 over the canonical tuple
+  `METHOD || "\n" || PATH_AND_SORTED_QUERY || "\n" || PROTOCOL_VERSION || "\n"
+  || TIMESTAMP || "\n" || NONCE || "\n" || SHA256(php://input)` (using exact
+  raw HTTP body bytes `php://input`, never reconstructed parsed arrays, Gap 187
+  / #91, Gap 253) with one global nonce table shared across all add-on
+  endpoints so empty-body `GET` or query-driven requests cannot be replayed or
+  downgraded across endpoints. The Dell holds the signing key in encrypted
   settings and the forum holds only verification keys. The add-on installer
   runs a preflight check verifying PHP's `ext-sodium` extension is enabled
   before activation.
@@ -95,8 +99,10 @@ A batch holds suggestions. Each has:
 
 The add-on stores each suggestion once, keyed by its suggestion id. A resent
 batch that holds a stored id keeps the stored copy and its decision, and the
-resend carries a fresh nonce and timestamp (part 26). A dedicated
-`/reconcile` endpoint supports post-restore Dell <-> `{FORUM_ROOT}` placed-link
+resend carries a fresh nonce and timestamp (part 26). A cursor-paginated
+`/reconcile` endpoint (`after_id`, `limit <= 500`, staying well inside
+`addon.request.max_body_kib` and `integration.http.read_timeout_ms`, Gap 247 /
+ADR-0097) supports post-restore Dell <-> `{FORUM_ROOT}` placed-link
 reconciliation (Runbook 4, Gap 173 / #77).
 
 ### ACP list
@@ -106,9 +112,11 @@ anchor highlighted in its sentence side-by-side with the destination title and
 3-line summary, the score, the "why" signals, and an optional admin-only local
 deep link built from a configurable local dashboard base URL setting (never
 hardcoded and never exposed to public visitors, Gap 200 / #104). The owner can accept, reject with a reason
-code from a fixed list, or edit the anchor within the sentence using fast
+code from a fixed list, or edit the anchor within the sentence using optional
 keyboard shortcuts (`J`/`K` next/previous, `A` accept, `1`–`8` reject reason,
-Gap 199 / #103) while keeping 100% individual human approval. Every status
+Gap 199 / #103) paired with a WCAG 2.2 SC 2.1.4 disable/remap preference and
+automatic suppression whenever focus sits inside a text input/textarea
+(Gap 248 / ADR-0097) while keeping 100% individual human approval. Every status
 badge uses a distinct icon shape (`✓` circle, `!` triangle, `✕` octagon) plus
 text label alongside color (WCAG 1.4.1, Gap 206 / #110). The list is
 filterable, sortable and paginated, supports keyboard use and meets the
@@ -130,25 +138,38 @@ confirm). "Other" needs a note.
 
 On accept, the add-on:
 
-1. Re-reads the post. If the revision or the text hash differs from the batch,
-   the suggestion is stale and is refused with a stable code. It is never
-   applied (part 22 item 10). If the XenForo version exceeds the certified
-   minor version, the add-on stays in **Safe Read-Only Mode** (pausing post
-   edits gracefully without crashing `{FORUM_ROOT}`, Gap 223 / #127).
+1. Re-reads the post and verifies `$post->message_state === 'visible'`,
+   `$thread->discussion_state === 'visible'`, and guest `canView()` on both
+   source and destination (Gap 255 / ADR-0097). If the revision, visibility, or
+   text hash differs from the batch, the suggestion is stale and is refused
+   with a stable code. It is never applied (part 22 item 10). If `XF::$versionId`
+   exceeds the certified minor/major version line, the add-on enters **Safe
+   Read-Only Mode** and also bypasses front-end `XFCP_Html` class extensions
+   and template hooks automatically so a XenForo `2.3 -> 2.4` signature change
+   can never throw fatal PHP errors on live forum pages (Gap 223, Gap 255).
 2. Normalizes line endings to `\n`, verifies the UTF-8 byte offsets against the
-   exact anchor text (Gap 98 / #2), and refuses if the range sits inside a
-   quote, code block, signature, `[PLAIN]`, `[SPOILER]`, `[ISPOILER]`,
-   `[USER=...]`, `[ATTACH]`, `[TABLE]` header, `[HIDE]`, near an unclosed
-   BBCode tag (Gaps 104–105 / #8–#9), or if the post already links to the
-   destination or became a self-link after a thread split/move (Gap 101 / #5).
+   exact anchor text (Gap 98 / #2), rejects candidate anchors containing literal
+   `[` or `]` characters (never using nonexistent BBCode backslash escaping,
+   Gap 245), pre-checks `messageMaxLength` and forum max-link limits (Gap 255),
+   and refuses if the range sits inside a quote, code block, signature,
+   `[HEADING]`, `[IMG]`, `[MEDIA]`, `[EMAIL]`, `[PLAIN]`, `[SPOILER]`,
+   `[ISPOILER]`, `[USER=...]`, `[ATTACH]`, `[TABLE]` header, `[HIDE]`, any
+   synced custom `xf_bb_code` tag with `plain_children`/`disable_autolink`, near
+   an unclosed BBCode tag (Gaps 104–105, Gap 255), or if the post already links
+   to the destination or became a self-link after a thread split/move (Gap 101).
 3. Inserts the link as clean BBCode `[URL="https://..."]anchor[/URL]` with no
-   query-string tracking parameters (Gap 97 / #1). Locked or archived sticky
-   guides follow an explicit owner setting and use silent edits
-   (`silent = true`, preserving original "Last edited" display, Gap 109 / #13).
+   query-string tracking parameters (Gap 97 / #1) through `XF\Service\Post\Editor`
+   with `$editor->setIsAutomated()`, `$editor->setSendAlert(false)`, and
+   `$editor->logEdit(false)` (preserving original `last_edit_date` and avoiding
+   alert spam on both normal and locked/archived threads, Gap 109, Gap 255), and
+   explicitly invalidates `XF\BbCode\RenderCache` (`xf_bb_code_parse_cache`),
+   `XF\Search\Search` index, and Guest `XF\PageCache` on every place, revert,
+   or unwrap so visitors never see stale cached HTML (Gap 255).
 4. Attaches clean `data-meanders-*` attributes at HTML render time (below) by
    matching the add-on's `APPLIED` link records on `(post_id, canonical_url,
-   anchor_text, occurrence_index)` so multiple links or minor author edits
-   outside the anchor never mis-tag unrelated links.
+   normalized_plain_anchor_tokens, occurrence_index)` so formatting tags
+   (`[B]`/`[COLOR]`) inside an anchor or multiple links never mis-tag unrelated
+   links (Gap 255).
 5. Writes a reversible edit record: the old text, the new text, the editor, the
    time and the suggestion id. "Revert" restores the exact snapshot when the
    post is untouched; when the author edited the post after placement, **surgical
@@ -156,23 +177,36 @@ On accept, the add-on:
    while preserving later author edits (Gap 102 / #6). An owner-approved
    **in-place target URL update** swaps old 301-redirected slugs for the new
    direct URL without losing the anchor (Gap 125 / #29), and a **bulk unwrap
-   all placed links** retirement tool allows clean add-on uninstall (Gap 103 / #7).
+   all placed links** retirement tool allows clean add-on uninstall (Gap 103 /
+   #7); both bulk operations run strictly via resumable XenForo
+   `XF\Job\AbstractJob` steps (`<= 50` posts/step, idempotent per-record status,
+   Gap 247 / ADR-0097) so shared-host PHP `max_execution_time` and
+   `memory_limit` are never exceeded.
 6. Stores the decision and queues it for Meanders.
 
 Any change to the anchor, target or post after approval invalidates the
 approval.
 
-### GA4 tagging convention (clean URLs + `data-*` listener, Gaps 97, 132 / #1, #36)
+### GA4 tagging convention (clean URLs + `data-*` listener, Gaps 97, 132, 255–256)
 
-Placed `<a href="...">` URLs remain **100% clean canonical URLs** — never
+Placed `<a href="...">` URLs remain **100% clean canonical URLs**, never
 appending `?meanders=...` query strings that create duplicate crawlable URLs for
 Googlebot (Gap 97 / #1). Instead, the add-on renders invisible HTML attributes
-(`data-meanders-id`, `data-meanders-model`) on placed `<a>` elements and a
-lightweight browser click listener fires the GA4 custom event (`link_type:
-meanders`, `suggestion_id`, `model_version`) on human clicks while **suppressing
-events for logged-in staff, moderators, and administrators** so owner/staff
-spot-checks never pollute ranker training data (Gap 132 / #36). The convention
-never carries personal data and is versioned in the repository.
+(`data-meanders-id`, `data-meanders-model`) on placed `<a>` elements and ships
+its click listener as a compiled static `<xf:js>` `XF.Element.register` asset
+with `data-cfasync="false"` (compatible with strict CSP nonces, Cloudflare
+Rocket Loader, and third-party styles; Gap 255 / ADR-0097). The listener handles
+both `click` and `auxclick` (middle/Ctrl-click), requires
+`event.isTrusted && !navigator.webdriver && !document.prerendering` (filtering
+`Speculation Rules` prerenders and headless scrapers, Gap 256), suppresses
+events client-side for logged-in staff/moderators/administrators cleanly with
+Guest Page Caching (`XF.config.userId` + uncached staff flag, Gap 132, Gap 255),
+fires GA4 via `gtag(..., { transport_type: 'beacon' })`, `dataLayer`, or
+`zaraz.track` (surviving navigation aborts), and optionally records an anonymous
+zero-PII first-party `sendBeacon` aggregate click counter polled via `/feedback`
+whenever GA4 `(other)` thresholding hides long-tail `suggestion_id` rows
+(Gap 256). The convention never carries personal data and is versioned in the
+repository.
 
 ### Decisions and feedback
 

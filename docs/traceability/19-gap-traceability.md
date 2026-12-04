@@ -1,6 +1,6 @@
 # Traceability: part 19, gap traceability
 
-Status: Approved 2026-12-03 with its part (ADR-0029, ADR-0096) (format: [README](README.md))
+Status: Approved 2026-12-04 with its part (ADR-0029, ADR-0096, ADR-0097) (format: [README](README.md))
 Part: [19](../spec/19-gap-traceability.md)
 
 ## Requirements
@@ -20,7 +20,7 @@ Part: [19](../spec/19-gap-traceability.md)
 | REQ-19-011 | Gaps that pair a need with its tool (68 and 90, 69 and 89, 53 and 91, 79 and 92) are not duplicates. The first states the need, the second names the tool, and a change to one updates its partner in the same commit. | Design | Edit row 90 only, expect the check to flag the partner row 68 (derived). | A fifth pair appears and is not listed (derived). | none yet |
 | REQ-19-012 | Every individual `@Test` / `@ParameterizedTest` method and every registered MCP tool carries method-level `@SpecTrace` / `@spec-trace` (no class-level fallback; unit tests target 1 ID; multi-ID only on integration/E2E; internal opt-out requires `reason`) (ADR-0050). | Spec-level traceability gate to code | Run Tier 2 ArchUnit/linter on a test method relying on class-level annotation or missing `@SpecTrace` and verify build failure (derived). | Unit test declaring 2 requirement IDs fails cardinality check; internal helper with `internal = true` and non-empty `reason` passes (derived). | none yet |
 | REQ-19-013 | The Tier 2 traceability gate performs a bidirectional registry check against `docs/` (blocking stale IDs and flagging active requirements with zero passing tests) and pairs with mutation testing (ADR-0049) to block hollow tests (ADR-0050). | Spec-level traceability gate to code | Reference a non-existent `REQ-99-999` or leave an active requirement with zero passing tests and verify Tier 2 fails (derived). | Hollow test with `@SpecTrace` and no assertions is caught by the paired PITest mutation gate (derived). | none yet |
-| REQ-19-014 | The gap traceability table maps all 232 gaps (`1–96` initial plus `97–232` Release 1 hardening gaps from ADR-0096: 230 Covered, 2 Withdrawn, 0 Open), and a Tier 1 check fails if any gap number `1..232` is missing or cites a non-existent part. | Design, Cross-cutting concerns | Parse Part 19 table and assert contiguous rows `1..232`, exact status values (`230 Covered`, `2 Withdrawn`, `0 Open`), and valid part references (derived). | A row carrying a note in Status or an unmapped gap number fails the check (derived). | none yet |
+| REQ-19-014 | The gap traceability table maps all 261 gaps (`1–96` initial, `97–232` from ADR-0096, and `233–261` pre-coding blockers and real-world gaps from ADR-0097: 259 Covered, 2 Withdrawn, 0 Open), and a Tier 1 check fails if any gap number `1..261` is missing or cites a non-existent part. | Design, Cross-cutting concerns | Parse Part 19 table and assert contiguous rows `1..261`, exact status values (`259 Covered`, `2 Withdrawn`, `0 Open`), and valid part references (derived). | A row carrying a note in Status or an unmapped gap number fails the check (derived). | none yet |
 
 ## Findings
 

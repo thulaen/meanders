@@ -1,17 +1,19 @@
 # Gap traceability
 
-Status: Approved by the owner on 2026-12-03 (ADR-0050, ADR-0096)
+Status: Approved by the owner on 2026-12-04 (ADR-0050, ADR-0096, ADR-0097)
 Part: 19 of the Meanders specification
 Related: [handoff brief](../handoff-brief.md), [specification index](README.md),
-[ADR-0096](../adr/0096-136-hardening-and-real-world-gaps-in-release-1.md)
+[ADR-0096](../adr/0096-136-hardening-and-real-world-gaps-in-release-1.md),
+[ADR-0097](../adr/0097-pre-coding-hardening-gaps-233-to-261-and-gate-080.md)
 
 ## Context
 
-The brief lists 96 initial gaps, and ADR-0096 added 136 real-world hardening
-gaps (`Gaps 97–232`, corresponding to audit items `#1`–`#136`) approved by the
-owner for Release 1. This part maps every gap to the part(s) that cover it, so
-a reader or automated check can verify none is missing. Two initial gaps
-(20 and 54) are withdrawn.
+The brief lists 96 initial gaps, ADR-0096 added 136 real-world hardening gaps
+(`Gaps 97–232`, audit items `#1`–`#136`), and ADR-0097 added 29 pre-coding
+blockers and real-world operational gaps (`Gaps 233–261`) approved by the owner
+for Release 1. This part maps every gap to the part(s) that cover it, so a
+reader or automated check can verify none is missing. Two initial gaps (20 and
+54) are withdrawn.
 
 ## Goals and non-goals
 
@@ -30,8 +32,9 @@ a reader or automated check can verify none is missing. Two initial gaps
 Status values: **Covered** means a part specifies the gap. **Withdrawn** means
 an accepted ADR removed it. **Open** means a decision waits for the owner.
 
-The table has 232 rows: 230 Covered, 2 Withdrawn (gaps 20 and 54) and 0 Open
-(96 initial gaps plus 136 Release 1 hardening gaps `97–232` from ADR-0096).
+The table has 261 rows: 259 Covered, 2 Withdrawn (gaps 20 and 54) and 0 Open
+(96 initial gaps, 136 Release 1 hardening gaps `97–232` from ADR-0096, and 29
+pre-coding blockers and real-world gaps `233–261` from ADR-0097).
 No row carries a note, so a check can match each status exactly.
 
 Four pairs of gaps look alike because the brief lists a need and then the tool
@@ -44,7 +47,7 @@ in the same commit.
 
 | Gap | Topic | Part | How it is covered | Status |
 |---|---|---|---|---|
-| 1 | First release scope | 1 | Release 1 consolidates Phases 1–3 across B0–B5 (700 methods, 232 gaps; ADR-0091, ADR-0096) | Covered |
+| 1 | First release scope | 1 | Release 1 consolidates Phases 1–3 across B0–B5 (700 methods, 261 gaps; ADR-0091, ADR-0096, ADR-0097) | Covered |
 | 2 | Real success measure | 1 | Lift of treated against control pages | Covered |
 | 3 | Labeled test set | 8 | Labels, schema, audit, interim gate (ADR-0003) | Covered |
 | 4 | Shadow mode | 8 | Shadow runs, M4.6 | Covered |
@@ -151,7 +154,7 @@ in the same commit.
 | 105 | Forgiving BBCode parser for broken/unclosed member tags (#9) | 5, 10 | Mirrors XenForo tag closing and blocks spans near unclosed tags | Covered |
 | 106 | XenForo 2.3 thread types (Question/Solved, Article, Poll, Suggestion; #10) | 2 | Models `thread_type` and `solution_post_id` Q&A pairing | Covered |
 | 107 | XenForo Resource Manager companion discussion thread pairing (#11) | 2 | `companion_thread_id` prevents false C6 cannibalization | Covered |
-| 108 | Guest-only `XF-Api-User: 0` + visible-state checks (#12) | 5 | Enforces guest header, `visible` state, non-storage of restricted posts | Covered |
+| 108 | Guest-only `XF-Api-User: 0` + guest-equivalent key & visible-state checks (#12, Gap 247) | 5 | Enforces zero-privilege guest-equivalent key or canary-verified Super User key with `XF-Api-User: 0`, `message_state = visible`, `discussion_state = visible`, and non-storage of restricted posts | Covered |
 | 109 | Locked/archived thread link edits with `silent = true` (#13) | 10 | Explicit owner policy and silent edit flag | Covered |
 | 110 | Attached PDFs, diagrams, image alt text, and unfurl cards (#14) | 5, 6 | Attachment and caption signals ingested into quality scoring | Covered |
 | 111 | Later-reply correction and debunking detection (#15) | 6 | Cross-reply claim contradiction check powered by CoreNLP | Covered |
@@ -192,7 +195,7 @@ in the same commit.
 | 146 | Automated SQL/ArchUnit quarantine gate for `SYNTHETIC_COLD_START` (#50) | 21 | Guarantees synthetic rows never enter holdouts, lift, or explanations | Covered |
 | 147 | Bounded local `pg_wal` spool + archive circuit breaker (#51) | 4, 27, 31 | `postgres.wal.max_local_gb` + P1 alert prevents SSD exhaustion | Covered |
 | 148 | Monthly `PARTITION BY RANGE` on infinite-retention metric & audit tables (#52) | 32 | Keeps B-tree indexes compact inside `shared_buffers` | Covered |
-| 149 | Protect PostgreSQL 20-connection cap from Virtual Threads & Flyway (#53) | 34 | ArchUnit bans `@Transactional` across RPC + HikariCP bulkheads | Covered |
+| 149 | Protect PostgreSQL connection cap from Virtual Threads & Flyway (#53; amended by Gap 250) | 34 | ArchUnit bans `@Transactional` across RPC + HikariCP bulkheads (30-connection budget in Gap 250) | Covered |
 | 150 | Fast autovacuum + `fillfactor = 80` on hot lease/outbox tables (#54) | 26 | Prevents dead-tuple bloat on 20s heartbeats | Covered |
 | 151 | Explicit PostgreSQL `statement_timeout`, `lock_timeout`, `idle_in_transaction`, XID alert (#55) | 14, 27, 30 | Registered timeouts in Part 14/27 and XID alert in Part 30 | Covered |
 | 152 | PostgreSQL `data_checksums = on` at `initdb` + pgBackRest verify (#56) | 4 | Detects SSD bit-rot during weekly backups | Covered |
@@ -235,7 +238,7 @@ in the same commit.
 | 189 | Zero-internet `internal: true` Docker network for backend/AI/DB (#93) | 4 | Enforces Gap 42 no-egress rule at Linux firewall level | Covered |
 | 190 | Strict Dashboard CSP + optional Passkey/WebAuthn login (#94) | 12, 13 | Blocks stored XSS from forum text and adds Passkey MFA | Covered |
 | 191 | SSRF & private-LAN IP blocking across every `crawl` redirect hop (#95) | 5, 13 | Pins DNS per hop and blocks RFC-1918/loopback/link-local | Covered |
-| 192 | 7-day package cool-off (`supply_chain.min_package_age_days`) + `ignore-scripts=true` (#96) | 13, 27 | Blocks zero-day supply-chain package compromises | Covered |
+| 192 | 7-day package cool-off (`supply_chain.min_package_age_days`) + pnpm `onlyBuiltDependencies` allowlist (#96; amended by Gap 237) | 13, 27 | Blocks zero-day supply-chain package compromises while allowing pinned native builds | Covered |
 | 193 | Encoding-aware repo privacy scanner (Base64, `%XX`, Punycode, SVG; #97) | 13, 20 | Decodes obfuscated ADR-0019 identifiers in Tier 1 hook | Covered |
 | 194 | Scrub OAuth loopback `code=`/`state=` from access logs & OTel URL spans (#98) | 13, 30 | Strips sensitive OAuth callback params before emission | Covered |
 | 195 | One-click Vacation / Pause Mode (#99) | 8, 9, 12 | Keeps sync alive while freezing expiry clocks & auto-promotions | Covered |
@@ -250,7 +253,7 @@ in the same commit.
 | 204 | One-click "Copy Writer Brief" Markdown export (#108) | 12 | Bundles intent, entities, sibling links, and C6 cautions for Claude | Covered |
 | 205 | Read-only "Pre-Publish Draft Check" paste box (#109) | 12 | Scores `C1`–`C20`, `C6` overlap, and candidate links before paste | Covered |
 | 206 | Non-color icon shapes, text labels, and stroke patterns (#110) | 10, 12 | WCAG 1.4.1 compliance on all status badges and charts | Covered |
-| 207 | Wire & budget `StrykerJS`, `Infection`, and `mutate-hooks.sh` for R13 (#111) | 15, 23, 29, 33 | Complete 4-language `0`-surviving-mutant proof (ADR-0095) | Covered |
+| 207 | Wire & budget `StrykerJS`, `Infection`, and `mutate-hooks.sh` for R13 (#111; amended by ADR-0098) | 15, 23, 29, 33 | Complete 4-language mutation proof meeting `gates.mutation.min_score` (ADR-0095, ADR-0098) | Covered |
 | 208 | PHP live-host `config.platform.php` version parity alongside PHP 8.5+ (#112) | 10, 15, 33 | Prevents PHP 8.5-only calls breaking live `{FORUM_ROOT}` | Covered |
 | 209 | Shared Java/PHP golden vectors (`contracts/xenforo/vectors.json`; #113) | 10, 15, 33 | Proves exact UTF-8 offset, BBCode, SHA-256, and Ed25519 parity | Covered |
 | 210 | Automated N-1 Flyway rollback compatibility CI check (#114) | 15, 32 | Runs previous release contract suite against expand migrations | Covered |
@@ -276,6 +279,35 @@ in the same commit.
 | 230 | Version-pinning & staleness review on Aegis lessons (#134) | 23 | Tags lessons with spec part/library version for upgrade review | Covered |
 | 231 | One-click anonymized Minimal Numerical Repro Bundle export (#135) | 8, 12 | Privacy-scrubbed `(source, target)` feature fixture for fast tests | Covered |
 | 232 | Annual Clean-OS Cold Bootstrap rehearsal (#136) | 31, 33 | Proves Stage B0.5 + Runbook 11 rebuild from blank Ubuntu | Covered |
+| 233 | Clean-room Tier 3 CI `R13` mode (`MEANDERS_CI=1` / `--ci`; ADR-0097) | 15, 23, 24 | Validates trailers/bans without local `/srv/data` dir; CI recomputes gates | Covered |
+| 234 | Hook coverage for `compose/`, `contracts/`, `*libs.versions.toml`, `pipeline/*.ts`, container `tmpfs`, & `docs/methods/` R14 | 23, 27 | `GATE_VERSION` `0.8.0` updates `common.sh`, `review-receipt.sh`, `rules-r14.sh`, `check-staged.sh` | Covered |
+| 235 | Tier 3 changed-module mutation, weekday `heavy` test-stage, & split Stage `S3a`/`S3b` | 15, 23, 29, 34 | Keeps Tier 3 `< 45m`, unlocks `2.40 GB` weekday tests, splits Kafka/Temporal S3 | Covered |
+| 236 | Linux cgroup v2 top-level CI slice budget coordination (`meanders.slice` + `user-<ci-uid>.slice`) | 4, 34 | Dynamically shrinks `meanders.slice` when CI runs so both slices stay `<= resources.cap_gb` | Covered |
+| 237 | Build-time `aot-training` role caches, pnpm `onlyBuiltDependencies`, pinned Part 33 AI/ML stack, `ADR-0036` alignment, & `L13` CPU deferral | 8, 13, 15, 22, 33 | Eliminates AOT/pnpm build breaks, pins missing libs/weights, retires `StatsKit` | Covered |
+| 238 | Part 25 acyclic dependency fixes (`operations`, `meta->modelhub`, `observability` push SPI, pure `kernel` snapshots) | 7, 25 | Keeps 25-module DAG strictly acyclic while unblocking self-healing and method compilation | Covered |
+| 239 | Role-isolated `outbox.event_publication_app` & `outbox.event_publication_worker` + `SKIP LOCKED` | 25, 26 | Prevents cross-JVM listener failures, heap spills, and 60s double-execution | Covered |
+| 240 | `postgres` local `{DATA_ROOT}/wal-spool` -> `backup` SSH shipper, forced full backup, `0750` perms, & `expire-auto=n` | 4, 31 | Keeps `postgres` on `internal: true`, fixes `EACCES`/`chattr +a`, budgets 3x OS snapshots | Covered |
+| 241 | Isolated Stanford CoreNLP subprocess in `Heavy-JVM` (`2,716 MB <= 3,788 MB`), statistical coref, & `C3.3` alignment | 6, 34 | Prevents Lucene/Protobuf classpath clash, leaks 0 RAM on exit, SHA-256 verifies models | Covered |
+| 242 | `C20.6` streaming `--pooling none` late chunking & `C20.7` oversized `[CODE]`/`[QUOTE]` sub-chunking | 6, 34 | Avoids `205 MB` heap OOM and resolves `1,024`-token cap vs intact code-block clash | Covered |
+| 243 | Zero-BM25 cleanup in `L1`, `L7.3`, and `C14.4` (`ADR-0052`) | 6, 7 | Replaces stale BM25/BM25F methods with ONNX Learned Sparse + exact/phrase filters | Covered |
+| 244 | Two-level weight hierarchy, typed `M6`–`M20` Java SPI roles, & `M5.1` intra-cycle DAG | 7, 8 | Defines inter-family aggregation + `L13` integration and 5 typed `M` SPI roles | Covered |
+| 245 | Machine-readable `contracts/methods/settings.yaml` codegen & stale/duplicate method fixes | 7, 10, 12 | Eliminates prose parsing failures, fills `C6` defaults, fixes `M2.10`/`C9`/`L8`/`C18.1`/`L10.10`/`L17.5` | Covered |
+| 246 | Multi-page & multi-content `Page` unique key `(site_id, content_type, xenforo_id, page_number)` | 2, 5, 9 | Supports `/page-k/` + XRM coexistence and recomputes `post_id -> page_number` on shifts | Covered |
+| 247 | Signed paginated XenForo delta & `xf_bb_code` endpoints, guest-key safety, paginated `/reconcile`, & `XF\Job` bulk ops | 5, 10 | Captures post edits safely, avoids PHP timeouts/`1 MiB` caps on bulk unwrap & 301 updates | Covered |
+| 248 | Approval Inbox `STALE`/`SUPERSEDED`/`FAILED` + `approvals.get`, WCAG 2.1.4 toggle, & server-bound persistent MCP taint | 10, 11, 26 | Closes approval dead-ends, WCAG shortcut bug, `session_label` taint bypass, and non-body vectors | Covered |
+| 249 | LGTM `13.00 GB` custom `ocb` `otel-collector`, OTLP async logs, Loki `structured_metadata`, & volume shedding | 4, 30, 34 | Prevents collector/Loki/Prometheus OOM and implements real disk shedding for Loki/Tempo | Covered |
+| 250 | PostgreSQL 30-connection proof (`1,494 MB`), Flyway timeout exemption, Temporal autovacuum, `ALLOW_DUPLICATE_FAILED_ONLY`, & `PayloadCodec` rotation | 4, 14, 22, 26, 31, 32, 34 | Prevents Temporal pool starvation, migration aborts, retry blocks, and rollback crashes | Covered |
+| 251 | OpenSearch 3.x Faiss `256mb` breaker, `bootstrap.memory_lock: false`, `dynamic: strict`, & `max_clause_count` | 4, 27, 34 | Prevents Faiss native OOM and `ADR-0052` `TooManyClauses` failures | Covered |
+| 252 | Heavy-window safe `day` boot, direct `SWITCHING_HEAVY` transition, & Z3 `256 MB` headroom | 26, 31, 34 | Prevents quiet-hour reboot OOM (`13.65 GB`), avoids unnecessary restarts, bounds Z3 + `llama.cpp` | Covered |
+| 253 | Host-level allowlist egress proxy (RFC-1918 block), `meanders-ctl` SOPS/CA automation, Gap 183 boundary, & full-request Ed25519 tuple signing | 4, 10, 23, 31 | Enables `aegis` GitHub sync, blocks LAN egress, fixes runbook SOPS startup, closes GET replay | Covered |
+| 254 | Bounded `chrony-wait` (`60s`), weekly BuildKit/Dagger/volume GC, & host-only `1–2 GB` `zram` | 4, 31, 34 | Prevents offline boot hangs, silent 40–100 GB BuildKit SSD fill, and coding-agent OOM | Covered |
+| 255 | XenForo `[HEADING]`/custom BBCode guards, `Post\Editor` automated flags, cache/index invalidation, Cloudflare/CSP listener, & 2.4 `XFCP_Html` bypass | 10 | Prevents broken placements, stale guest caches, dropped click beacons, and 2.4 fatal hooks | Covered |
+| 256 | GA4 `(other)` first-party aggregate fallback, `google / organic` capture ratio, `isTrusted` guard, & GSC split/sub-partitioned `dataState` pulls | 5, 10 | Eliminates `(other)` data loss, Consent Mode bias, prerender click inflation, and 50k GSC cutoffs | Covered |
+| 257 | Frontend pre-rollback Impact Preview modal, `If-Match`/`ETag` + `BroadcastChannel` conflict UX, & `aria-live` focus recovery | 12 | Prevents blind rollbacks, silent multi-tab/agent overwrites, and focus loss during triage | Covered |
+| 258 | Dual-agent (`Claude + Gemini`) advisory locks, per-client keys, `mcp.response.max_bytes` + `exports.read_chunk`, & `audit_log` session columns | 11, 27, 30 | Prevents live dual-agent races, context blowups, unreachable remote exports, and missing attribution | Covered |
+| 259 | CoreNLP pre-stripping, `max_sentence_tokens`/`max_mentions_per_post`, per-post timeout dead-letter, & `C16.1` English gating | 6, 27 | Prevents CoreNLP hangs/OOM on pasted stack traces and non-English graph corruption | Covered |
+| 260 | `Heavy-JVM` `L24.4` matrix cap (`<= 500` nodes), Day 1–60 `NaN`/0-div cold-start guards, & committed clean-room synthetic bootstrap corpus | 7, 14, 29, 33 | Prevents `O(V^3)` compute bombs, early-data `NaN` crashes, and unblocks Stages B1–B4 + Tier 3 CI | Covered |
+| 261 | `M19.6` correlation-cluster share caps enforced in `M1.1` across 300 linking methods | 7, 8 | Prevents 5–8 collinear families from summing together to drown out orthogonal signals | Covered |
 
 ### Scope added after the 96 gaps
 
@@ -310,7 +342,7 @@ observability stack), part 15 (pass bar and gates), part 17 (process) and part
 ## Cross-cutting concerns
 
 * **Testing.** A Tier 1 documentation check can parse this table and fail if a
-  gap number from 1 to 232 is missing or if a part number it names does not
+  gap number from 1 to 261 is missing or if a part number it names does not
   exist.
 * **Rollout.** The table is updated in the same commit as any part that changes
   coverage.

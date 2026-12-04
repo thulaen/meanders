@@ -51,7 +51,7 @@ and how a site identifier keeps the model ready for more than one site
 | Ledger entry | A record of an article, a linked page or a decision, used to prevent repeats | Ledger and planning |
 | Suggestion | A proposed link from a source post to a destination page, with an anchor | Link graph and methods |
 | Decision | The owner's accept, reject (with a reason code) or edit of a suggestion | XenForo bridge |
-| Placed link | An accepted link that the add-on inserted, with its GA4 tag | XenForo bridge |
+| Placed link | An accepted link stored as clean BBCode `[URL="..."]anchor[/URL]`, with render-time `data-meanders-*` tracking attributes (part 10) | XenForo bridge |
 | Method | One scoring, checking or selection technique with settings, tests and a flag | Methods engines |
 | Setting | One configurable value with default, limits, tooltip and versions | Settings and profiles |
 | Experiment | A test of a configuration, with groups, window and result | Ranking and learning |
@@ -80,8 +80,14 @@ The knowledge graph (part 6) and the link graph (part 6) are built over these re
 
 * **Internal key.** Every row has a `uuid` primary key that Meanders assigns
   and never reuses.
-* **Source key.** A page keeps its XenForo identifier and the `site_id`. The
-  pair is unique.
+* **Source key (Gap 246 / ADR-0097).** A page is uniquely keyed by
+  `(site_id, content_type, xenforo_id, page_number)` where `content_type` is
+  `thread`, `resource`, or `external` and `page_number >= 1` (`1` when omitted),
+  so multi-page threads (`/page-4/` vs Page 1) never collapse and XenForo
+  threads and Resource Manager items with matching numeric IDs never collide.
+  When an earlier post is deleted, split, merged, or `messagesPerPage` changes,
+  sync recomputes `(post_id -> page_number)` across the whole thread and flags
+  any shifted `/page-k/` placed links.
 * **URL history.** A page keeps every URL it has had. A move or a rename adds
   a URL and keeps the internal key, so history, links and ledger entries stay
   attached (gap 18).

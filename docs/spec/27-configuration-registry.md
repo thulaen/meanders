@@ -1,6 +1,6 @@
 # Configuration registry
 
-Status: Approved by the owner on 2026-12-03 (ADR-0074, ADR-0090, ADR-0092, ADR-0093, ADR-0094, ADR-0096)
+Status: Approved by the owner on 2026-12-04 (ADR-0074, ADR-0090, ADR-0092, ADR-0093, ADR-0094, ADR-0096, ADR-0097, ADR-0098)
 Part: 27 of the Meanders specification
 Related: [part 1](01-context-goals-non-goals.md),
 [part 2](02-domain-model-and-glossary.md), [part 3](03-architecture.md),

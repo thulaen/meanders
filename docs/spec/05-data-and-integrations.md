@@ -103,17 +103,21 @@ hardcoded).
 * **Backfill.** On first connection the module backfills as far as Search
   Console allows (16 months) in date slices, newest first, at a rate that
   leaves room for live pulls.
-* **Daily pull.** A daily schedule pulls the data that is outside the lag
-  window (a setting, default 3 days back, M1.9). Data inside the window is stored with a
-  `provisional` flag and replaced when final.
-* **Dimensions.** Date, page, query, country, device and search type, as the
-  settings select. Each combination is a separate query set so that row caps
-  apply to each.
-* **Row caps.** The API returns a limited number of rows per request and per
-  day for a property and search type. The module pages through results, records
-  how many rows it received against the cap, and raises a warning when the cap
-  is reached, because some rows are then missing. The per-request page size and
-  the cap are settings that the build verifies.
+* **Daily pull & `dataState` (Gap 256 / ADR-0097).** A daily schedule pulls
+  settled data outside the lag window (`dataState: "final"`, lag setting in
+  part 9, M1.9) and explicitly passes `dataState: "all"` when pulling
+  provisional lag-window days (`provisional` flag, replaced when final).
+* **Dimensions, row caps & sub-partitioning (Gap 17, Gap 256 / ADR-0097).**
+  Pulls split into three bounded query sets: `[date, page]`,
+  `[date, page, query]` (without `country`/`device`), and property-level
+  `[date, country, device]`, never multiplying all 5 dimensions into one
+  request. The module pages through results, records how many rows it received
+  against the cap, and raises a warning when the cap is reached; both the
+  per-request page size (starting value `25,000`) and daily row cap (starting
+  value `50,000`) are settings that the build verifies against Google's current
+  documentation. Whenever any pull reaches a cap, the adapter automatically
+  sub-partitions by `dimensionFilterGroups` URL-prefix/node slices and records
+  any remaining truncation warning.
 * **Anonymized queries & strict denominator separation (Gap 130 / #34).** Search Console hides rare queries. Totals at page
   level include them, and query-level rows do not. The module stores page-level
   totals and `(page, query)` rows in separate monthly partitioned tables (part 32)
@@ -142,13 +146,18 @@ hardcoded).
   for clicks on placed links (the clean `data-meanders-*` tagging convention
   defined in part 10, ADR-0091, ADR-0096).
 * Data inside the lag window (a setting per source, default 3 days for Search Console (the setting of part 9) and 2 days for GA4 (`guard.fresh.ga4_lag_days`), M1.9, confirmed by the owner in ADR-0041) is provisional.
-* Sampling and thresholding can hide rows. The module records the response's
-  metadata about both and shows a warning on affected numbers.
-* **GA4 / GSC capture ratio (Gap 131 / #35):** Because GA4 misses ad-blocker
-  and declined-cookie-banner traffic that Search Console captures server-side,
-  the module computes a rolling per-cluster `GA4 / GSC` capture ratio so
-  privacy-heavy topic clusters are calibrated honestly instead of penalized for
-  low engagement.
+* Sampling, Google Signals thresholding, and `(other)` row grouping
+  (`dataLossFromOtherRowGrouping`) can hide long-tail `suggestion_id` rows; the
+  module inspects GA4 response metadata, flags affected numbers, and pairs GA4
+  click attribution with an optional anonymous zero-PII first-party aggregate
+  click counter on the XenForo add-on (polled via `/feedback`, part 10, Gap 256
+  / ADR-0097).
+* **GA4 / GSC organic capture ratio (Gap 131 / #35, Gap 256 / ADR-0097):**
+  Because GA4 misses ad-blocker and Consent Mode v2 / Safari ITP traffic that
+  Search Console captures server-side, the module computes the rolling
+  per-cluster capture ratio strictly on `google / organic` GA4 sessions divided
+  by GSC clicks (excluding returning logged-in forum traffic) so privacy-heavy
+  topic clusters are calibrated honestly instead of penalized.
 
 ### Bing, PageSpeed Insights, CrUX and the update feed
 
@@ -187,12 +196,14 @@ schedule using change timestamps, and runs a periodic catch-up. No inbound port
 is opened and no webhook is needed. Webhooks would be considered only through a
 new ADR that approves a safe relay.
 
-* **API access & guest-only visibility enforcement (Gap 108 / #12).** The owner
-  creates a read-only API key for Meanders listing required scopes, stored in
-  encrypted settings. Every REST sync call explicitly sends `XF-Api-User: 0`
-  (guest context) and asserts `message_state = visible` and public node access
-  so soft-deleted, moderation-queue (`moderated`), or members-only posts can
-  never enter Meanders. The add-on's own endpoints (part 10) use a separate
+* **API access & guest-only visibility enforcement (Gap 108 / #12, Gap 247 /
+  ADR-0097).** Because stock XenForo 2.3 regular user API keys ignore
+  `XF-Api-User: 0` (only Super User keys honor it), Meanders binds sync to a
+  dedicated zero-privilege guest-equivalent forum user API key (failing closed
+  at the XenForo permission layer), or verifies a scope-locked Super User key
+  with `XF-Api-User: 0` at startup against a negative private-node canary test,
+  asserting `message_state = visible`, `discussion_state = visible`, and public
+  node access on every item. The add-on's own endpoints (part 10) use a separate
   Ed25519-signed channel.
 * **Initial import & backfill-completeness gate (Gap 121 / #25).** A backfill
   workflow walks forums, threads, posts, post reaction/upvote counts
@@ -202,12 +213,19 @@ new ADR that approves a safe relay.
   reaches `100%`, `ledger.check_duplicate` and planning tools refuse or emit a
   blocking incomplete-archive warning. It respects a request rate setting, can
   pause and resume, and is idempotent keyed by XenForo identifiers.
-* **Incremental sync & forgiving BBCode parsing (Gap 105 / #9).** A schedule
-  (default every few minutes) asks for items changed since the watermark. A
-  catch-up job (default daily) re-reads recent items and compares revisions to
-  find missed changes, edits, and deletions (part 22 item 9). The BBCode parser
-  mirrors XenForo's forgiving unclosed/misnested tag rules without crashing
-  sync and marks spans near unclosed tags ineligible for link placement.
+* **Incremental sync via signed add-on delta endpoint & forgiving BBCode
+  parsing (Gap 105 / #9, Gap 247 / ADR-0097).** Because stock XenForo 2.3 REST
+  has no global `/api/posts` listing or `last_edit_date` filter on
+  `/api/threads`, incremental sync (default every few minutes) polls the
+  Meanders add-on's signed, keyset-paginated read-only delta endpoint (strictly
+  filtered under `XF\Visitor::with(0)` guest permissions) returning
+  `(post_id, thread_id, last_edit_date, message_state, discussion_state,
+  node_id, solution_post_id, deletion_log)` plus the `xf_bb_code` custom-tag
+  registry (part 10). A catch-up job (default daily) reconciles watermarks and
+  recomputes `(post_id -> page_number)` across any thread touched by post
+  deletes, splits, or merges (Gap 246). The BBCode parser mirrors XenForo's
+  forgiving unclosed/misnested tag rules without crashing sync and marks spans
+  near unclosed tags ineligible for link placement.
 * **Edits & placed-link context-rot detection (Gap 228 / #132).** An edited
   post creates a new revision. The embedding and link-graph edges update from
   the revision. Every `APPLIED` placed link on that post is re-verified:
@@ -226,12 +244,15 @@ new ADR that approves a safe relay.
   derived text data are removed at once, when the sync or the catch-up finds the deletion, under the
   deletion rule of part 13 (gap 71), which the retention rules below repeat, and links
   pointing to it appear in the dashboard as broken.
-* **Permissions (Gap 108 / #12).** Meanders enforces guest-only context
-  (`XF-Api-User: 0`, `message_state = visible`) and treats only content visible
-  to a logged-out visitor as indexable and linkable. Restricted or members-only
-  content is never fetched or stored; if a previously public page becomes
-  restricted, reconciliation purges its text and derived artifacts and records a
-  privacy tombstone identically to a deletion (part 13).
+* **Permissions (Gap 108 / #12, Gap 247 / ADR-0097).** Meanders enforces
+  guest-only context via the dedicated zero-privilege guest-equivalent forum
+  user API key or a startup canary-verified Super User key with
+  `XF-Api-User: 0`, asserting `message_state = visible`,
+  `discussion_state = visible`, and public node access on every item, and treats
+  only content visible to a logged-out visitor as indexable and linkable.
+  Restricted or members-only content is never fetched or stored; if a previously
+  public page becomes restricted, reconciliation purges its text and derived
+  artifacts and records a privacy tombstone identically to a deletion (part 13).
 * **Unavailable forum.** If the forum is unreachable or returns errors, the
   sync backs off with its retry class and the dashboard shows the last
   successful sync. Stored data stays usable.
