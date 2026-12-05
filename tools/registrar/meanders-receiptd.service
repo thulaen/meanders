@@ -1,0 +1,40 @@
+# REQ: REQ-23-086
+# REQ: REQ-23-092
+[Unit]
+Description=Meanders isolated review-receipt registrar daemon
+After=local-fs.target
+RequiresMountsFor=/srv/data
+[Service]
+Type=simple
+User=meanders-registrar
+Group=meanders-registrar
+SupplementaryGroups=meanders-registrar-client
+RuntimeDirectory=meanders-receiptd
+RuntimeDirectoryMode=0750
+UMask=0027
+Slice=meanders.slice
+MemoryMax=64M
+MemorySwapMax=0
+TasksMax=64
+Environment=MEANDERS_DATA_ROOT=/srv/data
+Environment=MEANDERS_REGISTRAR_DIR=/srv/data/meanders/registrar-receipts
+Environment=MEANDERS_SOCKET_PATH=/run/meanders-receiptd/receiptd.sock
+Environment=MEANDERS_SOCKET_GROUP=meanders-registrar-client
+ExecStart=/usr/local/sbin/meanders-receiptd.sh --serve
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+PrivateDevices=yes
+CapabilityBoundingSet=
+ReadWritePaths=/srv/data/meanders/registrar-receipts /run/meanders-receiptd
+[Install]
+WantedBy=multi-user.target
