@@ -1,0 +1,42 @@
+# REQ: REQ-04-045
+# REQ: REQ-04-077
+# REQ: REQ-13-029
+[Unit]
+Description=Meanders host-level allowlist egress proxy
+After=network-online.target local-fs.target meanders-egress-proxy-nft.service
+Wants=network-online.target
+Requires=meanders-egress-proxy-nft.service
+RequiresMountsFor=/srv/data
+[Service]
+Type=simple
+User=meanders-proxy
+Group=meanders-proxy
+RuntimeDirectory=meanders-egress-proxy
+RuntimeDirectoryMode=0750
+UMask=0027
+Slice=meanders.slice
+MemoryMax=96M
+MemorySwapMax=0
+TasksMax=64
+Environment=MEANDERS_DATA_ROOT=/srv/data
+Environment=MEANDERS_PROXY_BIND=127.0.0.1
+Environment=MEANDERS_PROXY_PORT=3128
+Environment=MEANDERS_ALLOWLIST=/etc/meanders/proxy-allowlist.conf
+Environment=MEANDERS_FORUM_ALLOW=/srv/data/meanders/config/egress-forum-allowlist.conf
+ExecStart=/srv/data/meanders/tools/node-24/bin/node /usr/local/sbin/meanders-egress-proxy.js
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+PrivateDevices=yes
+CapabilityBoundingSet=
+[Install]
+WantedBy=multi-user.target
