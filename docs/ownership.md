@@ -18,7 +18,7 @@ inactivity with no commit or GitHub Issue update.
 | `backend/` | unclaimed | 2026-12-03 | 2026-12-03 | ready (B1) |
 | `frontend/` | unclaimed | 2026-12-03 | 2026-12-03 | ready (B4) |
 | `xenforo/` | unclaimed | 2026-12-03 | 2026-12-03 | ready (B2) |
-| `pipeline/` | unclaimed | 2026-12-03 | 2026-12-03 | ready (B0.5/B4) |
+| `pipeline/` | b05-12-agent | 2026-12-05 | 2026-12-05 | active (B0.5-12) |
 | `compose/` | unclaimed | 2026-12-03 | 2026-12-03 | ready (B1) |
 | `contracts/` | unclaimed | 2026-12-03 | 2026-12-03 | ready (B1) |
 | `tools/` | b05-11-agent | 2026-12-05 | 2026-12-05 | active (B0.5-11) |
@@ -68,4 +68,4 @@ inactivity with no commit or GitHub Issue update.
 | `crawl` | `backend/crawl/` | B2 | unclaimed | 2026-12-03 | 2026-12-03 | ready |
 | XenForo add-on | `xenforo/` | B2 | unclaimed | 2026-12-03 | 2026-12-03 | ready |
 | Dashboard SPA | `frontend/` | B4 | unclaimed | 2026-12-03 | 2026-12-03 | ready |
-| Dagger CI pipeline | `pipeline/` | B0.5/B4 | unclaimed | 2026-12-03 | 2026-12-03 | ready |
+| Dagger CI pipeline | `pipeline/` | B0.5/B4 | b05-12-agent | 2026-12-05 | 2026-12-05 | active (B0.5-12) |

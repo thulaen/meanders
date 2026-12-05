@@ -1,0 +1,7 @@
+/sdk
+/node_modules
+/.stryker-tmp
+/reports
+/coverage
+/dist
+/.env
