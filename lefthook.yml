@@ -1,16 +1,38 @@
 # Lefthook configuration (tier 1 and tier 2 entry points).
+# REQ: REQ-13-013
+# REQ: REQ-13-059
+# REQ: REQ-13-071
+# REQ: REQ-15-019
+# REQ: REQ-15-074
+# REQ: REQ-15-112
 # REQ: REQ-23-070
 # REQ: REQ-23-091
 # REQ: REQ-23-094
-# Bootstrap state (ADR-0015): built-in checks + ADR-0042/0069/0085/0086
-# gates run today. Stage B0.5 adds Vale, markdownlint, lychee, gitleaks,
-# Spotless, and language linters on /srv/data. Every check blocks.
+# Stage B0.5 (ADR-0099): built-in checks + ADR-0042/0069/0085/0086/0100
+# + Tier 1 Vale, markdownlint-cli2, lychee, gitleaks, function-length,
+# and Gap 193 encoding-aware privacy scanner on /srv/data. Every check blocks.
 pre-commit:
   commands:
     heavy-gate:
       run: tools/hooks/check-heavy-gate.sh
     staged-checks:
       run: tools/hooks/check-staged.sh
+    function-length:
+      run: tools/hooks/check-privacy-encoding.sh --fn-length-only
+    gitleaks:
+      run: '"${MEANDERS_TIER1_BIN:-/srv/data/meanders/tools/bin}/gitleaks" git --staged --no-banner --redact'
+    vale:
+      glob: "{*.md,**/*.md}"
+      exclude: "reference/**"
+      run: '"${MEANDERS_TIER1_BIN:-/srv/data/meanders/tools/bin}/vale" --config "${MEANDERS_TOOLS_ROOT:-/srv/data/meanders/tools}/tier1/vale/vale.ini" {staged_files}'
+    markdownlint:
+      glob: "{*.md,**/*.md}"
+      exclude: "reference/**"
+      run: '"${MEANDERS_TIER1_BIN:-/srv/data/meanders/tools/bin}/markdownlint-cli2" --config "${MEANDERS_TOOLS_ROOT:-/srv/data/meanders/tools}/tier1/markdownlint/config.json" {staged_files}'
+    lychee:
+      glob: "{*.md,**/*.md}"
+      exclude: "reference/**"
+      run: '"${MEANDERS_TIER1_BIN:-/srv/data/meanders/tools/bin}/lychee" --offline --timeout 5 --max-retries 1 --no-progress {staged_files}'
     anti-cheating:
       glob: "**/*.{java,ts,tsx,php}"
       run: |

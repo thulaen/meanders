@@ -3,6 +3,10 @@
 # Runs targeted non-equivalent mutations in a scratch repo copy on /srv/data
 # and fails if the kill score falls below 90 percent (gates.mutation.min_score).
 # Usage: tools/hooks/tests/mutate-hooks.sh [--target <rel-path>]
+# REQ: REQ-13-059
+# REQ: REQ-13-071
+# REQ: REQ-15-019
+# REQ: REQ-15-112
 # REQ: REQ-23-092
 # REQ: REQ-23-093
 # REQ: REQ-23-094
@@ -173,6 +177,63 @@ mut M26 tools/hooks/check-heavy-gate.sh \
 mut M27 tools/hooks/check-commit-msg.sh \
   's/"\$\{here\}\/check-heavy-gate\.sh"/true/' \
   test-heavy-gate.sh
+
+mut M28 tools/hooks/check-staged.sh \
+  's/"\$\{here\}\/check-privacy-encoding\.sh" --privacy-only/true/' \
+  test-privacy-encoding.sh
+
+mut M29 tools/hooks/check-privacy-encoding.sh \
+  's/i < 4/i < 1/' \
+  test-privacy-encoding.sh
+
+mut M30 tools/hooks/check-privacy-encoding.sh \
+  's/sh < 4/sh < 1/' \
+  test-privacy-encoding.sh
+
+mut M31 tools/hooks/check-privacy-encoding.sh \
+  's/decEnt1\(decUrl1\(s\)\)/decUrl1(s)/' \
+  test-privacy-encoding.sh
+
+mut M32 tools/hooks/check-privacy-encoding.sh \
+  's/url\.domainToUnicode\(m\) \|\| m/m/' \
+  test-privacy-encoding.sh
+
+mut M33 tools/hooks/check-privacy-encoding.sh \
+  's/stripXml = \(s\) => .*/stripXml = (s) => s;/' \
+  test-privacy-encoding.sh
+
+mut M34 tools/hooks/check-privacy-encoding.sh \
+  's/- st \+ 1 > 40/- st + 1 > 41/' \
+  test-privacy-encoding.sh
+
+mut M35 tools/hooks/check-privacy-encoding.sh \
+  's/d > 40/d > 41/' \
+  test-privacy-encoding.sh
+
+mut M36 tools/hooks/check-privacy-encoding.sh \
+  's/!f\.startsWith\(.reference\/.\)/true/' \
+  test-privacy-encoding.sh
+
+# shellcheck disable=SC2016
+mut M37 tools/hooks/check-privacy-encoding.sh \
+  's/"\$BL_REQ" = "1"/"$BL_REQ" = "9"/' \
+  test-privacy-encoding.sh
+
+mut M38 tools/hooks/check-privacy-encoding.sh \
+  's/if \(!terms\.length\)/if (false)/' \
+  test-privacy-encoding.sh
+
+mut M39 tools/hooks/check-privacy-encoding.sh \
+  's/fReal === blReal/false/' \
+  test-privacy-encoding.sh
+
+mut M40 tools/hooks/check-privacy-encoding.sh \
+  's/--diff-filter=ACMR/--diff-filter=ACM/' \
+  test-privacy-encoding.sh
+
+mut M41 tools/hooks/check-privacy-encoding.sh \
+  's/<!\\\[CDATA\\\[/<!\\[NEVER\\[/g' \
+  test-privacy-encoding.sh
 
 if [ "$total" -eq 0 ]; then
   echo "mutate-hooks: no mutants matched filter '$filter'" >&2
