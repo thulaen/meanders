@@ -16,6 +16,7 @@ import org.meanders.kernel.error.ErrorMetadata;
 import org.meanders.observability.api.AuditEvent;
 import org.meanders.settings.api.ChangePrincipal.Role;
 import org.meanders.settings.api.SettingPolicy.ChangeAuthority;
+import org.meanders.settings.api.SettingsService.UpdateMode;
 import org.meanders.settings.api.SettingsService.UpdateResult;
 
 /** Unit tests for ChangePrincipal and SettingsService model invariants. */
@@ -44,6 +45,8 @@ class ChangePrincipalAndServiceModelsTest {
         assertThat(op.auditActorType()).isEqualTo(AuditEvent.ActorType.AGENT);
         assertThat(system.auditActorType())
                 .isEqualTo(AuditEvent.ActorType.SYSTEM);
+        assertThat(owner.adrRef()).isEqualTo("ADR-0076");
+        assertThat(op.clientId()).isEqualTo("c1");
 
         assertThatThrownBy(() -> new ChangePrincipal(
                 Role.OWNER_WITH_ADR, "o", "m", null, null))
@@ -83,5 +86,7 @@ class ChangePrincipalAndServiceModelsTest {
         assertThatThrownBy(() -> new UpdateResult.RestartRequired(
                 List.of(), err))
                 .isInstanceOf(IllegalArgumentException.class);
+        assertThat(UpdateMode.values()).containsExactly(
+                UpdateMode.LIVE, UpdateMode.STAGED_FOR_RESTART);
     }
 }
