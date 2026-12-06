@@ -1,6 +1,6 @@
 # Meanders Atomic Build Plan (Stages B0.5 to B5)
 
-Status: Approved by the owner on 2026-12-06 (ADR-0089, ADR-0097, ADR-0098, ADR-0099, ADR-0100, ADR-0103)
+Status: Approved by the owner on 2026-12-06 (ADR-0089, ADR-0097, ADR-0098, ADR-0099, ADR-0100, ADR-0103, ADR-0104)
 Authoritative parent: [Part 33: Build order and maintenance](../spec/33-build-order-and-maintenance.md)
 
 ## Purpose
@@ -29,7 +29,8 @@ history.
 
 1. **400k-token ceiling:** Every task targets `80k to 280k` tokens and never
    exceeds `400k` tokens including reading required docs, implementing code and
-   tests, running `GanitEvolve`, and running all 10 core + required domain
+   tests, running `GanitEvolve`, and running all mandatory core (`10` in
+   `0.7.0`–`0.9.0`; `11` adding `jit-tests` in `0.10.0+`, ADR-0104) + required domain
    reviews.
 2. **Single-commit scope:** Each task lands as one focused commit directly on
    `main` (`<= 400` non-test changed lines, `<= 300` lines/class, `<= 400`
@@ -81,14 +82,27 @@ Run these exact steps for every atomic task:
    `Verification Commands`, annotate all changed code and test files with
    `REQ:` markers (R8/R9), update the `Code` cell in `docs/traceability/`
    (R10), and verify `check-staged.sh` and `check-readiness.sh --all`.
-6. **Run all reviews and record receipt:** Run all 10 core reviews plus every
+6. **Run all reviews and record receipt:** Run all mandatory core reviews (`10`
+   in `0.7.0`–`0.9.0`; `11` adding `jit-tests` in `0.10.0+`, ADR-0104) plus every
    skill reported by `bash tools/hooks/review-receipt.sh required --domain-only`.
    Run `adversarial-review` in a **fresh independent subagent** with a distinct
    session ID. Record all `PASS` verdicts via `tools/hooks/review-receipt.sh`.
 7. **Commit and push:** Commit directly to `main` with `Reviews:`,
    `Domain-Reviews:`, `Spec:`, and `GanitEvolve:` trailers (plus
    `Owner-Approval: ADR-NNNN` only if approved hook/skill files change), run
-   `git pull --rebase && git push`, and close the task issue.
+   `git pull --rebase && git push` (or let `auto-sync-github.sh` fast-forward
+   sync `main`), and close the task issue.
+8. **Minimum 5 subagents per task (`ADR-0104`):** Every agent orchestrates at
+   least **5 distinct subagents per task** with non-overlapping roles (for
+   example: `1. Spec & Architecture Scout`, `2. Implementation / Candidate
+   Worker`, `3. Test / Mutation / JIT-Tests Specialist`, `4. Core & Domain
+   Review Panel`, `5. Independent Adversarial Reviewer` with distinct session
+   ID, plus extra parallel workers on multi-module sprints), and never lets two
+   subagents edit the same file concurrently.
+9. **Enforce `<= 5m` (`300s`) wall-clock blocks (`ADR-0104`):** Single-module
+   Dell loops stay `<= 5m`; full suites fan out horizontally across `N = 1..6`
+   simultaneous 32-vCPU Spot VMs (`<= 5m` total wall-clock, zero sequential
+   waves) with 5-minute 4-layer auto-shutdown timers.
 
 ## Cross-Stage Dependency Order
 

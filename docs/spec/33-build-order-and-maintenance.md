@@ -1,6 +1,6 @@
 # Build order and maintenance
 
-Status: Approved by the owner on 2026-12-06 (ADR-0081, ADR-0074, ADR-0089, ADR-0091, ADR-0092, ADR-0093, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0099, ADR-0102, ADR-0103)
+Status: Approved by the owner on 2026-12-06 (ADR-0081, ADR-0074, ADR-0089, ADR-0091, ADR-0092, ADR-0093, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0099, ADR-0102, ADR-0103, ADR-0104)
 Part: 33 of the Meanders specification
 Related: [part 3](03-architecture.md), [part 4](04-infrastructure.md),
 [part 15](15-quality-gates.md), [part 16](16-release.md),
@@ -24,7 +24,8 @@ Related: [part 3](03-architecture.md), [part 4](04-infrastructure.md),
 [ADR-0098](../adr/0098-ninety-percent-mutation-bar-hundred-percent-all-other-gates.md),
 [ADR-0099](../adr/0099-atomic-400k-context-build-task-decomposition.md),
 [ADR-0102](../adr/0102-gcloud-cli-and-ephemeral-spot-vm-benchmark.md),
-[ADR-0103](../adr/0103-angular-22-m3-expressive-bbc-gel-govuk-kraken.md)
+[ADR-0103](../adr/0103-angular-22-m3-expressive-bbc-gel-govuk-kraken.md),
+[ADR-0104](../adr/0104-spot-auto-issues-jit-tests-infer-guava-assertj-chaos-sync.md)
 
 ## Purpose
 
@@ -87,10 +88,12 @@ percent headroom for reading, coding, `GanitEvolve`, and all mandatory reviews).
 
 Every atomic task card declares `Task ID`, `Stage`, `Depends On`, `Owning
 Module / Paths`, `Required Reading`, `REQ IDs`, `Deliverable`, `Verification
-Commands`, and `Est. Context Budget`, and passes `100` percent on every
-non-mutation gate plus `>= gates.mutation.min_score` on mutation testing
-(ADR-0098) before commit. Stage `N+1` starts only after Stage `N`'s `*-EXIT`
-task passes.
+Commands`, and `Est. Context Budget`, orchestrates at least `5` distinct
+non-overlapping subagents without concurrent edits to the same file
+(`ADR-0104`), and passes `100` percent on every non-mutation gate plus
+`>= gates.mutation.min_score` on mutation testing (ADR-0098) within the
+`<= 5m` (`300s`) per-block/horizontal Spot fleet budget (`ADR-0104`) before
+commit. Stage `N+1` starts only after Stage `N`'s `*-EXIT` task passes.
 
 ## Authoritative stack version table
 
@@ -120,6 +123,7 @@ owner approval (ADR-0021, ADR-0069).
 | Local AI runtimes & pinned weights | `llama.cpp` server (MIT, pinned container digest), `Qwen3-Embedding-0.6B` / `Qwen3-Reranker-0.6B` / `Qwen3-4B` GGUF weights (Apache-2.0, SHA-256 pinned), ONNX Learned Sparse (`neural_sparse` v3-gte / SPLADE-v3 doc-only, SHA-256 pinned), Stanford CoreNLP English model JARs (`{DATA_ROOT}/models/corenlp/`, SHA-256 pinned) | ADR-0052, ADR-0087, ADR-0092, ADR-0097 (Gaps 180, 237, 241) |
 | Windows MCP stdio bridge | `mcp-remote` (MIT, pinned npm version) | ADR-0008, ADR-0097 (Gap 237) |
 | Mutation & property testing | `PITest` (Java), `StrykerJS` (`@stryker-mutator/core`, TS/Angular), `Infection` (PHP), `tools/hooks/tests/mutate-hooks.sh` (shell), `jqwik` (Java), `fast-check` (TS) | ADR-0049, ADR-0095, ADR-0098 (`gates.mutation.min_score`), ADR-0103, Gaps 207, 211 / #111, #115 |
+| Static analysis, contract, assertion & chaos testing | Meta Infer `v1.3.0` (`infer-linux-x86_64-v1.3.0.tar.xz`, `sha256: 02be62ba931cb43e2d42bbf7abf4bd9a410cf8464cce5453934e25c90a825850`, `Pulse` + `RacerD`), Google Guava (`33.8.0-jre` + `guava-testlib`), AssertJ (`3.27.7`), Chaos Monkey for Spring Boot (`4.0.0`, `chaos-monkey` profile) | Locked in `backend/gradle/libs.versions.toml` and `/srv/data/meanders/tools/`; ArchUnit bans `de.codecentric.chaos..` from `src/main/java`; ADR-0021, ADR-0069, ADR-0104 |
 | Observability stack (Grafana LGTM) | Grafana, Prometheus, custom `ocb`-built OpenTelemetry Collector, Grafana Loki (24/7), Grafana Tempo (24/7), optional Pyroscope (`resources.cap_gb >= 20.0`) (all pinned digests; Prometheus and OpenTelemetry Collector Apache-2.0, Grafana/Loki/Tempo/Pyroscope AGPL-3.0 standalone containers) | ADR-0034, ADR-0093, ADR-0097 (Gap 249), part 30, part 34 |
 | Host power safety | Linux UPS daemon (`nut` or `apcupsd`) wired to Runbook 2 | ADR-0096, Gap 162 / #66 |
 
@@ -188,6 +192,12 @@ scheduled scan, gate run, restore drill, or waiver is overdue (part 23).
    dedicated atomic task in `B3`, and verify every task declares a context
    budget `<= 400k` tokens and depends strictly on topologically prior
    (acyclic) task or stage-exit IDs (REQ-33-006).
+6. Verify `ADR-0104` locked pins in `backend/gradle/libs.versions.toml` and
+   `/srv/data/meanders/tools/`: Google Guava `33.8.0-jre` + `guava-testlib`,
+   AssertJ `3.27.7`, Chaos Monkey for Spring Boot `4.0.0`, and Meta Infer
+   `v1.3.0` (`sha256: 02be62ba931cb43e2d42bbf7abf4bd9a410cf8464cce5453934e25c90a825850`);
+   expect `verifyVersionLocks` and Infer checksum verification to fail on any
+   unapproved bump or tampered archive (REQ-33-007).
 
 ## Edge cases
 
@@ -202,6 +212,9 @@ scheduled scan, gate run, restore drill, or waiver is overdue (part 23).
   before implementation, splits the card into two sequential atomic tasks in
   the stage plan file with explicit dependencies, and updates the stage task
   count in `docs/build-plan/README.md` and part 33.
+* A Meta Infer archive fails SHA-256 verification or an unapproved Guava,
+  AssertJ, or Chaos Monkey version enters `libs.versions.toml`: host setup and
+  `verifyVersionLocks` fail closed before builds run.
 
 ## Module contract
 

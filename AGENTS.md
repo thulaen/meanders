@@ -14,7 +14,12 @@ Appendix A) plus accepted ADRs in `docs/adr/`, which supersede
    docs, test cases or edge cases means no code. Hook files and skills are
    included, and still need the owner's approval (`Owner-Approval: ADR-NNNN`).
 2. Work directly on `main`. No branches and no pull requests. Run
-   `git pull --rebase` before starting and before every push.
+   `git pull --rebase` before starting and before every push. Once
+   `tools/hooks/auto-sync-github.sh` lands under `Owner-Approval: ADR-0104`,
+   `post-commit` and `--release <tag>` fast-forward sync `main` and tags
+   automatically (never `--force` or `--no-verify`, skipping under
+   `MEANDERS_AUTO_SYNC=0`, CI, rebase/merge/cherry-pick, or non-`main`
+   worktrees, and failing loudly if remote `origin/main` diverged).
 3. Never force-push. Never use `--no-verify`, `--force`, `-f` on push, or any
    history rewrite of pushed commits. Hooks block these commands.
 4. No Python, anywhere in repository code, scripts, Docker containers,
@@ -39,7 +44,13 @@ Appendix A) plus accepted ADRs in `docs/adr/`, which supersede
    `@NullMarked` + NullAway, validated value records, sealed interfaces with
    exhaustive `switch`, schema-first jOOQ/DTO codegen, locked dependencies
    (owner approval for bumps), and canonical exemplar files (established in the
-   first vertical slice).
+   first vertical slice). Every agent MUST orchestrate at least **5 distinct
+   subagents per task** with non-overlapping roles (for example: `1. Spec &
+   Architecture Scout`, `2. Implementation / Candidate Worker`, `3. Test /
+   Mutation / JIT-Tests Specialist`, `4. Core & Domain Review Panel`,
+   `5. Independent Adversarial Reviewer` with distinct session ID, plus extra
+   parallel workers on multi-module sprints), and must never let two subagents
+   edit the same file concurrently (`ADR-0104`).
 8. Nothing is hardcoded. Record each significant decision as an ADR in
    `docs/adr/`. Cite canonical settings from Part 27 without restating defaults
    or limits outside their owning part (ADR-0074, R14).
@@ -49,13 +60,20 @@ Appendix A) plus accepted ADRs in `docs/adr/`, which supersede
    and GitHub Issues. At the start of every session, before every push and in
    the middle of a task when asked, check Aegis (or latest gate results and
    GitHub Issues) for failures and open P0 and P1 issues, and fix them before
-   new work. Under ADR-0100 (`GATE_VERSION` `0.9.0`), **any failed heavy run
-   or any unreviewed fault/finding flagged by a heavy run blocks ALL commits,
-   pushes, and releases repo-wide with zero exceptions** (`check-heavy-gate.sh`)
-   until fixed locally and re-run green (`status: "PASS"`, `open_faults: 0`,
+   new work. Under ADR-0100 (`GATE_VERSION` `0.9.0`) and ADR-0104, **any
+   failed heavy run, Spot/Dell `BLOCK_BUDGET_EXCEEDED` (`> 300s`), or any
+   unreviewed fault/finding flagged by a heavy run blocks ALL commits, pushes,
+   and releases repo-wide with zero exceptions** (`check-heavy-gate.sh`) until
+   fixed locally and re-run green (`status: "PASS"`, `open_faults: 0`,
    `unreviewed_findings: 0`) or explicitly cleared by a time-bound owner
-   override (`ADR-0032`, never self-granted by any agent). Never ignore, retry
-   until green, or bypass a gate.
+   override (`ADR-0032`, never self-granted by any agent). Every failure, bug,
+   defect, or `> 300s` budget breach reports atomically to live `aegis` (or
+   `${MEANDERS_AEGIS_SPOOL_DIR:-/srv/data/meanders/aegis-spool}/defects.jsonl`
+   in Stages `B1`–`B3`), a redacted deduplicated `[P0]` GitHub issue, and
+   `status.json`. Heavy Spot VM suites run concurrently across a horizontal
+   parallel fleet (`N = 1..6` simultaneous 32-vCPU Spot VMs, `<= 5m`/`300s`
+   total wall-clock with zero sequential waves, and 5-minute 4-layer
+   auto-shutdown timers). Never ignore, retry until green, or bypass a gate.
 10. Everything passes at 100 percent: every unit, integration, E2E, smoke,
     contract, fuzzing, property-based test, code coverage, static-analysis,
     accessibility, and readiness gate, except mutation testing, which must
@@ -75,19 +93,22 @@ Appendix A) plus accepted ADRs in `docs/adr/`, which supersede
 
 ## Mandatory reviews, review receipts, readiness, and GanitEvolve
 
-All skills under `.claude/skills/` (all 29 review skills in ADR-0037 and
-ADR-0095 plus `ganitevolve` in ADR-0038; 30 skill directories total) are run
-autonomously by **every agent** (Claude Code, Antigravity, and others); never
-ask the owner to run them manually.
+All skills under `.claude/skills/` (the 29 review skills of `0.7.0`–`0.9.0` in
+ADR-0037 and ADR-0095, expanded to 30 review skills / 31 skill directories with
+the eleventh core review `jit-tests-review` upon `GATE_VERSION` `0.10.0` rollout
+under `ADR-0104`, plus `ganitevolve` in ADR-0038) are run autonomously by
+**every agent** (Claude Code, Antigravity, and others); never ask the owner to
+run them manually.
 
-### 1. Reviews and diff-bound receipts (ADR-0039, ADR-0085, ADR-0095)
+### 1. Reviews and diff-bound receipts (ADR-0039, ADR-0085, ADR-0095, ADR-0104)
 
-Before every commit to `main`, including documentation commits, run all **ten**
-core reviews in `.claude/skills/` (`code-review`, `performance-review`,
-`architecture-review`, `security-review`, `tdd-review`,
+Before every commit to `main`, including documentation commits, run all
+mandatory core reviews in `.claude/skills/` (`code-review`,
+`performance-review`, `architecture-review`, `security-review`, `tdd-review`,
 `observability-review`, `qa-review`, `documentation-review`,
-`maintainability-review`, `adversarial-review`) plus every path-required domain
-review reported by:
+`maintainability-review`, plus `jit-tests-review` once `GATE_VERSION` `0.10.0`
+is active under `Owner-Approval: ADR-0104`, and `adversarial-review`) plus every
+path-required domain review reported by:
 
 ```bash
 bash tools/hooks/review-receipt.sh required --domain-only
@@ -149,15 +170,18 @@ matching `git write-tree`, and carry `GanitEvolve: <run-id>`:
 
 <why this change exists>
 
-Reviews: code,performance,architecture,security,tdd,observability,qa,docs,maintainability,adversarial
+Reviews: code,performance,architecture,security,tdd,observability,qa,docs,maintainability[,jit-tests],adversarial
 Domain-Reviews: privacy-redaction,aegis-lessons[,<path-required domain skills>]
 Spec: REQ-...                   # required for code/test/hook/skill commits
 GanitEvolve: <run-id>           # required for code and hook script commits
 Owner-Approval: ADR-<NNNN>      # required for hook/skill/lefthook commits
 ```
 
-Historical commits stamped `commit@0.6.0` or earlier remain verified against
-the pre-`0.7.0` nine-skill core set during `verify-commit` (ADR-0095).
+Include `jit-tests` in `Reviews:` from `GATE_VERSION` `0.10.0` onward
+(`ADR-0104`). Historical commits stamped `commit@0.6.0` or earlier remain
+verified against the 9-skill core set, and commits stamped `commit@0.7.0`
+through `commit@0.9.0` remain verified against the 10-skill core set during
+`verify-commit` (`ADR-0095`, `ADR-0104`).
 
 The commit-msg hook appends `Gates-Passed: commit@<version>`,
 `Review-Receipt: <patch-key>`, and `Review-Skills: ...`.

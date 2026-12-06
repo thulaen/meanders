@@ -1,6 +1,6 @@
 # Process and documentation
 
-Status: Approved by the owner on 2026-12-03 (ADR-0016, ADR-0037, ADR-0039, ADR-0085, ADR-0086, ADR-0095)
+Status: Approved by the owner on 2026-12-06 (ADR-0016, ADR-0037, ADR-0039, ADR-0085, ADR-0086, ADR-0095, ADR-0104)
 Part: 17 of the Meanders specification
 Related: [ADR-0019](../adr/0019-license-and-site-privacy.md),
 [ADR-0029](../adr/0029-owner-approval-of-the-specification.md),
@@ -9,6 +9,8 @@ Related: [ADR-0019](../adr/0019-license-and-site-privacy.md),
 [ADR-0085](../adr/0085-review-receipts-and-ci-backstop.md),
 [ADR-0086](../adr/0086-mandatory-ganitevolve-all-coding-tasks.md),
 [ADR-0088](../adr/0088-modular-monolith-topology-outbox-and-repo-layout.md),
+[ADR-0095](../adr/0095-maintainability-core-review-and-multi-language-mutation-gates.md),
+[ADR-0104](../adr/0104-spot-auto-issues-jit-tests-infer-guava-assertj-chaos-sync.md),
 [ADR-0016](../adr/0016-part-17-process-decisions.md),
 [ADR-0015](../adr/0015-bootstrap-skills-and-hooks-before-spec-approval.md),
 [handoff brief](../handoff-brief.md), [AGENTS.md](../../AGENTS.md)
@@ -24,9 +26,10 @@ The brief fixes these rules:
 
 * Every agent works directly on `main`. There are no branches and no pull
   requests.
-* Every commit passes all ten mandatory core reviews (adding `maintainability`
-  in installed `GATE_VERSION` `0.7.0`) plus path-required domain reviews,
-  including documentation commits (ADR-0039, ADR-0095).
+* Every commit passes all mandatory core reviews (ten core in `0.7.0`–`0.9.0`
+  per ADR-0095; eleven core adding `jit-tests` in `GATE_VERSION` `0.10.0` per
+  ADR-0104) plus path-required domain reviews, including documentation commits
+  (ADR-0039, ADR-0095, ADR-0104).
 * Every quality gate hard-blocks at its tier.
 * Writing follows the Google developer documentation style, every
   significant decision gets an architecture decision record (ADR), and every
@@ -69,7 +72,14 @@ themselves. Part 15 does.
    branches, worktrees or pull requests.
 2. Run `git pull --rebase` before you start work and before every push. If
    the tree is dirty or holds staged changes you didn't make, stop and
-   report it instead of committing them.
+   report it instead of committing them. Once
+   `tools/hooks/auto-sync-github.sh` lands under `Owner-Approval: ADR-0104`,
+   `lefthook.yml` `post-commit` and `--release <tag>` stop idle Gradle daemons
+   and fast-forward sync `main` plus `--follow-tags` (never `--force` and never
+   `--no-verify`), skipping safely when `MEANDERS_AUTO_SYNC=0`, in CI
+   (`MEANDERS_CI=1` or `GITHUB_ACTIONS=true`), during active
+   `rebase`/`merge`/`cherry-pick`, or on non-`main`/subagent worktree branches,
+   and failing loudly if remote `origin/main` has diverged.
 3. Before every push, check the result of the last tier 3 run on `main`. If
    it's red, push only the fix or revert for that failure (see
    [A red main](#a-red-main)). If the last run is still in progress, wait for
@@ -115,9 +125,10 @@ overdue, agents tell the owner in chat what is due and what failed (part 23).
 
 ### Mandatory reviews
 
-Before every commit (code and documentation), an agent runs all **ten mandatory
-core reviews** in `.claude/skills/` (`0.7.0` installed; ADR-0037, amended by
-ADR-0095):
+Before every commit (code and documentation), an agent runs all mandatory
+core reviews in `.claude/skills/` (ten core reviews in `0.7.0`–`0.9.0` per
+ADR-0095; eleven core reviews adding `jit-tests-review` in `GATE_VERSION`
+`0.10.0` per ADR-0104):
 
 | Review | Skill | Token in `Reviews:` |
 |---|---|---|
@@ -130,6 +141,7 @@ ADR-0095):
 | Quality assurance | `qa-review` | `qa` |
 | Documentation | `documentation-review` | `docs` |
 | Maintainability (14 clean-code principles + readability, scalability, rollback; ADR-0095) | `maintainability-review` | `maintainability` |
+| Just-in-time tests (`GATE_VERSION` `0.10.0+`, ADR-0104) | `jit-tests-review` | `jit-tests` |
 | Adversarial | `adversarial-review` | `adversarial` |
 
 Rules:
@@ -142,12 +154,16 @@ Rules:
   fix. Any change to the staged diff after a review invalidates that review,
   so every review reruns. The adversarial review always reruns with a fresh
   subagent. The same applies after an amend.
-* The `Reviews:` line lists all ten mandatory core tokens in the table's order
+* The `Reviews:` line lists all mandatory core tokens in the table's order
   (`code,performance,architecture,security,tdd,observability,qa,docs,maintainability,adversarial`
-  in installed `0.7.0`; see [Interim state of the process](#interim-state-of-the-process)). The
-  commit-message hook rejects any other form (commits stamped
-  `commit@0.6.0` or earlier remain verified against the pre-`0.7.0` nine-token
-  set during `verify-commit`, ADR-0095).
+  for `0.7.0`–`0.9.0`, and
+  `code,performance,architecture,security,tdd,observability,qa,docs,maintainability,jit-tests,adversarial`
+  from `GATE_VERSION` `0.10.0` onward per ADR-0104; see
+  [Interim state of the process](#interim-state-of-the-process)). The
+  commit-message hook rejects any other form (commits stamped `commit@0.6.0`
+  or earlier remain verified against the 9-token set, and commits stamped
+  `commit@0.7.0`–`commit@0.9.0` remain verified against the 10-token set during
+  `verify-commit`, ADR-0095, ADR-0104).
 * Severity: each skill reports `PASS` or `FAIL` with a count of blocking
   findings. A finding is blocking when it states something false, contradicts
   the brief or an accepted ADR, or makes a common, plausible action fail
@@ -160,10 +176,11 @@ Rules:
 
 #### Domain reviews, review receipts, and GanitEvolve (ADR-0037 to ADR-0040, ADR-0085, ADR-0086, ADR-0095)
 
-Beyond the ten mandatory core reviews, `.claude/skills/` holds 19 domain
-review skills (29 review skills total / 30 skill directories including
-`ganitevolve` in installed `0.7.0`; ADR-0037, ADR-0038, ADR-0095). Agents run
-every applicable skill on their own, without waiting for the owner to ask.
+Beyond the mandatory core reviews, `.claude/skills/` holds 19 domain review
+skills (29 review skills / 30 skill directories in `0.7.0`–`0.9.0`, expanding
+to 30 review skills / 31 skill directories including `jit-tests-review` and
+`ganitevolve` in `GATE_VERSION` `0.10.0` under ADR-0104). Agents run every
+applicable skill on their own, without waiting for the owner to ask.
 
 * **`Domain-Reviews:` line.** Every commit carries a
   `Domain-Reviews: <names>` line. The commit-message hook requires
@@ -196,6 +213,16 @@ The commit body should say what each review found when a finding mattered.
 
 ### Coordination between agents
 
+#### Mandatory minimum subagents per task (`ADR-0104`)
+
+Every agent MUST orchestrate at least **5 distinct subagents per task** with
+non-overlapping roles (for example: `1. Spec & Architecture Scout`,
+`2. Implementation / Candidate Worker`, `3. Test / Mutation / JIT-Tests
+Specialist`, `4. Core & Domain Review Panel`, `5. Independent Adversarial
+Reviewer` with a distinct session ID, plus extra parallel workers on
+multi-module sprints). Two subagents must never edit the same file
+concurrently.
+
 #### Module ownership
 
 Each module in part 25 (all 24 modules plus `kernel`, and the 8 canonical
@@ -209,7 +236,8 @@ Ownership expires. If the owner has no commit and no board update for a
 period set in the setting `process.ownership_expiry_days` (default 7 days), any agent may ask the project owner
 to reassign it. The project owner can reassign it at any time. A small fix
 that the owning agent hasn't answered within 24 hours may go ahead if it
-passes all ten mandatory core reviews and required domain reviews, and the
+passes all mandatory core reviews (`10` in `0.7.0`–`0.9.0`; `11` adding
+`jit-tests` in `0.10.0+`, ADR-0104) and required domain reviews, and the
 commit body says so.
 
 #### Task board
@@ -239,7 +267,8 @@ When `git pull --rebase` reports a conflict:
 1. Read both sides. Don't choose a side without reading it.
 2. If the other agent owns the file, keep their change and reapply yours on
    top. If you own it, keep yours and tell the other agent.
-3. Rerun tier 1 and all ten mandatory core reviews and required domain reviews,
+3. Rerun tier 1 and all mandatory core reviews (`10` in `0.7.0`–`0.9.0`; `11`
+   adding `jit-tests` in `0.10.0+`, ADR-0104) and required domain reviews,
    because resolving a conflict changes
    the diff. A rebase with no conflicts doesn't change your change, so it
    needs no new reviews, unless upstream changed a file that your diff
@@ -271,7 +300,8 @@ its trailer or fails tier 3:
    as part of the tier 3 behavior. The author of the failing commit resolves it
    with a hand-written `revert:` commit (see
    [Trunk-based development](#trunk-based-development), rule 6) that passes
-   all ten mandatory core reviews and required domain reviews. If a later
+   all mandatory core reviews (`10` in `0.7.0`–`0.9.0`; `11` adding
+   `jit-tests` in `0.10.0+`, ADR-0104) and required domain reviews. If a later
    commit depends on the bad one, the author
    reverts both.
 4. The author of the failing commit fixes the cause and pushes a new commit
@@ -295,7 +325,7 @@ All documents follow the Google developer documentation style guide:
 * US English, sentence-case headings, second person and active voice, present
   tense.
 * Short sentences. No marketing words. Descriptive link text, never "click
-  here".
+  here."
 * No em dashes used as pauses. Use a comma, a period or parentheses.
 * Code, commands and file names in code font. Commands the reader might run
   go in their own fenced block.
@@ -328,7 +358,7 @@ Part numbers come from the outline in [the specification index](README.md).
 Each part starts with a status line (Draft for owner review, Amended, pending owner review, Approved or
 Superseded), its part number and links to the ADRs it depends on. A part
 follows the brief for anything marked "decided" and proposes an answer, with
-reasons, for anything marked "open".
+reasons, for anything marked "open."
 
 Every module specification states its purpose, public contract, data it owns,
 events it publishes and consumes, settings, MCP tools and tests. A change to
@@ -354,8 +384,8 @@ agent could reasonably choose differently.
 * An accepted ADR keeps its content. A new ADR supersedes it, and the only
   change to the old one is its status line, which names the new ADR. The
   index in `docs/adr/README.md` records the link.
-* An agent can propose an ADR with status "Proposed". Only the owner moves it
-  to "Accepted". An ADR that an agent wrote on the owner's behalf says which
+* An agent can propose an ADR with status "Proposed." Only the owner moves it
+  to "Accepted." An ADR that an agent wrote on the owner's behalf says which
   parts the owner hasn't approved.
 
 ### Specification readiness and failed gates (ADR-0031, ADR-0032)
@@ -376,12 +406,19 @@ agent could reasonably choose differently.
 
 ### Interim state of the process
 
-Today's installed `0.7.0` bootstrap holds 29 review skills (ten core including
-`maintainability-review`, and 19 domain), `ganitevolve` (30 skill directories
-total), the Claude Code hook, the Lefthook hooks, 70-family `FAM_RE`, and
-`tools/hooks/tests/mutate-hooks.sh` (ADR-0015, ADR-0085, ADR-0086, ADR-0095).
-Historical commits stamped `commit@0.6.0` or earlier remain verified against
-the pre-`0.7.0` nine-token core set during `verify-commit`.
+Today's `0.9.0` bootstrap holds 29 review skills (ten core including
+`maintainability-review`, and 19 domain) plus `ganitevolve` (30 skill
+directories total), the Claude Code hook, the Lefthook hooks, 70-family
+`FAM_RE`, `tools/hooks/tests/mutate-hooks.sh`, and `check-heavy-gate.sh`
+(ADR-0015, ADR-0085, ADR-0086, ADR-0095, ADR-0097, ADR-0098, ADR-0100). Under
+`ADR-0104`, the immediate `Owner-Approval: ADR-0104` implementation rollout
+upgrades the bootstrap to `GATE_VERSION` `0.10.0` by adding
+`.claude/skills/jit-tests-review/SKILL.md` (eleventh core skill, 31 skill
+directories total), `tools/hooks/check-infer-racerd.sh`, and
+`tools/hooks/auto-sync-github.sh`. Historical commits stamped `commit@0.6.0`
+or earlier remain verified against the 9-token core set, and commits stamped
+`commit@0.7.0`–`commit@0.9.0` remain verified against the 10-token core set
+during `verify-commit` (`ADR-0095`, `ADR-0104`).
 Some tier 1 tools aren't installed yet: Vale, markdownlint, lychee and
 gitleaks. Until they are, the documentation review checks style and links by
 hand, and the hook checks only obvious secret patterns. Installing them is a
@@ -400,9 +437,11 @@ owner's spot checks are the backstop. No agent edits `.claude/`,
 approved five hook fixes in ADR-0016, a second set in ADR-0020, the
 `Domain-Reviews:` check in ADR-0039, the `GanitEvolve:` check in ADR-0040,
 diff-bound review receipts in ADR-0085, zero-skip `GanitEvolve` and R13/R14 in
-ADR-0086 (`0.6.0`), and the tenth core review (`maintainability`), 70-family
-`FAM_RE`, and `mutate-hooks.sh` in ADR-0095 (`0.7.0`, installed).
-Each approval covers its one change only.
+ADR-0086 (`0.6.0`), the tenth core review (`maintainability`), 70-family
+`FAM_RE`, and `mutate-hooks.sh` in ADR-0095 (`0.7.0`), `0.8.0` hardening in
+ADR-0097/ADR-0098, `check-heavy-gate.sh` (`0.9.0`) in ADR-0100, and the eleventh
+core review (`jit-tests`), `check-infer-racerd.sh`, and `auto-sync-github.sh`
+(`0.10.0`) in ADR-0104. Each approval covers its one change only.
 
 ## Alternatives considered
 
@@ -451,8 +490,8 @@ The other decisions are:
 | Question | Decision |
 |---|---|
 | Task board | GitHub Issues without pull requests. |
-| Review cost | All ten mandatory core reviews on every commit (adding `maintainability` in installed `0.7.0`, ADR-0095; historical `0.6.0` commits keep 9-skill compatibility), plus the domain reviews that the staged paths require (ADR-0039). |
+| Review cost | All mandatory core reviews on every commit (ten core in `0.7.0`–`0.9.0` per ADR-0095; eleven core adding `jit-tests` in `GATE_VERSION` `0.10.0` per ADR-0104; historical `0.6.0` commits keep 9-skill compatibility), plus the domain reviews that the staged paths require (ADR-0039). |
 | Meaning of "blocking" | The definition in [Mandatory reviews](#mandatory-reviews), added to each skill. |
-| Hook fixes | Approved and applied (`0.2.0` in ADR-0016 through `0.7.0` in ADR-0095, installed). |
+| Hook fixes | Approved and applied (`0.2.0` in ADR-0016 through `0.9.0` in ADR-0100; `0.10.0` approved in ADR-0104). |
 | Adversarial review | A subagent of the working agent, for every agent. |
 | Status source for `main` | The latest check run, read with the `gh` CLI. |

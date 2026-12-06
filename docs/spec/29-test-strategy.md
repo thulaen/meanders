@@ -1,6 +1,6 @@
 # Test strategy and end-to-end BDD specification
 
-Status: Approved by the owner on 2026-12-06 (ADR-0049, ADR-0069, ADR-0079, ADR-0080, ADR-0086, ADR-0088, ADR-0089, ADR-0091, ADR-0093, ADR-0094, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0100, ADR-0102, ADR-0103)
+Status: Approved by the owner on 2026-12-06 (ADR-0049, ADR-0069, ADR-0079, ADR-0080, ADR-0086, ADR-0088, ADR-0089, ADR-0091, ADR-0093, ADR-0094, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0100, ADR-0102, ADR-0103, ADR-0104)
 Part: 29 of the Meanders specification
 Related: [part 15](15-quality-gates.md), [part 16](16-release.md),
 [part 23](23-aegis-and-quality-loop.md), [part 24](24-foresight-workflow.md),
@@ -22,7 +22,8 @@ Related: [part 15](15-quality-gates.md), [part 16](16-release.md),
 [ADR-0089](../adr/0089-unified-build-stage-sequence.md),
 [ADR-0100](../adr/0100-global-heavy-run-failure-and-fault-blocking.md),
 [ADR-0102](../adr/0102-gcloud-cli-and-ephemeral-spot-vm-benchmark.md),
-[ADR-0103](../adr/0103-angular-22-m3-expressive-bbc-gel-govuk-kraken.md)
+[ADR-0103](../adr/0103-angular-22-m3-expressive-bbc-gel-govuk-kraken.md),
+[ADR-0104](../adr/0104-spot-auto-issues-jit-tests-infer-guava-assertj-chaos-sync.md)
 
 ## Purpose
 
@@ -36,13 +37,13 @@ part 34.
 
 ## Test pyramid
 
-| Layer | Scope | Runtime target | Tier | Tools |
+| Layer | Scope | Runtime target (`<= 5m` / `300s` max per block) | Tier | Tools |
 |---|---|---|---|---|
-| Unit and property | Pure domain records, value validation, state transitions, ranking math, upcasters | Under 2 minutes | 2 | JUnit 5, jqwik, AssertJ |
-| Architecture and contract | Modulith boundaries, ArchUnit rules, OpenAPI diff, event schema compatibility, `reference/plugin` and `xenforo/` consumer contracts | Under 2 minutes | 2 | Spring Modulith, ArchUnit, Pact / OpenAPI diff |
-| Integration (real backends) | Repositories, Flyway migrations, RLS, jOOQ queries, OpenSearch indexing/search, Kafka relay, Temporal replay | Under 10 minutes per stage | 2 / 3 | Testcontainers, WireMock |
-| Mutation and fuzz | Changed classes/modules/scripts (Tier 2), full critical modules (Tier 3 weekend), parsers and deserializers | Bounded per stage | 2 / 3 | PITest (Java), StrykerJS (TypeScript/Angular), Infection (PHP), `tools/hooks/tests/mutate-hooks.sh` (shell) (ADR-0049, ADR-0095, ADR-0103, Gap 207 / #111); Jazzer |
-| End-to-end, load, and chaos | Browser journeys (Playwright), Gatling load at 2x expected traffic, mid-batch worker kill, backup/restore drill | Staged weekend or Tier 4 | 3 / 4 | Playwright, Gatling, Resilience4j fault harness |
+| Unit and property | Pure domain records, value validation, state transitions, ranking math, upcasters | `<= 5m` (`300s` hard fail, warn `240s`; `~40`–`120s` per changed module on Dell) | 2 | JUnit 5, jqwik, AssertJ (`3.27.7`), Google Guava (`33.8.0-jre` + `guava-testlib`) |
+| Architecture, static, and contract | Modulith boundaries, ArchUnit rules (`de.codecentric.chaos..` main-code ban), Guava `EqualsTester`/`NullPointerTester`, Meta Infer `v1.3.0` (`Pulse` + `RacerD`), OpenAPI diff, event schema compatibility, `reference/plugin` and `xenforo/` consumer contracts | `<= 5m` (`300s` hard fail, warn `240s`; Infer `~25s`) | 1 / 2 | Spring Modulith, ArchUnit, Meta Infer `v1.3.0`, Guava `guava-testlib`, Pact / OpenAPI diff |
+| Integration (real backends) | Repositories, Flyway migrations, RLS, jOOQ queries, OpenSearch indexing/search, Kafka relay, Temporal replay | `<= 5m` (`300s` hard fail, warn `240s`) per shard | 2 / 3 | Testcontainers, WireMock |
+| Mutation and fuzz | Changed classes/modules/scripts (Tier 2), horizontal parallel Spot VM full modules, parsers and deserializers | `<= 5m` (`300s` hard fail, warn `240s`) per concurrent shard (`<= 4m` fuzz + `1m` teardown) | 2 / 3 | PITest (Java), StrykerJS (TypeScript/Angular), Infection (PHP), `tools/hooks/tests/mutate-hooks.sh` (shell) (ADR-0049, ADR-0095, ADR-0103, Gap 207 / #111); Jazzer |
+| End-to-end, load, and chaos | Browser journeys (Playwright), Gatling load at 2x expected traffic, `@Tag("chaos")` `chaosTest` (`chaos-monkey` profile), mid-batch worker kill, backup/restore drill | `<= 5m` (`300s` hard fail, warn `240s`) per shard | 2 / 3 / 4 | Playwright (`--workers=8..16`), Gatling, Chaos Monkey for Spring Boot (`4.0.0`), Resilience4j fault harness |
 
 Anti-cheating rules (ADR-0069): `@Disabled`, `@Ignore`, empty `catch`,
 `Thread.sleep` in tests, `// CHECKSTYLE:OFF`, unapproved `@SuppressWarnings`,
@@ -193,57 +194,83 @@ and boundary/idempotency behavior before code is accepted (ADR-0031).
 
 | Level | Required evidence before marking done |
 |---|---|
-| Task | Spec requirement ID cited (`Spec: REQ-...`), code and test annotations present (R7–R10), all Tier 1 and Tier 2 tests and coverage gates pass at 100 percent (ADR-0032) with mutation meeting `gates.mutation.min_score` (part 15, ADR-0098), real `GanitEvolve: <run-id>` (Mode A Standard or Mode B Ultra, zero skips, ADR-0086) verified by R13, all ten mandatory core reviews (including `maintainability-review`, ADR-0095) + applicable domain reviews passed (including fresh-subagent adversarial review) with verified patch-bound review receipt (ADR-0085) |
+| Task | Spec requirement ID cited (`Spec: REQ-...`), code and test annotations present (R7–R10), all Tier 1 and Tier 2 tests (`tasks.check` including Guava `EqualsTester`/`NullPointerTester`, AssertJ, `@Tag("chaos")` `chaosTest`, Meta Infer `Pulse` + `RacerD`) and coverage gates pass at 100 percent within the `<= 5m` (`300s`) per-block budget (ADR-0032, ADR-0104) with mutation meeting `gates.mutation.min_score` (part 15, ADR-0098), real `GanitEvolve: <run-id>` (Mode A Standard or Mode B Ultra, zero skips, ADR-0086) verified by R13, all mandatory core reviews (`10` in `0.7.0`–`0.9.0` per ADR-0095; `11` adding `jit-tests` in `0.10.0+` per ADR-0104) + applicable domain reviews passed (including fresh-subagent adversarial review) with verified patch-bound review receipt (ADR-0085) |
 | Vertical slice | All BDD scenarios for the slice's journeys pass against real Testcontainers/WireMock, mutation gate passes, module diagrams regenerated if topology changed (part 25), zero open P0/P1 issues in the slice |
 | Build stage | All slices in the build stage (`B0`, `B0.5`, `B1`..`B5`) complete, build stage exit gate in part 33 passes, Tier 3 weekend stages green, Aegis (or GitHub Issues through B3) lessons updated |
 | Release | All seven release gates (part 16) pass, golden regression suite passes with zero regressions (part 32), Tier 4 restore drill and load test pass, SBOM and provenance signed |
 
-## Weekend suite stage mapping (ADR-0079 and ADR-0080)
+## Weekend suite stage mapping (ADR-0079 and ADR-0080) and 5-minute block budget (ADR-0104)
 
-The weekend full run executes in the weekend state with the worker in its day
-setting (part 34), one stage at a time, inside a parent cgroup capped at
-`resources.test_stage_ceiling_gb` (part 34). It runs until `weekend.window_end`
-(part 23).
+Every test and CI block on **both** the Dell and the horizontal parallel fleet
+of `N` simultaneous daily auto-off 32-vCPU London (`europe-west2`) Spot VMs
+(`32` vCPU / `64 GB` RAM across `N2` / `C2D` / `E2`, `80 GB` `pd-balanced` disk,
+kept `TERMINATED` at \$0/hour compute between runs via all four 5-minute
+auto-shutdown layers: `EXIT`-trap stop, `1m`/`5m` `meanders-idle-shutdown.timer`,
+`2m` Dell `meanders-spot-reaper.timer` at `>= 5m` idle / `>= 10m` uptime, and
+GCP `--max-run-duration=15m --instance-termination-action=STOP`) enforces a
+**zero-wave strict `<= 5 minute` (`300s`) total wall-clock ceiling** (warning
+at `240s`, hard fail `BLOCK_BUDGET_EXCEEDED` at `300s`). Today `N = 1` covers
+4 modules, scaling automatically up to `N = 6` simultaneous 32-vCPU Spot VMs
+(`192 vCPUs` inside regional quotas `200 N2_CPUS`, `100 C2D_CPUS`, `200 CPUS`,
+`8 IN_USE_ADDRESSES`, `500 GB SSD_TOTAL_GB`; request a GCP quota increase if
+`v3`–`v4` needs `N > 6`). On hosts with `>= 32 GiB` physical RAM
+(`/proc/meminfo` `MemTotal`), unconstrained `pitestThreads` scales up to `32`
+and `testForks` defaults to `16` (overridable to `32`), while `< 32 GiB` hosts
+(including the `15 GiB` Dell) remain capped at `16` and constrained
+CI/containers stay capped at `1`–`2`.
 
-| Stage | Suite | Containers started | Checkpoint boundary | Weekday on-demand allowed? |
+When executing locally on the Dell, suites run in the weekend state with the
+worker in its day setting (part 34), one stage at a time inside a parent cgroup
+capped at `resources.test_stage_ceiling_gb` (part 34), until
+`weekend.window_end` (part 23). When executing on the horizontal 32-vCPU Spot
+VM fleet (`tools/ci/run-spot-gate.sh`), all shard groups run concurrently
+across `N = 1..6` simultaneous Spot VMs with zero sequential waves so the
+entire suite completes in `<= 5m` (`300s`) total wall-clock:
+
+| Shard Group / Dell Stage | Concurrent Spot VM shards (`<= 5m` / `300s` total wall-clock, zero sequential waves) | Dell fallback cgroup / containers | Checkpoint boundary | Weekday on-demand allowed? |
 |---|---|---|---|---|
-| S1 | PostgreSQL, Flyway, RLS, jOOQ, and locking integration | `postgres` | Per module test class | Yes (fits `resources.day_job_ceiling_gb`, part 34) |
-| S2 | OpenSearch indexing, alias swap, and retrieval integration | `opensearch` | Per index fixture | Yes via on-demand weekday `heavy` test-stage (`resources.test_stage_ceiling_gb`, ADR-0097 / Gap 235) |
-| S3a | Kafka outbox relay and dead-letter integration (split per Gap 235 / ADR-0097) | `postgres`, `kafka` | Per event suite | Yes via on-demand weekday `heavy` test-stage |
-| S3b | Temporal workflow replay, continue-as-new, and `PayloadCodec` integration (split per Gap 235 / ADR-0097) | `postgres`, `temporal` | Per workflow suite | Yes via on-demand weekday `heavy` test-stage |
-| S4 | Full multi-language mutation run across all 700 methods (`PITest` Java, `StrykerJS` TS/Angular, `Infection` PHP, `mutate-hooks.sh` shell; ADR-0095, ADR-0097, ADR-0098, ADR-0103; floor `gates.mutation.min_score` in part 15) | none (bounded runtime processes) | Per module / package | Yes (one module/package at a time within `resources.day_job_ceiling_gb`) |
-| S5 | Jazzer fuzz corpus and time-bounded fuzzing (100 percent pass) | none (JVM only) | Per fuzz target | Yes (one target at a time) |
-| S6 | Gatling load, Playwright journeys, and fault/chaos injection (100 percent pass) | target subset per test | Per scenario | No (waits for weekend) |
+| `Spot S1` / `Dell S1` | Full static analysis, fast unit/property, Guava/AssertJ contracts, `@Tag("chaos")` `chaosTest`, Meta Infer `Pulse` + `RacerD`, Angular unit, PHPUnit/PHPStan, shell hook tests | `Dell S1`: `postgres` (PostgreSQL/Flyway/RLS/jOOQ/locking slice) | Per module / test class | Yes (Dell single-module `<= 5m` or Spot S1) |
+| `Spot S2` (`S2-1..S2-N`) / `Dell S2` | Concurrent Java `PITest` shards running simultaneously across parallel 32-vCPU Spot VMs (`4`–`6` modules per VM, zero sequential waves) | `Dell S2`: `opensearch` (retrieval slice via `heavy` test-stage) | Per concurrent shard / index fixture | Yes (scoped single-module on Dell; parallel Spot shards) |
+| `Spot S3` / `Dell S3a`–`S3b` | Non-Java mutation in parallel (`StrykerJS` Angular 22 + `Infection` PHP + `mutate-hooks.sh` shell) | `Dell S3a`/`S3b`: `postgres`, `kafka` / `temporal` | Per language / suite | Yes via on-demand `heavy` test-stage or Spot VM |
+| `Spot S4` / `Dell S4` | Concurrent Testcontainers integration shards (`PostgreSQL/pgvector/AGE`, `OpenSearch`, `Kafka`, `Temporal`, `WireMock`) | `Dell S4`: bounded single-module mutation fallback | Per container shard / module | Yes (parallel Spot S4 shards `<= 5m`) |
+| `Spot S5` / `Dell S5` | Concurrent Playwright (`--workers=8..16`) + `axe-core` WCAG 2.2 AA browser journeys + chaos/fault checks | `Dell S5`: bounded fuzz target fallback | Per journey shard / target | Yes (parallel Spot S5 shards `<= 5m`) |
+| `Spot S6` / `Dell S6` | Time-boxed Jazzer fuzzing (`<= 4m` active + `1m` teardown) and Gatling load bursts across concurrent 32-vCPU Spot VMs | `Dell S6`: target subset per test (waits for weekend) | Per scenario / target | Yes on Spot S6 (`<= 5m`); Dell waits for weekend |
 
-Priority and resume rules (ADR-0080):
+Priority, budget, and resume rules (ADR-0080, ADR-0100, ADR-0104):
 
-* If an agent starts a build or test during a weekend stage, the stage stops at
-  its next checkpoint boundary, tears down all stage containers (never pauses
-  them), yields to the agent job, and resumes from the checkpoint when the
-  agent job completes.
+* **Dell `<= 5m` (`300s`) ceiling:** Tier 1 pre-commit/docs/readiness (`~3`–`10s`),
+  cached `clean check` (`~0.6s`), Meta Infer `Pulse` + `RacerD` (`~25s`), and
+  single changed-module `check + chaosTest + scoped PITest` (`~40`–`120s`) run
+  locally when free. Multi-module runs, container-heavy suites, full
+  4-language mutation, Playwright, fuzz/load, anything projecting `> 5m`, or
+  post-v1 runs while live Meanders occupies `resources.cap_gb` offload to the
+  horizontal 32-vCPU Spot VM fleet.
+* **Daily four-sink reporting (`BLOCK_BUDGET_EXCEEDED` and failures):** Any
+  shard crossing `240s` emits a warning; any shard crossing `300s` fails hard
+  with `BLOCK_BUDGET_EXCEEDED` and forces optimization or adding another
+  parallel shard VM (zero sequential waves). Every failure, defect, or `> 300s`
+  breach on Dell or Spot VM fleet (plus weekend stage failures) triggers
+  `EXIT`-trap shutdown (`TERMINATED`) across every launched VM and reports
+  atomically to (1) live `aegis` (from `B4` onward and daily post-v1,
+  deduplicated by Part 28/30 `IncidentKey`), (2) the redacted pre-`B4` Aegis
+  spool
+  (`${MEANDERS_AEGIS_SPOOL_DIR:-/srv/data/meanders/aegis-spool}/defects.jsonl`),
+  (3) a redacted deduplicated `[P0]` GitHub issue (`priority:p0`,
+  `spot-vm`/`dell-ci`, `mandatory-fix`), and (4) `{DATA_ROOT}/heavy-runs/status.json`
+  (`ADR-0100` global block across all commits, pushes, and releases until fixed
+  and re-run green or cleared by an unexpired owner override).
+* If an agent starts a build or test during a Dell weekend stage, the stage
+  stops at its next checkpoint boundary, tears down all stage containers (never
+  pauses them), yields to the agent job, and resumes from the checkpoint when
+  the agent job completes.
 * Any stage still unfinished at `weekend.window_end` is flagged overdue in the
   weekend report and runs first on the next weekend or on-demand trigger.
-* Global failure and fault blocking (part 23, `ADR-0100`): whenever any weekend
-  stage (`S1` to `S6`), weekday on-demand `heavy` stage, `Heavy-JVM` run, or
-  `Heavy-Native-AI` run fails or reports any fault or unreviewed finding, it
-  records a red state under `{DATA_ROOT}/heavy-runs/status.json` that blocks all
-  commits, pushes, and releases repository-wide with zero commit-type exceptions
-  until fixed locally and re-run green, or explicitly overridden by a time-bound
-  owner override.
-* Execution placement between Dell and optional Spot VM (`ADR-0102`, [part 4](04-infrastructure.md)):
-  Tier 1 checks, cached `clean check`, hardware/cgroup memory-budget proofs
-  (`B1-19`, `B4-27`), Runbooks 1–12 drills, and tasks touching encrypted
-  real-site secrets (`ADR-0019`) always run on the Dell; single-module dev loops
-  and scoped PITest run locally when free and offload to the London
-  (`europe-west2`) Spot VM (`e2-standard-16` or `e2-custom-32-65536`, kept
-  `TERMINATED` between runs under 4-layer auto-shutdown) post-v1 while the live
-  stack occupies `resources.cap_gb`. Heavy Docker, Testcontainers,
-  Playwright/`axe-core`, full 4-language mutation CI gates (with Dell rootless
-  CI kept as offline fallback), and compute-heavy weekend stages (`S2`–`S6`
-  integration, full mutation, Jazzer fuzzing soak, Gatling load, Playwright
-  journeys, and chaos tests) may execute on the clean-room Spot VM, syncing
-  only the redacted `status.json` verdict back to the Dell under `ADR-0019` and
-  `ADR-0100`.
+* Hardware and cgroup memory-budget proofs (`B1-19`, `B4-27`), Runbooks 1–12
+  drills, and tasks touching encrypted real-site secrets (`ADR-0019`) always
+  stay Dell-only; offloaded Spot VM runs transfer clean-room `git archive`
+  snapshots only and sync redacted verdicts (`status.json`, Aegis/spool
+  defects, `[P0]` issue links, and clean-room diffs) back to the Dell
+  (`ADR-0102`, `ADR-0104`).
 
 ## Test cases
 
@@ -268,25 +295,39 @@ Priority and resume rules (ADR-0080):
    to be written and S6 flagged overdue (REQ-29-006).
 8. Request an on-demand run of stage `S2`, `S3a`, or `S3b` on a weekday; expect
    an on-demand weekday `heavy` test-stage transition under
-   `resources.test_stage_ceiling_gb`, while requesting stage `S6` on a weekday
-   queues for the weekend (REQ-29-006, ADR-0097 / Gap 235).
+   `resources.test_stage_ceiling_gb`, while requesting stage `Dell S6` on a
+   weekday queues for the weekend (and `Spot S6` runs concurrently `<= 5m`)
+   (REQ-29-006, ADR-0097 / Gap 235, ADR-0104).
 9. Attempt to mark a task done without a real `GanitEvolve: <run-id>` evidence
    record or verified review receipt; expect task DoD check to fail
    (REQ-29-005).
+10. Execute a horizontal parallel Spot VM fleet (`N = 1..6` simultaneous
+    32-vCPU VMs, zero sequential waves) or Dell block that runs `250s` (emits
+    warning and passes) vs. `> 300s` (fails with `BLOCK_BUDGET_EXCEEDED`,
+    stops all fleet Spot VMs, and writes to live `aegis` / pre-`B4` spool
+    `defects.jsonl`, deduplicated `[P0]` GitHub issue, and `ADR-0100`
+    `status.json`) (REQ-29-021, REQ-29-022).
+11. Run `tasks.check` and `check-infer-racerd.sh` with Guava
+    `EqualsTester`/`NullPointerTester`, AssertJ `3.27.7`, Chaos Monkey `4.0.0`
+    (`chaosTest`), and Meta Infer `v1.3.0` (`Pulse` + `RacerD`); expect 100
+    percent pass and ArchUnit failure if `de.codecentric.chaos..` enters
+    `src/main/java` (REQ-29-023).
 
 ## Edge cases
 
 * A Testcontainers image pull fails due to offline network: pinned local cache
   under `{DATA_ROOT}` serves the image; if missing, the stage fails closed and
   reports an infrastructure failure (never silently skips tests).
-* A stage exceeds `resources.test_stage_ceiling_gb` (part 34) during a run:
-  the stage is split into smaller stages; if it still cannot fit after
-  splitting, it is reported as not feasible under ADR-0032.
-* A fuzz target discovers a crash during a weekend run: the reproducer artifact
-  is saved under `{DATA_ROOT}`, an Aegis P1 issue is opened, the stage marks
-  failed, and the global heavy-run blocker (part 23, `ADR-0100`) blocks all
-  commits, pushes, and releases until fixed and re-run green or explicitly
-  overridden by the owner.
+* A stage or sharded block exceeds `resources.test_stage_ceiling_gb` (part 34)
+  or `300s` (`BLOCK_BUDGET_EXCEEDED`) during a run: the block fails closed,
+  writes all four reporting sinks (`aegis` / pre-`B4` spool `defects.jsonl`,
+  deduplicated `[P0]` issue, `status.json`), and is split into finer shards
+  (or flagged not feasible under ADR-0032 if still impossible).
+* A fuzz target discovers a crash during a `<= 4m` active fuzzing block (within
+  the `300s` total cap): the reproducer artifact is saved under `{DATA_ROOT}`,
+  four-sink failure reporting opens an Aegis/spool entry plus deduplicated `[P0]`
+  issue, and `ADR-0100` `status.json` blocks all commits, pushes, and releases
+  until fixed and re-run green or explicitly overridden by the owner.
 
 ## Module contract
 

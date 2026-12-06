@@ -1,6 +1,6 @@
 # Bootstrap: review skills and hooks
 
-Status: Approved by the owner on 2026-12-04 (ADR-0015, ADR-0039, ADR-0042, ADR-0085, ADR-0086, ADR-0095, ADR-0097, ADR-0098, ADR-0100)
+Status: Approved by the owner on 2026-12-06 (ADR-0015, ADR-0039, ADR-0042, ADR-0085, ADR-0086, ADR-0095, ADR-0097, ADR-0098, ADR-0100, ADR-0104)
 Part: 20 of the Meanders specification
 Related: [part 15](15-quality-gates.md), [part 17](17-process-and-documentation.md),
 [ADR-0015](../adr/0015-bootstrap-skills-and-hooks-before-spec-approval.md),
@@ -13,6 +13,7 @@ Related: [part 15](15-quality-gates.md), [part 17](17-process-and-documentation.
 [ADR-0097](../adr/0097-pre-coding-hardening-gaps-233-to-261-and-gate-080.md),
 [ADR-0098](../adr/0098-ninety-percent-mutation-bar-hundred-percent-all-other-gates.md),
 [ADR-0100](../adr/0100-global-heavy-run-failure-and-fault-blocking.md),
+[ADR-0104](../adr/0104-spot-auto-issues-jit-tests-infer-guava-assertj-chaos-sync.md),
 [handoff brief](../handoff-brief.md)
 
 ## Context
@@ -28,7 +29,10 @@ holds. The exception ended when the owner approved the specification (ADR-0029),
 and ADR-0031 allows no exceptions now. This part covers the installed `0.9.0`
 bootstrap files (including the ADR-0095 tenth core review, 70-family `FAM_RE`,
 `mutate-hooks.sh`, the ADR-0097/ADR-0098 `0.8.0` hardening, and the ADR-0100
-`check-heavy-gate.sh` global heavy-run blocker). No project code is covered.
+`check-heavy-gate.sh` global heavy-run blocker) plus the `ADR-0104`-approved
+`0.10.0` rollout (`jit-tests-review/SKILL.md`, `check-infer-racerd.sh`,
+`auto-sync-github.sh`, and `tools/ci/run-spot-gate.sh` horizontal Spot fleet
+runner). No project code is covered.
 
 ## Goals and non-goals
 
@@ -51,12 +55,15 @@ bootstrap files (including the ADR-0095 tenth core review, 70-family `FAM_RE`,
 | Path | Purpose |
 |---|---|
 | `AGENTS.md` | Rules for every agent, the review record format and privacy rules. Antigravity reads it |
-| `.claude/skills/<name>/SKILL.md` | The ten core review skills (including `maintainability-review` in installed `0.7.0`, ADR-0095), the 19 domain review skills (ADR-0037), and `ganitevolve` (ADR-0038). 30 skill directories installed in `0.7.0` |
+| `.claude/skills/<name>/SKILL.md` | The mandatory core review skills (`10` in `0.7.0`–`0.9.0` per ADR-0095; `11` adding `jit-tests-review` in `GATE_VERSION` `0.10.0` per ADR-0104), the 19 domain review skills (ADR-0037), and `ganitevolve` (ADR-0038): `30` skill directories in `0.7.0`–`0.9.0`, `31` in `0.10.0` |
 | `.claude/agents/adversarial-reviewer.md` | The subagent definition for the adversarial review. It is instructed not to edit and has no Edit or Write tool. It keeps Bash, which `git diff --cached` needs, so the control is the blocking hook and tier 3, not the tool list |
 | `.claude/settings.json` | Registers the blocking hook for Bash calls |
 | `.claude/hooks/block-unsafe-git.sh` | Blocks `--no-verify`, force and `-f` pushes, history rewrites of pushed commits, Python and WSL commands |
 | `lefthook.yml` | Entry points for the pre-commit, commit-msg and pre-push hooks |
 | `tools/hooks/check-heavy-gate.sh` | Global heavy-run failure and fault blocker (`GATE_VERSION` `0.9.0`, ADR-0100): blocks all commits, pushes, and releases with zero commit-type exceptions whenever `${MEANDERS_HEAVY_STATE_FILE:-/srv/data/meanders/heavy-runs/status.json}` reports `FAIL`, `open_faults > 0`, `unreviewed_findings > 0`, non-empty `fault_ids`, or invalid schema without an active unexpired `owner_override` |
+| `tools/hooks/check-infer-racerd.sh` | Meta Infer `v1.3.0` (`Pulse` + `RacerD`) hard-blocking gate (`GATE_VERSION` `0.10.0`, ADR-0104): extracts Gradle `compileClasspath` (`printInferCompileClasspath`) and runs `infer run --fail-on-issue -- javac @opts.txt @files.txt` (`--release 25 --enable-preview --add-modules=jdk.incubator.vector`) on `pre-commit` (when Java/Gradle files are staged), `pre-push`, Tier 3 CI, and `--release` |
+| `tools/hooks/auto-sync-github.sh` | Automatic trunk fast-forward sync (`GATE_VERSION` `0.10.0`, ADR-0104): wired into `lefthook.yml` `post-commit` and `--release <tag>`, stops idle Gradle daemons and fast-forward syncs `main` + `--follow-tags` (skipping safely on `MEANDERS_AUTO_SYNC=0`, CI, active rebase/merge/cherry-pick, or non-`main` worktrees, and failing loudly on remote divergence) |
+| `tools/ci/run-spot-gate.sh` | Automated horizontal 32-vCPU Spot VM fleet runner (`ADR-0104`): enforces 80% disk guard, zero-wave `<= 5m` (`300s`, warn `240s`) ceiling (`BLOCK_BUDGET_EXCEEDED`), guaranteed `EXIT`-trap `TERMINATED` stop on all launched `meanders-spot-bench*` Spot VMs, and four-sink redacted reporting (`aegis` / pre-`B4` spool / `[P0]` GitHub issue / `ADR-0100` `status.json`) |
 | `tools/hooks/check-staged.sh` | Tier 1 built-in checks on the staged change: invokes `check-heavy-gate.sh`, enforces no Python files, class line limit (`<= 300`), non-class script line limit (`<= 400`), 80-character line limit (ADR-0069), cache and temp paths off the OS drive, obvious secret patterns |
 | `tools/hooks/check-commit-msg.sh` | Invokes `check-heavy-gate.sh` first (before any pipeline `Revert`/`Merge` exemption, ADR-0100), then enforces conventional commit subject, `Reviews:` line, path-aware `Domain-Reviews:` line (ADR-0039, ADR-0085), diff-bound review receipt check and `Review-Receipt:` / `Review-Skills:` trailers (ADR-0085), zero-skip `GanitEvolve: <run-id>` for code and hook commits (ADR-0086), and `Gates-Passed` trailer |
 | `tools/hooks/check-push.sh` | Invokes `check-heavy-gate.sh` first (ADR-0100), then checks every outgoing commit has a valid `Gates-Passed` trailer with an accepted version, passes `review-receipt.sh verify-commit`, passes `check-readiness.sh --commit`, and passes `check-readiness.sh --all` |
@@ -69,11 +76,12 @@ bootstrap files (including the ADR-0095 tenth core review, 70-family `FAM_RE`,
 ### How the hooks work
 
 * **Pre-commit.** Lefthook runs `check-heavy-gate.sh` (ADR-0100), `check-staged.sh`, the ADR-0069 anti-cheating
-  check, `check-readiness.sh --staged`, and `tools/hooks/tests/run-all.sh` when
+  check, `check-readiness.sh --staged`, `check-infer-racerd.sh` when Java/Gradle files are staged (`0.10.0`, ADR-0104), and `tools/hooks/tests/run-all.sh` when
   hook files change.
 * **Commit message.** Lefthook runs `check-heavy-gate.sh` and `check-commit-msg.sh` (which also invokes `check-heavy-gate.sh` before any pipeline `Revert`/`Merge` exemption, ADR-0100) requiring a conventional-commit
   subject of at most 72 characters, the `Reviews:` line (all ten core tokens
-  including `maintainability` in installed `0.7.0`; ADR-0095), a `Domain-Reviews:` line
+  including `maintainability` in `0.7.0`–`0.9.0` per ADR-0095; all eleven
+  core tokens adding `jit-tests` from `0.10.0` onward per ADR-0104), a `Domain-Reviews:` line
   that names `privacy-redaction`, `aegis-lessons` and every domain review the
   staged paths require (ADR-0039, ADR-0085, ADR-0088), a verified staged review
   receipt (ADR-0085), and a zero-skip `GanitEvolve: <run-id>` line when the
@@ -85,11 +93,16 @@ bootstrap files (including the ADR-0095 tenth core review, 70-family `FAM_RE`,
   Extends `check-staged.sh` beyond today's obvious secret patterns to decode
   Base64, URL-encoded (`%XX`), Punycode (`xn--`), and embedded SVG/text metadata
   when scanning against the local ADR-0019 blocklist.
-* **Pre-push.** Lefthook runs `check-heavy-gate.sh` and `check-push.sh` (which also invokes `check-heavy-gate.sh`, ADR-0100) and checks every outgoing commit. It fails closed if
+* **Pre-push.** Lefthook runs `check-heavy-gate.sh` and `check-push.sh` (which also invokes `check-heavy-gate.sh` per ADR-0100 and `check-infer-racerd.sh` per ADR-0104) and checks every outgoing commit. It fails closed if
   the range cannot be computed. A new branch or a deleted branch sends an
   all-zero object id. The hook treats any id made only of zeros as zero, whatever
   its length, so it works in SHA-1 (40 characters) and SHA-256 (64 characters)
   repositories (ADR-0043). The Meanders repository uses SHA-256.
+* **Post-commit and release sync (`0.10.0`, ADR-0104).** Lefthook `post-commit`
+  and `--release <tag>` invoke `tools/hooks/auto-sync-github.sh` to stop idle
+  Gradle daemons and fast-forward sync `main` plus `--follow-tags` (skipping
+  when `MEANDERS_AUTO_SYNC=0`, in CI, during rebase/merge/cherry-pick, or on
+  non-`main`/subagent branches, and failing loudly on remote divergence).
 * **Claude Code.** `block-unsafe-git.sh` runs before every Bash call and blocks
   unsafe git commands and forbidden tools. Its tests prove each case.
 * **Installation.** `lefthook install` after every fresh clone, then confirm
@@ -163,12 +176,15 @@ staged-checks script skips `reference/` for that reason.
 * **Rollout.** The bootstrap files, ADR-0042/ADR-0085 review-receipt hooks,
   ADR-0086 upgrades (R13/R14, zero-skip `GanitEvolve`, 300-line class cap,
   `pipeline/*` and `.kts` triggers, full `run-all.sh` in `lefthook.yml`), and
-  ADR-0095 upgrades (tenth core review `maintainability-review`, 30th skill
+  ADR-0095 upgrades (tenth core review `maintainability-review`, thirtieth skill
   directory, 70-family `FAM_RE`, version-aware `verify-commit`,
-  `tools/hooks/tests/mutate-hooks.sh`, and `GATE_VERSION` `0.7.0`) are all
-  installed. The three remaining steps of the path to the full gates (pending
-  Tier 1 tools in B0.5, pipeline account, future gate versions) are tracked as
-  REQ-20-017 to REQ-20-019.
+  `tools/hooks/tests/mutate-hooks.sh`, and `GATE_VERSION` `0.7.0`), `ADR-0097` /
+  `ADR-0098` `0.8.0` hardening, and `ADR-0100` `0.9.0` global heavy-run
+  blocking are all installed; the `ADR-0104` `0.10.0` rollout (`jit-tests`,
+  `check-infer-racerd.sh`, `auto-sync-github.sh`) lands next under
+  `Owner-Approval: ADR-0104`. The remaining steps of the path to the full gates
+  (pending Tier 1 tools in B0.5, pipeline account, future gate versions) are
+  tracked as REQ-20-017 to REQ-20-019.
 
 ## Open questions
 

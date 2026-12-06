@@ -1,6 +1,6 @@
 # Context, goals and non-goals
 
-Status: Approved by the owner on 2026-12-06 (ADR-0001, ADR-0005, ADR-0006, ADR-0018, ADR-0020, ADR-0091, ADR-0096, ADR-0102, ADR-0103)
+Status: Approved by the owner on 2026-12-06 (ADR-0001, ADR-0005, ADR-0006, ADR-0018, ADR-0020, ADR-0091, ADR-0096, ADR-0102, ADR-0103, ADR-0104)
 Part: 1 of the Meanders specification
 Related: [ADR-0001](../adr/0001-first-release-scope.md),
 [ADR-0005](../adr/0005-no-dataforseo-in-meanders.md),
@@ -9,6 +9,7 @@ Related: [ADR-0001](../adr/0001-first-release-scope.md),
 [ADR-0020](../adr/0020-search-model-decisions.md),
 [ADR-0102](../adr/0102-gcloud-cli-and-ephemeral-spot-vm-benchmark.md),
 [ADR-0103](../adr/0103-angular-22-m3-expressive-bbc-gel-govuk-kraken.md),
+[ADR-0104](../adr/0104-spot-auto-issues-jit-tests-infer-guava-assertj-chaos-sync.md),
 [handoff brief](../handoff-brief.md)
 
 ## Context
@@ -150,9 +151,10 @@ that Meanders supported, compared with similar pages that it did not touch.
 * Real site names, domains, hosts, audience countries and languages and the
   forum's topic list never enter the repository (ADR-0019). The repository
   holds placeholders such as `{SITE_DOMAIN}` and `{FORUM_ROOT}`.
-* Trunk-based development with all ten mandatory core reviews (adding
-  `maintainability` in `GATE_VERSION` `0.7.0`; ADR-0095) plus path-required
-  domain reviews on every commit (part 17, ADR-0095).
+* Trunk-based development with all mandatory core reviews (ten core adding
+  `maintainability` in `GATE_VERSION` `0.7.0`–`0.9.0` per ADR-0095; eleven core
+  adding `jit-tests` in `GATE_VERSION` `0.10.0` per ADR-0104) plus path-required
+  domain reviews on every commit (part 17, ADR-0095, ADR-0104).
 
 ### Roles
 

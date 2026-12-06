@@ -1,6 +1,6 @@
 # Quality gates
 
-Status: Approved by the owner on 2026-12-06 (ADR-0032, ADR-0049, ADR-0069, ADR-0085, ADR-0086, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0100, ADR-0102, ADR-0103)
+Status: Approved by the owner on 2026-12-06 (ADR-0032, ADR-0049, ADR-0069, ADR-0085, ADR-0086, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0100, ADR-0102, ADR-0103, ADR-0104)
 Part: 15 of the Meanders specification
 Related: [part 3](03-architecture.md), [part 7](07-methods-framework.md),
 [part 17](17-process-and-documentation.md), [part 16](16-release.md),
@@ -15,6 +15,7 @@ Related: [part 3](03-architecture.md), [part 7](07-methods-framework.md),
 [ADR-0100](../adr/0100-global-heavy-run-failure-and-fault-blocking.md),
 [ADR-0102](../adr/0102-gcloud-cli-and-ephemeral-spot-vm-benchmark.md),
 [ADR-0103](../adr/0103-angular-22-m3-expressive-bbc-gel-govuk-kraken.md),
+[ADR-0104](../adr/0104-spot-auto-issues-jit-tests-infer-guava-assertj-chaos-sync.md),
 [handoff brief](../handoff-brief.md)
 
 ## Context
@@ -33,7 +34,9 @@ choice (ADR-0011).
 
 1. Every item of the owner's list appears in a table with a tier, a tool and a
    pass rule.
-2. Tiers meet their time targets: 60 seconds, 10 minutes, 45 minutes, hours.
+2. Tiers meet their time targets: 60 seconds (`Tier 1`), `<= 5 minutes`
+   (`300s` per block / zero-wave Spot fleet total, `Tier 2` and `Tier 3` Spot
+   offload; 45 minutes Dell fallback `Tier 3`), and hours (`Tier 4`).
 3. Agents cannot bypass the gates (part 17, ADR-0015).
 4. A realistic path to 100 percent coverage everywhere (ADR-0032) and MC/DC
    on core logic.
@@ -51,8 +54,8 @@ choice (ADR-0011).
 | Tier | When | Target | Scope |
 |---|---|---|---|
 | 1 Commit | Every commit | Under 60 seconds | Changed files |
-| 2 Push | Every push | Under 10 minutes | Whole repository |
-| 3 Trunk | After every push to `main` | Under 45 minutes | Clean-room rerun on the CI runner |
+| 2 Push | Every push | `<= 5 minutes` (`300s` per block / fleet shard, ADR-0104) | Whole repository (changed module on Dell or Spot fleet) |
+| 3 Trunk | After every push to `main` | `<= 5 minutes` (`300s` per concurrent Spot fleet shard; up to 45 minutes Dell fallback) | Clean-room rerun on the Spot fleet / CI runner |
 | 4 Release | Before tagging and publishing | Hours allowed | Everything, on a scratch copy |
 
 Lefthook runs the commit, commit-message and push hooks. Claude Code hooks block
@@ -112,8 +115,8 @@ result that the row reads (item 38).
 
 | # | Item | Tier | Tool or test | Pass rule |
 |---|---|---|---|---|
-| 1 | Bugs | 2 | Error Prone, NullAway, SpotBugs with FindSecBugs, PMD, ESLint, PHPStan | Zero findings |
-| 2 | Defects | 2 | Same as bugs, plus unit and integration tests | Zero findings, tests pass |
+| 1 | Bugs | 2 | Error Prone, NullAway, Meta Infer `v1.3.0` (`Pulse`), SpotBugs with FindSecBugs, PMD, ESLint, PHPStan | Zero findings |
+| 2 | Defects | 2 | Same as bugs, plus unit, Guava contract, AssertJ, and integration tests | Zero findings, tests pass |
 | 3 | Bad paths | 2 | Branch coverage, error-path tests, fault injection (3, 4) | Every error path has a test |
 | 4 | Long files | 1 | Line count check (`<= 300` lines/class, `<= 400` lines for non-class scripts; ADR-0069) | No class over 300 lines; no non-class script over 400 lines |
 | 5 | Messy code | 1 | Spotless, Prettier, PHP-CS-Fixer, Checkstyle | Formatted and clean |
@@ -125,7 +128,7 @@ result that the row reads (item 38).
 | 11 | Inefficient code | 3 | JMH benchmarks, query checks (2), profiling | No regression beyond limits |
 | 12 | Broken contracts | 2 | Contract tests, OpenAPI and schema compatibility | Compatible |
 | 13 | Hardcoded things | 1 | Custom rules: no literals that duplicate settings, no URLs, hosts or paths in code | Zero findings |
-| 14 | Undefined behavior | 2 | Error Prone, NullAway, strict TypeScript, PHPStan max level, fuzzing (3) | Zero findings |
+| 14 | Undefined behavior | 2 | Error Prone, NullAway, Meta Infer (`Pulse`), strict TypeScript, PHPStan max level, fuzzing (3) | Zero findings |
 | 15 | Network calls timeout | 1 | Lint rule for clients without a timeout; ArchUnit check deepens it at Tier 2 | Zero findings, plus tests in 3 |
 | 16 | Separation of concerns | 2 | ArchUnit, Modulith, dependency-cruiser, Deptrac | Rules pass |
 | 17 | Unclear handoff state | 2 | Contract tests for job and workflow states, documentation review | Every state is named and tested |
@@ -134,7 +137,7 @@ result that the row reads (item 38).
 | 20 | Memory issues plus OOM risks | 3 | Memory tests under the memory cap (`resources.cap_gb`, part 34, REQ-34-001), leak detectors | Within budget |
 | 21 | Backward compatibility breaks | 2 | OpenAPI diff, schema diff, settings migration tests; upgrade suite (4) | Compatible |
 | 22 | Schema or data integrity risks | 2 | Flyway on a fresh database, constraint and RLS tests | Pass |
-| 23 | Concurrency and race conditions | 3 | Concurrency tests, jqwik, thread-safety rules, virtual-thread pinning checks | Pass |
+| 23 | Concurrency and race conditions | 3 | Meta Infer `RacerD` (1, 2, 3), concurrency tests, jqwik, thread-safety rules, virtual-thread pinning checks | Pass |
 | 24 | Dead code and cruft accumulation | 2 | knip, PMD unused rules, unused dependency check | Zero findings |
 | 25 | Caching correctness and stale data risks | 3 | Cache tests with invalidation events | Pass |
 | 26 | Localization and accessibility (i18n/a11y) | 2 | axe-core in component tests, i18n lint; full audit (4) | Zero violations |
@@ -146,7 +149,7 @@ result that the row reads (item 38).
 | 32 | Tests that execute code without proving behavior | 2 | Multi-language mutation testing (`PITest` Java, `StrykerJS` TS/Angular, `Infection` PHP, `tools/hooks/tests/mutate-hooks.sh` shell; ADR-0049, ADR-0095, ADR-0097, ADR-0098, ADR-0103, Gap 207 / #111, Gap 235; changed modules in 2 and 3, full-repo in Weekend S4), assertion rules | `gates.mutation.min_score` (default 90 percent, ADR-0098), or an owner waiver |
 | 33 | Generated or vendored code accidentally edited | 1 | Path and checksum rule | No edits to generated paths |
 | 34 | Database tables must have Row-Level Security | 2 | Catalog test over all tables | Every table has RLS |
-| 35 | Does the system stay consistent when things get messy | 4 | Fault injection suite (part 14) | Consistent |
+| 35 | Does the system stay consistent when things get messy | 4 | Chaos Monkey for Spring Boot (`@Tag("chaos")` `chaosTest`, 2, 3) and fault injection suite (part 14, 4) | Consistent |
 | 36 | Unbounded queues, buffer overflows, task starvation | 3 | Bound rules, fair-scheduler tests, queue tests | Bounded and fair |
 | 37 | XSS, CSRF, CORS, SSRF, SQL injection, command injection | 2 | FindSecBugs, Psalm taint, negative tests (part 13); CodeQL (3) | Negative tests pass |
 | 38 | Backup, restore, rollback and disaster recovery assumptions | 4 | Latest weekly test restore result (part 14), read by Tier 4, and the drill | Latest weekly result is a pass and fresh, and the drill passes |
@@ -191,10 +194,39 @@ result that the row reads (item 38).
   (ADR-0031, part 23).
 * **Fuzzing** of every parser of outside data: short runs in Tier 3, full in
   Tier 4 (part 13).
-* **Commit message** in conventional-commit format with all ten mandatory core
-  reviews in `Reviews:` (including `maintainability` in installed
-  `GATE_VERSION` `0.7.0`, ADR-0095) and verified patch-bound receipt (part 17,
-  ADR-0085).
+* **Commit message** in conventional-commit format with all mandatory core
+  reviews in `Reviews:` (ten core skills in `0.7.0`–`0.9.0` per ADR-0095;
+  eleven core skills adding `jit-tests` in `GATE_VERSION` `0.10.0` per
+  ADR-0104) and verified patch-bound receipt (part 17, ADR-0085).
+* **Meta Infer `v1.3.0` (`Pulse` + `RacerD`) hard-blocking gate (`ADR-0104`):**
+  Because Gradle 9 + Error Prone (`-Xep:NullAway:ERROR`) cannot be captured
+  via `infer -- ./gradlew`, `tools/hooks/check-infer-racerd.sh` extracts
+  Gradle's resolved `compileClasspath` via `printInferCompileClasspath` and runs
+  `infer run --fail-on-issue -- javac @opts.txt @files.txt` (`--release 25
+  --enable-preview --add-modules=jdk.incubator.vector`) as a hard blocker on
+  `pre-commit` (when Java or Gradle files are staged), `pre-push`, Tier 3
+  Dagger CI, and `--release`.
+* **Contract, assertion, and chaos test gates (`ADR-0104`):** Google Guava
+  `guava-testlib` (`EqualsTester`/`NullPointerTester`), AssertJ assertions,
+  and Chaos Monkey for Spring Boot (`@Tag("chaos")` `chaosTest` under profile
+  `chaos-monkey`) run inside `tasks.check` (hard-blocking commit, push, CI,
+  and release), while ArchUnit bans `de.codecentric.chaos..` from
+  `src/main/java`.
+* **32-vCPU horizontal parallel Spot VM fleet, `<= 5 minute` (`300s`) zero-wave
+  wall-clock budget, and four-sink reporting (`ADR-0104`):** Hosts with
+  `>= 32 GiB` physical RAM (such as the `32`-vCPU `N2`/`C2D`/`E2` London Spot
+  VMs) scale Gradle/PITest unconstrained concurrency up to `32`, while `< 32 GiB`
+  hosts (including the `15 GiB` Dell) remain capped at `16`. Heavy suites fan
+  out concurrently across `N = 1..6` simultaneous 32-vCPU Spot VMs (up to `192`
+  vCPUs inside regional quotas `200 N2_CPUS`, `100 C2D_CPUS`, `200 CPUS`,
+  `8 IN_USE_ADDRESSES`, `500 GB SSD_TOTAL_GB`; request GCP quota increase if
+  `v3`–`v4` needs `N > 6`) with zero sequential waves so the entire suite
+  finishes in `<= 5m` (`300s`) total wall-clock. Every shard/block on Dell or
+  Spot VM warns at `240s` and fails hard at `300s` (`BLOCK_BUDGET_EXCEEDED`);
+  every failure, defect, or `> 300s` breach stops all Spot VMs via `EXIT` trap
+  and reports atomically to live `aegis` (or pre-`B4` redacted spool
+  `${MEANDERS_AEGIS_SPOOL_DIR:-/srv/data/meanders/aegis-spool}/defects.jsonl`),
+  a redacted deduplicated `[P0]` GitHub issue, and `ADR-0100` `status.json`.
 * **Extended verification gates (ADR-0096, Gaps 208–219 / #112–#123):**
   * **PHP version parity:** Composer `config.platform.php` targets live
     `{FORUM_ROOT}` minimum PHP alongside local PHP 8.5+ gates; shared
@@ -334,11 +366,17 @@ events. WireMock stands in for outside services in tests only.
   `// CHECKSTYLE:OFF`, or unapproved `@SuppressWarnings`. Mocking PostgreSQL,
   Flyway, or OpenSearch is banned (Testcontainers + WireMock required); PITest,
   `jqwik`, and ApprovalTests golden snapshots are mandatory.
-* **Compile-time semantic & null safety:** `@NullMarked` (JSpecify) + Error
-  Prone + NullAway fail compilation on nullability bugs; validated Java 25
-  value records prevent primitive obsession; sealed interfaces + exhaustive
-  `switch` (no `default`) model lifecycles; schema-first jOOQ/DTO codegen
-  replaces hand-typed SQL column strings.
+* **Compile-time semantic, static, and null safety:** `@NullMarked` (JSpecify) +
+  Error Prone + NullAway fail compilation on nullability bugs, paired with
+  Meta Infer `v1.3.0` (`Pulse` interprocedural null/resource/taint checks and
+  `RacerD` data-race checks via `tools/hooks/check-infer-racerd.sh`,
+  `ADR-0104`); validated Java 25 value records (verified with Guava
+  `EqualsTester`/`NullPointerTester` and AssertJ) prevent primitive obsession;
+  sealed interfaces + exhaustive `switch` (no `default`) model lifecycles;
+  schema-first jOOQ/DTO codegen replaces hand-typed SQL column strings;
+  `chaosTest` (`@Tag("chaos")`, `chaos-monkey` profile) executes in
+  `tasks.check` while ArchUnit bans `de.codecentric.chaos..` from
+  `src/main/java`.
 * **Anti-bloat & supply chain controls:** Spotless, Checkstyle/PMD (`<= 300`
   lines/class, cyclomatic complexity `<= 10`, `<= 5` params), PMD CPD, unused
   dependency/dead-code checks, locked dependencies (no unapproved bumps), plus

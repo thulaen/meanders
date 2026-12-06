@@ -1,6 +1,6 @@
 # Foresight workflow
 
-Status: Approved by the owner on 2026-12-04 (ADR-0070, ADR-0086, ADR-0095, ADR-0097, ADR-0098)
+Status: Approved by the owner on 2026-12-06 (ADR-0070, ADR-0086, ADR-0095, ADR-0097, ADR-0098, ADR-0104)
 Part: 24 of the Meanders specification
 Related: [part 15](15-quality-gates.md), [part 23](23-aegis-and-quality-loop.md),
 [part 34](34-operating-profile-and-resource-budget.md),
@@ -9,7 +9,8 @@ Related: [part 15](15-quality-gates.md), [part 23](23-aegis-and-quality-loop.md)
 [ADR-0040](../adr/0040-ganitevolve-mandatory-coding-workflow.md),
 [ADR-0049](../adr/0049-mutation-testing-gate.md),
 [ADR-0070](../adr/0070-evidence-bound-ganitevolve-foresight-workflow.md),
-[ADR-0086](../adr/0086-mandatory-ganitevolve-all-coding-tasks.md)
+[ADR-0086](../adr/0086-mandatory-ganitevolve-all-coding-tasks.md),
+[ADR-0104](../adr/0104-spot-auto-issues-jit-tests-infer-guava-assertj-chaos-sync.md)
 
 ## Purpose
 
@@ -54,11 +55,12 @@ A `GanitEvolve` run writes
 holds site names, secrets, or private details (ADR-0019).
 
 Required JSON schema (flat top-level keys parseable by bash/awk/jq without
-Python; all ten core review keys including `"maintainability": "PASS"` are
-required in `GATE_VERSION` `0.7.0+`, and `GATE_VERSION` `0.8.0` adds
+Python; 10 core review keys including `"maintainability": "PASS"` are
+required in `GATE_VERSION` `0.7.0`–`0.9.0`, `GATE_VERSION` `0.8.0` adds
 `mutants_total`, `mutants_killed`, and `mutation_score_pct` for the 90 percent
 mutation bar of ADR-0098 while historical `0.6.0`/`0.7.0` commits with
-`surviving_mutants: 0` remain valid):
+`surviving_mutants: 0` remain valid, and `GATE_VERSION` `0.10.0+` adds
+`"jit-tests": "PASS"` as the eleventh core review key per ADR-0104):
 
 ```json
 {
@@ -84,6 +86,7 @@ mutation bar of ADR-0098 while historical `0.6.0`/`0.7.0` commits with
     "qa": "PASS",
     "docs": "PASS",
     "maintainability": "PASS",
+    "jit-tests": "PASS",
     "adversarial": "PASS",
     "privacy-redaction": "PASS",
     "aegis-lessons": "PASS"

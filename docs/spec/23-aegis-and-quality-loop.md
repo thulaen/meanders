@@ -1,6 +1,6 @@
 # Aegis and the quality loop
 
-Status: Approved by the owner on 2026-12-04 (ADR-0042, ADR-0072, ADR-0085, ADR-0086, ADR-0091, ADR-0094, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0100)
+Status: Approved by the owner on 2026-12-06 (ADR-0042, ADR-0072, ADR-0085, ADR-0086, ADR-0091, ADR-0094, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0100, ADR-0104)
 Part: 23 of the Meanders specification
 Related: [part 4](04-infrastructure.md), [part 11](11-mcp-toolkit-and-policy.md),
 [part 14](14-reliability-and-operations.md), [part 15](15-quality-gates.md),
@@ -24,7 +24,8 @@ Related: [part 4](04-infrastructure.md), [part 11](11-mcp-toolkit-and-policy.md)
 [ADR-0090](../adr/0090-close-method-setting-ownership-conflicts.md),
 [ADR-0097](../adr/0097-pre-coding-hardening-gaps-233-to-261-and-gate-080.md),
 [ADR-0098](../adr/0098-ninety-percent-mutation-bar-hundred-percent-all-other-gates.md),
-[ADR-0100](../adr/0100-global-heavy-run-failure-and-fault-blocking.md)
+[ADR-0100](../adr/0100-global-heavy-run-failure-and-fault-blocking.md),
+[ADR-0104](../adr/0104-spot-auto-issues-jit-tests-infer-guava-assertj-chaos-sync.md)
 
 ## Context
 
@@ -102,7 +103,7 @@ is also sent as an `aegis.gate.result` event once Aegis exists. Until then the s
 
 | Rule | Check | Applies to |
 |---|---|---|
-| R1 Format | Every traceability file except `README.md`, `OWNER-DECISIONS.md`, `CROSS-PART.md` and `overlaps-reviewed.md` has the exact header `| ID | Requirement | Section | Test cases | Edge cases | Code |` (a different header, such as `| id |`, fails instead of being skipped). Every traceability row has six cells. Spec traceability files (`docs/traceability/NN-*.md` and `appendix-a-patent-research.md`) use IDs matching `REQ-<NN or A>-<NNN>`; method traceability files (`docs/traceability/methods/<family>.md`, ADR-0082, amended by ADR-0091 and ADR-0095) use IDs matching `REQ-<family id>-<NNN>` where `<family id>` matches the file's family prefix (`C1`–`C20`, `L1`–`L30`, `M1`–`M20`, 70 families total). All IDs are unique in the whole tree and rise in each file. A withdrawn row keeps its ID and its Requirement cell starts with `Withdrawn:` | traceability files |
+| R1 Format | Every traceability file except `README.md`, `OWNER-DECISIONS.md`, `CROSS-PART.md` and `overlaps-reviewed.md` has the exact header `\| ID \| Requirement \| Section \| Test cases \| Edge cases \| Code \|` (a different header, such as `\| id \|`, fails instead of being skipped). Every traceability row has six cells. Spec traceability files (`docs/traceability/NN-*.md` and `appendix-a-patent-research.md`) use IDs matching `REQ-<NN or A>-<NNN>`; method traceability files (`docs/traceability/methods/<family>.md`, ADR-0082, amended by ADR-0091 and ADR-0095) use IDs matching `REQ-<family id>-<NNN>` where `<family id>` matches the file's family prefix (`C1`–`C20`, `L1`–`L30`, `M1`–`M20`, 70 families total). All IDs are unique in the whole tree and rise in each file. A withdrawn row keeps its ID and its Requirement cell starts with `Withdrawn:` | traceability files |
 | R2 Completeness | Test cases and Edge cases are not empty, `none`, `-` or `TBD` (a withdrawn row is exempt) | traceability files |
 | R3 No open questions | Each spec part contains an `## Open questions` section whose first line starts `Open questions: none` or `None`. Method files are exempt (their weights are approved by ADR-0029) | spec parts |
 | R4 Duplicates and overlaps | The Requirement cell is normalized (ASCII letters are folded to lower case; ASCII letters, digits and every byte of a non-ASCII character are kept as they are, so an em dash or a curly quote is a word character and `Ü` is not folded to `ü`; every other character is a separator; one space). Two rows with identical normalized text fail. Otherwise one pass builds an index from each word 5-gram to its rows, and two rows whose 5-gram sets have a Jaccard overlap of 0.9 or more fail (a row of fewer than 5 words compares exactly only) unless the pair is listed with a reason in `docs/traceability/overlaps-reviewed.md` | traceability files |
@@ -114,7 +115,7 @@ is also sent as an `aegis.gate.result` event once Aegis exists. Until then the s
 | R10 Code column | For each cited ID, its traceability row is staged and its Code cell, trimmed and compared in lower case, is no longer `none yet`, empty or `-` | commit |
 | R11 Hooks and skills | A staged change to `.claude/skills/*`, `tools/hooks/*`, `.claude/hooks/*`, any file whose name contains `lefthook` (any case, extension `.yml`, `.yaml`, `.toml`, `.json` or none, any depth, never under `docs/` and never Markdown: `lefthook.yml`, `lefthook-local.toml`, `lefthook.json`, `.lefthook.toml`, `.config/lefthook.json`), `.githooks/*` (and the bare directory path `.githooks`, `.claude/skills`, `.claude/hooks` or `tools/hooks`, as a gitlink or symlink), `.claude/settings.json` or `.claude/settings.local.json` (they wire hooks) has an `Owner-Approval: ADR-<NNNN>` trailer that names an existing ADR (found by the glob `docs/adr/NNNN-*.md`, which must match exactly one file; the file is read from the parent commit, so it must already exist there and the commit must not change it) with the line `Status: Accepted` and a line that starts `Decided by: Owner`. The check cannot prove who typed the ADR, so Tier 3 also compares it with the commit history of the ADR (known limit, see below) | commit |
 | R12 Conflicting defaults | A setting name in backticks followed, in the same cell or sentence, by the word `default` and a value is a default. The value is the next token made of letters, digits and `.` `_` `:` `/` `%` `-`, with a trailing `.` or `,` removed (so `default 0.5` is the value `0.5`). The same name with two different values anywhere in the spec or traceability files fails until one is fixed. Forms such as "off by default" are ignored | whole tree |
-| R13 Foresight evidence | For every non-exempt commit (after `tools/hooks/readiness/BASELINE`, skipping commits whose `Gates-Passed:` precedes `0.6.0` on `--commit`) that stages code (`*.java`, `*.ts`, `*.tsx`, `*.php`, or `tools/hooks/**/*.sh` excluding `tools/hooks/tests/*`), verifies `GanitEvolve: <run-id>` (rejecting `skipped (plumbing)` per ADR-0086) against `${MEANDERS_EVIDENCE_DIR:-{DATA_ROOT}/ganitevolve}/<run-id>/evidence.json` (part 24, ADR-0070, ADR-0097, ADR-0098): valid `run_id` (`^[A-Za-z0-9._-]{1,64}$`, no `..`), `schema_version` = `1`, `tree_hash` matching staged `git write-tree` (or `<sha>^{tree}`), `tests_passed: true`, `mutation_score_pct >= 90` with `mutants_killed * 100 >= 90 * non_equiv` and `mutants_killed + surviving_mutants == non_equiv` (historical `0.6.0`/`0.7.0` records with `surviving_mutants: 0` remain accepted), every `equivalent_mutants` entry has non-empty `reason`, `"PASS"` in `reviews` for every token in `Reviews:` and `Domain-Reviews:`, non-empty `lessons_checked`, non-empty `preflight_mutants`, Mode A (`"standard"`) requires `candidates_evaluated` (`>= 2`) and `winning_candidate`, and Mode B (`"ultra"`) is mandatory when `// EVOLVE-BLOCK-START` or any algorithmic path from part 24 is touched and enforces non-empty `research`, `evolution`, and `holdout` (`regressed: false`, `kept` in `champion|baseline`). Fails closed (exit 2) if the local evidence directory is missing or unreadable, except in clean-room Tier 3 CI (`MEANDERS_CI=1` / `--ci`, Gap 233) where R13 validates trailer format and `skipped*` ban while CI triggers Mode B checks on algorithmic paths and recomputes tests/coverage/mutation directly | commit |
+| R13 Foresight evidence | For every non-exempt commit (after `tools/hooks/readiness/BASELINE`, skipping commits whose `Gates-Passed:` precedes `0.6.0` on `--commit`) that stages code (`*.java`, `*.ts`, `*.tsx`, `*.php`, or `tools/hooks/**/*.sh` excluding `tools/hooks/tests/*`), verifies `GanitEvolve: <run-id>` (rejecting `skipped (plumbing)` per ADR-0086) against `${MEANDERS_EVIDENCE_DIR:-{DATA_ROOT}/ganitevolve}/<run-id>/evidence.json` (part 24, ADR-0070, ADR-0097, ADR-0098): valid `run_id` (`^[A-Za-z0-9._-]{1,64}$`, no `..`), `schema_version` = `1`, `tree_hash` matching staged `git write-tree` (or `<sha>^{tree}`), `tests_passed: true`, `mutation_score_pct >= 90` with `mutants_killed * 100 >= 90 * non_equiv` and `mutants_killed + surviving_mutants == non_equiv` (historical `0.6.0`/`0.7.0` records with `surviving_mutants: 0` remain accepted), every `equivalent_mutants` entry has non-empty `reason`, `"PASS"` in `reviews` for every token in `Reviews:` and `Domain-Reviews:`, non-empty `lessons_checked`, non-empty `preflight_mutants`, Mode A (`"standard"`) requires `candidates_evaluated` (`>= 2`) and `winning_candidate`, and Mode B (`"ultra"`) is mandatory when `// EVOLVE-BLOCK-START` or any algorithmic path from part 24 is touched and enforces non-empty `research`, `evolution`, and `holdout` (`regressed: false`, `kept` in `champion\|baseline`). Fails closed (exit 2) if the local evidence directory is missing or unreadable, except in clean-room Tier 3 CI (`MEANDERS_CI=1` / `--ci`, Gap 233) where R13 validates trailer format and `skipped*` ban while CI triggers Mode B checks on algorithmic paths and recomputes tests/coverage/mutation directly | commit |
 | R14 Part 27 SSOT compliance | Enforces both checks owned by part 27 (`Readiness rule R14 specification`, ADR-0074, ADR-0086, ADR-0097 / Gap 234) across `docs/spec/*.md`, `docs/traceability/*.md`, and `docs/methods/*.md` (respecting `uses <setting> (owned by ...)` references in `docs/methods/`): (1) **No restated value:** fails when a non-owning file writes a backticked Part 27 setting followed in the same sentence or cell by a numeric literal with a unit or an explicit `default <val>`; (2) **No unowned setting:** fails when any spec file introduces a backticked setting matching `^[a-z][a-z0-9_]*\.[a-z][a-z0-9_.]*$` next to `default <val>` (R12 grammar) that is not registered in Part 27. Honors all Part 27 exemptions (fenced code blocks, Part 27 registry table, historical ADRs, `OWNER-DECISIONS.md`, non-setting tokens such as `llama.cpp` and naming patterns such as `module.feature`) | whole tree |
 
 **Test cases** (`tools/hooks/tests/test-readiness.sh`, one fixture repository per
@@ -219,6 +220,18 @@ case, run by the `readiness-tests` hook and in Tier 2):
     `status != "PASS"` OR `open_faults > 0` OR `unreviewed_findings > 0`, and
     allows bypass only when an explicit unexpired `owner_override` (`owner`,
     `reason`, future UTC `expires_at`) is present.
+25. `GATE_VERSION` `0.10.0` core review, Meta Infer, auto-sync, and 5-minute
+    Spot VM reporting (`ADR-0104`): `review-receipt.sh required` includes
+    `jit-tests` as the eleventh core review (31 skill directories total) while
+    `verify-commit` accepts `commit@0.6.0` (9 core), `commit@0.7.0`–`0.9.0`
+    (10 core), and `commit@0.10.0+` (11 core); `tools/hooks/check-infer-racerd.sh`
+    extracts `printInferCompileClasspath` and runs Meta Infer `v1.3.0` (`Pulse` +
+    `RacerD`) on Java/Gradle changes; `tools/hooks/auto-sync-github.sh`
+    fast-forward syncs `main` + `--follow-tags` on `post-commit` and
+    `--release <tag>`; and `tools/ci/run-spot-gate.sh` enforces `300s`
+    (`BLOCK_BUDGET_EXCEEDED`), `EXIT`-trap VM stop, and four-sink redacted
+    reporting (`aegis`, pre-`B4` spool `defects.jsonl`, `[P0]` issue, and
+    `status.json`).
 
 **Comment syntax for R8.** `// REQ: ...` in `.java`, `.ts`, `.tsx`, `.php`, `.gradle`, and `.kts`; `/* REQ: ... */` in `.css`; `-- REQ: ...` in `.sql`; `# REQ: ...` in `.sh`, `.yml`, `.yaml`, `.toml`, `.rego`, `Dockerfile*` and `GATE_VERSION`. A file type that is not in this list has no annotation and is exempt from R8, but R7 still applies to it. A new annotated type needs a new row here (a hook-owned change under R11).
 
@@ -287,9 +300,11 @@ case, run by the `readiness-tests` hook and in Tier 2):
 2. `tools/hooks/check-push.sh`: run `--commit <sha>` for each outgoing commit
    and `--all` once per push.
 3. `tools/hooks/GATE_VERSION`: `0.4.0` (ADR-0042), `0.5.0` (ADR-0085),
-   `0.6.0` (ADR-0086), `0.7.0` (ADR-0095), and `0.8.0` (ADR-0097, ADR-0098).
-4. `tools/hooks/check-commit-msg.sh`: enforces ADR-0085 review receipts (all
-   10 core reviews including `maintainability` in `0.7.0+`, ADR-0095), rejects
+   `0.6.0` (ADR-0086), `0.7.0` (ADR-0095), `0.8.0` (ADR-0097, ADR-0098),
+   `0.9.0` (ADR-0100), and `0.10.0` (ADR-0104).
+4. `tools/hooks/check-commit-msg.sh`: enforces ADR-0085 review receipts (`10`
+   core reviews including `maintainability` in `0.7.0`–`0.9.0`, ADR-0095; `11`
+   adding `jit-tests` in `0.10.0+`, ADR-0104), rejects
    `GanitEvolve: skipped (plumbing)`, requires `GanitEvolve: <run-id>` on
    `*.java`, `*.ts`, `*.tsx`, `*.php`, and `tools/hooks/**/*.sh` (excluding
    `tools/hooks/tests/*`), and verifies genuine reverts on pipeline `Revert "`
@@ -314,7 +329,7 @@ case, run by the `readiness-tests` hook and in Tier 2):
    `READINESS_AMEND=1`, and verify genuine reverts on pipeline `Revert "`
    commits (ADR-0086).
 7. `.claude/skills/*`: add `.claude/skills/maintainability-review/SKILL.md`
-   (10th mandatory core review covering the 14 clean-code principles plus
+   (tenth mandatory core review covering the 14 clean-code principles plus
    readability, scalability/extendability, and easy rollback; `Owner-Approval:
    ADR-0095`); update `ganitevolve/SKILL.md` to `{DATA_ROOT}`, 300 lines/class,
    Mode A / Mode B zero-skip rules, and `>= 90` percent mutation score
@@ -340,6 +355,21 @@ case, run by the `readiness-tests` hook and in Tier 2):
     enforcement and `MEANDERS_NOW_UTC` deterministic UTC test clock) whenever
     any heavy run fails or leaves `open_faults > 0`, `unreviewed_findings > 0`,
     or non-empty `fault_ids` without a valid unexpired `owner_override`.
+12. `.claude/skills/jit-tests-review/SKILL.md`, `review-receipt.sh`,
+    `check-commit-msg.sh`, `rules-r13.sh`, `lefthook.yml`, and `GATE_VERSION`
+    `0.10.0` (`Owner-Approval: ADR-0104`): add `jit-tests` as the eleventh
+    mandatory core review (`31` skill directories total) while preserving
+    `<= 0.6.0` (9-core) and `0.7.0`–`0.9.0` (10-core) compatibility during
+    `verify-commit` and `rules-r13.sh`.
+13. `tools/hooks/check-infer-racerd.sh` and `lefthook.yml` (`Owner-Approval:
+    ADR-0104`): wire Meta Infer `v1.3.0` (`Pulse` + `RacerD`) via Gradle
+    `printInferCompileClasspath` into `pre-commit` (when Java/Gradle files are
+    staged) and `pre-push`.
+14. `tools/hooks/auto-sync-github.sh` and `lefthook.yml` (`Owner-Approval:
+    ADR-0104`): wire `post-commit` and `--release <tag>` fast-forward sync of
+    `main` + `--follow-tags` (stopping idle Gradle daemons, skipping safely on
+    `MEANDERS_AUTO_SYNC=0`, CI, rebase/merge/cherry-pick, or non-`main`
+    worktrees, and failing loudly on divergence).
 
 **Implementation reading (ADR-0042, amended by ADR-0086).** The implementation reads the rules like this, and a change to any item starts with a change here.
 
@@ -396,8 +426,9 @@ and approves the hook edit (ADR-0031, R11).
 * The Tier 3 Dagger pipeline (ADR-0033, GitHub Actions) calls the same
   `review-receipt.sh verify-commit` on every newly pushed commit on `main`.
 * `tools/hooks/GATE_VERSION` added `0.5.0` as the active version under ADR-0085
-  (later bumped to `0.6.0` under ADR-0086 and `0.7.0` under ADR-0095) while
-  keeping prior accepted versions for historical commits.
+  (later bumped through `0.6.0`–`0.9.0` under ADR-0086, ADR-0095, ADR-0097,
+  ADR-0098, and ADR-0100, and `0.10.0` under ADR-0104) while keeping prior
+  accepted versions for historical commits.
 
 **Patch key (`review-receipt.sh key`).**
 
@@ -425,13 +456,14 @@ and approves the hook edit (ADR-0031, R11).
 
 **Required skill set (`review-receipt.sh required`).**
 
-* Always required: all ten mandatory core skills in installed `GATE_VERSION`
-  `0.7.0` (`code`, `performance`, `architecture`, `security`, `tdd`,
-  `observability`, `qa`, `docs`, `maintainability`, `adversarial`; ADR-0095)
-  plus the 2 always-required domain skills (`privacy-redaction`,
-  `aegis-lessons`). Commits stamped `Gates-Passed: commit@0.6.0` or earlier
-  remain verified against the 9-skill pre-`0.7.0` core set during
-  `verify-commit` (ADR-0095).
+* Always required: all mandatory core skills in the active `GATE_VERSION`
+  (10 core skills in `0.7.0`–`0.9.0` per ADR-0095; 11 core skills adding
+  `jit-tests` before `adversarial` from `0.10.0` onward per ADR-0104) plus
+  the 2 always-required domain skills (`privacy-redaction`, `aegis-lessons`).
+  Commits stamped `Gates-Passed: commit@0.6.0` or earlier remain verified
+  against the 9-skill pre-`0.7.0` core set, and commits stamped
+  `Gates-Passed: commit@0.7.0` through `commit@0.9.0` remain verified against
+  the 10-skill core set during `verify-commit` (ADR-0095, ADR-0104).
 * Path-triggered domain skills: the ADR-0039 path matrix evaluated over
   NUL-separated, lower-cased changed paths, extended with `pipeline/*` and
   `compose/*` -> `container-deploy`, `contracts/*` -> `api-contract`, and
@@ -610,7 +642,7 @@ timestamps.
 | Source | How it arrives |
 |---|---|
 | Quality gate failures | The Dagger pipeline posts the gate result and failing items |
-| The reviews (ten core + 19 domain in installed `0.7.0`, ADR-0037, ADR-0095) | Each review posts its findings, blocking or not |
+| The reviews (10 core + 19 domain in `0.7.0`–`0.9.0`; 11 core + 19 domain adding `jit-tests` in `0.10.0`, ADR-0037, ADR-0095, ADR-0104) | Each review posts its findings, blocking or not |
 | SpotBugs with FindSecBugs, PMD, CodeQL | Findings are imported after each run |
 | Grafana alerts | A webhook receives firing alerts, with flap suppression |
 | OpenTelemetry errors and slow spans | Grouped by fingerprint from the collector |
@@ -624,18 +656,36 @@ Only symptom-based alerts create issues. Alert fatigue is tracked (part 14).
 * **Which issues block.** Open P0 and P1 issues block commit, push and release
   for changes in the same area. The area comes from the module of each changed
   path (part 3). A release is also blocked by any open P0 or P1 anywhere.
-* **Global heavy-run stop-the-line block (ADR-0100, `GATE_VERSION` `0.9.0`).**
+* **Horizontal parallel Spot VM fleet and mandatory 5-subagent floor (`ADR-0104`):**
+  Every agent orchestrates at least `5` distinct non-overlapping subagents per
+  task without concurrent edits to the same file (part 17); heavy Spot VM
+  runs fan out concurrently across `N = 1..6` simultaneous 32-vCPU VMs with
+  zero sequential waves (`<= 5m` / `300s` total wall-clock) and 5-minute
+  4-layer auto-shutdown timers.
+* **Global heavy-run stop-the-line block and daily four-sink reporting (ADR-0100, ADR-0104):**
   Every failed heavy run (`Heavy-JVM`, `Heavy-Native-AI`, weekday on-demand
-  `heavy` test stage, or weekend stage `S1`–`S6`) **and** every fault or
-  flagged finding produced by a heavy run (including test, fuzz, load, chaos,
-  mutation, restore, model/ranker regression, drift, RLAIF bias-quarantine,
-  data-integrity, and forum SEO findings) blocks **ALL commits, ALL pushes,
-  and ALL releases repo-wide with zero commit-type exceptions** until fixed or
-  reviewed locally and re-run green (`status: "PASS"`, `open_faults: 0`,
-  `unreviewed_findings: 0`, `fault_ids: []`) in
+  `heavy` test stage, weekend stage `S1`–`S6`, or Spot VM gate
+  `tools/ci/run-spot-gate.sh`) **and** every fault, defect, `> 300s`
+  `BLOCK_BUDGET_EXCEEDED` timeout (on Dell or 32-vCPU Spot VM), or flagged
+  finding (including test, fuzz, load, chaos, mutation, restore, model/ranker
+  regression, drift, RLAIF bias-quarantine, data-integrity, and forum SEO
+  findings) reports atomically to **all four** sinks: (1) live `aegis` (from
+  Stage `B4` onward and daily post-v1, deduplicated by Part 28/30 `IncidentKey`
+  and recording defect + lesson so agents fix every finding daily per
+  `AGENTS.md` Rules 9 and 11), (2) the redacted pre-`B4` Aegis defect spool
+  (`${MEANDERS_AEGIS_SPOOL_DIR:-/srv/data/meanders/aegis-spool}/defects.jsonl`
+  using Part 28/30 `IncidentKey` JSONL schema during `B1`–`B3`, imported
+  automatically when `aegis` boots in `B4`), (3) a redacted deduplicated
+  `[P0]` GitHub issue (via REST `gh api repos/{owner}/{repo}/issues`, labels
+  `priority:p0`, `spot-vm` or `dell-ci`, and `mandatory-fix`), and (4) the
+  global `ADR-0100` block in
   `${MEANDERS_HEAVY_STATE_FILE:-/srv/data/meanders/heavy-runs/status.json}`,
-  or explicitly cleared by an unexpired time-bound `owner_override` recorded by
-  the human owner (never self-granted by an agent).
+  which blocks **ALL commits, ALL pushes, and ALL releases repo-wide with
+  zero commit-type exceptions** until fixed or reviewed locally and re-run
+  green (`status: "PASS"`, `open_faults: 0`, `unreviewed_findings: 0`,
+  `fault_ids: []`), or explicitly cleared by an unexpired time-bound
+  `owner_override` recorded by the human owner (never self-granted by an
+  agent).
   * **State file schema (`status.json`):** Written atomically outside the
     repository (zero `ADR-0019` private data) with required fields: integer
     `schema_version` (`1`), `status` (`"PASS"` or `"FAIL"`), non-empty string
@@ -709,7 +759,7 @@ to the Aegis identifier. Stack traces and logs are never mirrored raw.
 | Daily, off-peak | Unit tests with coverage, SpotBugs, PMD, lint, secret scan, docs checks, at low priority | Dell |
 | Weekly | An agent scan of the whole repository for defects, architecture, security, performance, regressions and operability. It starts at the first session of the week, or on demand, and any scan older than seven days is reported at session start | Agents |
 | Weekly | The test restore of the latest backup into a scratch database, a scheduled job of its own (part 14, Backups) | Dell |
-| Saturday night, start `weekend.window_start` (default Saturday 22:00 in the site time zone, confirmed by the owner in ADR-0041) | The full run (ADR-0034): end-to-end, smoke, mutation, fuzzing, property-based, integration, contract, load and recovery tests | Dell |
+| Saturday night, start `weekend.window_start` (default Saturday 22:00 in the site time zone, confirmed by the owner in ADR-0041) | The full run (ADR-0034, ADR-0104): end-to-end, smoke, mutation, fuzzing, property-based, integration, contract, load and recovery tests | Dell or 32-vCPU Spot VM fleet (`part 4`, `part 29`) |
 | When the weekend run ends, or at `weekend.window_end` | The weekend report: pass rate, waivers, overrides, new lessons | `operations`, then Aegis (part 30) |
 | Monthly | Lesson curation, waiver review, access and key review, dependency and licence review | Agents and owner |
 | Quarterly | Restore drill, fault-injection game day, threat model and runbook review | Agents and owner |
@@ -810,8 +860,7 @@ rootless sandbox with no host Docker socket mounted.
   redacted cross-session episodes (`defect_class`, `affected_paths`,
   `decision_summary`, `fix_outcome`, `lesson`, `skill_tags`) in PostgreSQL and
   OpenSearch (ADR-0052) for `aegis.episodic.retention_days` (default `365`).
-* Feeds all 29 review skills (10 core + 19 domain in installed `0.7.0`;
-  ADR-0037, ADR-0095) and `GanitEvolve` (ADR-0038) via Aegis's public API; unredacted data never enters
+* Feeds all review skills (10 core + 19 domain in `0.7.0`–`0.9.0`; 11 core + 19 domain adding `jit-tests` in `0.10.0`, ADR-0037, ADR-0095, ADR-0104) and `GanitEvolve` (ADR-0038) via Aegis's public API (plus importing `${MEANDERS_AEGIS_SPOOL_DIR:-/srv/data/meanders/aegis-spool}/defects.jsonl` from Stages `B1`–`B3` when `aegis` boots in Stage `B4`); unredacted data never enters
   the repository (ADR-0019). Every Aegis lesson tags its owning spec part and
   library version so upgrades automatically flag affected lessons for staleness
   review (Gap 230 / #134).

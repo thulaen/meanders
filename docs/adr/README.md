@@ -110,6 +110,7 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0101 | Local Dell-only backup target mode with optional `{BACKUP_HOST}` SSH expansion |
 | 0102 | Narrow Rule 4 exception for `gcloud` CLI and optional ephemeral Spot VM guardrails |
 | 0103 | Angular 22.3.2 with Material 3 Expressive, BBC GEL, GOV.UK, and Kraken palette |
+| 0104 | 32-vCPU Spot standard, 5-min test blocks, auto-P0/Aegis, jit-tests, Meta Infer, test libraries, and auto-sync |
 
 ## Where these decisions supersede the brief
 
@@ -176,4 +177,5 @@ ADR-0019, ADR-0074, and ADR-0076). Where an ADR changes it, the ADR wins.
 | Coarse stage-only build plan (`ADR-0089`, `Part 33`) | ADR-0099 (atomic `<= 400k`-token self-contained task catalog in `docs/build-plan/` for Stages `B0.5` to `B5`) |
 | Area-only P0/P1 commit blocking without heavy-run fault hook (`ADR-0030`, `ADR-0080`, `ADR-0085`) | ADR-0100 (global zero-exception commit, push, and release blocking on any failed heavy run or unreviewed heavy-run fault/finding via `check-heavy-gate.sh` and `GATE_VERSION` `0.9.0`) |
 | No Python anywhere (`AGENTS.md` Rule 4, `ADR-0023`) | ADR-0102 (narrow host-only exception for Google `gcloud` CLI under `/srv/data/meanders/tools/google-cloud-sdk`; repo/containers/pipelines remain 100% Python-free; permanent Dell vs. `europe-west2` Spot VM placement matrix and 4-layer auto-shutdown guardrails) |
-| React 19 + Vite + React Aria + Style Dictionary (`Part 12`, `Part 33`, `ADR-0081`, `ADR-0095`, `ADR-0098`); Angular left out (`Part 22`) | ADR-0103 (Angular `22.3.2` + `@angular/material@22.3.2` M3 Expressive blended with BBC GEL, GOV.UK, and Kraken.com palette) |
+| React 19 + Vite + React Aria + Style Dictionary (`Part 12`, `Part 15`, `Part 33`, `ADR-0081`, `ADR-0095`, `ADR-0098`); Angular left out (`Part 22`) | ADR-0103 (Angular `22.3.2` + `@angular/material@22.3.2` M3 Expressive blended with BBC GEL, GOV.UK, and Kraken.com palette) |
+| 10 core reviews (`GATE_VERSION` `0.7.0`–`0.9.0`), 16-thread max Gradle/PITest, 10-min integration stages, single-VM 2-hour/15-minute Spot timers, no Meta Infer/`auto-sync`/min-subagent floor (`ADR-0033`, `ADR-0069`, `ADR-0095`, `ADR-0102`) | ADR-0104 (horizontal parallel `N <= 6` 32-vCPU Spot VM fleet with zero sequential waves and `<= 5m`/`300s` total wall-clock, 5-min 4-layer auto-shutdown timers, 32-thread scaling on `>= 32 GiB` hosts, mandatory daily Aegis + pre-B4 spool + `[P0]` issue + `ADR-0100` block, mandatory `>= 5` subagents per task, eleventh core review `jit-tests` in `GATE_VERSION` `0.10.0`, Meta Infer `v1.3.0` `Pulse`+`RacerD`, locked Guava `33.8.0-jre`/AssertJ `3.27.7`/Chaos Monkey `4.0.0`, and `auto-sync-github.sh`) |

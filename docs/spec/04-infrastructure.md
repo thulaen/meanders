@@ -1,6 +1,6 @@
 # Infrastructure
 
-Status: Approved by the owner on 2026-12-06 (ADR-0026, ADR-0093, ADR-0096; amended by ADR-0101 on 2026-12-05 and ADR-0102 on 2026-12-06)
+Status: Approved by the owner on 2026-12-06 (ADR-0026, ADR-0093, ADR-0096; amended by ADR-0101 on 2026-12-05 and ADR-0102/ADR-0104 on 2026-12-06)
 Part: 4 of the Meanders specification
 Related: [part 3](03-architecture.md), [part 14](14-reliability-and-operations.md),
 [part 22](22-operations-and-reliability.md),
@@ -11,6 +11,7 @@ Related: [part 3](03-architecture.md), [part 14](14-reliability-and-operations.m
 [ADR-0026](../adr/0026-infrastructure-decisions.md),
 [ADR-0101](../adr/0101-local-dell-only-backup-mode.md),
 [ADR-0102](../adr/0102-gcloud-cli-and-ephemeral-spot-vm-benchmark.md),
+[ADR-0104](../adr/0104-spot-auto-issues-jit-tests-infer-guava-assertj-chaos-sync.md),
 [handoff brief](../handoff-brief.md)
 
 ## Context
@@ -421,47 +422,63 @@ based on weighted work units and measured service times.
   removes only those.
 * A pipeline run holds an exclusion group slot, so two builds do not run together.
 
-### Optional ephemeral Spot VM benchmark overflow (ADR-0102)
+### Optional ephemeral Spot VM benchmark overflow (ADR-0102, ADR-0104)
 
 For v1 benchmarking, multi-worker sprints, heavy CI gates, and ongoing post-v1
 (`v2`–`v4`) development while live Meanders occupies the Dell's memory budget
 (`resources.cap_gb`, [part 34](34-operating-profile-and-resource-budget.md)), an
-operator may run Google's official `gcloud` CLI strictly as a host-side tool
-under `/srv/data/meanders/tools/google-cloud-sdk` with `CLOUDSDK_CONFIG` under
+operator or automated gate (`tools/ci/run-spot-gate.sh`) runs Google's official
+`gcloud` CLI strictly as a host-side tool under
+`/srv/data/meanders/tools/google-cloud-sdk` with `CLOUDSDK_CONFIG` under
 `/srv/data/meanders/cache/gcloud` (narrow Rule 4 exception in `ADR-0102`;
 repository code, scripts, containers, and pipelines stay 100% Python-free) to
-operate an on-demand GCP Spot VM in London (`europe-west2`, kept `TERMINATED` at
-\$0/hour compute between runs, 80 GB `pd-balanced` disk, resizable between
-`e2-standard-16` at 16 vCPU / 64 GB RAM and `e2-custom-32-65536` at 32 vCPU /
-64 GB RAM) according to the permanent placement matrix and four mandatory
-guardrails:
+operate a horizontal parallel fleet of `N` simultaneous daily auto-off GCP Spot
+VMs (`meanders-spot-bench*`) in London (`europe-west2`, standardized at `32`
+vCPU / `64 GB` RAM across `N2` / `C2D` / `E2` machine families with `80 GB`
+`pd-balanced` disk, kept `TERMINATED` at \$0/hour compute between runs;
+`N = 1` today for 4 modules, scaling automatically up to `N = 6` simultaneous
+32-vCPU Spot VMs = `192 vCPUs` inside regional quotas `200 N2_CPUS`,
+`100 C2D_CPUS`, `200 CPUS`, `8 IN_USE_ADDRESSES`, and `500 GB SSD_TOTAL_GB`,
+requesting a GCP quota increase if `v3`–`v4` needs `N > 6`) according to the
+permanent placement matrix, zero-wave `<= 5 minute` (`300s`) wall-clock ceiling,
+and mandatory guardrails:
 
-| Host | Permanent workload placement (`v1` build and `v2`–`v4` development) |
+| Host | Permanent workload placement (`v1` build and `v2`–`v4` development; `<= 5m` / `300s` total wall-clock) |
 |---|---|
-| **Dell host (always local)** | Tier 1 pre-commit, readiness, privacy, and doc checks; review receipts; cached `clean check` (~0.6 s) |
-| **Dell host (when free; offloaded post-v1)** | Single-module dev loop and scoped PITest (~40 s) when free; offloaded to Spot VM post-v1 when live production runs inside `resources.cap_gb` |
+| **Dell host (always local, `<= 5m` per block)** | Tier 1 pre-commit/docs/readiness (`~3`–`10s`), cached `clean check` (`~0.6s`), Meta Infer `Pulse` + `RacerD` (`~25s`), review receipts |
+| **Dell host (when free; offloaded post-v1, `<= 5m` per block)** | Single changed-module `check + chaosTest + scoped PITest` (`~40`–`120s`, `pitestThreads`/`testForks` capped at `16` on `< 32 GiB` hosts); multi-module, container-heavy, >5-min projections, or post-v1 runs while live Meanders uses `resources.cap_gb` offload to the 32-vCPU Spot VM fleet |
 | **Dell-only (never cloud)** | Hardware and cgroup memory-budget proofs (`B1-19`, `B4-27`), Runbooks 1–12 backup and UPS drills, and any task touching encrypted real-site secrets (`ADR-0019`) |
-| **On-demand Spot VM (`europe-west2`, `e2-standard-16` / `e2-custom-32-65536`)** | Offloaded heavy build, Testcontainers, Playwright/`axe-core`, and full 4-language mutation CI gates for parallel 3–4x Dell-authored dev sprints (`B1-10+`, `B2`, `B3` 70 engines, `B4`, and `v2`–`v4` sprints; Dell rootless runner stays offline fallback); compute-heavy weekend stages (`S2`–`S6` integration, full mutation, Jazzer fuzzing soak, Gatling load, Playwright journeys, and chaos tests), syncing only the redacted `status.json` verdict (and clean-room diffs for local Dell review receipts) back to the Dell |
+| **Horizontal 32-vCPU Spot VM fleet (`europe-west2`, `N = 1..6` `N2`/`C2D`/`E2` VMs, `<= 5m` total wall-clock)** | Daily heavy CI, parallel sprint verification, and concurrent `S1`–`S6` shard groups running simultaneously with zero sequential waves across up to `6` 32-vCPU VMs (`pitestThreads` up to `32` on `>= 32 GiB` RAM, `testForks` default `16` overridable to `32`; Dell rootless runner stays offline fallback), syncing redacted `status.json`, Aegis/spool defects, `[P0]` issue links, and clean-room diffs back to the Dell |
 
-1. **Four-layer auto-shutdown (Never-Left-Running Protection):**
-   `--max-run-duration=2h` with `--instance-termination-action=STOP`, an in-VM
-   15-minute idle `systemd` poweroff timer (`meanders-idle-shutdown.timer`), an
-   explicit `gcloud compute instances stop` immediately after benchmark or wave
-   completion, and a Dell-side host reaper (`meanders-spot-reaper.timer`)
-   sweeping every 10 minutes to auto-stop any running `meanders-*` Spot VM if
-   idle or disconnected `>= 20` minutes or running `>= 90` minutes total
-   uptime.
+1. **Four-layer 5-minute auto-shutdown (Never-Left-Running Protection, `ADR-0104`):**
+   * **Layer 1:** Immediate `EXIT`-trap `gcloud compute instances stop` on every
+     Spot VM as soon as its shard finishes or errors inside
+     `tools/ci/run-spot-gate.sh`.
+   * **Layer 2:** In-VM `meanders-idle-shutdown.timer` checks every `1` minute
+     and powers off after **`5 minutes`** idle (lowered from `15m`).
+   * **Layer 3:** Dell host reaper (`meanders-spot-reaper.timer`) sweeps every
+     **`2 minutes`** (lowered from `10m`) and stops any `meanders-*` Spot VM
+     idle **`>= 5 minutes`** (lowered from `20m`) or running
+     **`>= 10 minutes`** total uptime (lowered from `90m`).
+   * **Layer 4:** GCP `--max-run-duration=15m --instance-termination-action=STOP`
+     (lowered from `2h`).
 2. **80% disk-usage cache pruner (`meanders-disk-guard`):** Automatically prunes
    Docker/BuildKit images and build cache, temp dirs, and Gradle caches before
    builds and every 5 minutes whenever `/` hits `>= 80%`.
 3. **7-day Gradle cache pruning retention:** While `TERMINATED`, the 80 GB
    persistent disk keeps the pinned toolchain and 7-day-pruned Gradle caches
    (`Cleanup.DEFAULT`).
-4. **Zero real-site secrets or identifying data (`ADR-0019`):** Clean-room
-   `git archive` snapshots only (syncing back only the redacted `status.json`
-   verdict and clean-room diffs for local Dell review receipts); zero tokens,
-   keys, SOPS secrets, site domains, or real GCP project names enter the
-   repository or the Spot VM.
+4. **Zero-wave `<= 5 minute` (`300s`) wall-clock ceiling, daily Aegis/spool/`[P0]` reporting, and zero secrets (`ADR-0019`, `ADR-0100`, `ADR-0104`):**
+   Every shard executes concurrently so the entire suite finishes in `<= 5m`
+   (`300s`) total wall-clock (warn at `240s`, hard fail `BLOCK_BUDGET_EXCEEDED`
+   at `300s`, forcing optimization or adding another parallel shard VM).
+   Clean-room `git archive` snapshots transfer to the Spot VM fleet (zero
+   tokens, SOPS secrets, site domains, or real GCP project names). Any
+   failure, defect, or `> 300s` breach reports atomically to live `aegis` (from
+   `B4` onward), the redacted pre-`B4` Aegis spool
+   (`${MEANDERS_AEGIS_SPOOL_DIR:-/srv/data/meanders/aegis-spool}/defects.jsonl`),
+   a redacted deduplicated `[P0]` GitHub issue (`priority:p0`,
+   `spot-vm`/`dell-ci`, `mandatory-fix`), and `ADR-0100` `status.json`.
 
 ### Updates and rollback (gaps 37 and 39)
 
