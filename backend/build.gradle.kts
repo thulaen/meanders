@@ -1,3 +1,4 @@
+// REQ: REQ-28-009
 // REQ: REQ-15-010
 // REQ: REQ-15-113
 // REQ: REQ-15-116
@@ -69,6 +70,8 @@ dependencies {
     implementation(libs.spring.boot.starter)
     implementation(libs.spring.modulith.starter.core)
     implementation(libs.jspecify)
+    implementation(libs.micrometer.core)
+    implementation(libs.opentelemetry.api)
 
     errorprone(libs.errorprone.core)
     errorprone(libs.nullaway)
@@ -241,6 +244,24 @@ val verifyVersionLocks = tasks.register("verifyVersionLocks") {
     }
 }
 
+val fuzz = sourceSets.create("fuzz") {
+    compileClasspath += sourceSets.main.get().output +
+        configurations.testCompileClasspath.get()
+    runtimeClasspath += output + compileClasspath +
+        configurations.testRuntimeClasspath.get()
+}
+
+val fuzzTest = tasks.register<Test>("fuzzTest") {
+    description = "Runs fuzz regression harnesses under src/fuzz/java."
+    group = "verification"
+    testClassesDirs = fuzz.output.classesDirs
+    classpath = fuzz.runtimeClasspath
+}
+
 tasks.check {
-    dependsOn(tasks.jacocoTestCoverageVerification, verifyVersionLocks)
+    dependsOn(
+        tasks.jacocoTestCoverageVerification,
+        verifyVersionLocks,
+        fuzzTest,
+    )
 }
