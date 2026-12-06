@@ -18,11 +18,11 @@ inactivity with no commit or GitHub Issue update.
 | `backend/` | unclaimed | 2026-12-03 | 2026-12-03 | ready (B1) |
 | `frontend/` | unclaimed | 2026-12-03 | 2026-12-03 | ready (B4) |
 | `xenforo/` | unclaimed | 2026-12-03 | 2026-12-03 | ready (B2) |
-| `pipeline/` | b05-14-agent | 2026-12-06 | 2026-12-06 | active (B0.5-14) |
+| `pipeline/` | unclaimed | 2026-12-06 | 2026-12-06 | ready (B0.5 complete) |
 | `compose/` | unclaimed | 2026-12-03 | 2026-12-03 | ready (B1) |
 | `contracts/` | unclaimed | 2026-12-03 | 2026-12-03 | ready (B1) |
-| `tools/` | b05-15-agent | 2026-12-06 | 2026-12-06 | active (B0.5-15) |
-| `docs/` | unclaimed | 2026-12-03 | 2026-12-03 | active (B0) |
+| `tools/` | unclaimed | 2026-12-06 | 2026-12-06 | ready (B0.5 complete) |
+| `docs/` | unclaimed | 2026-12-06 | 2026-12-06 | active (B0.5 complete) |
 
 > **Frozen reference material:** `reference/` holds the owner's read-only
 > reference plugin snapshots (`owner (read-only)`, status `frozen`) outside the
@@ -68,4 +68,4 @@ inactivity with no commit or GitHub Issue update.
 | `crawl` | `backend/crawl/` | B2 | unclaimed | 2026-12-03 | 2026-12-03 | ready |
 | XenForo add-on | `xenforo/` | B2 | unclaimed | 2026-12-03 | 2026-12-03 | ready |
 | Dashboard SPA | `frontend/` | B4 | unclaimed | 2026-12-03 | 2026-12-03 | ready |
-| Dagger CI pipeline | `pipeline/` | B0.5/B4 | b05-14-agent | 2026-12-06 | 2026-12-06 | active (B0.5-14) |
+| Dagger CI pipeline | `pipeline/` | B0.5/B4 | unclaimed | 2026-12-06 | 2026-12-06 | ready (B0.5 complete) |
