@@ -1,6 +1,6 @@
 # Bootstrap: review skills and hooks
 
-Status: Approved by the owner on 2026-12-06 (ADR-0015, ADR-0039, ADR-0042, ADR-0085, ADR-0086, ADR-0095, ADR-0097, ADR-0098, ADR-0100, ADR-0104)
+Status: Approved by the owner on 2026-12-06 (ADR-0015, ADR-0039, ADR-0042, ADR-0085, ADR-0086, ADR-0095, ADR-0097, ADR-0098, ADR-0100, ADR-0104, ADR-0105)
 Part: 20 of the Meanders specification
 Related: [part 15](15-quality-gates.md), [part 17](17-process-and-documentation.md),
 [ADR-0015](../adr/0015-bootstrap-skills-and-hooks-before-spec-approval.md),
@@ -14,6 +14,7 @@ Related: [part 15](15-quality-gates.md), [part 17](17-process-and-documentation.
 [ADR-0098](../adr/0098-ninety-percent-mutation-bar-hundred-percent-all-other-gates.md),
 [ADR-0100](../adr/0100-global-heavy-run-failure-and-fault-blocking.md),
 [ADR-0104](../adr/0104-spot-auto-issues-jit-tests-infer-guava-assertj-chaos-sync.md),
+[ADR-0105](../adr/0105-three-min-target-fifty-eur-cap-five-subagents-and-link-adaptation.md),
 [handoff brief](../handoff-brief.md)
 
 ## Context
@@ -63,12 +64,12 @@ runner). No project code is covered.
 | `tools/hooks/check-heavy-gate.sh` | Global heavy-run failure and fault blocker (`GATE_VERSION` `0.9.0`, ADR-0100): blocks all commits, pushes, and releases with zero commit-type exceptions whenever `${MEANDERS_HEAVY_STATE_FILE:-/srv/data/meanders/heavy-runs/status.json}` reports `FAIL`, `open_faults > 0`, `unreviewed_findings > 0`, non-empty `fault_ids`, or invalid schema without an active unexpired `owner_override` |
 | `tools/hooks/check-infer-racerd.sh` | Meta Infer `v1.3.0` (`Pulse` + `RacerD`) hard-blocking gate (`GATE_VERSION` `0.10.0`, ADR-0104): extracts Gradle `compileClasspath` (`printInferCompileClasspath`) and runs `infer run --fail-on-issue -- javac @opts.txt @files.txt` (`--release 25 --enable-preview --add-modules=jdk.incubator.vector`) on `pre-commit` (when Java/Gradle files are staged), `pre-push`, Tier 3 CI, and `--release` |
 | `tools/hooks/auto-sync-github.sh` | Automatic trunk fast-forward sync (`GATE_VERSION` `0.10.0`, ADR-0104): wired into `lefthook.yml` `post-commit` and `--release <tag>`, stops idle Gradle daemons and fast-forward syncs `main` + `--follow-tags` (skipping safely on `MEANDERS_AUTO_SYNC=0`, CI, active rebase/merge/cherry-pick, or non-`main` worktrees, and failing loudly on remote divergence) |
-| `tools/ci/run-spot-gate.sh` | Automated horizontal 32-vCPU Spot VM fleet runner (`ADR-0104`): enforces 80% disk guard, zero-wave `<= 5m` (`300s`, warn `240s`) ceiling (`BLOCK_BUDGET_EXCEEDED`), guaranteed `EXIT`-trap `TERMINATED` stop on all launched `meanders-spot-bench*` Spot VMs, and four-sink redacted reporting (`aegis` / pre-`B4` spool / `[P0]` GitHub issue / `ADR-0100` `status.json`) |
+| `tools/ci/run-spot-gate.sh` | Automated horizontal 32-vCPU Spot VM fleet runner (`ADR-0104`, `ADR-0105`): enforces 80% disk guard, zero-wave `gates.block.target_seconds` warn/auto-split and `gates.block.hard_cap_seconds` `BLOCK_BUDGET_EXCEEDED` ceiling (part 15), `spot.shard.max_modules_per_vm` shard sizing, `spot.cost.*` monthly spend guard with automatic Dell fallback (part 4), guaranteed `EXIT`-trap `STOP` on primary `meanders-spot-bench` and `DELETE` on `--auto-delete` ephemeral `meanders-spot-shard-2..N` VMs, and four-sink redacted reporting (`aegis` / pre-`B4` spool / `[P0]` GitHub issue / `ADR-0100` `status.json`) |
 | `tools/hooks/check-staged.sh` | Tier 1 built-in checks on the staged change: invokes `check-heavy-gate.sh`, enforces no Python files, class line limit (`<= 300`), non-class script line limit (`<= 400`), 80-character line limit (ADR-0069), cache and temp paths off the OS drive, obvious secret patterns |
 | `tools/hooks/check-commit-msg.sh` | Invokes `check-heavy-gate.sh` first (before any pipeline `Revert`/`Merge` exemption, ADR-0100), then enforces conventional commit subject, `Reviews:` line, path-aware `Domain-Reviews:` line (ADR-0039, ADR-0085), diff-bound review receipt check and `Review-Receipt:` / `Review-Skills:` trailers (ADR-0085), zero-skip `GanitEvolve: <run-id>` for code and hook commits (ADR-0086), and `Gates-Passed` trailer |
 | `tools/hooks/check-push.sh` | Invokes `check-heavy-gate.sh` first (ADR-0100), then checks every outgoing commit has a valid `Gates-Passed` trailer with an accepted version, passes `review-receipt.sh verify-commit`, passes `check-readiness.sh --commit`, and passes `check-readiness.sh --all` |
 | `tools/hooks/check-readiness.sh` and `tools/hooks/readiness/*` | Readiness gate rules R1–R14 (ADR-0042, ADR-0070, ADR-0074, ADR-0082, ADR-0086; part 23) |
-| `tools/hooks/review-receipt.sh` | Diff-bound review receipt helper (`key`, `required`, `init`, `record`, `verify-commit`; ADR-0085) |
+| `tools/hooks/review-receipt.sh` | Diff-bound review receipt helper (`key`, `required`, `init`, `record`, `verify-commit`; ADR-0085; enforcing `>= 5` distinct session IDs on `0.10.0+` under `Owner-Approval: ADR-0105`) |
 | `tools/hooks/GATE_VERSION` | The accepted gate versions, one per line. The last line is the version that new trailers carry |
 | `tools/hooks/PIPELINE_AUTHORS` | Author emails of the pipeline account that may write genuine `Revert "` and `Merge ` subjects. Empty until the pipeline exists |
 | `tools/hooks/tests/` | Full shell test suite (`run-all.sh`) covering the blocking hook, readiness rules R1–R14, review receipts, push SHA-256 handling, `check-staged.sh`, and `check-commit-msg.sh`, plus deterministic shell mutation harness `mutate-hooks.sh` (installed in `0.7.0`, ADR-0095) |

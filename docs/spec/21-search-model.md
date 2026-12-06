@@ -1,11 +1,12 @@
 # Search model
 
-Status: Approved by the owner on 2026-12-03 (ADR-0091, ADR-0096)
+Status: Approved by the owner on 2026-12-06 (ADR-0091, ADR-0096, ADR-0105)
 Part: 21 of the Meanders specification
 Related: [ADR-0018](../adr/0018-search-model-module.md),
 [ADR-0017](../adr/0017-method-catalog-approval-and-balance.md),
 [ADR-0005](../adr/0005-no-dataforseo-in-meanders.md),
 [ADR-0001](../adr/0001-first-release-scope.md),
+[ADR-0105](../adr/0105-three-min-target-fifty-eur-cap-five-subagents-and-link-adaptation.md),
 [Appendix A](appendix-a-patent-research.md)
 
 ## Context
@@ -28,7 +29,7 @@ Three constraints shape the design:
   never stored. Search Console keeps 16 months, and the owner wants that
   backfilled on first run and kept forever. Daily snapshots must start in
   release 1, even though training comes later (see
-  [Phasing](#phasing)).
+  [Phasing](#phasing-consolidated-into-release-1-per-adr-0091)).
 * **No Python and no paid search data.** Everything is Java. DataForSEO is
   excluded (ADR-0005), so there is no source of other sites' ranking pages.
 * **Models find patterns, not causes.** A model fitted to one site's history
@@ -83,9 +84,9 @@ earlier updates need manual entry in the dashboard.
 
 An incident's `begin` is not always the rollout start. On 2026-12-01 the
 open "December 2026 core update" incident began on 2026-11-24 and said
-"Preannounced the December 2026 core update", so it was announced but not yet
+"Preannounced the December 2026 core update," so it was announced but not yet
 released. The November 2026 incident, by contrast, began with "Released the
-November 2026 core update" and ended with "The rollout was complete". The
+November 2026 core update" and ended with "The rollout was complete." The
 module therefore keeps four states for an update. **Pre-announced** means
 Google has said it is coming. **Rolling out** starts at release. **Complete** is
 the incident's `end`. **Unconfirmed** means the module could not read the state from the text (rule 3 below). The before-window ends at the rollout
@@ -95,8 +96,8 @@ pause link placement or tuning (ADR-0020).
 The feed has no machine-readable rollout field, so the module detects states
 from update text. Checked on 2026-12-01 against the incidents in the feed, the
 earliest update (by its `when` time, not its array position, because the feed
-lists updates newest first) of a released incident starts with "Released".
-The earliest update of a pre-announced incident starts with "Preannounced".
+lists updates newest first) of a released incident starts with "Released."
+The earliest update of a pre-announced incident starts with "Preannounced."
 Both patterns are settings.
 
 The module applies these rules in order:
@@ -199,6 +200,7 @@ twice, with all spans as settings:
 
 The days between the rollout start and the rollout end are excluded from
 both windows. The owner chose this timing (ADR-0020).
+
 * **Seasonal baselines, Bing control, and AI Overview zero-click detection
   (Gaps 126, 128 / #30, #32):** Update attribution adjusts against per-cluster
   year-over-year seasonal baselines and Bing Webmaster control trajectories so
@@ -278,9 +280,14 @@ the module reports when data is too thin to forecast.
 
 ### Output and guardrails
 
-The module publishes the Kafka event `signal-weights.updated`. Consumers are
-the link ranking, the content methods, the autotuner and the MCP toolkit. The
-event schema lives in the repository with compatibility checks (gap 85).
+The module publishes the Kafka event `signal-weights.updated` with an additive
+`schemaVersion` extension (ADR-0077 / Gap 85) carrying an immutable
+`LinkAdaptationProfile` payload. Direct consumers are `linkmethods` (`searchmodel ->
+linkmethods`, part 25), `ranking`, `meta` autotuner, and `mcp` (while
+`contentmethods` stays decoupled from `searchmodel` per part 25 and receives any
+derived inputs via `kernel` snapshots populated by `ranking`, `meta`, or
+`ledger`). The event schema lives in the repository with compatibility checks
+(gap 85).
 
 Weights publish only after all of these pass:
 
@@ -335,6 +342,49 @@ conflict:
 A candidate that scores worse than the champion is therefore never published
 when the set is large enough, and it still has to pass the hard gates when the
 set is not.
+
+#### Link adaptation profile for internal linking (ADR-0105)
+
+`signal-weights.updated` (`schemaVersion` additive per ADR-0077 / Gap 85)
+delivers an immutable `LinkAdaptationProfile` payload consumed directly by
+`linkmethods` (`searchmodel -> linkmethods`, part 25), `ranking`, `meta`
+autotuner, and `mcp` (with `contentmethods` receiving any derived inputs
+strictly through `kernel` snapshots populated by `ranking`, `meta`, or `ledger`
+per part 25), preserving `REQ-21-069` schema isolation via `searchmodel.api`
+and `searchmodel.events`. Each `LinkAdaptationProfile` carries:
+
+1. `updateState`: one of `PRE_ANNOUNCED`, `ROLLING_OUT`, `COMPLETE`, or
+   `UNCONFIRMED` from the Google Search Status timeline.
+2. TreeSHAP feature-importance deltas across the ranking/position model and
+   per-update gain/loss models.
+3. Placed-link uplift and decay estimates grouped by topic cluster and
+   anchor/placement family from the difference-in-differences placed-link effect
+   model.
+4. Bounded per-family and per-cluster weight multipliers controlled by
+   `search_model.link_adaptation.enabled` (boolean, default `true`), clamped to
+   `[search_model.link_adaptation.min_multiplier, search_model.link_adaptation.max_multiplier]`
+   where `search_model.link_adaptation.min_multiplier` (default `0.50`, range
+   `0.25 to 0.90`) and `search_model.link_adaptation.max_multiplier` (default
+   `1.50`, range `1.10 to 2.00`) bound relative weight scaling, and bounded per
+   cycle by `search_model.link_adaptation.max_step_delta` (default `0.15`, range
+   `0.05 to 0.30` per cycle).
+5. Guardrails: forward-in-time shadow-mode holdout validation (`nDCG@10` and
+   `Precision@6` against the `ADR-0003` floor), `ADR-0017` floor (`> 0`),
+   ceiling, and `M19.6` correlation-cluster share-cap compliance (never setting
+   any method weight to zero), `M1`/`M5` un-overridable hard vetoes, `M1.3`
+   automatic rollback on key metric drops, and **never pausing link placement or
+   tuning** during Google core or spam updates (`ADR-0020`).
+
+* **Contract and regression checks (`LinkAdaptationProfile`).** Contract tests
+  verify additive `schemaVersion` compatibility for `signal-weights.updated`
+  (prior consumers ignore new optional fields and missing fields fall back to
+  neutral `1.0` multipliers), forward-in-time shadow holdout gating (`nDCG@10`
+  and `Precision@6` above the `ADR-0003` floor), clamping within
+  `search_model.link_adaptation.min_multiplier`,
+  `search_model.link_adaptation.max_multiplier`, and
+  `search_model.link_adaptation.max_step_delta`, `M1.3` automatic rollback on
+  key metric regression, and continuous non-pausing placement and tuning across
+  all four `updateState` values (`ADR-0020`, `ADR-0105`).
 
 ### Phasing (consolidated into Release 1 per ADR-0091)
 

@@ -1,6 +1,6 @@
 # Aegis and the quality loop
 
-Status: Approved by the owner on 2026-12-06 (ADR-0042, ADR-0072, ADR-0085, ADR-0086, ADR-0091, ADR-0094, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0100, ADR-0104)
+Status: Approved by the owner on 2026-12-06 (ADR-0042, ADR-0072, ADR-0085, ADR-0086, ADR-0091, ADR-0094, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0100, ADR-0104, ADR-0105)
 Part: 23 of the Meanders specification
 Related: [part 4](04-infrastructure.md), [part 11](11-mcp-toolkit-and-policy.md),
 [part 14](14-reliability-and-operations.md), [part 15](15-quality-gates.md),
@@ -25,7 +25,8 @@ Related: [part 4](04-infrastructure.md), [part 11](11-mcp-toolkit-and-policy.md)
 [ADR-0097](../adr/0097-pre-coding-hardening-gaps-233-to-261-and-gate-080.md),
 [ADR-0098](../adr/0098-ninety-percent-mutation-bar-hundred-percent-all-other-gates.md),
 [ADR-0100](../adr/0100-global-heavy-run-failure-and-fault-blocking.md),
-[ADR-0104](../adr/0104-spot-auto-issues-jit-tests-infer-guava-assertj-chaos-sync.md)
+[ADR-0104](../adr/0104-spot-auto-issues-jit-tests-infer-guava-assertj-chaos-sync.md),
+[ADR-0105](../adr/0105-three-min-target-fifty-eur-cap-five-subagents-and-link-adaptation.md)
 
 ## Context
 
@@ -511,9 +512,15 @@ and approves the hook edit (ADR-0031, R11).
 * Verifies: (1) non-empty patch key, (2) readable, schema-valid receipt for that
   patch key, (3) every required core and domain skill is present with `PASS`,
   (4) every recorded `SKILL.md` SHA-256 equals the current file, (5) the
-  `adversarial` session ID is non-empty and differs from `author_session`, and
-  (6) the commit message's `Reviews:` and `Domain-Reviews:` lines match the
-  required skills in the receipt.
+  `adversarial` session ID is non-empty and differs from `author_session`, (6)
+  from `GATE_VERSION` `0.10.0` onward (hook enforcement landing under
+  `Owner-Approval: ADR-0105`), `review-receipt.sh verify-staged` and
+  `check-commit-msg.sh` require at least `5` distinct session IDs across
+  `author_session` and recorded `skill=` lines (`process.min_subagents_per_task`,
+  part 17) so Gemini, Claude Code, and Codex cannot commit with `< 5`
+  subagents (while `verify-commit` keeps historical `0.6.0`–`0.9.0`
+  compatibility), and (7) the commit message's `Reviews:` and `Domain-Reviews:`
+  lines match the required skills in the receipt.
 * Strips any existing `Review-Receipt:` and `Review-Skills:` lines from the
   message (never trusting stale or hand-typed values) and appends one fresh pair
   in the same trailer paragraph as `Gates-Passed:`:
@@ -578,6 +585,10 @@ before installing the updated hook, or generate receipts for them before push.
     invariant to `core.abbrev` and passes with a receipt.
 20. Non-pipeline merge commit with a receipt over its first-parent diff passes;
     without a receipt it fails.
+21. `GATE_VERSION` `0.10.0+` receipt with `< 5` distinct session IDs across
+    `author_session` and recorded `skill=` lines fails `check-commit-msg.sh`,
+    while `>= 5` distinct session IDs passes and historical `0.6.0`–`0.9.0`
+    commits remain valid under `verify-commit` (REQ-23-096, ADR-0105).
 
 **Edge cases (ADR-0085).**
 
@@ -656,12 +667,20 @@ Only symptom-based alerts create issues. Alert fatigue is tracked (part 14).
 * **Which issues block.** Open P0 and P1 issues block commit, push and release
   for changes in the same area. The area comes from the module of each changed
   path (part 3). A release is also blocked by any open P0 or P1 anywhere.
-* **Horizontal parallel Spot VM fleet and mandatory 5-subagent floor (`ADR-0104`):**
-  Every agent orchestrates at least `5` distinct non-overlapping subagents per
-  task without concurrent edits to the same file (part 17); heavy Spot VM
-  runs fan out concurrently across `N = 1..6` simultaneous 32-vCPU VMs with
-  zero sequential waves (`<= 5m` / `300s` total wall-clock) and 5-minute
-  4-layer auto-shutdown timers.
+* **Horizontal parallel Spot VM fleet and mandatory 5-subagent floor (`ADR-0104`, `ADR-0105`):**
+  Every agent across Gemini, Claude Code, and Codex orchestrates distinct
+  non-overlapping subagents per task (`process.min_subagents_per_task`, part 17,
+  verified via `>= 5` distinct session IDs in `0.10.0+` receipts) using
+  liveness-only subagent watchdogs (`process.subagent_watchdog_seconds`, part
+  17; re-arming if healthy with zero timeout on agent thinking, coding, docs,
+  or reviewing) without concurrent edits to the same file (part 17); heavy Spot
+  VM test/CI runs fan out concurrently across `N = 1..6` simultaneous 32-vCPU
+  VMs (`spot.shard.max_modules_per_vm`, part 4) with zero sequential waves,
+  enforcing the test/CI warn/auto-split target (`gates.block.target_seconds`,
+  part 15), hard `BLOCK_BUDGET_EXCEEDED` cap (`gates.block.hard_cap_seconds`,
+  part 15), Spot idle/reaper/max-run timers (`spot.idle_shutdown_minutes`,
+  `spot.reaper_sweep_minutes`, `spot.max_run_minutes`, part 4), and local GCP
+  spend cutoff with automatic Dell fallback (`spot.cost.*`, part 4).
 * **Global heavy-run stop-the-line block and daily four-sink reporting (ADR-0100, ADR-0104):**
   Every failed heavy run (`Heavy-JVM`, `Heavy-Native-AI`, weekday on-demand
   `heavy` test stage, weekend stage `S1`–`S6`, or Spot VM gate

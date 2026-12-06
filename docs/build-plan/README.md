@@ -1,6 +1,6 @@
 # Meanders Atomic Build Plan (Stages B0.5 to B5)
 
-Status: Approved by the owner on 2026-12-06 (ADR-0089, ADR-0097, ADR-0098, ADR-0099, ADR-0100, ADR-0103, ADR-0104)
+Status: Approved by the owner on 2026-12-06 (ADR-0089, ADR-0097, ADR-0098, ADR-0099, ADR-0100, ADR-0103, ADR-0104, ADR-0105)
 Authoritative parent: [Part 33: Build order and maintenance](../spec/33-build-order-and-maintenance.md)
 
 ## Purpose
@@ -92,17 +92,27 @@ Run these exact steps for every atomic task:
    `Owner-Approval: ADR-NNNN` only if approved hook/skill files change), run
    `git pull --rebase && git push` (or let `auto-sync-github.sh` fast-forward
    sync `main`), and close the task issue.
-8. **Minimum 5 subagents per task (`ADR-0104`):** Every agent orchestrates at
-   least **5 distinct subagents per task** with non-overlapping roles (for
-   example: `1. Spec & Architecture Scout`, `2. Implementation / Candidate
-   Worker`, `3. Test / Mutation / JIT-Tests Specialist`, `4. Core & Domain
-   Review Panel`, `5. Independent Adversarial Reviewer` with distinct session
-   ID, plus extra parallel workers on multi-module sprints), and never lets two
-   subagents edit the same file concurrently.
-9. **Enforce `<= 5m` (`300s`) wall-clock blocks (`ADR-0104`):** Single-module
-   Dell loops stay `<= 5m`; full suites fan out horizontally across `N = 1..6`
-   simultaneous 32-vCPU Spot VMs (`<= 5m` total wall-clock, zero sequential
-   waves) with 5-minute 4-layer auto-shutdown timers.
+8. **Minimum 5 subagents per task (`ADR-0104`, `ADR-0105`):** Every agent across
+   Gemini (`AGENTS.md`), Claude Code (`CLAUDE.md`), and Codex (`CODEX.md`)
+   orchestrates at least **5 distinct subagents per task** with non-overlapping
+   roles (verified via `>= 5` distinct session IDs across `author_session` and
+   recorded `skill=` lines in `0.10.0+` review receipts; for example: `1. Spec
+   & Architecture Scout`, `2. Implementation / Candidate Worker`, `3. Test /
+   Mutation / JIT-Tests Specialist`, `4. Core & Domain Review Panel`, `5.
+   Independent Adversarial Reviewer` with distinct session ID, plus extra
+   parallel workers on multi-module sprints), use `<= 5m` subagent watchdogs
+   strictly as non-destructive liveness checks ("re-arm if healthy," with zero
+   timeout on agent thinking, coding, writing docs, or reviewing), and never
+   lets two subagents edit the same file concurrently.
+9. **Enforce `<= 3m` target / `<= 5m` hard cap on test/CI placement and `<= €50/mo` GCP guard (`ADR-0104`, `ADR-0105`):**
+   Test and CI execution placement keeps single-module Dell test loops targeting
+   `<= 3m` (`180s` warn/auto-split) and hard-failing at `<= 5m` (`300s`), while
+   full suites fan out horizontally across `N = 1..6` simultaneous 32-vCPU Spot
+   VMs (`<= 2–3` backend modules per VM, `~60–110s` per shard, 1 persistent
+   `80 GB` disk + `--auto-delete` ephemeral shard VMs, zero sequential waves)
+   with `10m` max-run / `5m` idle / `2m` reaper auto-shutdown timers and local
+   GCP spend guard (`€35` soft warn, `€45` hard cutoff falling back
+   automatically to the Dell offline runner below the `€50/mo` cap).
 
 ## Cross-Stage Dependency Order
 

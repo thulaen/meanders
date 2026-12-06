@@ -1,6 +1,6 @@
 # Ranking, learning and evaluation
 
-Status: Approved by the owner on 2026-12-03 (ADR-0091, ADR-0096)
+Status: Approved by the owner on 2026-12-06 (ADR-0091, ADR-0096, ADR-0105)
 Part: 8 of the Meanders specification
 Related: [part 7](07-methods-framework.md), [part 21](21-search-model.md),
 [part 22](22-operations-and-reliability.md),
@@ -9,6 +9,7 @@ Related: [part 7](07-methods-framework.md), [part 21](21-search-model.md),
 [ADR-0017](../adr/0017-method-catalog-approval-and-balance.md),
 [ADR-0020](../adr/0020-search-model-decisions.md),
 [ADR-0021](../adr/0021-library-licences-and-versions.md),
+[ADR-0105](../adr/0105-three-min-target-fifty-eur-cap-five-subagents-and-link-adaptation.md),
 [handoff brief](../handoff-brief.md)
 
 ## Context
@@ -45,7 +46,7 @@ covers gaps 3, 4, 14, 57 to 65 and the evaluation side of 41.
 
 1. **Candidate generation.** Dense and keyword retrieval, knowledge-graph
    entity overlap, link-graph neighbors and co-visitation (part 6, L1 to L4).
-2. **Rescoring (L12).** The 0.6B reranker scores the top candidates.
+2. **Rescoring (L12).** The `0.6B` reranker scores the top candidates.
 3. **Final ranking.** LambdaMART through XGBoost4J ranks candidates using the
    features below. XGBoost runs in the worker process (part 3).
 4. **Business rules.** Diversity (maximal marginal relevance, L14), link limits
@@ -144,7 +145,7 @@ check (Statistics for "no worse" below) never soften it.
 
 * The tolerance for "no worse" must exceed the champion's variability against
   itself: run the current champion against itself over at least 30 seeds, and
-  use the 99th percentile of the paired difference as the floor for that
+  use the ninety-ninth percentile of the paired difference as the floor for that
   metric.
 * If the set is too small to detect the tolerance with 80 percent power, the
   autotuner's no-worse check reports but does not block. Apart from the
@@ -198,6 +199,11 @@ check (Statistics for "no worse" below) never soften it.
 * Promotion happens automatically after the release gates and shadow mode pass
   (M4.7, ADR-0020). M1 can reverse it, and the previous champion stays
   available.
+* Candidate link-adaptation multipliers from `searchmodel`'s
+  `LinkAdaptationProfile` (`ADR-0105`) enter `SHADOW` mode first alongside
+  `ranking.shadow.min_decisions` and `M4.6` duration, passing forward-in-time
+  holdout validation (`nDCG@10` and `Precision@6` above the `ADR-0003` floor)
+  before promotion.
 
 ### Interleaving (gap 64)
 
@@ -248,6 +254,16 @@ shadow mode when the owner decisions are enough.
   (`evidence.sample.min_pages`, default 30, M2.1) and a minimum window length
   (`evidence.did.window_weeks`, default 6, limits 4 to 8, M2). Under these, the tuner records "insufficient data" and
   changes nothing.
+* **Link-adaptation profile consumption (ADR-0105).** `ranking` and the `meta`
+  autotuner consume `searchmodel`'s immutable `LinkAdaptationProfile`
+  (`signal-weights.updated`, part 21). Candidate link-adaptation multipliers
+  enter `SHADOW` mode first, pass forward-in-time holdout validation (`nDCG@10`
+  and `Precision@6` with the `ADR-0003` floor) alongside
+  `ranking.shadow.min_decisions` and `M4.6` duration, respect `M1.1`/`M1.2` step
+  bounds (`search_model.link_adaptation.*`, part 21) and `M1`/`M5` vetoes,
+  trigger `M1.3` automatic rollback if key metrics regress, and continuously
+  adapt placement weights across `PRE_ANNOUNCED`, `ROLLING_OUT`, `COMPLETE`,
+  and `UNCONFIRMED` update windows without pausing placement (`ADR-0020`).
 
 ### Drift detection (gap 63)
 

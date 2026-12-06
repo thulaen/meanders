@@ -49,8 +49,13 @@ Appendix A) plus accepted ADRs in `docs/adr/`, which supersede
    Architecture Scout`, `2. Implementation / Candidate Worker`, `3. Test /
    Mutation / JIT-Tests Specialist`, `4. Core & Domain Review Panel`,
    `5. Independent Adversarial Reviewer` with distinct session ID, plus extra
-   parallel workers on multi-module sprints), and must never let two subagents
-   edit the same file concurrently (`ADR-0104`).
+   parallel workers on multi-module sprints), use `<= 5 min` (`300s`,
+   `process.subagent_watchdog_seconds`, never `15m`/`900s`) **strictly as a
+   non-destructive liveness check ("re-arm if healthy"; zero timeout on
+   agent thinking, coding, writing docs, or reviewing)**, verify `>= 5`
+   distinct session IDs across `author_session` and review verdicts in
+   `review-receipt.sh` (`GATE_VERSION` `0.10.0+`, `ADR-0105`), and never let
+   two subagents edit the same file concurrently (`ADR-0104`, `ADR-0105`).
 8. Nothing is hardcoded. Record each significant decision as an ADR in
    `docs/adr/`. Cite canonical settings from Part 27 without restating defaults
    or limits outside their owning part (ADR-0074, R14).
@@ -71,9 +76,15 @@ Appendix A) plus accepted ADRs in `docs/adr/`, which supersede
    `${MEANDERS_AEGIS_SPOOL_DIR:-/srv/data/meanders/aegis-spool}/defects.jsonl`
    in Stages `B1`–`B3`), a redacted deduplicated `[P0]` GitHub issue, and
    `status.json`. Heavy Spot VM suites run concurrently across a horizontal
-   parallel fleet (`N = 1..6` simultaneous 32-vCPU Spot VMs, `<= 5m`/`300s`
-   total wall-clock with zero sequential waves, and 5-minute 4-layer
-   auto-shutdown timers). Never ignore, retry until green, or bypass a gate.
+   parallel fleet (`N = 1..6` simultaneous 32-vCPU Spot VMs, `<= 2–3` modules
+   per shard, `<= 3m`/`180s` warn/auto-split test/CI execution target
+   `gates.block.target_seconds` and `<= 5m`/`300s` hard `BLOCK_BUDGET_EXCEEDED`
+   test/CI cap `gates.block.hard_cap_seconds` for test/CI placement with zero
+   sequential waves, `5-min` liveness-only agent watchdogs and 4-layer Spot VM
+   auto-shutdown timers with `5m` idle and `--max-run-duration=10m`, and
+   `<= €50/mo` GCP cost cap with `€35` warn / `€45` local cutoff -> Dell
+   fallback, 1 persistent `80 GB` disk plus ephemeral `--auto-delete` shards;
+   `ADR-0105`). Never ignore, retry until green, or bypass a gate.
 10. Everything passes at 100 percent: every unit, integration, E2E, smoke,
     contract, fuzzing, property-based test, code coverage, static-analysis,
     accessibility, and readiness gate, except mutation testing, which must
@@ -115,8 +126,11 @@ bash tools/hooks/review-receipt.sh required --domain-only
 ```
 
 The adversarial review **must** run in an independent subagent that did not
-write the change (distinct session ID). Record every PASS verdict into the
-diff-bound receipt on `/srv/data/meanders/review-receipts/` before committing:
+write the change (distinct session ID), and from `GATE_VERSION` `0.10.0`
+onward `tools/hooks/review-receipt.sh` enforces **`>= 5` distinct session IDs**
+(`process.min_subagents_per_task`, `ADR-0105`) across `author_session` and all
+recorded review verdicts. Record every PASS verdict into the diff-bound receipt
+on `/srv/data/meanders/review-receipts/` before committing:
 
 ```bash
 bash tools/hooks/review-receipt.sh init --author-session "<author-session-id>"
@@ -195,9 +209,10 @@ Before writing code in any area, read its owning specification part:
 * **Part 25 (`docs/spec/25-module-topology-and-drift-control.md`):** Canonical
   8-directory layout (`backend/`, `frontend/`, `xenforo/`, `pipeline/`,
   `compose/`, `contracts/`, `tools/`, `docs/`), base package `org.meanders`,
-  acyclic 24-module + `kernel` DAG (`bridge -> ranking`), dedicated `outbox`
+  acyclic 24-module + `kernel` DAG (`bridge -> ranking`, plus Layer 3 ->
+  Layer 4 `searchmodel -> linkmethods` under `ADR-0105`), dedicated `outbox`
   schema, `modelhub` registry owner, and `observability` incident owner
-  (ADR-0088).
+  (`ADR-0088`, `ADR-0105`).
 * **Part 26 (`docs/spec/26-idempotency-locking-and-state-machines.md`):**
   25-path idempotency matrix, Kafka `event_id` dedup, injected `Clock` / seeded
   random ban on static calls, `DerivationKey`, fencing tokens, and all 10

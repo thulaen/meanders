@@ -1,6 +1,6 @@
 # Quality gates
 
-Status: Approved by the owner on 2026-12-06 (ADR-0032, ADR-0049, ADR-0069, ADR-0085, ADR-0086, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0100, ADR-0102, ADR-0103, ADR-0104)
+Status: Approved by the owner on 2026-12-06 (ADR-0032, ADR-0049, ADR-0069, ADR-0085, ADR-0086, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0100, ADR-0102, ADR-0103, ADR-0104, ADR-0105)
 Part: 15 of the Meanders specification
 Related: [part 3](03-architecture.md), [part 7](07-methods-framework.md),
 [part 17](17-process-and-documentation.md), [part 16](16-release.md),
@@ -16,6 +16,7 @@ Related: [part 3](03-architecture.md), [part 7](07-methods-framework.md),
 [ADR-0102](../adr/0102-gcloud-cli-and-ephemeral-spot-vm-benchmark.md),
 [ADR-0103](../adr/0103-angular-22-m3-expressive-bbc-gel-govuk-kraken.md),
 [ADR-0104](../adr/0104-spot-auto-issues-jit-tests-infer-guava-assertj-chaos-sync.md),
+[ADR-0105](../adr/0105-three-min-target-fifty-eur-cap-five-subagents-and-link-adaptation.md),
 [handoff brief](../handoff-brief.md)
 
 ## Context
@@ -54,8 +55,8 @@ choice (ADR-0011).
 | Tier | When | Target | Scope |
 |---|---|---|---|
 | 1 Commit | Every commit | Under 60 seconds | Changed files |
-| 2 Push | Every push | `<= 5 minutes` (`300s` per block / fleet shard, ADR-0104) | Whole repository (changed module on Dell or Spot fleet) |
-| 3 Trunk | After every push to `main` | `<= 5 minutes` (`300s` per concurrent Spot fleet shard; up to 45 minutes Dell fallback) | Clean-room rerun on the Spot fleet / CI runner |
+| 2 Push | Every push | `<= 3m` target (`gates.block.target_seconds`, default `180` seconds warning/auto-split); `<= 5m` hard cap (`gates.block.hard_cap_seconds`, default `300` seconds `BLOCK_BUDGET_EXCEEDED`, ADR-0104, ADR-0105) | Whole repository (changed module on Dell or Spot fleet) |
+| 3 Trunk | After every push to `main` | `<= 3m` target (`gates.block.target_seconds`), `<= 5m` hard cap (`gates.block.hard_cap_seconds`) per concurrent Spot fleet shard (`<= 2–3` modules/VM); up to 45 minutes Dell fallback (ADR-0104, ADR-0105) | Clean-room rerun on the Spot fleet / CI runner |
 | 4 Release | Before tagging and publishing | Hours allowed | Everything, on a scratch copy |
 
 Lefthook runs the commit, commit-message and push hooks. Claude Code hooks block
@@ -212,19 +213,25 @@ result that the row reads (item 38).
   `chaos-monkey`) run inside `tasks.check` (hard-blocking commit, push, CI,
   and release), while ArchUnit bans `de.codecentric.chaos..` from
   `src/main/java`.
-* **32-vCPU horizontal parallel Spot VM fleet, `<= 5 minute` (`300s`) zero-wave
-  wall-clock budget, and four-sink reporting (`ADR-0104`):** Hosts with
+* **32-vCPU horizontal parallel Spot VM fleet, `<= 3m` target / `<= 5m` hard wall-clock budget, and four-sink reporting (`ADR-0104`, `ADR-0105`):** Hosts with
   `>= 32 GiB` physical RAM (such as the `32`-vCPU `N2`/`C2D`/`E2` London Spot
   VMs) scale Gradle/PITest unconstrained concurrency up to `32`, while `< 32 GiB`
   hosts (including the `15 GiB` Dell) remain capped at `16`. Heavy suites fan
-  out concurrently across `N = 1..6` simultaneous 32-vCPU Spot VMs (up to `192`
-  vCPUs inside regional quotas `200 N2_CPUS`, `100 C2D_CPUS`, `200 CPUS`,
-  `8 IN_USE_ADDRESSES`, `500 GB SSD_TOTAL_GB`; request GCP quota increase if
-  `v3`–`v4` needs `N > 6`) with zero sequential waves so the entire suite
-  finishes in `<= 5m` (`300s`) total wall-clock. Every shard/block on Dell or
-  Spot VM warns at `240s` and fails hard at `300s` (`BLOCK_BUDGET_EXCEEDED`);
-  every failure, defect, or `> 300s` breach stops all Spot VMs via `EXIT` trap
-  and reports atomically to live `aegis` (or pre-`B4` redacted spool
+  out concurrently across `N = 1..6` simultaneous 32-vCPU Spot VMs (sized per
+  `spot.shard.max_modules_per_vm` in part 4, up to `192` vCPUs inside regional
+  quotas `200 N2_CPUS`, `100 C2D_CPUS`, `200 CPUS`, `8 IN_USE_ADDRESSES`,
+  `500 GB SSD_TOTAL_GB`; request GCP quota increase if `v3`–`v4` needs `N > 6`)
+  with zero sequential waves so the entire test/CI suite finishes within the
+  universal `<= 3m` target (`gates.block.target_seconds`, default `180` seconds
+  warning and auto-split trigger) and `<= 5m` hard ceiling
+  (`gates.block.hard_cap_seconds`, default `300` seconds
+  `BLOCK_BUDGET_EXCEEDED` failure) across both Dell and Spot VM shards. Monthly
+  Spot spend stays guarded under `spot.cost.soft_warn_eur`,
+  `spot.cost.hard_cutoff_eur` (automatic Dell fallback), and
+  `spot.cost.monthly_cap_eur` (part 4) with the Spot max-run timer
+  (`spot.max_run_minutes`, part 4). Every failure, defect, or
+  `BLOCK_BUDGET_EXCEEDED` breach stops or deletes all Spot VMs via `EXIT` trap and reports atomically to live
+  `aegis` (or pre-`B4` redacted spool
   `${MEANDERS_AEGIS_SPOOL_DIR:-/srv/data/meanders/aegis-spool}/defects.jsonl`),
   a redacted deduplicated `[P0]` GitHub issue, and `ADR-0100` `status.json`.
 * **Extended verification gates (ADR-0096, Gaps 208–219 / #112–#123):**

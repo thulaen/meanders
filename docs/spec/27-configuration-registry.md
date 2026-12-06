@@ -1,6 +1,6 @@
-# Configuration registry
+# Configuration registry specification
 
-Status: Approved by the owner on 2026-12-04 (ADR-0074, ADR-0090, ADR-0092, ADR-0093, ADR-0094, ADR-0096, ADR-0097, ADR-0098)
+Status: Approved by the owner on 2026-12-06 (ADR-0074, ADR-0090, ADR-0092, ADR-0093, ADR-0094, ADR-0096, ADR-0097, ADR-0098, ADR-0105)
 Part: 27 of the Meanders specification
 Related: [part 1](01-context-goals-non-goals.md),
 [part 2](02-domain-model-and-glossary.md), [part 3](03-architecture.md),
@@ -25,7 +25,8 @@ Related: [part 1](01-context-goals-non-goals.md),
 [ADR-0076](../adr/0076-single-balanced-profile-and-budget-decisions.md),
 [ADR-0079](../adr/0079-staged-weekend-suites-on-the-dell.md),
 [ADR-0080](../adr/0080-weekend-run-window-on-demand-stages-and-priority.md),
-[ADR-0090](../adr/0090-close-method-setting-ownership-conflicts.md)
+[ADR-0090](../adr/0090-close-method-setting-ownership-conflicts.md),
+[ADR-0105](../adr/0105-three-min-target-fifty-eur-cap-five-subagents-and-link-adaptation.md)
 
 ## Purpose
 
@@ -103,6 +104,13 @@ R14 (implemented in `tools/hooks/readiness/rules-r14.sh`, ADR-0086, `REQ-23-090`
 | `storage.free_warn_pct` | 4 | 20 | 10 to 40 | percent free | Owner | No | proposed |
 | `storage.free_stop_pct` | 4 | 8 | 5 to 30 | percent free | Owner | No | proposed |
 | `storage.free_hard_pct` | 4 | 3 | 2 to 15 | percent free | Owner | No | proposed |
+| `spot.cost.soft_warn_eur` | 4 | 35 | 10 to 45 | EUR/month | Owner | No | approved (ADR-0105) |
+| `spot.cost.hard_cutoff_eur` | 4 | 45 | 15 to 49 | EUR/month | Owner | No | approved (ADR-0105; strictly < spot.cost.monthly_cap_eur) |
+| `spot.cost.monthly_cap_eur` | 4 | 50 | 20 to 100 | EUR/month | Owner (ADR) | No | approved (ADR-0105) |
+| `spot.idle_shutdown_minutes` | 4 | 5 | 2 to 15 | minutes | Owner | No | approved (ADR-0105) |
+| `spot.reaper_sweep_minutes` | 4 | 2 | 1 to 10 | minutes | Owner | No | approved (ADR-0105) |
+| `spot.max_run_minutes` | 4 | 10 | 5 to 15 | minutes | Owner | No | approved (ADR-0105) |
+| `spot.shard.max_modules_per_vm` | 4 | 3 | 1 to 6 | modules | Owner | No | approved (ADR-0105) |
 | `guard.fresh.ga4_lag_days` | 5 | 2 | 1 to 3 | days | Owner | No | approved (ADR-0090) |
 | `retention.rendered_text_days` | 5 | 90 | 30 to 365 | days | Owner | No | proposed |
 | `retention.rejected_raw_days` | 5 | 30 | 7 to 90 | days | Owner | No | proposed |
@@ -227,10 +235,18 @@ R14 (implemented in `tools/hooks/readiness/rules-r14.sh`, ADR-0086, `REQ-23-090`
 | `checkpoint.hysteresis_minutes` | 14 | 10 | 10 (fixed) | minutes | Owner (ADR) | Yes | stated (part 14 gives one fixed value) |
 | `aegis.lessons_cache.ttl_minutes` | 14 | 15 | 1 to 60 | minutes | Operator | No | approved |
 | `gates.mutation.min_score` | 15 | 90 | 80 to 100 | percent | Owner (ADR) | No | approved (ADR-0098; all other tests and coverage remain 100 percent) |
+| `gates.block.target_seconds` | 15 | 180 | 60 to 240 | seconds | Owner | No | approved (ADR-0105) |
+| `gates.block.hard_cap_seconds` | 15 | 300 | 180 to 300 | seconds | Owner (ADR) | No | approved (ADR-0105; strictly > gates.block.target_seconds) |
 | `process.ownership_expiry_days` | 17 | 7 | 1 to 30 | days | Owner | No | proposed |
+| `process.min_subagents_per_task` | 17 | 5 | 5 to 10 | subagents | Owner (ADR) | No | approved (ADR-0105) |
+| `process.subagent_watchdog_seconds` | 17 | 300 | 60 to 300 | seconds | Owner (ADR) | No | approved (ADR-0105) |
 | `knowledge.temporal.decay_half_life_days` | 21 | 90 | 14 to 365 | days | Owner | No | proposed |
 | `search_model.mcts.max_rollouts` | 21 | 500 | 50 to 5000 | rollouts | Owner | No | proposed |
 | `search_model.synthetic.retire_after_real_days` | 21 | 90 | 30 to 365 | days | Owner | No | proposed |
+| `search_model.link_adaptation.enabled` | 21 | true | true or false | boolean | Owner | No | approved (ADR-0105; boolean setting, preserving the 21-flag catalog) |
+| `search_model.link_adaptation.min_multiplier` | 21 | 0.50 | 0.25 to 0.90 | multiplier | Owner | No | approved (ADR-0105) |
+| `search_model.link_adaptation.max_multiplier` | 21 | 1.50 | 1.10 to 2.00 | multiplier | Owner | No | approved (ADR-0105) |
+| `search_model.link_adaptation.max_step_delta` | 21 | 0.15 | 0.05 to 0.30 | multiplier delta per cycle | Owner | No | approved (ADR-0105) |
 | `search_model.world_model_mcts` | 21 | off | on or off | flag | Owner | No | stated (feature flag, ADR-0028) |
 | `search_model.synthetic_cold_start` | 21 | off | on or off | flag | Owner | No | stated (feature flag, ADR-0028) |
 | `retry.max_attempts` | 22 | 5 | 1 to 10 | attempts | Owner | No | proposed |
@@ -364,6 +380,14 @@ Cross-field invariants validated at startup:
 * `opensearch.watermark.low_pct` must be strictly less than
   `opensearch.watermark.high_pct`, which must be strictly less than
   `opensearch.watermark.flood_stage_pct` (ADR-0096).
+* `spot.cost.soft_warn_eur` must be strictly less than
+  `spot.cost.hard_cutoff_eur`, which must be strictly less than
+  `spot.cost.monthly_cap_eur` (ADR-0105).
+* `gates.block.target_seconds` must be strictly less than
+  `gates.block.hard_cap_seconds` (ADR-0105).
+* `search_model.link_adaptation.min_multiplier` must be strictly less than
+  `1.00`, which must be strictly less than
+  `search_model.link_adaptation.max_multiplier` (ADR-0105).
 
 ## Single source of truth owner table
 
@@ -379,14 +403,14 @@ Cross-field invariants validated at startup:
 | Operational runbooks and Compose host move procedure | 31 | 4, 14, 22, 28, 30 |
 | Evolution policy: migrations, index aliases, model registry, upcasters, API versions, flags, golden suite | 32 | 3, 8, 16, 22, 25, 29 |
 | Build stage order, stack version table, walking skeleton, and maintenance calendar | 33 | 3, 4, 15, 16, 23, 25, 34 |
-| Quality gate tiers, anti-cheating rules, and mutation score bar | 15 | 16, 17, 23, 24, 27, 29 |
+| Quality gate tiers, anti-cheating rules, block time budgets (`gates.block.*`), and mutation score bar | 15 | 4, 16, 17, 23, 24, 27, 29, 33 |
 | Readiness rules R1 to R14, Aegis lifecycle, and weekend run window | 23 | 15, 17, 27, 29, 34 |
 | Readiness rule R13 and the foresight evidence record | 24 | 23, 29 |
-| Trunk rules, mandatory reviews, documentation standard, and ownership expiry | 17 | 15, 20, 23, 27 |
+| Trunk rules, mandatory reviews, subagent floor and watchdogs (`process.*`), documentation standard, and ownership expiry | 17 | 15, 20, 23, 27, 33 |
 | Ledger planning rules and thresholds (`ledger.*`) and the Search Console lag window | 9 | 5, 7, 8, 11, 27 |
 | Retry classes, retry budget, derivation key, fencing token, and scheduler class shares | 22 | 3, 14, 25, 26, 28 |
 | Degradation ladder thresholds, checkpoint retention and hysteresis, `logs.retention_days`, `traces.sampling_rate_pct`, PostgreSQL session timeouts, host CPU thermal threshold, and Aegis lessons cache | 14 | 3, 4, 15, 22, 23, 30, 31, 34 |
-| Metrics retention, `logs.retention_size_gb`, trace retention (`traces.retention_*`), WAL spool cap, OpenSearch watermarks, Kafka retention, Docker log rotation, storage free-space/inode levels, and quiet hours | 4 | 14, 30, 31, 34 |
+| Metrics retention, `logs.retention_size_gb`, trace retention (`traces.retention_*`), WAL spool cap, OpenSearch watermarks, Kafka retention, Docker log rotation, storage free-space/inode levels, quiet hours, and Spot VM shard/timer/spend limits (`spot.*`) | 4 | 14, 15, 23, 29, 30, 31, 33, 34 |
 | Holdout share | 1 | 7, 8 |
 | Chunk size settings | 2 | 5, 6 |
 | Worker clock skew and Temporal closed-workflow retention | 3 | 4, 22, 25 |
@@ -396,8 +420,8 @@ Cross-field invariants validated at startup:
 | Ranking, evaluation, evidence, and click-model settings | 8 | 4, 6, 7, 10, 21 |
 | XenForo add-on limits and health thresholds | 10 | 4, 5, 8 |
 | MCP Async Approval Inbox expiry and policy verification settings | 11 | 4, 5, 8, 12, 23, 28, 29 |
-| Recovery code settings and supply-chain package cool-off age | 13 | 11, 14, 22, 33 |
-| Temporal knowledge graph decay, world model rollouts, and synthetic data settings | 21 | 6, 8, 23 |
+| Recovery code settings and supply chain package cool-off age | 13 | 11, 14, 22, 33 |
+| Temporal knowledge graph decay, world model rollouts, synthetic data settings, and search-status link adaptation bounds (`search_model.link_adaptation.*`) | 21 | 6, 8, 23, 29 |
 
 ## Readiness rule R14 specification
 
@@ -421,6 +445,7 @@ two automated checks across `docs/spec/*.md`, `docs/traceability/*.md`, and
    `readiness: R14 <file>:<line> <setting> is not registered in part 27`.
 
 Exemptions for R14:
+
 * Code blocks, example JSON/YAML payloads, and test case inputs that pass a
   deliberately out-of-range test value.
 * The Configuration registry table in part 27 itself (which indexes defaults
@@ -479,6 +504,14 @@ Exemptions for R14:
     `checkpoint.retention_days`, expect the latest `checkpoint.retention_min_runs`
     of them to be kept and the rest to be eligible for deletion
     (REQ-27-009).
+17. Load and validate the 15 ADR-0105 settings (`spot.*`, `gates.block.*`,
+    `process.*`, and `search_model.link_adaptation.*`) together with their
+    cross-field ordering invariants (`spot.cost.soft_warn_eur <
+    spot.cost.hard_cutoff_eur < spot.cost.monthly_cap_eur`,
+    `gates.block.target_seconds < gates.block.hard_cap_seconds`, and
+    `search_model.link_adaptation.min_multiplier < 1.00 <
+    search_model.link_adaptation.max_multiplier`), while verifying the
+    OpenFeature flag catalog remains unchanged at 21 flags (REQ-27-010).
 
 ## Edge cases
 

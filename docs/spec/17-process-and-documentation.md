@@ -1,6 +1,6 @@
 # Process and documentation
 
-Status: Approved by the owner on 2026-12-06 (ADR-0016, ADR-0037, ADR-0039, ADR-0085, ADR-0086, ADR-0095, ADR-0104)
+Status: Approved by the owner on 2026-12-06 (ADR-0016, ADR-0037, ADR-0039, ADR-0085, ADR-0086, ADR-0095, ADR-0104, ADR-0105)
 Part: 17 of the Meanders specification
 Related: [ADR-0019](../adr/0019-license-and-site-privacy.md),
 [ADR-0029](../adr/0029-owner-approval-of-the-specification.md),
@@ -11,6 +11,7 @@ Related: [ADR-0019](../adr/0019-license-and-site-privacy.md),
 [ADR-0088](../adr/0088-modular-monolith-topology-outbox-and-repo-layout.md),
 [ADR-0095](../adr/0095-maintainability-core-review-and-multi-language-mutation-gates.md),
 [ADR-0104](../adr/0104-spot-auto-issues-jit-tests-infer-guava-assertj-chaos-sync.md),
+[ADR-0105](../adr/0105-three-min-target-fifty-eur-cap-five-subagents-and-link-adaptation.md),
 [ADR-0016](../adr/0016-part-17-process-decisions.md),
 [ADR-0015](../adr/0015-bootstrap-skills-and-hooks-before-spec-approval.md),
 [handoff brief](../handoff-brief.md), [AGENTS.md](../../AGENTS.md)
@@ -213,15 +214,23 @@ The commit body should say what each review found when a finding mattered.
 
 ### Coordination between agents
 
-#### Mandatory minimum subagents per task (`ADR-0104`)
+#### Mandatory minimum subagents per task (`ADR-0104`, `ADR-0105`)
 
-Every agent MUST orchestrate at least **5 distinct subagents per task** with
-non-overlapping roles (for example: `1. Spec & Architecture Scout`,
-`2. Implementation / Candidate Worker`, `3. Test / Mutation / JIT-Tests
-Specialist`, `4. Core & Domain Review Panel`, `5. Independent Adversarial
-Reviewer` with a distinct session ID, plus extra parallel workers on
-multi-module sprints). Two subagents must never edit the same file
-concurrently.
+Every agent across Gemini (`AGENTS.md`), Claude Code (`CLAUDE.md`), and Codex
+(`CODEX.md`) MUST orchestrate at least **5 distinct subagents per task**
+(`process.min_subagents_per_task`, default `5`) with non-overlapping roles (for
+example: `1. Spec & Architecture Scout`, `2. Implementation / Candidate Worker`,
+`3. Test / Mutation / JIT-Tests Specialist`, `4. Core & Domain Review Panel`,
+`5. Independent Adversarial Reviewer` with a distinct session ID, plus extra
+parallel workers on multi-module sprints), and use universal `<= 5m`
+maximum subagent watchdogs (`process.subagent_watchdog_seconds`, default `300`
+seconds) strictly as non-destructive liveness checks ("re-arm if healthy," with
+zero timeout on agent thinking, coding, writing docs, or reviewing). Two
+subagents must never edit the same file concurrently. From
+`GATE_VERSION` `0.10.0` onward (hook enforcement landing under
+`Owner-Approval: ADR-0105` per R11), `tools/hooks/review-receipt.sh`
+hard-enforces the `>= 5` subagent floor by requiring at least `5` distinct
+session IDs across `author_session` and recorded `skill=` lines.
 
 #### Module ownership
 
@@ -441,7 +450,10 @@ ADR-0086 (`0.6.0`), the tenth core review (`maintainability`), 70-family
 `FAM_RE`, and `mutate-hooks.sh` in ADR-0095 (`0.7.0`), `0.8.0` hardening in
 ADR-0097/ADR-0098, `check-heavy-gate.sh` (`0.9.0`) in ADR-0100, and the eleventh
 core review (`jit-tests`), `check-infer-racerd.sh`, and `auto-sync-github.sh`
-(`0.10.0`) in ADR-0104. Each approval covers its one change only.
+(`0.10.0`) in ADR-0104, and multi-agent parity (`AGENTS.md`, `CLAUDE.md`,
+`CODEX.md`) plus updating `tools/hooks/review-receipt.sh` to enforce at least `5`
+distinct session IDs on `0.10.0+` receipts in ADR-0105 (landing under
+`Owner-Approval: ADR-0105` per R11). Each approval covers its one change only.
 
 ## Alternatives considered
 
@@ -492,6 +504,6 @@ The other decisions are:
 | Task board | GitHub Issues without pull requests. |
 | Review cost | All mandatory core reviews on every commit (ten core in `0.7.0`–`0.9.0` per ADR-0095; eleven core adding `jit-tests` in `GATE_VERSION` `0.10.0` per ADR-0104; historical `0.6.0` commits keep 9-skill compatibility), plus the domain reviews that the staged paths require (ADR-0039). |
 | Meaning of "blocking" | The definition in [Mandatory reviews](#mandatory-reviews), added to each skill. |
-| Hook fixes | Approved and applied (`0.2.0` in ADR-0016 through `0.9.0` in ADR-0100; `0.10.0` approved in ADR-0104). |
+| Hook fixes | Approved and applied (`0.2.0` in ADR-0016 through `0.9.0` in ADR-0100; `0.10.0` approved in ADR-0104; `review-receipt.sh` `>= 5` session-ID check approved in ADR-0105). |
 | Adversarial review | A subagent of the working agent, for every agent. |
 | Status source for `main` | The latest check run, read with the `gh` CLI. |

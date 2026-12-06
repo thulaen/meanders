@@ -1,6 +1,6 @@
 # Methods framework
 
-Status: Approved by the owner on 2026-12-03 (ADR-0017, ADR-0029, ADR-0059, ADR-0087, ADR-0088, ADR-0091, ADR-0096)
+Status: Approved by the owner on 2026-12-06 (ADR-0017, ADR-0029, ADR-0059, ADR-0087, ADR-0088, ADR-0091, ADR-0096, ADR-0105)
 Part: 7 of the Meanders specification
 Related: [part 3](03-architecture.md),
 [method catalog](../methods/README.md),
@@ -8,6 +8,7 @@ Related: [part 3](03-architecture.md),
 [ADR-0014](../adr/0014-patent-research-process.md),
 [ADR-0017](../adr/0017-method-catalog-approval-and-balance.md),
 [ADR-0020](../adr/0020-search-model-decisions.md),
+[ADR-0105](../adr/0105-three-min-target-fifty-eur-cap-five-subagents-and-link-adaptation.md),
 [handoff brief](../handoff-brief.md)
 
 ## Context
@@ -142,7 +143,7 @@ values ever propagate.
   settings module, never from its own copy.
 * **Normalization.** The engine renormalizes the weights of the methods that
   ran so they sum to 1. A method that could not run because data was missing
-  contributes nothing, and the result lists it as "not run", so a missing input
+  contributes nothing, and the result lists it as "not run," so a missing input
   does not look like a score of zero.
 * **Rules.** In the linking engine, rules run in the business rules stage, after
   final ranking (part 8 and the brief). A failing rule vetoes a candidate,
@@ -152,6 +153,17 @@ values ever propagate.
   rule blocks the plan item the same way.
 * **Reason codes.** Every result carries a code from a published list, so
   explanations (L20) and the dashboard use the same words.
+* **Search-model link adaptation (`searchmodel -> linkmethods`, ADR-0105).**
+  `linkmethods` (`L1`–`L30`) remains pure and stateless while consuming
+  immutable `LinkAdaptationProfile` snapshots derived from `searchmodel.api` /
+  `searchmodel.events` (`signal-weights.updated`, governed by
+  `search_model.link_adaptation.*`, part 21). Bounded multipliers adjust
+  relative emphasis across `L1`–`L30` families and topic, anchor, and placement
+  clusters strictly inside each family's `ADR-0017` `floor > 0`, `ceiling`, and
+  `M19.6` correlation-cluster share cap (never setting any method weight to
+  zero), while `M1` hard guardrails and `M5` audit/governance rules remain
+  un-overridable vetoes and link placement never pauses during Google updates
+  (`ADR-0020`).
 
 ### Feature flags and lifecycle
 
@@ -219,7 +231,7 @@ ceiling or share cap: M1.1 clamps it again and records the clamp. The excess
 goes to the methods that still have room, and this repeats until no weight
 exceeds its bound. If every method sits at its bound and the weights still
 sum to less than 1, the engine keeps the clamped weights, records "weight sum
-below 1", and divides the weighted sum by the weight sum so that the score
+below 1," and divides the weighted sum by the weight sum so that the score
 stays between 0 and 1.
 
 ### Catalog as source & machine-readable settings schema (Gap 245 / ADR-0097)
@@ -232,7 +244,7 @@ clean-room source, paired with one canonical machine-readable schema file
 weights. A Tier 2 build generator reads `contracts/methods/settings.yaml`,
 verifies 1-to-1 parity against `docs/methods/*.md` (and `R14` catches
 cross-file duplicate declarations), and emits typed Java settings records,
-validation bounds, OpenAPI schemas, and collapsible family-grouped Settings UI
+validation bounds, OpenAPI schemas, and collapsible family grouped Settings UI
 metadata (part 12). Any drift fails Tier 2.
 
 ### Cross-cutting forum and SEO method guards (ADR-0096)

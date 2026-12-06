@@ -1,6 +1,6 @@
 # Build order and maintenance
 
-Status: Approved by the owner on 2026-12-06 (ADR-0081, ADR-0074, ADR-0089, ADR-0091, ADR-0092, ADR-0093, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0099, ADR-0102, ADR-0103, ADR-0104)
+Status: Approved by the owner on 2026-12-06 (ADR-0081, ADR-0074, ADR-0089, ADR-0091, ADR-0092, ADR-0093, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0099, ADR-0102, ADR-0103, ADR-0104, ADR-0105)
 Part: 33 of the Meanders specification
 Related: [part 3](03-architecture.md), [part 4](04-infrastructure.md),
 [part 15](15-quality-gates.md), [part 16](16-release.md),
@@ -25,7 +25,8 @@ Related: [part 3](03-architecture.md), [part 4](04-infrastructure.md),
 [ADR-0099](../adr/0099-atomic-400k-context-build-task-decomposition.md),
 [ADR-0102](../adr/0102-gcloud-cli-and-ephemeral-spot-vm-benchmark.md),
 [ADR-0103](../adr/0103-angular-22-m3-expressive-bbc-gel-govuk-kraken.md),
-[ADR-0104](../adr/0104-spot-auto-issues-jit-tests-infer-guava-assertj-chaos-sync.md)
+[ADR-0104](../adr/0104-spot-auto-issues-jit-tests-infer-guava-assertj-chaos-sync.md),
+[ADR-0105](../adr/0105-three-min-target-fifty-eur-cap-five-subagents-and-link-adaptation.md)
 
 ## Purpose
 
@@ -53,8 +54,8 @@ until `aegis` ships in Stage B4.
 | B0: Spec readiness | Parts 1 to 34 and all 70 method families (700 methods, ADR-0091) approved by the owner; `check-readiness.sh --all` (R1–R6, R12, R14) green; zero open conflicts (ADR-0090, ADR-0096) | No Draft part; zero open questions; zero open P0/P1 issues |
 | B0.5: Pipeline & host hardening (ADR-0089, ADR-0071 Steps 1–2, ADR-0095, ADR-0096) | Provision locked host toolchains on `/srv/data` on the Dell: Amazon Corretto 25 (`JDK 25`), Gradle 9.x wrapper, Node 24 LTS, `pnpm 10.x`, Dagger, plus Tier 1 pending tools (Vale, markdownlint, lychee, gitleaks, function-length rule, and the Gap 193 / #97 encoding-aware privacy scanner); verify PHP 8.5+, Composer 2.x (`config.platform.php` set to live `{FORUM_ROOT}` PHP version, Gap 208 / #112), Docker Engine (`RequiresMountsFor={DATA_ROOT}`, `chattr +i` empty mountpoint, `time-sync.target`, `daemon.json` log rotation, `swapoff`, `vm.max_map_count >= 262144`, `nofile`, `pids_limit`, cgroup v2 `Delegate=memory cpu pids`, rootless CI cgroup slice binding, `NUT`/`apcupsd` UPS listener, disabled surprise `02:00` `unattended-upgrades` reboots, isolated Linux-user receipt-registrar daemon; Gaps 140, 161–167, 170, 183), `lefthook`, and `/srv/data` cache paths; run and record the Corretto 25, Dagger rootless-sandbox (ADR-0033), and `resources.cap_gb` (part 34) build spikes; enable Tier 3 Dagger CI (`pipeline/`) under a scoped service identity and GitHub path protection on `tools/hooks/`, `.claude/`, and `lefthook.yml`; verify R13, R14, and `StrykerJS`/`Infection`/`mutate-hooks.sh` in CI | `java -version` (Corretto 25), `node -v` (24 LTS), `pnpm -v` (10.x), `php -v` (8.5+), `composer -V`, `docker info`, host kernel/mount/swap/cgroup checks, `lefthook version`, `/srv/data` cache paths, Corretto 25 / Dagger rootless-sandbox / `resources.cap_gb` build spikes, Tier 3 Dagger CI with R13/R14, and GitHub path protection on hooks/skills/`lefthook.yml` all pass at 100 percent |
 | B1: Walking skeleton | `kernel`, `security`, `observability`, `settings`, `storage`, `jobs`, `operations`, the 16-service Compose stack (including 24/7 `loki` and `tempo`, ADR-0093), a script-level weekend stage runner under `tools/` and the measurement harness | Slice 1 BDD scenarios pass (part 29); the measurement report of the services that exist passes (including staged CoreNLP Pass 1/Pass 2 heap proof in `Heavy-JVM`, ADR-0092); Modulith `verify()` and ArchUnit green; canonical exemplar files committed (ADR-0069) |
-| B2: Data and retrieval | `modelhub`, `xenforo`, `google`, `nlp` (including Stanford CoreNLP & Qwen BPE tokenizer, ADR-0092), `embedding`, `knowledge`, `linkgraph`, `retrieval`, `searchmodel`, `policy` | Slice 2 and Slice 3 BDD scenarios pass (part 29); WireMock and Testcontainers suites green at 100 percent; mutation score `>= gates.mutation.min_score` (part 15, ADR-0098); the measurement report is repeated for the services that now exist |
-| B3: Engines and decisions | `contentmethods` (`C1`–`C20`), `linkmethods` (`L1`–`L30`), `ranking`, `meta` (`M1`–`M20`), `ledger`, `bridge`, and `xenforo/` add-on (all 700 methods, ADR-0091) | Slice 4, Slice 5, and Slice 6 BDD scenarios pass; golden regression baseline and `contracts/xenforo/vectors.json` green (part 32) |
+| B2: Data and retrieval | `modelhub`, `xenforo`, `google`, `nlp` (including Stanford CoreNLP & Qwen BPE tokenizer, ADR-0092), `embedding`, `knowledge`, `linkgraph`, `retrieval`, `searchmodel` (including Search Status `LinkAdaptationProfile` emission per ADR-0105), `policy` | Slice 2 and Slice 3 BDD scenarios pass (part 29); WireMock and Testcontainers suites green at 100 percent; mutation score `>= gates.mutation.min_score` (part 15, ADR-0098); the measurement report is repeated for the services that now exist |
+| B3: Engines and decisions | `contentmethods` (`C1`–`C20`), `linkmethods` (`L1`–`L30`, consuming `B2` `searchmodel` `LinkAdaptationProfile` cleanly in layer order per ADR-0105), `ranking`, `meta` (`M1`–`M20`), `ledger`, `bridge`, and `xenforo/` add-on (all 700 methods, ADR-0091) | Slice 4, Slice 5, and Slice 6 BDD scenarios pass; golden regression baseline and `contracts/xenforo/vectors.json` green (part 32) |
 | B4: Top surfaces and Aegis | `mcp` (including Agent Diagnostic MCP Toolkit, ADR-0093, and clean-session taint barrier + Async Approval Inbox, ADR-0094), `web` dashboard, the `aegis` service, the weekend stage runner as an Aegis-driven service | Slice 7 BDD scenarios pass; axe-core + 200%–400% zoom reflow zero violations; `reference/plugin` consumer contracts green; weekend stages S1 to S6 green; the full 24-hour soak of all 16 services passes |
 | B5: Hardening and release | Full Tier 3 and Tier 4 suites, Gatling load test, executable Runbooks 1–12 verification (Gap 219 / #123), restore drill, model/OS license gate, SBOM and signing | All seven release gates (part 16) pass; all 700 methods active (ADR-0091); zero open P0/P1 issues |
 
@@ -89,11 +90,18 @@ percent headroom for reading, coding, `GanitEvolve`, and all mandatory reviews).
 Every atomic task card declares `Task ID`, `Stage`, `Depends On`, `Owning
 Module / Paths`, `Required Reading`, `REQ IDs`, `Deliverable`, `Verification
 Commands`, and `Est. Context Budget`, orchestrates at least `5` distinct
-non-overlapping subagents without concurrent edits to the same file
-(`ADR-0104`), and passes `100` percent on every non-mutation gate plus
-`>= gates.mutation.min_score` on mutation testing (ADR-0098) within the
-`<= 5m` (`300s`) per-block/horizontal Spot fleet budget (`ADR-0104`) before
-commit. Stage `N+1` starts only after Stage `N`'s `*-EXIT` task passes.
+non-overlapping subagents (`process.min_subagents_per_task` in part 17, verified
+via distinct session IDs in `0.10.0+` receipts under `ADR-0105`) with
+liveness-only subagent watchdogs (`process.subagent_watchdog_seconds`,
+part 17; re-arming if healthy with zero timeout on thinking, coding, docs, or
+reviewing) and zero concurrent edits to the same file (`ADR-0104`, `ADR-0105`),
+and passes `100` percent on every non-mutation gate plus
+`>= gates.mutation.min_score` on mutation testing (ADR-0098) within the test/CI
+execution placement warn/auto-split target and hard wall-clock budget
+(`gates.block.target_seconds` and `gates.block.hard_cap_seconds`, part 15)
+across Dell and horizontal `N = 1..6` Spot VMs (`spot.shard.max_modules_per_vm`
+and `spot.cost.*` spend cap in part 4) before commit. Stage `N+1` starts only
+after Stage `N`'s `*-EXIT` task passes.
 
 ## Authoritative stack version table
 
@@ -198,6 +206,12 @@ scheduled scan, gate run, restore drill, or waiver is overdue (part 23).
    `v1.3.0` (`sha256: 02be62ba931cb43e2d42bbf7abf4bd9a410cf8464cce5453934e25c90a825850`);
    expect `verifyVersionLocks` and Infer checksum verification to fail on any
    unapproved bump or tampered archive (REQ-33-007).
+7. Verify `ADR-0105` build-stage ordering and operational guardrails:
+   `searchmodel` in `B2` emits `LinkAdaptationProfile` before `linkmethods` in
+   `B3` consumes it (acyclic layer order), while build-plan execution enforces
+   `<= 3m` warn/auto-split target, `<= 5m` hard cap, `<= €50/mo` GCP spend
+   guard, `<= 5m` subagent watchdogs, and `>= 5` distinct session IDs in
+   review receipts (REQ-33-008).
 
 ## Edge cases
 

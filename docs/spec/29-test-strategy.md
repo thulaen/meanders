@@ -1,6 +1,6 @@
 # Test strategy and end-to-end BDD specification
 
-Status: Approved by the owner on 2026-12-06 (ADR-0049, ADR-0069, ADR-0079, ADR-0080, ADR-0086, ADR-0088, ADR-0089, ADR-0091, ADR-0093, ADR-0094, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0100, ADR-0102, ADR-0103, ADR-0104)
+Status: Approved by the owner on 2026-12-06 (ADR-0049, ADR-0069, ADR-0079, ADR-0080, ADR-0086, ADR-0088, ADR-0089, ADR-0091, ADR-0093, ADR-0094, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0100, ADR-0102, ADR-0103, ADR-0104, ADR-0105)
 Part: 29 of the Meanders specification
 Related: [part 15](15-quality-gates.md), [part 16](16-release.md),
 [part 23](23-aegis-and-quality-loop.md), [part 24](24-foresight-workflow.md),
@@ -23,7 +23,8 @@ Related: [part 15](15-quality-gates.md), [part 16](16-release.md),
 [ADR-0100](../adr/0100-global-heavy-run-failure-and-fault-blocking.md),
 [ADR-0102](../adr/0102-gcloud-cli-and-ephemeral-spot-vm-benchmark.md),
 [ADR-0103](../adr/0103-angular-22-m3-expressive-bbc-gel-govuk-kraken.md),
-[ADR-0104](../adr/0104-spot-auto-issues-jit-tests-infer-guava-assertj-chaos-sync.md)
+[ADR-0104](../adr/0104-spot-auto-issues-jit-tests-infer-guava-assertj-chaos-sync.md),
+[ADR-0105](../adr/0105-three-min-target-fifty-eur-cap-five-subagents-and-link-adaptation.md)
 
 ## Purpose
 
@@ -37,13 +38,13 @@ part 34.
 
 ## Test pyramid
 
-| Layer | Scope | Runtime target (`<= 5m` / `300s` max per block) | Tier | Tools |
+| Layer | Scope | Runtime target (`<= 3m` target / `<= 5m` hard cap via `gates.block.*`, part 15) | Tier | Tools |
 |---|---|---|---|---|
-| Unit and property | Pure domain records, value validation, state transitions, ranking math, upcasters | `<= 5m` (`300s` hard fail, warn `240s`; `~40`–`120s` per changed module on Dell) | 2 | JUnit 5, jqwik, AssertJ (`3.27.7`), Google Guava (`33.8.0-jre` + `guava-testlib`) |
-| Architecture, static, and contract | Modulith boundaries, ArchUnit rules (`de.codecentric.chaos..` main-code ban), Guava `EqualsTester`/`NullPointerTester`, Meta Infer `v1.3.0` (`Pulse` + `RacerD`), OpenAPI diff, event schema compatibility, `reference/plugin` and `xenforo/` consumer contracts | `<= 5m` (`300s` hard fail, warn `240s`; Infer `~25s`) | 1 / 2 | Spring Modulith, ArchUnit, Meta Infer `v1.3.0`, Guava `guava-testlib`, Pact / OpenAPI diff |
-| Integration (real backends) | Repositories, Flyway migrations, RLS, jOOQ queries, OpenSearch indexing/search, Kafka relay, Temporal replay | `<= 5m` (`300s` hard fail, warn `240s`) per shard | 2 / 3 | Testcontainers, WireMock |
-| Mutation and fuzz | Changed classes/modules/scripts (Tier 2), horizontal parallel Spot VM full modules, parsers and deserializers | `<= 5m` (`300s` hard fail, warn `240s`) per concurrent shard (`<= 4m` fuzz + `1m` teardown) | 2 / 3 | PITest (Java), StrykerJS (TypeScript/Angular), Infection (PHP), `tools/hooks/tests/mutate-hooks.sh` (shell) (ADR-0049, ADR-0095, ADR-0103, Gap 207 / #111); Jazzer |
-| End-to-end, load, and chaos | Browser journeys (Playwright), Gatling load at 2x expected traffic, `@Tag("chaos")` `chaosTest` (`chaos-monkey` profile), mid-batch worker kill, backup/restore drill | `<= 5m` (`300s` hard fail, warn `240s`) per shard | 2 / 3 / 4 | Playwright (`--workers=8..16`), Gatling, Chaos Monkey for Spring Boot (`4.0.0`), Resilience4j fault harness |
+| Unit and property | Pure domain records, value validation, state transitions, ranking math, upcasters | `<= 3m` warn/auto-split (`gates.block.target_seconds`, part 15), `<= 5m` hard fail (`gates.block.hard_cap_seconds`, part 15); `~40`–`110s` per changed module on Dell | 2 | JUnit 5, jqwik, AssertJ (`3.27.7`), Google Guava (`33.8.0-jre` + `guava-testlib`) |
+| Architecture, static, and contract | Modulith boundaries, ArchUnit rules (`de.codecentric.chaos..` main-code ban), Guava `EqualsTester`/`NullPointerTester`, Meta Infer `v1.3.0` (`Pulse` + `RacerD`), OpenAPI diff, event schema compatibility, `reference/plugin` and `xenforo/` consumer contracts | `<= 3m` warn/auto-split (`gates.block.target_seconds`, part 15), `<= 5m` hard fail (`gates.block.hard_cap_seconds`, part 15); Infer `~25s` | 1 / 2 | Spring Modulith, ArchUnit, Meta Infer `v1.3.0`, Guava `guava-testlib`, Pact / OpenAPI diff |
+| Integration (real backends) | Repositories, Flyway migrations, RLS, jOOQ queries, OpenSearch indexing/search, Kafka relay, Temporal replay | `<= 3m` warn/auto-split, `<= 5m` hard fail per shard (`gates.block.*`, part 15) | 2 / 3 | Testcontainers, WireMock |
+| Mutation and fuzz | Changed classes/modules/scripts (Tier 2), horizontal parallel Spot VM full modules (`<= 2–3` modules/VM), parsers and deserializers | `<= 3m` warn/auto-split, `<= 5m` hard fail per concurrent shard (`~60–110s` per shard; `<= 4m` fuzz + `1m` teardown) | 2 / 3 | PITest (Java), StrykerJS (TypeScript/Angular), Infection (PHP), `tools/hooks/tests/mutate-hooks.sh` (shell) (ADR-0049, ADR-0095, ADR-0103, Gap 207 / #111); Jazzer |
+| End-to-end, load, and chaos | Browser journeys (Playwright), Gatling load at 2x expected traffic, `@Tag("chaos")` `chaosTest` (`chaos-monkey` profile), mid-batch worker kill, backup/restore drill | `<= 3m` warn/auto-split, `<= 5m` hard fail per shard (`gates.block.*`, part 15) | 2 / 3 / 4 | Playwright (`--workers=8..16`), Gatling, Chaos Monkey for Spring Boot (`4.0.0`), Resilience4j fault harness |
 
 Anti-cheating rules (ADR-0069): `@Disabled`, `@Ignore`, empty `catch`,
 `Thread.sleep` in tests, `// CHECKSTYLE:OFF`, unapproved `@SuppressWarnings`,
@@ -91,6 +92,7 @@ and boundary/idempotency behavior before code is accepted (ADR-0031).
 * **Full linking pipeline:** **Given** a source post and 200 candidate destinations with `Heavy-JVM` pre-computed cross-pollination tables (ADR-0091) **When** `linkmethods` runs candidate retrieval (`L1–L4`), destination need (`L5`), source suitability (`L6`), sentence/anchor selection (`L7–L9`), reranking (`L12`), ranking (`L13`), business rules (`L10`, `L11`, `L14`, `L15`), cross-pollination biology/physics/law/game-theory scorers (`L21–L30`), and explanation (`L20`) **Then** every suggested link respects `ledger.link.*` pacing limits, passes quote/code/signature/hidden-BBCode placement safety (`L10`), avoids cannibalization (`L15`), finishes online scoring under 2 s p95, and includes plain-English `L20` reason codes.
 * **Pacing cap enforcement:** **Given** a destination page that has already reached `ledger.link.max_30_days` (part 9) inside its rolling window **When** `linkmethods` runs **Then** `L11` vetoes any additional link to that page and records the pacing reason code.
 * **Reranker outage recovery:** **Given** `llm-rerank` is killed with `SIGKILL` mid-batch **When** a linking batch runs **Then** the adapter waits within `integration.model.read_timeout_ms`, returns typed `ModelError.Unavailable`, requeues the batch without losing committed progress, and `app` stays healthy (part 28, part 34).
+* **Bounded search-status link adaptation without pausing (`ADR-0105`):** **Given** an active `LinkAdaptationProfile` emitted by `searchmodel` with `search_model.link_adaptation.enabled` enabled (part 21) **When** `linkmethods` (`L1–L30`) scores candidates during a Search Status `ROLLING_OUT` or `COMPLETE` window **Then** feature weights adapt within `search_model.link_adaptation.min_multiplier`, `search_model.link_adaptation.max_multiplier`, and `search_model.link_adaptation.max_step_delta` (part 21) alongside `M1`/`M5` and `ADR-0017` caps while continuous link placement never pauses (`ADR-0020`).
 
 ### Journey 7: Ledger, planning, Sheet migration, and reservations (Slice 5)
 
@@ -119,10 +121,11 @@ and boundary/idempotency behavior before code is accepted (ADR-0031).
 
 * **Deterministic golden ranking and shadow promotion:** **Given** a sealed holdout set and a pinned `(model_id, version)` in `modelhub` **When** the ranking pipeline executes **Then** scores match deterministic golden baselines with zero regression; a challenger ranker enters `SHADOW`, collects `ranking.shadow.min_decisions` (part 8) decisions across the M4.6 shadow duration (`alloc.shadow.min_days`) and `ranking.interleaving.min_sessions` (part 8) team-draft interleaving sessions, and promotes `SHADOW -> ACTIVE` only on statistically significant gain with zero gate violations (part 8, part 32).
 * **Automatic rollback (M1.3) and owner kill switch (M1.10):** **Given** an `ACTIVE` ranker whose key metric drops past M1.3's guard threshold **When** the evaluation job runs **Then** M1.3 automatically rolls back to the prior validated version with a "why this changed" note; when the owner flips an M1.10 kill switch in the dashboard, the method stops immediately without restart and no agent or autotuner can override it (part 7, part 8).
+* **Forward-in-time shadow validation of link-adaptation multipliers (`ADR-0105`):** **Given** a challenger `LinkAdaptationProfile` in `SHADOW` mode evaluated on forward-in-time holdout data **When** `ranking` measures `nDCG@10` and `Precision@6` against baseline **Then** bounded multipliers promote only on holdout gain with zero gate violations and automatically roll back via `M1.3` if post-promotion metrics regress.
 
 ### Journey 12: Search model, Search Status updates, forecasting, and MCTS (Slice 4)
 
-* **Search Status update-window parsing and preliminary vs final analysis:** **Given** a WireMock Google Search Status feed announcing a core update (`PRE_ANNOUNCED -> ROLLING_OUT -> COMPLETE`, plus a cancelled incident landing in `UNCONFIRMED`) **When** `searchmodel` polls the feed **Then** affected page-day rows are flagged (never pausing link placement or tuning, ADR-0020), preliminary vs final update models run in forward-in-time validation with zero future leakage, and `signal-weights.updated` publishes via `outbox` to Kafka (part 21).
+* **Search Status update-window parsing and preliminary vs final analysis:** **Given** a WireMock Google Search Status feed announcing a core update (`PRE_ANNOUNCED -> ROLLING_OUT -> COMPLETE`, plus a cancelled incident landing in `UNCONFIRMED`) **When** `searchmodel` polls the feed **Then** affected page-day rows are flagged (never pausing link placement or tuning, ADR-0020), preliminary vs final update models run in forward-in-time validation with zero future leakage, TreeSHAP feature-importance deltas drive bounded `LinkAdaptationProfile` multipliers (`search_model.link_adaptation.*`, part 21, `ADR-0105`), and `signal-weights.updated` publishes via `outbox` to Kafka (part 21).
 * **World model MCTS and synthetic cold-start retirement:** **Given** `search_model.world_model_mcts` and `search_model.synthetic_cold_start` enabled on fixture data **When** MCTS runs within `search_model.mcts.max_rollouts` (part 21) **Then** every emitted plan passes Z3 SMT verification (`policy.smt_invariants`), `SYNTHETIC_COLD_START` rows are strictly excluded from real release-gate evaluation, and advancing the injected `Clock` past `search_model.synthetic.retire_after_real_days` (part 21) prunes synthetic rows while keeping real history intact (part 21).
 
 ### Journey 13: Aegis, quality loop, weekend suites, and backup/restore DR (Slice 7)
@@ -199,24 +202,32 @@ and boundary/idempotency behavior before code is accepted (ADR-0031).
 | Build stage | All slices in the build stage (`B0`, `B0.5`, `B1`..`B5`) complete, build stage exit gate in part 33 passes, Tier 3 weekend stages green, Aegis (or GitHub Issues through B3) lessons updated |
 | Release | All seven release gates (part 16) pass, golden regression suite passes with zero regressions (part 32), Tier 4 restore drill and load test pass, SBOM and provenance signed |
 
-## Weekend suite stage mapping (ADR-0079 and ADR-0080) and 5-minute block budget (ADR-0104)
+## Weekend suite stage mapping (ADR-0079 and ADR-0080) and 5-minute block budget (ADR-0104, ADR-0105)
 
 Every test and CI block on **both** the Dell and the horizontal parallel fleet
 of `N` simultaneous daily auto-off 32-vCPU London (`europe-west2`) Spot VMs
-(`32` vCPU / `64 GB` RAM across `N2` / `C2D` / `E2`, `80 GB` `pd-balanced` disk,
-kept `TERMINATED` at \$0/hour compute between runs via all four 5-minute
-auto-shutdown layers: `EXIT`-trap stop, `1m`/`5m` `meanders-idle-shutdown.timer`,
-`2m` Dell `meanders-spot-reaper.timer` at `>= 5m` idle / `>= 10m` uptime, and
-GCP `--max-run-duration=15m --instance-termination-action=STOP`) enforces a
-**zero-wave strict `<= 5 minute` (`300s`) total wall-clock ceiling** (warning
-at `240s`, hard fail `BLOCK_BUDGET_EXCEEDED` at `300s`). Today `N = 1` covers
-4 modules, scaling automatically up to `N = 6` simultaneous 32-vCPU Spot VMs
-(`192 vCPUs` inside regional quotas `200 N2_CPUS`, `100 C2D_CPUS`, `200 CPUS`,
-`8 IN_USE_ADDRESSES`, `500 GB SSD_TOTAL_GB`; request a GCP quota increase if
-`v3`–`v4` needs `N > 6`). On hosts with `>= 32 GiB` physical RAM
-(`/proc/meminfo` `MemTotal`), unconstrained `pitestThreads` scales up to `32`
-and `testForks` defaults to `16` (overridable to `32`), while `< 32 GiB` hosts
-(including the `15 GiB` Dell) remain capped at `16` and constrained
+(`32` vCPU / `64 GB` RAM across `N2` / `C2D` / `E2`, keeping **only 1**
+persistent `80 GB` `pd-balanced` warm-cache disk `TERMINATED` at €0/hr compute
+between runs while extra shard VMs `meanders-spot-shard-2..N` use `--auto-delete`
+ephemeral boot disks destroyed on `EXIT` trap via all four auto-shutdown
+layers (`EXIT`-trap stop/delete, `meanders-idle-shutdown.timer` via
+`spot.idle_shutdown_minutes` in part 4, Dell `meanders-spot-reaper.timer` via
+`spot.reaper_sweep_minutes` in part 4, and GCP max-run duration via
+`spot.max_run_minutes` in part 4 pairing `--instance-termination-action=STOP`
+on `meanders-spot-bench` with `--instance-termination-action=DELETE` on
+ephemeral `meanders-spot-shard-2..N`)) enforces a **zero-wave test/CI placement
+target and hard wall-clock ceiling** (warning/auto-split trigger via
+`gates.block.target_seconds` in part 15; hard fail `BLOCK_BUDGET_EXCEEDED` via
+`gates.block.hard_cap_seconds` in part 15). Shards size per
+`spot.shard.max_modules_per_vm` in part 4: `N = 1..2` today, scaling
+automatically up to `N = 6` simultaneous 32-vCPU Spot VMs (`192 vCPUs` inside
+regional quotas `200 N2_CPUS`, `100 C2D_CPUS`, `200 CPUS`, `8
+IN_USE_ADDRESSES`, `500 GB SSD_TOTAL_GB`; request a GCP quota increase if
+`v3`–`v4` needs `N > 6`), with monthly Spot charges guarded by the local spend
+ledger (`spot.cost.*` soft warn and automatic Dell fallback cutoff in part 4). On hosts with `>= 32 GiB` physical
+RAM (`/proc/meminfo` `MemTotal`), unconstrained `pitestThreads` scales up to
+`32` and `testForks` defaults to `16` (overridable to `32`), while `< 32 GiB`
+hosts (including the `15 GiB` Dell) remain capped at `16` and constrained
 CI/containers stay capped at `1`–`2`.
 
 When executing locally on the Dell, suites run in the weekend state with the
@@ -230,7 +241,7 @@ entire suite completes in `<= 5m` (`300s`) total wall-clock:
 | Shard Group / Dell Stage | Concurrent Spot VM shards (`<= 5m` / `300s` total wall-clock, zero sequential waves) | Dell fallback cgroup / containers | Checkpoint boundary | Weekday on-demand allowed? |
 |---|---|---|---|---|
 | `Spot S1` / `Dell S1` | Full static analysis, fast unit/property, Guava/AssertJ contracts, `@Tag("chaos")` `chaosTest`, Meta Infer `Pulse` + `RacerD`, Angular unit, PHPUnit/PHPStan, shell hook tests | `Dell S1`: `postgres` (PostgreSQL/Flyway/RLS/jOOQ/locking slice) | Per module / test class | Yes (Dell single-module `<= 5m` or Spot S1) |
-| `Spot S2` (`S2-1..S2-N`) / `Dell S2` | Concurrent Java `PITest` shards running simultaneously across parallel 32-vCPU Spot VMs (`4`–`6` modules per VM, zero sequential waves) | `Dell S2`: `opensearch` (retrieval slice via `heavy` test-stage) | Per concurrent shard / index fixture | Yes (scoped single-module on Dell; parallel Spot shards) |
+| `Spot S2` (`S2-1..S2-N`) / `Dell S2` | Concurrent Java `PITest` shards running simultaneously across parallel 32-vCPU Spot VMs (`<= 2–3` modules per VM, `~60–110s` per shard, zero sequential waves) | `Dell S2`: `opensearch` (retrieval slice via `heavy` test-stage) | Per concurrent shard / index fixture | Yes (scoped single-module on Dell; parallel Spot shards) |
 | `Spot S3` / `Dell S3a`–`S3b` | Non-Java mutation in parallel (`StrykerJS` Angular 22 + `Infection` PHP + `mutate-hooks.sh` shell) | `Dell S3a`/`S3b`: `postgres`, `kafka` / `temporal` | Per language / suite | Yes via on-demand `heavy` test-stage or Spot VM |
 | `Spot S4` / `Dell S4` | Concurrent Testcontainers integration shards (`PostgreSQL/pgvector/AGE`, `OpenSearch`, `Kafka`, `Temporal`, `WireMock`) | `Dell S4`: bounded single-module mutation fallback | Per container shard / module | Yes (parallel Spot S4 shards `<= 5m`) |
 | `Spot S5` / `Dell S5` | Concurrent Playwright (`--workers=8..16`) + `axe-core` WCAG 2.2 AA browser journeys + chaos/fault checks | `Dell S5`: bounded fuzz target fallback | Per journey shard / target | Yes (parallel Spot S5 shards `<= 5m`) |
@@ -246,9 +257,11 @@ Priority, budget, and resume rules (ADR-0080, ADR-0100, ADR-0104):
   post-v1 runs while live Meanders occupies `resources.cap_gb` offload to the
   horizontal 32-vCPU Spot VM fleet.
 * **Daily four-sink reporting (`BLOCK_BUDGET_EXCEEDED` and failures):** Any
-  shard crossing `240s` emits a warning; any shard crossing `300s` fails hard
-  with `BLOCK_BUDGET_EXCEEDED` and forces optimization or adding another
-  parallel shard VM (zero sequential waves). Every failure, defect, or `> 300s`
+  shard crossing `180s` (`gates.block.target_seconds`, part 15) emits a warning
+  and auto-split signal; any shard crossing `300s`
+  (`gates.block.hard_cap_seconds`, part 15) fails hard with
+  `BLOCK_BUDGET_EXCEEDED` and forces optimization or adding another parallel
+  shard VM (zero sequential waves). Every failure, defect, or `> 300s`
   breach on Dell or Spot VM fleet (plus weekend stage failures) triggers
   `EXIT`-trap shutdown (`TERMINATED`) across every launched VM and reports
   atomically to (1) live `aegis` (from `B4` onward and daily post-v1,
@@ -302,16 +315,28 @@ Priority, budget, and resume rules (ADR-0080, ADR-0100, ADR-0104):
    record or verified review receipt; expect task DoD check to fail
    (REQ-29-005).
 10. Execute a horizontal parallel Spot VM fleet (`N = 1..6` simultaneous
-    32-vCPU VMs, zero sequential waves) or Dell block that runs `250s` (emits
-    warning and passes) vs. `> 300s` (fails with `BLOCK_BUDGET_EXCEEDED`,
-    stops all fleet Spot VMs, and writes to live `aegis` / pre-`B4` spool
+    32-vCPU VMs at `<= 2–3` modules/VM, 1 persistent disk plus `--auto-delete`
+    ephemeral shard VMs, `--max-run-duration=10m`, zero sequential waves) or
+    Dell block that runs `190s` (emits `gates.block.target_seconds` warning and
+    auto-split signal, passes) vs. `> 300s` (fails with
+    `BLOCK_BUDGET_EXCEEDED` at `gates.block.hard_cap_seconds`, stops/deletes all
+    fleet Spot VMs, and writes to live `aegis` / pre-`B4` spool
     `defects.jsonl`, deduplicated `[P0]` GitHub issue, and `ADR-0100`
-    `status.json`) (REQ-29-021, REQ-29-022).
+    `status.json`), plus simulate `spot.cost.hard_cutoff_eur` tripping automatic
+    Dell fallback (REQ-29-021, REQ-29-022, REQ-29-024).
 11. Run `tasks.check` and `check-infer-racerd.sh` with Guava
     `EqualsTester`/`NullPointerTester`, AssertJ `3.27.7`, Chaos Monkey `4.0.0`
     (`chaosTest`), and Meta Infer `v1.3.0` (`Pulse` + `RacerD`); expect 100
     percent pass and ArchUnit failure if `de.codecentric.chaos..` enters
     `src/main/java` (REQ-29-023).
+12. Execute Journeys 6, 11, and 12 with `search_model.link_adaptation.enabled`
+    active across WireMock Search Status `PRE_ANNOUNCED -> ROLLING_OUT ->
+    COMPLETE` and `UNCONFIRMED` states; verify bounded `LinkAdaptationProfile`
+    weight multipliers (`search_model.link_adaptation.*`, part 21) drive
+    `linkmethods` under `M1`/`M5` and `ADR-0017` limits, pass forward-in-time
+    shadow holdout `nDCG@10`/`Precision@6`, roll back cleanly on `M1.3` drop,
+    and never pause continuous link placement (`ADR-0020`, `ADR-0105`)
+    (REQ-29-024).
 
 ## Edge cases
 

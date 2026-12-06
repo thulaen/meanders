@@ -1,6 +1,6 @@
 # Module topology and drift control
 
-Status: Approved by the owner on 2026-12-06 (ADR-0074, ADR-0075, ADR-0081, ADR-0088, ADR-0103)
+Status: Approved by the owner on 2026-12-06 (ADR-0074, ADR-0075, ADR-0081, ADR-0088, ADR-0103, ADR-0105)
 Part: 25 of the Meanders specification
 Related: [part 3](03-architecture.md), [part 15](15-quality-gates.md),
 [part 22](22-operations-and-reliability.md), [part 34](34-operating-profile-and-resource-budget.md),
@@ -10,7 +10,8 @@ Related: [part 3](03-architecture.md), [part 15](15-quality-gates.md),
 [ADR-0075](../adr/0075-single-compose-project-and-queue-scope-rules.md),
 [ADR-0077](../adr/0077-evolution-and-compatibility-policy.md),
 [ADR-0088](../adr/0088-modular-monolith-topology-outbox-and-repo-layout.md),
-[ADR-0103](../adr/0103-angular-22-m3-expressive-bbc-gel-govuk-kraken.md)
+[ADR-0103](../adr/0103-angular-22-m3-expressive-bbc-gel-govuk-kraken.md),
+[ADR-0105](../adr/0105-three-min-target-fifty-eur-cap-five-subagents-and-link-adaptation.md)
 
 ## Purpose
 
@@ -79,7 +80,7 @@ replaces the part 3 wording "only toward a lower layer" with this rule. The tabl
 | 3 Knowledge | `searchmodel` | kernel, settings, observability, jobs, google, xenforo, nlp, knowledge, linkgraph, retrieval, policy |
 | 3 Knowledge | `policy` | kernel, security, settings, observability |
 | 4 Engines | `contentmethods` | kernel, settings, observability, nlp, embedding, knowledge, retrieval, xenforo, policy |
-| 4 Engines | `linkmethods` | kernel, settings, observability, nlp, embedding, knowledge, linkgraph, retrieval, xenforo, policy |
+| 4 Engines | `linkmethods` | kernel, settings, observability, nlp, embedding, knowledge, linkgraph, retrieval, searchmodel, xenforo, policy |
 | 5 Decision | `ranking` | kernel, settings, observability, jobs, modelhub, retrieval, knowledge, searchmodel, contentmethods, linkmethods, policy |
 | 5 Decision | `meta` | kernel, settings, observability, jobs, modelhub, policy, searchmodel, contentmethods, linkmethods, ranking |
 | 5 Decision | `ledger` | kernel, settings, security, observability, policy, contentmethods, retrieval, knowledge, ranking, xenforo, google |
@@ -88,18 +89,28 @@ replaces the part 3 wording "only toward a lower layer" with this rule. The tabl
 | 6 Top | `web` | kernel, security, settings, observability, jobs, modelhub, policy, retrieval, knowledge, linkgraph, searchmodel, ranking, meta, ledger, bridge, mcp, operations |
 | 6 Top | `operations` | kernel, settings, security, observability, storage, jobs, modelhub, xenforo, embedding, knowledge, retrieval, ranking, bridge |
 
-The graph has no cycle (ADR-0088, amended by ADR-0097 / Gap 238). `bridge`
-delivers owner link decisions to `ranking.api` and `ranking` never depends on
-`bridge`, breaking the latent `ranking -> bridge -> ledger -> ranking` cycle.
-`observability` depends on `security` and `kernel` only, so `settings` can use
-it, and `observability.api` exposes a pure push-reload SPI so `settings` pushes
-hot updates for `logs.retention_days`, `traces.sampling_rate_pct`, and
-`aegis.lessons_cache.ttl_minutes` without introducing a reverse dependency.
-`contentmethods` and `linkmethods` stay pure and stateless by receiving
-immutable snapshot records defined in `kernel` (populated by `ranking`, `meta`,
-`ledger`, or `searchmodel`, including their scheduled worker jobs, from
-`google`, `linkgraph`, and `modelhub`), while `meta` depends on `modelhub` so
-`M5.6` records tuned versions directly.
+The graph has no cycle (ADR-0088, amended by ADR-0097 / Gap 238 and ADR-0105).
+`bridge` delivers owner link decisions to `ranking.api` and `ranking` never
+depends on `bridge`, breaking the latent `ranking -> bridge -> ledger ->
+ranking` cycle. `observability` depends on `security` and `kernel` only, so
+`settings` can use it, and `observability.api` exposes a pure push-reload SPI so
+`settings` pushes hot updates for `logs.retention_days`,
+`traces.sampling_rate_pct`, and `aegis.lessons_cache.ttl_minutes` without
+introducing a reverse dependency. Adding the Layer 3 to Layer 4 edge
+`searchmodel -> linkmethods` preserves a 100% acyclic DAG
+(`retrieval/knowledge -> linkmethods -> ranking` and
+`searchmodel -> linkmethods -> ranking`, with `searchmodel` depending only on
+Layers 0–3 and never on `linkmethods`, `ranking`, or `meta`). `contentmethods`
+and `linkmethods` stay pure and stateless by receiving immutable snapshot
+records defined in `kernel` (populated by `ranking`, `meta`, `ledger`, or
+`searchmodel`, including their scheduled worker jobs, from `google`,
+`linkgraph`, and `modelhub`), and `linkmethods` receives immutable
+`LinkAdaptationProfile` snapshot records derived from `searchmodel.api` /
+`searchmodel.events` (`signal-weights.updated`, governed by
+`search_model.link_adaptation.*`, part 21). `meta` depends on `modelhub` so
+`M5.6` records tuned versions directly. `backend/src/test/java/org/meanders/Part25Topology.java`
+(`ArchitectureTest.java`) and `linkmethods` `package-info.java` must be updated
+together in the implementation PR (`ADR-0105`).
 `operations` depends on `modelhub`, `xenforo`, `embedding`, `knowledge`,
 `retrieval`, `ranking`, and `bridge` so Runbooks 4 and 6, the daily synthetic
 canary, and ADR-0094 self-healing execute directly without cycles (only `mcp`
@@ -224,6 +235,11 @@ An ArchUnit rule fails any kernel class that imports `org.springframework`,
     incident and no automatic resubmit (REQ-25-011).
 12. Regenerate the module diagrams after a module change, expect a diff and a
     failing check until the files are committed (REQ-25-014).
+13. Verify `searchmodel -> linkmethods -> ranking` passes `Part25Topology.java`
+    (`ArchitectureTest.java`) and `ApplicationModules.verify()` with
+    `searchmodel` declared in `linkmethods` `package-info.java`, and verify
+    adding a reverse edge from `searchmodel` to `linkmethods`, `ranking`, or
+    `meta` fails cycle detection (REQ-25-018).
 
 ## Edge cases
 
