@@ -21,7 +21,7 @@ inactivity with no commit or GitHub Issue update.
 | `pipeline/` | b05-14-agent | 2026-12-06 | 2026-12-06 | active (B0.5-14) |
 | `compose/` | unclaimed | 2026-12-03 | 2026-12-03 | ready (B1) |
 | `contracts/` | unclaimed | 2026-12-03 | 2026-12-03 | ready (B1) |
-| `tools/` | b05-14-agent | 2026-12-06 | 2026-12-06 | active (B0.5-14) |
+| `tools/` | b05-15-agent | 2026-12-06 | 2026-12-06 | active (B0.5-15) |
 | `docs/` | unclaimed | 2026-12-03 | 2026-12-03 | active (B0) |
 
 > **Frozen reference material:** `reference/` holds the owner's read-only
