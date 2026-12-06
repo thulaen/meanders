@@ -15,3 +15,11 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "meanders-backend"
+
+buildCache {
+    local {
+        isEnabled = true
+        isPush = true
+        directory = File(gradle.gradleUserHomeDir, "caches/build-cache-1")
+    }
+}

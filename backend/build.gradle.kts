@@ -54,8 +54,41 @@ fun parsePackages(propName: String): List<String> =
         ?.filter { it.isNotEmpty() }
         ?: emptyList()
 
+fun cgroupLimitBytes(): Long? {
+    val f = file("/sys/fs/cgroup/memory.max")
+    if (!f.isFile) return null
+    val raw = runCatching { f.readText().trim() }.getOrNull() ?: return null
+    return raw.toLongOrNull()
+}
+
+fun defaultConcurrencyCap(): Int {
+    val lim = cgroupLimitBytes()
+    val constrained = System.getenv("MEANDERS_CI") == "1" ||
+        (lim != null && lim < 4L * 1024 * 1024 * 1024)
+    val cap = if (constrained) {
+        if (lim != null && lim < 2L * 1024 * 1024 * 1024) 1 else 2
+    } else {
+        16
+    }
+    return Runtime.getRuntime().availableProcessors().coerceAtMost(cap)
+}
+
+fun resolveBoundedIntProp(propName: String, maxVal: Int): Int =
+    (findProperty(propName) as String?)
+        ?.toIntOrNull()
+        ?.coerceIn(1, maxVal)
+        ?: defaultConcurrencyCap().coerceAtMost(maxVal)
+
+fun resolveHeapProp(propName: String, fallback: String): String {
+    val raw = (findProperty(propName) as String?)?.trim() ?: return fallback
+    return if (Regex("""^\d+[kmgKMG]$""").matches(raw)) raw else fallback
+}
+
 val targetPkgs = parsePackages("targetPackage")
 val targetTestPkgs = parsePackages("targetTests").ifEmpty { targetPkgs }
+val pitestThreads = resolveBoundedIntProp("pitestThreads", 16)
+val pitestMaxHeap = resolveHeapProp("pitestMaxHeap", "256m")
+val testMaxHeap = resolveHeapProp("testMaxHeap", "384m")
 
 java {
     toolchain {
@@ -105,6 +138,8 @@ tasks.withType<JavaCompile>().configureEach {
 
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
+    maxParallelForks = resolveBoundedIntProp("testForks", 16)
+    maxHeapSize = testMaxHeap
     jvmArgs(runtimeJvmArgs)
     systemProperty("java.io.tmpdir", tmpDir)
     systemProperty("jqwik.database", jqwikDbPath)
@@ -190,8 +225,9 @@ pitest {
     timestampedReports.set(false)
     mutationThreshold.set(90)
     coverageThreshold.set(100)
-    threads.set(Runtime.getRuntime().availableProcessors().coerceAtMost(4))
-    jvmArgs.set(runtimeJvmArgs)
+    threads.set(pitestThreads)
+    mainProcessJvmArgs.set(listOf("-Xmx384m", "-Djava.io.tmpdir=$tmpDir"))
+    jvmArgs.set(runtimeJvmArgs + listOf("-Xmx$pitestMaxHeap"))
 }
 
 val verifyVersionLocks = tasks.register("verifyVersionLocks") {
