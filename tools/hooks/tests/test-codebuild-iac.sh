@@ -83,6 +83,8 @@ validate_cfn() {
   assert_re "cfn budget 95" "$f" "Value: 95"
   assert_re "cfn deny start" "$f" "codebuild:StartBuildBatch"
   assert_re "cfn docs excl" "$f" "ExcludeMatchedPattern: true"
+  assert_re "cfn cb bucket env" "$f" "Name: MEANDERS_CB_BUCKET"
+  assert_no_re "cfn no CODEBUILD_ env" "$f" "Name: CODEBUILD_"
   assert_no_re "cfn no real acct" "$f" "[0-9]{12}"
   assert_no_re "cfn no aws key" "$f" "AKIA[0-9A-Z]{16}"
   assert_no_re "cfn no python" "$f" "python3?"
@@ -90,13 +92,10 @@ validate_cfn() {
 
 validate_yaml_ast() {
   local mode=$1 f=$2 jsy=""
-  if ! jsy=$(find_js_yaml); then
-    [ "${MEANDERS_CI:-0}" = "1" ] && return 0 || return 1
-  fi
+  jsy=$(find_js_yaml) || { [ "${MEANDERS_CI:-0}" = 1 ] && return 0; return 1; }
   node - "$mode" "$f" "$jsy" <<'EOF'
 const fs = require('node:fs'), [, , mode, file, jsy] = process.argv;
-const y = require(jsy);
-const tags = ['Ref', 'Sub', 'GetAtt', 'Join', 'Equals', 'If', 'Not'];
+const y = require(jsy), tags = 'Ref Sub GetAtt Join Equals If Not'.split(' ');
 const ex = tags.flatMap((t) => [
   y.defineScalarTag('!' + t, { resolve: (v) => ({ ['Fn::' + t]: v }) }),
   y.defineSequenceTag('!' + t, {
@@ -115,6 +114,11 @@ if (mode === 'cfn') {
   if (!('TimeoutInMins' in m.BuildBatchConfig) ||
       'TimeoutInMinutes' in m.BuildBatchConfig) process.exit(1);
   if (m.Triggers.BuildType !== 'BUILD_BATCH') process.exit(1);
+  for (const p of Object.values(r).map((x) => x.Properties)) {
+    const ev = (p?.Environment?.EnvironmentVariables || []).flatMap(
+      (x) => x['Fn::If'] ? x['Fn::If'].slice(1) : [x]);
+    if (ev.some((e) => /^CODEBUILD_/.test(e?.Name || ''))) process.exit(1);
+  }
   const t = r.ToolchainRepo.Properties.LifecyclePolicy.LifecyclePolicyText;
   if (JSON.parse(t).rules.length < 2) process.exit(1);
 } else if (mode === 'bs') {
@@ -140,6 +144,7 @@ validate_dockerfile() {
   assert_re "df ecr credhelpers" "$f" '"credHelpers":\{"public\.ecr\.aws"'
   assert_no_re "df no global credsStore" "$f" '"credsStore"'
   assert_re "df dockerd" "$f" "docker\.io"
+  assert_re "df docker cli" "$f" "docker-cli"
   assert_re "df phpdbg" "$f" "/usr/local/bin/phpdbg"
   assert_re "df pw chromium" "$f" "PLAYWRIGHT_BROWSERS_PATH=/opt/meanders"
   assert_re "df lychee path" "$f" "lychee-x86_64-unknown-linux-gnu/lychee"
@@ -170,6 +175,8 @@ validate_buildspec() {
   assert_re "bs stall timeout" "$f" "STALL_TIMEOUT"
   assert_re "bs budget exceeded" "$f" "BLOCK_BUDGET_EXCEEDED"
   assert_re "bs s5cmd sync" "$f" "s5cmd --numworkers"
+  assert_re "bs cb bucket" "$f" "MEANDERS_CB_BUCKET"
+  assert_no_re "bs no CODEBUILD_BUCKET" "$f" "CODEBUILD_BUCKET"
   assert_re "bs report junit" "$f" "^  junit-reports:"
   assert_re "bs report jacoco" "$f" "^  jacoco-reports:"
   assert_re "bs cp parents" "$f" "cp --parents"
@@ -303,6 +310,8 @@ test_negative_mutants() {
   assert_validator_catches "cfn region" validate_cfn "$mut"
   sed 's/Value: 95/Value: 99/' "$CFN" > "$mut"
   assert_validator_catches "cfn budget 95" validate_cfn "$mut"
+  sed 's/MEANDERS_CB_BUCKET/CODEBUILD_BUCKET/' "$CFN" > "$mut"
+  assert_validator_catches "cfn CODEBUILD_ env" validate_cfn "$mut"
   sed 's/NamespaceType: BUILD_ID/NamespaceType: NONE/' "$CFN" > "$mut"
   assert_validator_catches "cfn ns build_id" validate_cfn "$mut"
   printf '# acct %s%s\n' "123456" "789012" >> "$mut"
@@ -311,6 +320,8 @@ test_negative_mutants() {
   assert_validator_catches "df python" validate_dockerfile "$mut"
   sed 's/MD060/MD999/' "$DF" > "$mut"
   assert_validator_catches "df md060" validate_dockerfile "$mut"
+  sed 's/docker-cli//g' "$DF" > "$mut"
+  assert_validator_catches "df docker cli" validate_dockerfile "$mut"
   sed 's/fast-fail: false/fast-fail: true/' "$BS" > "$mut"
   assert_validator_catches "bs fast-fail" validate_buildspec "$mut" "$BSD"
   cp "$BS" "$mut"; printf 'export %s=%s/bad\n' "TMPDIR" "/tmp" >> "$mut"

@@ -87,9 +87,9 @@ phases:
         SWEEP="${MEANDERS_FULL_SWEEP:-0}"
         case "${CODEBUILD_WEBHOOK_HEAD_REF:-}" in refs/tags/v*) SWEEP=1 ;; esac
         printf '%s\n' "$SWEEP" > "${RDIR}/full-sweep"
-        if [ -n "${CODEBUILD_BUCKET:-}" ] \
+        if [ -n "${MEANDERS_CB_BUCKET:-}" ] \
           && command -v s5cmd >/dev/null 2>&1; then
-          BKT="s3://${CODEBUILD_BUCKET}/caches"
+          BKT="s3://${MEANDERS_CB_BUCKET}/caches"
           for sub in gradle pnpm composer infer; do
             s5cmd --numworkers "$CPUS" sync --size-only "${BKT}/${sub}/" \
               "${CDIR}/${sub}/" >/dev/null 2>&1 || true
@@ -317,9 +317,9 @@ phases:
         . "${RDIR}/sizing.env" 2>/dev/null || CPUS=4
         BID="${CODEBUILD_BATCH_BUILD_IDENTIFIER:-}"
         case "$BID" in ''|0|*[!0-9]0)
-          if [ -n "${CODEBUILD_BUCKET:-}" ] \
+          if [ -n "${MEANDERS_CB_BUCKET:-}" ] \
             && command -v s5cmd >/dev/null 2>&1; then
-            BKT="s3://${CODEBUILD_BUCKET}/caches"
+            BKT="s3://${MEANDERS_CB_BUCKET}/caches"
             for sub in gradle pitest stryker pnpm composer infer; do
               s5cmd --numworkers "$CPUS" sync "${CDIR}/${sub}/" \
                 "${BKT}/${sub}/" >/dev/null 2>&1 || true

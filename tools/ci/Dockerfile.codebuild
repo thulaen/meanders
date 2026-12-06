@@ -52,7 +52,7 @@ COPY --from=php85 /usr/local/lib/php /usr/local/lib/php
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates curl git jq gawk unzip xz-utils procps docker.io \
-      libffi8 libzstd1 debianutils \
+      docker-cli libffi8 libzstd1 debianutils \
       libargon2-1 libcurl4t64 libedit2 libonig5 libsodium23 libsqlite3-0 \
       libxml2 libnss3 libnspr4 libatk1.0-0t64 libatk-bridge2.0-0t64 \
       libcups2t64 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 \

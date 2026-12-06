@@ -274,7 +274,7 @@ Resources:
         ImagePullCredentialsType: SERVICE_ROLE
         PrivilegedMode: true
         EnvironmentVariables:
-          - { Name: CODEBUILD_BUCKET, Value: !Ref ArtifactBucket }
+          - { Name: MEANDERS_CB_BUCKET, Value: !Ref ArtifactBucket }
           - Name: ECR_REGISTRY
             Value: !Sub '${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com'
           - { Name: STALL_KILL_MINUTES, Value: !Ref StallKillMinutes }
