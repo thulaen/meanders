@@ -285,8 +285,7 @@ Resources:
               { Name: TESTCONTAINERS_HUB_IMAGE_NAME_PREFIX, Value: !Join ['', [
                 !Sub '${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/',
                 !Sub '${ProjectPrefix}-dockerhub/']] }, !Ref 'AWS::NoValue']
-      Cache: { Type: LOCAL, Modes: [LOCAL_DOCKER_LAYER_CACHE,
-        LOCAL_SOURCE_CACHE, LOCAL_CUSTOM_CACHE] }
+      Cache: { Type: S3, Location: !Sub '${ArtifactBucket}/caches/cb-native' }
       Artifacts: { Type: S3, Location: !Ref ArtifactBucket, Path: artifacts,
         NamespaceType: BUILD_ID, Packaging: NONE }
       LogsConfig:

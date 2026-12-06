@@ -70,7 +70,8 @@ validate_cfn() {
   assert_no_re "cfn no latest" "$f" "Default: latest|:latest"
   assert_re "cfn 2xlarge" "$f" "ComputeType: BUILD_GENERAL1_2XLARGE"
   assert_re "cfn lambda 10gb" "$f" "ComputeType: BUILD_LAMBDA_10GB"
-  assert_re "cfn local cache" "$f" "LOCAL_DOCKER_LAYER_CACHE"
+  assert_re "cfn s3 cache" "$f" "Type: S3.*caches/cb-native"
+  assert_no_re "cfn no local cache" "$f" "Type: LOCAL|LOCAL_DOCKER_LAYER_CACHE"
   assert_re "cfn s3 aes256" "$f" "SSEAlgorithm: AES256"
   assert_re "cfn s3 public blk" "$f" "RestrictPublicBuckets: true"
   assert_re "cfn s3 getacl" "$f" "s3:GetBucketAcl"
@@ -114,6 +115,7 @@ if (mode === 'cfn') {
   if (!('TimeoutInMins' in m.BuildBatchConfig) ||
       'TimeoutInMinutes' in m.BuildBatchConfig) process.exit(1);
   if (m.Triggers.BuildType !== 'BUILD_BATCH') process.exit(1);
+  if (m.Cache?.Type !== 'S3' || m.Cache?.Modes) process.exit(1);
   for (const p of Object.values(r).map((x) => x.Properties)) {
     const ev = (p?.Environment?.EnvironmentVariables || []).flatMap(
       (x) => x['Fn::If'] ? x['Fn::If'].slice(1) : [x]);
@@ -312,6 +314,8 @@ test_negative_mutants() {
   assert_validator_catches "cfn budget 95" validate_cfn "$mut"
   sed 's/MEANDERS_CB_BUCKET/CODEBUILD_BUCKET/' "$CFN" > "$mut"
   assert_validator_catches "cfn CODEBUILD_ env" validate_cfn "$mut"
+  sed 's/Type: S3/Type: LOCAL/' "$CFN" > "$mut"
+  assert_validator_catches "cfn local cache" validate_cfn "$mut"
   sed 's/NamespaceType: BUILD_ID/NamespaceType: NONE/' "$CFN" > "$mut"
   assert_validator_catches "cfn ns build_id" validate_cfn "$mut"
   printf '# acct %s%s\n' "123456" "789012" >> "$mut"
