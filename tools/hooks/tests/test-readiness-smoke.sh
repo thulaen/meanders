@@ -46,9 +46,9 @@ truth "lefthook.yml has readiness-message" \
   grep -q '^    readiness-message:' lefthook.yml
 truth "lefthook.yml has readiness-tests" \
   grep -q '^    readiness-tests:' lefthook.yml
-truth "GATE_VERSION ends with 0.9.0" \
+truth "GATE_VERSION ends with 0.10.0" \
   test "$(grep -vE '^[[:space:]]*(#|$)' tools/hooks/GATE_VERSION | tail -1)" \
-  = 0.9.0
+  = 0.10.0
 truth "check-push.sh calls --commit and --all" \
   grep -q 'check-readiness.sh" --commit' tools/hooks/check-push.sh
 truth "check-push.sh calls --all" \

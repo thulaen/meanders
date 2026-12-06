@@ -12,7 +12,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 . "$here/readiness-lib.sh"
 
 REV="Reviews: code,performance,architecture,security,tdd"
-REV="${REV},observability,qa,docs,maintainability,adversarial"
+REV="${REV},observability,qa,docs,maintainability,jit-tests,adversarial"
 DOM="Domain-Reviews: privacy-redaction,aegis-lessons"
 
 setup_java() {
@@ -158,8 +158,7 @@ expect "g234 temp dir in tools/*.sh still fails alongside compose" 1 \
   'OS drive'
 
 # 4. R14 on docs/methods/: Part 27 restatement and duplicate method defaults.
-setup_r14_meth() {
-  new_fx
+setup_r14_spec() {
   cat > "$FX/docs/spec/27-configuration-registry.md" <<'EOF'
 # Configuration registry
 
@@ -181,6 +180,10 @@ EOF
     row REQ-27-001 "Registry lists alpha setting." "Configuration registry" \
       "Load registry." "Missing key fails." "none yet"
   } > "$FX/docs/traceability/27-configuration-registry.md"
+}
+setup_r14_meth() {
+  new_fx
+  setup_r14_spec
   mkdir -p "$FX/docs/methods" "$FX/docs/traceability/methods"
   cat > "$FX/docs/methods/C1-one.md" <<'EOF'
 # Family C1: one
@@ -239,7 +242,7 @@ mk_ev90() { # RUNID EXTRA_JQ
     "code": "PASS", "performance": "PASS", "architecture": "PASS",
     "security": "PASS", "tdd": "PASS", "observability": "PASS",
     "qa": "PASS", "docs": "PASS", "maintainability": "PASS",
-    "adversarial": "PASS",
+    "jit-tests": "PASS", "adversarial": "PASS",
     "privacy-redaction": "PASS", "aegis-lessons": "PASS"
   },
   "lessons_checked": ["gate-results-and-issues"],

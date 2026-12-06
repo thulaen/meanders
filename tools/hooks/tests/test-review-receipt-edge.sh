@@ -22,7 +22,7 @@ export MEANDERS_HEAVY_REQUIRE_STATE=0
 
 pass=0; fail=0; fx_n=0
 REV="Reviews: code,performance,architecture,security,tdd"
-REV="${REV},observability,qa,docs,maintainability,adversarial"
+REV="${REV},observability,qa,docs,maintainability,jit-tests,adversarial"
 DOM="Domain-Reviews: privacy-redaction,aegis-lessons"
 
 check() { # NAME WANT_RC [GREP_PAT]
@@ -78,9 +78,9 @@ write_msg() {
 record_all() {
   (cd "$FX" && MEANDERS_RECEIPT_DIR="$RDIR" MEANDERS_AUTHOR_SESSION="a1" \
     tools/hooks/review-receipt.sh init) >/dev/null 2>&1 || return 1
-  local s ss
+  local s ss n=0
   for s in $(cd "$FX" && tools/hooks/review-receipt.sh required); do
-    ss="r1"; [ "$s" = adversarial ] && ss="adv2"
+    n=$((n + 1)); ss="r$n"; [ "$s" = adversarial ] && ss="adv2"
     (cd "$FX" && MEANDERS_RECEIPT_DIR="$RDIR" \
       tools/hooks/review-receipt.sh record --skill "$s" \
       --verdict PASS --session "$ss") >/dev/null 2>&1 || return 1

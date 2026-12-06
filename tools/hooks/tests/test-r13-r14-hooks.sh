@@ -11,7 +11,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 . "$here/readiness-lib.sh"
 
 REV="Reviews: code,performance,architecture,security,tdd"
-REV="${REV},observability,qa,docs,maintainability,adversarial"
+REV="${REV},observability,qa,docs,maintainability,jit-tests,adversarial"
 DOM="Domain-Reviews: privacy-redaction,aegis-lessons"
 
 mk_ev() { # RUNID MODE EXTRA_JQ
@@ -20,21 +20,16 @@ mk_ev() { # RUNID MODE EXTRA_JQ
   mkdir -p "$EDIR/$rid"
   cat <<EOF | jq "$jqx" > "$EDIR/$rid/evidence.json"
 {
-  "schema_version": 1,
-  "run_id": "$rid",
-  "mode": "$mode",
-  "tree_hash": "$tree",
-  "tests_passed": true,
-  "mutants_total": 10,
-  "mutants_killed": 10,
-  "surviving_mutants": 0,
-  "mutation_score_pct": 100,
+  "schema_version": 1, "run_id": "$rid", "mode": "$mode",
+  "tree_hash": "$tree", "tests_passed": true,
+  "mutants_total": 10, "mutants_killed": 10,
+  "surviving_mutants": 0, "mutation_score_pct": 100,
   "equivalent_mutants": [],
   "reviews": {
     "code": "PASS", "performance": "PASS", "architecture": "PASS",
     "security": "PASS", "tdd": "PASS", "observability": "PASS",
     "qa": "PASS", "docs": "PASS", "maintainability": "PASS",
-    "adversarial": "PASS",
+    "jit-tests": "PASS", "adversarial": "PASS",
     "privacy-redaction": "PASS", "aegis-lessons": "PASS",
     "spec-compliance": "PASS", "concurrency-idempotency": "PASS",
     "resilience-fault": "PASS", "caching-consistency": "PASS",

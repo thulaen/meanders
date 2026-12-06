@@ -244,7 +244,7 @@ check "H30 check-staged.sh blocks when heavy gate is red" 1 'heavy-gate:'
 
 # 9b. Red heavy state blocks check-commit-msg.sh even for pipeline Revert!
 REV="Reviews: code,performance,architecture,security,tdd"
-REV="${REV},observability,qa,docs,maintainability,adversarial"
+REV="${REV},observability,qa,docs,maintainability,jit-tests,adversarial"
 DOM="Domain-Reviews: privacy-redaction,aegis-lessons"
 msgf="$work/revert.msg"
 printf 'Revert "docs: init"\n\nThis reverts commit %s.\n' "$base_sha" > "$msgf"
@@ -260,8 +260,9 @@ check "H32 check-staged.sh passes when heavy gate is green" 0
 
 (cd "$FX" && MEANDERS_RECEIPT_DIR="$RDIR" \
   tools/hooks/review-receipt.sh init --author-session "a1" >/dev/null
+  n=0
   for s in $(tools/hooks/review-receipt.sh required); do
-    ss="r1"; [ "$s" = adversarial ] && ss="r2"
+    n=$((n + 1)); ss="r$n"; [ "$s" = adversarial ] && ss="r-adv"
     MEANDERS_RECEIPT_DIR="$RDIR" tools/hooks/review-receipt.sh record \
       --skill "$s" --verdict PASS --session "$ss"
   done)

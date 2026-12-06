@@ -2,6 +2,7 @@
 # Isolated Linux-user review-receipt registrar Unix socket daemon (B0.5-06).
 # REQ: REQ-23-086
 # REQ: REQ-23-092
+# REQ: REQ-23-095
 set -euo pipefail; export LC_ALL=C.UTF-8
 HERE=$(cd "$(dirname "$0")" && pwd -P); SELF="${HERE}/$(basename "$0")"
 DATA_ROOT="${MEANDERS_DATA_ROOT:-/srv/data}"
@@ -29,7 +30,7 @@ valid_key() {
 valid_skill() {
   case "$1" in
     code|performance|architecture|security|tdd|observability|qa|docs|\
-    maintainability|adversarial|privacy-redaction|aegis-lessons|\
+    maintainability|jit-tests|adversarial|privacy-redaction|aegis-lessons|\
     accessibility-i18n|api-contract|caching-consistency|clean-room-ip|\
     concurrency-idempotency|container-deploy|database-rls|frontend-state|\
     fuzz-parser|ml-ranking-eval|operator-ux|policy-guardrail|\

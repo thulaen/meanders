@@ -2,7 +2,10 @@
 # Unit, socket, SO_PEERCRED, and permission-denial tests for meanders-receiptd.
 # REQ: REQ-23-086
 # REQ: REQ-23-092
+# REQ: REQ-23-095
 set -euo pipefail; export LC_ALL=C.UTF-8
+unset MEANDERS_DATA_ROOT MEANDERS_REGISTRAR_DIR MEANDERS_SOCKET_PATH \
+  MEANDERS_TMPDIR
 HERE=$(cd "$(dirname "$0")" && pwd -P)
 REG_DIR=$(cd "${HERE}/.." && pwd -P)
 SUT="${REG_DIR}/meanders-receiptd.sh"
@@ -144,6 +147,8 @@ test_append_only_and_schema() {
     send_pipe "$st" "RECORD ${K1/a/c} code ${SHA1} PASS s1"
   assert_out "RECORD code PASS" 0 "OK RECORD ${K1} code" \
     send_pipe "$st" "RECORD ${K1} code ${SHA1} PASS s1"
+  assert_out "RECORD jit-tests PASS" 0 "OK RECORD ${K1} jit-tests" \
+    send_pipe "$st" "RECORD ${K1} jit-tests ${SHA1} PASS s-jit"
   assert_out "duplicate RECORD rejected" 1 "skill already recorded" \
     send_pipe "$st" "RECORD ${K1} code ${SHA1} FAIL s2"
   assert_out "adversarial same session rejected" 1 "matches author" \

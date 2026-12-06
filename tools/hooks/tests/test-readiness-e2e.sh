@@ -18,7 +18,7 @@ fi
 export PATH="$RT_BIN:$PATH"
 
 REV="Reviews: code,performance,architecture,security,tdd"
-REV="${REV},observability,qa,docs,maintainability,adversarial"
+REV="${REV},observability,qa,docs,maintainability,jit-tests,adversarial"
 DOM="Domain-Reviews: privacy-redaction,aegis-lessons"
 DOMH="${DOM},spec-compliance"
 
@@ -43,14 +43,14 @@ e2e_fx() { # [pipe]: real hooks and a bare remote; pipe adds an author
   LOG=$(cd "$FX" && lefthook install 2>&1); LRC=$?
 }
 make_rcpt() { # [amend]
-  local am=0 s ss
+  local am=0 s ss n=0
   [ "${1:-}" = amend ] && am=1
   (cd "$FX" && MEANDERS_AMEND=$am MEANDERS_RECEIPT_DIR="$RDIR" \
     MEANDERS_AUTHOR_SESSION="e2e-a" \
     tools/hooks/review-receipt.sh init >/dev/null 2>&1) || return 0
   for s in $(cd "$FX" && MEANDERS_AMEND=$am \
     tools/hooks/review-receipt.sh required 2>/dev/null); do
-    ss="e2e-r"; [ "$s" = adversarial ] && ss="e2e-adv"
+    n=$((n + 1)); ss="e2e-r$n"; [ "$s" = adversarial ] && ss="e2e-adv"
     (cd "$FX" && MEANDERS_AMEND=$am MEANDERS_RECEIPT_DIR="$RDIR" \
       tools/hooks/review-receipt.sh record --skill "$s" \
       --verdict PASS --session "$ss" >/dev/null 2>&1) || true

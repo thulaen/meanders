@@ -3,6 +3,7 @@
 # Fails if mutation kill score is below 90 percent (ADR-0098).
 # REQ: REQ-23-086
 # REQ: REQ-23-092
+# REQ: REQ-23-095
 set -u
 export LC_ALL=C.UTF-8
 
@@ -73,6 +74,7 @@ mut M25 "$S" 's/"NoNewPrivileges=yes" //g'
 mut M26 "$S" 's/\[ "\$\(stat -c .%u. "\$1".*/true/'
 mut M27 "$S" 's/&& \[\[ "\$1" != \*\/\/\* \]\]//'
 mut M28 "$S" 's/\[ -z "\$ROOT" \] \|\| hcmd=.*/:/'
+mut M29 "$S" 's/jit-tests\|//'
 }
 
 pct=$((killed * 100 / total))

@@ -12,11 +12,11 @@ here=$(cd "$(dirname "$0")" && pwd)
 . "$here/readiness-lib.sh"
 
 REV="Reviews: code,performance,architecture,security,tdd"
-REV="${REV},observability,qa,docs,maintainability,adversarial"
+REV="${REV},observability,qa,docs,maintainability,jit-tests,adversarial"
 DOM_SH="Domain-Reviews: privacy-redaction,aegis-lessons"
 DOM_J="${DOM_SH},spec-compliance,concurrency-idempotency"
 DOM_J="${DOM_J},resilience-fault,caching-consistency"
-GATE="Gates-Passed: commit@0.9.0"
+GATE="Gates-Passed: commit@0.10.0"
 
 hmsg() { # SUBJECT LINES...: a message with the review record
   local s=$1

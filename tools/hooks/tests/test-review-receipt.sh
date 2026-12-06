@@ -20,7 +20,7 @@ te_set_fixture_env "$work" || exit 2
 export MEANDERS_HEAVY_STATE_FILE="$work/no-hv" MEANDERS_HEAVY_REQUIRE_STATE=0
 pass=0; fail=0; fx_n=0
 REV="Reviews: code,performance,architecture,security,tdd"
-REV="${REV},observability,qa,docs,maintainability,adversarial"
+REV="${REV},observability,qa,docs,maintainability,jit-tests,adversarial"
 DOM="Domain-Reviews: privacy-redaction,aegis-lessons"
 check() { # NAME WANT_RC [GREP_PAT]
   local name=$1 want=$2 pat=${3:-}
@@ -80,14 +80,14 @@ write_msg() { # SUBJECT [LINES...]
 }
 
 record_all() { # [EXTRA_SKILLS...]
-  local s extra="$*"
+  local s n=0 extra="$*"
   (cd "$FX" && MEANDERS_RECEIPT_DIR="$RDIR" \
     MEANDERS_AUTHOR_SESSION="auth-1" \
     tools/hooks/review-receipt.sh init) >/dev/null 2>&1 || return 1
   local req
   req=$(cd "$FX" && tools/hooks/review-receipt.sh required) || return 1
   for s in $req $extra; do
-    local sess="rev-1"
+    n=$((n + 1)); local sess="rev-$n"
     [ "$s" = adversarial ] && sess="adv-2"
     (cd "$FX" && MEANDERS_RECEIPT_DIR="$RDIR" \
       tools/hooks/review-receipt.sh record \
@@ -128,7 +128,7 @@ check "T1 valid receipt accepted" 0
 OUT=$(g log -1 --format=%B); RC=0
 check "T1 Review-Receipt added" 0 '^Review-Receipt: '
 check "T1 Review-Skills added" 0 '^Review-Skills: '
-check "T1 Gates-Passed 0.9.0 added" 0 '^Gates-Passed: commit@0\.9\.0$'
+check "T1 Gates-Passed 0.10.0 added" 0 '^Gates-Passed: commit@0\.10\.0$'
 run_push "$(g rev-parse HEAD)" "$(git -C "$REM" rev-parse main)"
 check "T1 valid commit passes push" 0
 run_vcommit "$(g rev-parse HEAD)"
@@ -272,13 +272,13 @@ check "T13 amend without MEANDERS_AMEND fails closed" 1
 OUT=$(cd "$FX" && MEANDERS_AMEND=1 MEANDERS_RECEIPT_DIR="$RDIR" \
   tools/hooks/check-commit-msg.sh "$MSG" 2>&1); RC=$?
 check "T13 MEANDERS_AMEND=1 message-only amend passes" 0
-printf 'b\n' >> "$FX/notes.md"; g add notes.md
+printf 'b\n' >> "$FX/notes.md"; g add notes.md; n=0
 (cd "$FX" && MEANDERS_AMEND=1 MEANDERS_RECEIPT_DIR="$RDIR" \
   MEANDERS_AUTHOR_SESSION="auth-1" \
   tools/hooks/review-receipt.sh init) >/dev/null 2>&1
 for s in $(cd "$FX" && MEANDERS_AMEND=1 tools/hooks/review-receipt.sh required)
 do
-  sess="rev-1"; [ "$s" = adversarial ] && sess="adv-2"
+  n=$((n + 1)); sess="rev-$n"; [ "$s" = adversarial ] && sess="adv-2"
   (cd "$FX" && MEANDERS_AMEND=1 MEANDERS_RECEIPT_DIR="$RDIR" \
     tools/hooks/review-receipt.sh record --skill "$s" \
     --verdict PASS --session "$sess") >/dev/null 2>&1

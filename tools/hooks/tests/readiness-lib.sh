@@ -131,8 +131,8 @@ rt_build_tpl() {
     > "$t/src/test/AlphaTest.java"
   cp -R "$RT_ROOT/.claude/skills/." "$t/.claude/skills/" 2>/dev/null
   printf '# Skill\n' > "$t/.claude/skills/x/SKILL.md"
-  cp "$h"/check-*.sh "$h/review-receipt.sh" "$h/GATE_VERSION" \
-    "$h/PIPELINE_AUTHORS" "$t/tools/hooks/" 2>/dev/null
+  cp "$h"/check-*.sh "$h/review-receipt.sh" "$h/receipt-helpers.sh" \
+    "$h/GATE_VERSION" "$h/PIPELINE_AUTHORS" "$t/tools/hooks/" 2>/dev/null
   cp -r "$h/readiness" "$t/tools/hooks/" 2>/dev/null
   rm -f "$t/tools/hooks/readiness/BASELINE"
   mkdir -p "$t/tools/hooks/readiness"
@@ -179,7 +179,7 @@ rt_make_ev() { # [RUN_ID] [TREE_REF]
     "code": "PASS", "performance": "PASS", "architecture": "PASS",
     "security": "PASS", "tdd": "PASS", "observability": "PASS",
     "qa": "PASS", "docs": "PASS", "maintainability": "PASS",
-    "adversarial": "PASS",
+    "jit-tests": "PASS", "adversarial": "PASS",
     "privacy-redaction": "PASS", "aegis-lessons": "PASS",
     "spec-compliance": "PASS", "concurrency-idempotency": "PASS",
     "resilience-fault": "PASS", "caching-consistency": "PASS",
@@ -195,14 +195,15 @@ rt_make_ev() { # [RUN_ID] [TREE_REF]
 EOF
 }
 rt_make_rcpt() { # [amend]
-  local am=0 s ss
+  local am=0 s ss n=0
   [ "${1:-}" = amend ] && am=1
   (cd "$FX" && MEANDERS_AMEND=$am MEANDERS_RECEIPT_DIR="$RDIR" \
     MEANDERS_AUTHOR_SESSION="fx-a" \
     tools/hooks/review-receipt.sh init >/dev/null 2>&1) || return 0
   for s in $(cd "$FX" && MEANDERS_AMEND=$am \
     tools/hooks/review-receipt.sh required 2>/dev/null); do
-    ss="fx-r"; [ "$s" = adversarial ] && ss="fx-adv"
+    n=$((n + 1)); ss="fx-r$n"
+    [ "$s" = adversarial ] && ss="fx-adv"
     (cd "$FX" && MEANDERS_AMEND=$am MEANDERS_RECEIPT_DIR="$RDIR" \
       tools/hooks/review-receipt.sh record --skill "$s" \
       --verdict PASS --session "$ss" >/dev/null 2>&1) || true

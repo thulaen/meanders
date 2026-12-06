@@ -31,8 +31,9 @@ printf 'one\n' > "$work/repo/a.txt"
 g add a.txt docs
 (cd "$work/repo" && MEANDERS_RECEIPT_DIR="$work/rcpt" \
   MEANDERS_AUTHOR_SESSION="a1" tools/hooks/review-receipt.sh init >/dev/null
+  n=0
   for s in $(tools/hooks/review-receipt.sh required); do
-    ss="r1"; [ "$s" = adversarial ] && ss="r2"
+    n=$((n + 1)); ss="r$n"; [ "$s" = adversarial ] && ss="r-adv"
     MEANDERS_RECEIPT_DIR="$work/rcpt" tools/hooks/review-receipt.sh record \
       --skill "$s" --verdict PASS --session "$ss"
   done)
