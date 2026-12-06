@@ -90,7 +90,8 @@ Appendix A) plus accepted ADRs in `docs/adr/`, which supersede
    `€0/hr` idle, plus per-second `BUILD_LAMBDA_10GB` for docs-only pushes;
    `tools/ci/buildspec.yml`, `tools/ci/aws-codebuild-stack.yml`,
    `tools/ci/Dockerfile.codebuild`; 3-layer warm cache: pre-baked `{ECR_REGISTRY}`
-   image, native `LOCAL` NVMe cache, and `s5cmd` + Gradle S3 remote cache in
+   image, CodeBuild native `S3` cache (`caches/cb-native`) + `824 GB` NVMe
+   scratch, and `s5cmd` + Gradle S3 remote cache in
    `{CODEBUILD_BUCKET}` + `{ECR_REGISTRY}` Testcontainers pull-through cache +
    S3 incremental mutation + auto-cancel superseded builds + JUnit/JaCoCo
    Report Groups + `codebuild-tests-run` / `batch.build-fanout` dynamic

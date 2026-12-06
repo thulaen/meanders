@@ -295,10 +295,12 @@ Priority, budget, and resume rules (ADR-0080, ADR-0100, ADR-0104, ADR-0105, ADR-
   part 17; core and domain reviews are never skipped even on a quota stop).
 * **Three-layer always-warm CodeBuild caching and compact Dell pruning (`ADR-0107`):**
   CodeBuild uses (1) pre-baked Amazon ECR toolchain image
-  (`tools/ci/Dockerfile.codebuild` in `{ECR_REGISTRY}`), (2) native `LOCAL`
-  NVMe caches (`LOCAL_SOURCE_CACHE`, `LOCAL_DOCKER_LAYER_CACHE`,
-  `LOCAL_CUSTOM_CACHE`), and (3) parallel `s5cmd` + shared Gradle remote build
-  cache + incremental mutation state in `{CODEBUILD_BUCKET}` (`eu-west-1`,
+  (`tools/ci/Dockerfile.codebuild` in `{ECR_REGISTRY}`), (2) CodeBuild native
+  `S3` cache (`{CODEBUILD_BUCKET}/caches/cb-native`, inheriting the `caches/`
+  lifecycle expiry at `codebuild.artifact_retention_days`, part 4) paired with
+  the `824 GB` local NVMe scratch disk (`Cache.Type: LOCAL` is unsupported on
+  `BUILD_GENERAL1_2XLARGE`), and (3) parallel `s5cmd` + shared Gradle remote
+  build cache + incremental mutation state in `{CODEBUILD_BUCKET}` (`eu-west-1`,
   lifecycle expiry `codebuild.artifact_retention_days`, part 4), plus
   `{ECR_REGISTRY}` pull-through cache for Testcontainers. Dell downloads only
   compact JUnit/JaCoCo summaries, failure logs, and redacted `status.json`

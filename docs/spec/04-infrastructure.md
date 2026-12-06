@@ -503,9 +503,12 @@ The Dell self-hosted runner serves strictly as the offline fallback when
      `pnpm`, PHP / Composer / Infection, Meta Infer `v1.3.0`, Playwright
      Chromium, `lefthook`, `vale`, `markdownlint`, `lychee`, `gitleaks`, `jq`,
      and `s5cmd` in `{ECR_REGISTRY}`.
-   * **Layer 2 (CodeBuild native `LOCAL` NVMe cache):** Enables
-     `LOCAL_SOURCE_CACHE`, `LOCAL_DOCKER_LAYER_CACHE`, and `LOCAL_CUSTOM_CACHE`
-     on the `824 GB` local NVMe SSD.
+   * **Layer 2 (CodeBuild native `S3` cache + `824 GB` local NVMe scratch):**
+     AWS CodeBuild does not support `Cache.Type: LOCAL` on `LINUX_CONTAINER`
+     with `BUILD_GENERAL1_2XLARGE`, so `MainProject` sets `Cache.Type: S3` at
+     `{CODEBUILD_BUCKET}/caches/cb-native` (inheriting the `caches/` lifecycle
+     expiry at `codebuild.artifact_retention_days`) paired with the `824 GB`
+     local NVMe SSD for fast ephemeral workspace scratch.
    * **Layer 3 (Parallel `s5cmd` + Gradle S3 fallback cache):** Syncs warm
      caches with `{CODEBUILD_BUCKET}` via `s5cmd` with S3 lifecycle expiry set
      to `codebuild.artifact_retention_days` (default `7`, range `1 to 30`
@@ -726,9 +729,12 @@ The Dell self-hosted runner serves strictly as the offline fallback when
   `gates.block.target_seconds` (part 15), `codebuild-tests-run` plus
   `batch.build-fanout` / `build-list` fan out across parallel `2XLARGE`
   containers without serial waves.
-* **Cold S3/NVMe cache or release/weekend full mutation sweep:** If S3 cache
-  keys are absent (or a release/weekend run disables incremental mutation),
-  Layer 1 pre-baked ECR tools still run cleanly and rebuild Layer 2/3 caches on
+* **Cold S3 cache, unsupported `Cache.Type: LOCAL`, or release/weekend full
+  mutation sweep:** AWS CodeBuild rejects `Cache.Type: LOCAL` on
+  `BUILD_GENERAL1_2XLARGE`, so IaC enforces `Cache.Type: S3`
+  (`caches/cb-native`) and rejects `Cache.Type: LOCAL`; if S3 cache keys are
+  absent (or a release/weekend run disables incremental mutation), Layer 1
+  pre-baked ECR tools still run cleanly and rebuild Layer 2/3 caches on
   completion.
 * **Nested Dell wrapper with `MEANDERS_DELL_HEAVY_LOCK_HELD=1`:** Inner tools
   check the re-entrancy guard before `flock -n` and stay on Dell without
