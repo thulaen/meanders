@@ -1,0 +1,318 @@
+{
+  "schema_version": 1,
+  "site_id": "site_synth_001",
+  "site_domain": "synthetic-hobby-forum.example",
+  "generated_at": "2026-01-01T00:00:00Z",
+  "data_provenance": "SYNTHETIC_COLD_START",
+  "exclude_from_live_release_gates": true,
+  "grade_scale": {
+    "min": 0,
+    "max": 3
+  },
+  "queries": [
+    {
+      "query_id": "q-001",
+      "query": "balcony container compost ratio",
+      "candidates": [
+        {
+          "thread_id": 1001,
+          "target_url": "https://synthetic-hobby-forum.example/community/threads/container-compost-ratios-guide.1001/",
+          "grade": 3,
+          "expected_rank_band": [
+            1,
+            1
+          ],
+          "expected_veto": null,
+          "expected_reason_codes": [
+            "EXACT_TOPIC_MATCH",
+            "HIGH_INFO_GAIN"
+          ]
+        },
+        {
+          "thread_id": 1004,
+          "target_url": "https://synthetic-hobby-forum.example/community/threads/seasonal-balcony-handbook.1004/",
+          "grade": 2,
+          "expected_rank_band": [
+            2,
+            2
+          ],
+          "expected_veto": null,
+          "expected_reason_codes": [
+            "SUPPORTING_HANDBOOK",
+            "CO_VISITATION"
+          ]
+        },
+        {
+          "thread_id": 1006,
+          "target_url": "https://synthetic-hobby-forum.example/community/threads/binocular-tripod-adapter-diy.1006/",
+          "grade": 0,
+          "expected_rank_band": [
+            3,
+            5
+          ],
+          "expected_veto": null,
+          "expected_reason_codes": [
+            "OFF_TOPIC"
+          ]
+        }
+      ]
+    },
+    {
+      "query_id": "q-002",
+      "query": "fix hand plane blade chatter maple",
+      "candidates": [
+        {
+          "thread_id": 1005,
+          "target_url": "https://synthetic-hobby-forum.example/community/threads/hand-plane-chatter-fix.1005/",
+          "grade": 3,
+          "expected_rank_band": [
+            1,
+            1
+          ],
+          "expected_veto": null,
+          "expected_reason_codes": [
+            "SOLVED_QA_MATCH",
+            "HIGH_CONFIDENCE"
+          ]
+        },
+        {
+          "thread_id": 1002,
+          "target_url": "https://synthetic-hobby-forum.example/community/threads/bbcode-parser-torture-bench-notes.1002/",
+          "grade": 1,
+          "expected_rank_band": [
+            2,
+            3
+          ],
+          "expected_veto": null,
+          "expected_reason_codes": [
+            "SAME_NODE_WOODWORKING"
+          ]
+        },
+        {
+          "thread_id": 1003,
+          "target_url": "https://synthetic-hobby-forum.example/community/threads/multibyte-emoji-star-catalog-notes.1003/",
+          "grade": 0,
+          "expected_rank_band": [
+            3,
+            5
+          ],
+          "expected_veto": null,
+          "expected_reason_codes": [
+            "OFF_TOPIC"
+          ]
+        }
+      ]
+    },
+    {
+      "query_id": "q-003",
+      "query": "cedar raised bed soil mix vegetables",
+      "candidates": [
+        {
+          "thread_id": 1007,
+          "target_url": "https://synthetic-hobby-forum.example/community/threads/cedar-raised-bed-soil-mix-part-a.1007/",
+          "grade": 3,
+          "expected_rank_band": [
+            1,
+            1
+          ],
+          "expected_veto": null,
+          "expected_reason_codes": [
+            "CANONICAL_PRIMARY_TARGET"
+          ]
+        },
+        {
+          "thread_id": 1008,
+          "target_url": "https://synthetic-hobby-forum.example/community/threads/cedar-raised-bed-soil-mix-part-b.1008/",
+          "grade": 1,
+          "expected_rank_band": [
+            2,
+            3
+          ],
+          "expected_veto": "VETO_CANNIBALIZATION",
+          "expected_reason_codes": [
+            "C6_CANNIBALIZATION_PAIR",
+            "L15_VETO"
+          ]
+        },
+        {
+          "thread_id": 1009,
+          "target_url": "https://synthetic-hobby-forum.example/community/threads/retired-seed-swap-archive.1009/",
+          "grade": 0,
+          "expected_rank_band": [
+            3,
+            5
+          ],
+          "expected_veto": "VETO_DELETED_TOMBSTONE",
+          "expected_reason_codes": [
+            "SOFT_404_EXCLUDED"
+          ]
+        }
+      ]
+    },
+    {
+      "query_id": "q-004",
+      "query": "backyard lunar eclipse visual observing",
+      "candidates": [
+        {
+          "thread_id": 1010,
+          "target_url": "https://synthetic-hobby-forum.example/community/threads/multilingual-eclipse-observing-notes.1010/",
+          "grade": 3,
+          "expected_rank_band": [
+            1,
+            1
+          ],
+          "expected_veto": null,
+          "expected_reason_codes": [
+            "DIRECT_ASTRONOMY_MATCH",
+            "C16_ENGLISH_GATE"
+          ]
+        },
+        {
+          "thread_id": 1003,
+          "target_url": "https://synthetic-hobby-forum.example/community/threads/multibyte-emoji-star-catalog-notes.1003/",
+          "grade": 2,
+          "expected_rank_band": [
+            2,
+            2
+          ],
+          "expected_veto": null,
+          "expected_reason_codes": [
+            "RELATED_OBSERVING_LOG"
+          ]
+        },
+        {
+          "thread_id": 1006,
+          "target_url": "https://synthetic-hobby-forum.example/community/threads/binocular-tripod-adapter-diy.1006/",
+          "grade": 1,
+          "expected_rank_band": [
+            3,
+            3
+          ],
+          "expected_veto": null,
+          "expected_reason_codes": [
+            "ORPHAN_NEED_BOOST"
+          ]
+        }
+      ]
+    },
+    {
+      "query_id": "q-005",
+      "query": "staff moderation queue restricted notes",
+      "candidates": [
+        {
+          "thread_id": 1011,
+          "target_url": "https://synthetic-hobby-forum.example/community/threads/staff-queue-restricted-canary.1011/",
+          "grade": 0,
+          "expected_rank_band": [
+            1,
+            5
+          ],
+          "expected_veto": "VETO_RESTRICTED_NODE",
+          "expected_reason_codes": [
+            "PERMISSION_BOUNDARY_EXCLUDED"
+          ]
+        },
+        {
+          "thread_id": 1001,
+          "target_url": "https://synthetic-hobby-forum.example/community/threads/container-compost-ratios-guide.1001/",
+          "grade": 0,
+          "expected_rank_band": [
+            1,
+            5
+          ],
+          "expected_veto": null,
+          "expected_reason_codes": [
+            "OFF_TOPIC"
+          ]
+        },
+        {
+          "thread_id": 1005,
+          "target_url": "https://synthetic-hobby-forum.example/community/threads/hand-plane-chatter-fix.1005/",
+          "grade": 0,
+          "expected_rank_band": [
+            1,
+            5
+          ],
+          "expected_veto": null,
+          "expected_reason_codes": [
+            "OFF_TOPIC"
+          ]
+        }
+      ]
+    }
+  ],
+  "candidate_links": [
+    {
+      "candidate_id": "lnk-001",
+      "source_thread_id": 1004,
+      "source_post_id": 100401,
+      "target_thread_id": 1001,
+      "target_url": "https://synthetic-hobby-forum.example/community/threads/container-compost-ratios-guide.1001/",
+      "anchor_text": "screened leaf mold",
+      "grade": 3,
+      "placement_safe": true,
+      "expected_decision": "ACCEPT",
+      "expected_explanation_contains": "relevant container compost guide"
+    },
+    {
+      "candidate_id": "lnk-002",
+      "source_thread_id": 1003,
+      "source_post_id": 100301,
+      "target_thread_id": 1006,
+      "target_url": "https://synthetic-hobby-forum.example/community/threads/binocular-tripod-adapter-diy.1006/",
+      "anchor_text": "patio skies",
+      "grade": 2,
+      "placement_safe": true,
+      "expected_decision": "ACCEPT",
+      "expected_explanation_contains": "orphan astronomy thread needs inbound link"
+    },
+    {
+      "candidate_id": "lnk-003",
+      "source_thread_id": 1002,
+      "source_post_id": 100201,
+      "target_thread_id": 1001,
+      "target_url": "https://synthetic-hobby-forum.example/community/threads/container-compost-ratios-guide.1001/",
+      "anchor_text": "Nested quote inside quote",
+      "grade": 0,
+      "placement_safe": false,
+      "expected_decision": "VETO_UNSAFE_BBCODE",
+      "expected_explanation_contains": "inside QUOTE block"
+    },
+    {
+      "candidate_id": "lnk-004",
+      "source_thread_id": 1002,
+      "source_post_id": 100201,
+      "target_thread_id": 1005,
+      "target_url": "https://synthetic-hobby-forum.example/community/threads/hand-plane-chatter-fix.1005/",
+      "anchor_text": "phrase with [brackets]",
+      "grade": 0,
+      "placement_safe": false,
+      "expected_decision": "VETO_UNSAFE_BBCODE",
+      "expected_explanation_contains": "reject square brackets in anchor"
+    },
+    {
+      "candidate_id": "lnk-005",
+      "source_thread_id": 1007,
+      "source_post_id": 100701,
+      "target_thread_id": 1008,
+      "target_url": "https://synthetic-hobby-forum.example/community/threads/cedar-raised-bed-soil-mix-part-b.1008/",
+      "anchor_text": "cedar raised-bed soil mix",
+      "grade": 1,
+      "placement_safe": true,
+      "expected_decision": "VETO_CANNIBALIZATION",
+      "expected_explanation_contains": "cannibalization pair"
+    },
+    {
+      "candidate_id": "lnk-006",
+      "source_thread_id": 1001,
+      "source_post_id": 100101,
+      "target_thread_id": 1011,
+      "target_url": "https://synthetic-hobby-forum.example/community/threads/staff-queue-restricted-canary.1011/",
+      "anchor_text": "balcony compost blend",
+      "grade": 0,
+      "placement_safe": false,
+      "expected_decision": "VETO_RESTRICTED_NODE",
+      "expected_explanation_contains": "restricted staff node"
+    }
+  ]
+}

@@ -1,0 +1,711 @@
+{
+  "schema_version": 1,
+  "site_id": "site_synth_001",
+  "site_domain": "synthetic-hobby-forum.example",
+  "forum_root": "https://synthetic-hobby-forum.example/community",
+  "generated_at": "2026-01-01T00:00:00Z",
+  "data_provenance": "SYNTHETIC_BOOTSTRAP",
+  "nodes": [
+    {
+      "node_id": 101,
+      "slug": "urban-gardening",
+      "title": "Urban Gardening and Container Crops",
+      "is_restricted": false,
+      "guest_visible": true
+    },
+    {
+      "node_id": 102,
+      "slug": "hand-tool-woodworking",
+      "title": "Hand-Tool Woodworking Bench",
+      "is_restricted": false,
+      "guest_visible": true
+    },
+    {
+      "node_id": 103,
+      "slug": "backyard-astronomy",
+      "title": "Backyard Astronomy and Visual Observing",
+      "is_restricted": false,
+      "guest_visible": true
+    },
+    {
+      "node_id": 199,
+      "slug": "staff-moderation-queue",
+      "title": "Staff Moderation Queue (Restricted)",
+      "is_restricted": true,
+      "guest_visible": false
+    }
+  ],
+  "threads": [
+    {
+      "thread_id": 1001,
+      "node_id": 101,
+      "slug": "container-compost-ratios-guide",
+      "title": "Container Compost Ratios for Balcony Raised Beds",
+      "discussion_type": "discussion",
+      "discussion_state": "visible",
+      "guest_visible": true,
+      "http_status_hint": 200,
+      "messages_per_page": 2,
+      "page_count": 3,
+      "canonical_url": "https://synthetic-hobby-forum.example/community/threads/container-compost-ratios-guide.1001/",
+      "page_urls": [
+        "https://synthetic-hobby-forum.example/community/threads/container-compost-ratios-guide.1001/",
+        "https://synthetic-hobby-forum.example/community/threads/container-compost-ratios-guide.1001/page-2",
+        "https://synthetic-hobby-forum.example/community/threads/container-compost-ratios-guide.1001/page-3"
+      ],
+      "inbound_internal_links": 3,
+      "outbound_internal_links": 2,
+      "tags": [
+        "multi-page",
+        "compost",
+        "raised-beds"
+      ],
+      "posts": [
+        {
+          "post_id": 100101,
+          "thread_id": 1001,
+          "page_number": 1,
+          "position_in_thread": 1,
+          "author_id": 5001,
+          "author_handle": "gardener_alpha",
+          "created_at": "2025-10-05T09:00:00Z",
+          "updated_at": "2025-10-05T09:00:00Z",
+          "message_state": "visible",
+          "tombstoned": false,
+          "text_purged": false,
+          "detected_language": "en",
+          "anchor_url": "https://synthetic-hobby-forum.example/community/threads/container-compost-ratios-guide.1001/#post-100101",
+          "message_bbcode": "Sharing our three-season balcony compost blend: 40% leaf mold, 30% coconut coir, 20% screened compost, and 10% perlite. See also [URL=\"https://synthetic-hobby-forum.example/community/threads/seasonal-balcony-handbook.1004/\"]the seasonal balcony handbook[/URL] for irrigation notes."
+        },
+        {
+          "post_id": 100102,
+          "thread_id": 1001,
+          "page_number": 1,
+          "position_in_thread": 2,
+          "author_id": 5002,
+          "author_handle": "cedar_joiner",
+          "created_at": "2025-10-05T11:20:00Z",
+          "updated_at": "2025-10-05T11:20:00Z",
+          "message_state": "visible",
+          "tombstoned": false,
+          "text_purged": false,
+          "detected_language": "en",
+          "anchor_url": "https://synthetic-hobby-forum.example/community/threads/container-compost-ratios-guide.1001/#post-100102",
+          "message_bbcode": "For cedar planter boxes, lined corners drain best when coarse gravel sits below the landscape fabric."
+        },
+        {
+          "post_id": 100103,
+          "thread_id": 1001,
+          "page_number": 2,
+          "position_in_thread": 3,
+          "author_id": 5003,
+          "author_handle": "seedling_log",
+          "created_at": "2025-10-06T08:15:00Z",
+          "updated_at": "2025-10-06T08:15:00Z",
+          "message_state": "visible",
+          "tombstoned": false,
+          "text_purged": false,
+          "detected_language": "en",
+          "anchor_url": "https://synthetic-hobby-forum.example/community/threads/container-compost-ratios-guide.1001/page-2#post-100103",
+          "message_bbcode": "Page 2 update: after autumn rain, drainage remained steady and radish germination hit 92 percent across three trays."
+        },
+        {
+          "post_id": 100104,
+          "thread_id": 1001,
+          "page_number": 2,
+          "position_in_thread": 4,
+          "author_id": 5001,
+          "author_handle": "gardener_alpha",
+          "created_at": "2025-10-07T14:40:00Z",
+          "updated_at": "2025-10-07T14:40:00Z",
+          "message_state": "visible",
+          "tombstoned": false,
+          "text_purged": false,
+          "detected_language": "en",
+          "anchor_url": "https://synthetic-hobby-forum.example/community/threads/container-compost-ratios-guide.1001/page-2#post-100104",
+          "message_bbcode": "Adding worm castings as a top-dressing in week six kept basil leaves deep green without synthetic liquid feed."
+        },
+        {
+          "post_id": 100105,
+          "thread_id": 1001,
+          "page_number": 3,
+          "position_in_thread": 5,
+          "author_id": 5004,
+          "author_handle": "patio_botanist",
+          "created_at": "2025-10-09T17:05:00Z",
+          "updated_at": "2025-10-09T17:05:00Z",
+          "message_state": "visible",
+          "tombstoned": false,
+          "text_purged": false,
+          "detected_language": "en",
+          "anchor_url": "https://synthetic-hobby-forum.example/community/threads/container-compost-ratios-guide.1001/page-3#post-100105",
+          "message_bbcode": "Page 3 winter prep: mulching with three centimeters of straw prevented frost heave in twenty-liter containers."
+        },
+        {
+          "post_id": 100106,
+          "thread_id": 1001,
+          "page_number": 3,
+          "position_in_thread": 6,
+          "author_id": 5002,
+          "author_handle": "cedar_joiner",
+          "created_at": "2025-10-10T10:30:00Z",
+          "updated_at": "2025-10-10T10:30:00Z",
+          "message_state": "visible",
+          "tombstoned": false,
+          "text_purged": false,
+          "detected_language": "en",
+          "anchor_url": "https://synthetic-hobby-forum.example/community/threads/container-compost-ratios-guide.1001/page-3#post-100106",
+          "message_bbcode": "Check out the sharpening notes in [URL=\"https://synthetic-hobby-forum.example/community/threads/hand-plane-chatter-fix.1005/\"]the hand-plane chatter Q&A[/URL] before milling spring boxes."
+        }
+      ]
+    },
+    {
+      "thread_id": 1002,
+      "node_id": 102,
+      "slug": "bbcode-parser-torture-bench-notes",
+      "title": "Workbench Layout Notes with Nested Quotes, Logs, and Diagrams",
+      "discussion_type": "discussion",
+      "discussion_state": "visible",
+      "guest_visible": true,
+      "http_status_hint": 200,
+      "messages_per_page": 20,
+      "page_count": 1,
+      "canonical_url": "https://synthetic-hobby-forum.example/community/threads/bbcode-parser-torture-bench-notes.1002/",
+      "page_urls": [
+        "https://synthetic-hobby-forum.example/community/threads/bbcode-parser-torture-bench-notes.1002/"
+      ],
+      "inbound_internal_links": 1,
+      "outbound_internal_links": 1,
+      "tags": [
+        "bbcode-traps",
+        "woodworking"
+      ],
+      "posts": [
+        {
+          "post_id": 100201,
+          "thread_id": 1002,
+          "page_number": 1,
+          "position_in_thread": 1,
+          "author_id": 5002,
+          "author_handle": "cedar_joiner",
+          "created_at": "2025-10-12T12:00:00Z",
+          "updated_at": "2025-10-12T12:00:00Z",
+          "message_state": "visible",
+          "tombstoned": false,
+          "text_purged": false,
+          "detected_language": "en",
+          "unclosed_bbcode": true,
+          "has_bracket_anchor_trap": true,
+          "anchor_url": "https://synthetic-hobby-forum.example/community/threads/bbcode-parser-torture-bench-notes.1002/#post-100201",
+          "message_bbcode": "[HEADING=2]Bench Vise Alignment[/HEADING]\n[QUOTE=\"gardener_alpha, post: 100101\"]\n[QUOTE=\"seedling_log, post: 100103\"]Nested quote inside quote must never receive injected links.[/QUOTE]\nKeep anchor candidates outside quote blocks.[/QUOTE]\n[CODE=java]\njava.lang.IllegalStateException: synthetic sensor timeout\n  at org.example.workshop.GaugeReader.read(GaugeReader.java:42)\n  at org.example.workshop.BenchLoop.tick(BenchLoop.java:18)\n[/CODE]\n[IMG]https://synthetic-hobby-forum.example/media/bench-diagram.png[/IMG]\n[MEDIA=syntheticvideo]bench-vise-01[/MEDIA]\n[EMAIL]bench-notes@synthetic-hobby-forum.example[/EMAIL]\n[SPOILER=\"shop-measurements\"]Planer bed flatness: 0.05mm[/SPOILER]\n[URL=\"https://synthetic-hobby-forum.example/community/threads/container-compost-ratios-guide.1001/\"]cedar planter soil ratios[/URL]\nCandidate phrase with [brackets] inside anchor must be rejected.\n[B]Intentional unclosed bold tag [I]for lossless AST fallback"
+        }
+      ]
+    },
+    {
+      "thread_id": 1003,
+      "node_id": 103,
+      "slug": "multibyte-emoji-star-catalog-notes",
+      "title": "Star Hopping Symbols, Emojis, and Multi-Byte Catalog Notes",
+      "discussion_type": "discussion",
+      "discussion_state": "visible",
+      "guest_visible": true,
+      "http_status_hint": 200,
+      "messages_per_page": 20,
+      "page_count": 1,
+      "canonical_url": "https://synthetic-hobby-forum.example/community/threads/multibyte-emoji-star-catalog-notes.1003/",
+      "page_urls": [
+        "https://synthetic-hobby-forum.example/community/threads/multibyte-emoji-star-catalog-notes.1003/"
+      ],
+      "inbound_internal_links": 1,
+      "outbound_internal_links": 1,
+      "tags": [
+        "unicode",
+        "emoji",
+        "astronomy"
+      ],
+      "posts": [
+        {
+          "post_id": 100301,
+          "thread_id": 1003,
+          "page_number": 1,
+          "position_in_thread": 1,
+          "author_id": 5005,
+          "author_handle": "dobsonian_sky",
+          "created_at": "2025-10-15T21:10:00Z",
+          "updated_at": "2025-10-15T21:10:00Z",
+          "message_state": "visible",
+          "tombstoned": false,
+          "text_purged": false,
+          "detected_language": "en",
+          "has_emoji": true,
+          "anchor_url": "https://synthetic-hobby-forum.example/community/threads/multibyte-emoji-star-catalog-notes.1003/#post-100301",
+          "message_bbcode": "Clear patio skies tonight 🔭✨ — logged Orion nebulae, seedling trays 🌱, and cedar mounts 🪵. Optical notes: λ = 550 nm, aperture ≥ 200 mm, error ±0.2″, café-warm red lantern, “naïve” collimation test, star names in multi-byte scripts: 星空観察 (star gazing), созвездие (constellation), نجم (star)."
+        }
+      ]
+    },
+    {
+      "thread_id": 1004,
+      "node_id": 101,
+      "slug": "seasonal-balcony-handbook",
+      "title": "Complete Seasonal Balcony Garden, Workshop, and Sky Handbook",
+      "discussion_type": "discussion",
+      "discussion_state": "visible",
+      "guest_visible": true,
+      "http_status_hint": 200,
+      "messages_per_page": 20,
+      "page_count": 1,
+      "canonical_url": "https://synthetic-hobby-forum.example/community/threads/seasonal-balcony-handbook.1004/",
+      "page_urls": [
+        "https://synthetic-hobby-forum.example/community/threads/seasonal-balcony-handbook.1004/"
+      ],
+      "inbound_internal_links": 2,
+      "outbound_internal_links": 2,
+      "tags": [
+        "mega-post",
+        "long-form",
+        "gardening"
+      ],
+      "posts": [
+        {
+          "post_id": 100401,
+          "thread_id": 1004,
+          "page_number": 1,
+          "position_in_thread": 1,
+          "author_id": 5001,
+          "author_handle": "gardener_alpha",
+          "created_at": "2025-10-18T10:00:00Z",
+          "updated_at": "2025-10-18T10:00:00Z",
+          "message_state": "visible",
+          "tombstoned": false,
+          "text_purged": false,
+          "detected_language": "en",
+          "word_count": 2887,
+          "anchor_url": "https://synthetic-hobby-forum.example/community/threads/seasonal-balcony-handbook.1004/#post-100401",
+          "message_bbcode": "[HEADING=2]Field Note 1.1[/HEADING]\nCycle 1 calibration entry: Seasonal Raised-Bed Planning and Compost Ratios A productive balcony or courtyard garden depends on soil structure, steady drainage, and measured organic matter rather than guesswork. Across three growing seasons in our synthetic community plot we logged bed depth, moisture retention, and midday shade curves for herbs, leafy greens, dwarf tomatoes, and winter radishes. When cedar planters are built to a thirty centimeter depth over coarse gravel trays, excess rain drains away quickly while capillary mats keep root zones evenly moist through dry weeks. Blending forty percent screened leaf mold, thirty percent coconut coir, twenty percent finished kitchen compost, and ten percent coarse perlite yields a crumbly loam that resists compaction even after heavy autumn showers.\n\n[HEADING=2]Field Note 1.2[/HEADING]\nCycle 1 calibration entry: Seed Starting, Cold Frames, and Succession Timing Starting brassicas and peppers indoors under full-spectrum LED bars keeps stems stocky when fixtures sit eight centimeters above the canopy on a fourteen-hour timer. Before transplanting outside, seedlings need a seven-day hardening schedule in a polycarbonate cold frame whose lid vents automatically whenever interior air climbs above twenty-two degrees Celsius. Staggering lettuce and spinach sowings every fourteen days avoids sudden gluts and fills gaps left when early radishes clear. Keeping a dated notebook beside the potting bench lets gardeners compare germination rates across seed lots without relying on memory.\n\n[HEADING=2]Field Note 1.3[/HEADING]\nCycle 1 calibration entry: Watering Audits, Mulch Layers, and Microclimate Notes Drip emitters rated at two liters per hour save roughly half the water used by overhead cans because moisture reaches the root crown directly without wetting foliage overnight. Spreading a three-centimeter layer of shredded straw or aged pine bark lowers surface evaporation and shields beneficial earthworms from sharp afternoon temperature swings. South-facing brick walls radiate stored warmth after sunset, extending the harvest window for basil and bush beans by nearly three weeks. North-facing corners stay cool enough to prevent cilantro from bolting during midsummer heat waves when paired with light shade cloth.\n\n[HEADING=2]Field Note 1.4[/HEADING]\nCycle 1 calibration entry: Hand-Tool Bench Maintenance and Planter Joinery Building durable cedar boxes with simple hand tools requires dry stock, sharp chisels, and rust-resistant fasteners. A number five jack plane trues rough boards quickly once the iron is honed on a thousand grit waterstone and stropped on leather. Cutting shallow rabbet joints at the corners increases glue-free mechanical strength while allowing seasonal wood movement across wet and dry months. Coating interior walls with food-safe raw linseed oil slows rot without leaching harsh preservatives into edible roots. Every winter, brushing away soil residue and wiping steel blades with camellia oil keeps spades and trowels smooth for spring.\n\n[HEADING=2]Field Note 1.5[/HEADING]\nCycle 1 calibration entry: Backyard Astronomy Logbooks and Dark-Adaptation Habits Once evening chores wrap up in the garden, clear nights invite visual observing with a modest refractor or eight-inch Dobsonian reflector. Allowing twenty-five minutes for dark adaptation under a dim red lantern reveals faint open clusters and planetary nebulae even from suburban patios. Collimating the primary mirror before twilight ensures crisp Airy rings when splitting tight double stars at high magnification. Recording seeing stability, transparency, eyepiece focal length, and cardinal orientation in a structured log makes seasonal comparisons repeatable across lunations and helps newcomers choose realistic targets.\n\n[HEADING=2]Field Note 2.1[/HEADING]\nCycle 2 calibration entry: Seasonal Raised-Bed Planning and Compost Ratios A productive balcony or courtyard garden depends on soil structure, steady drainage, and measured organic matter rather than guesswork. Across three growing seasons in our synthetic community plot we logged bed depth, moisture retention, and midday shade curves for herbs, leafy greens, dwarf tomatoes, and winter radishes. When cedar planters are built to a thirty centimeter depth over coarse gravel trays, excess rain drains away quickly while capillary mats keep root zones evenly moist through dry weeks. Blending forty percent screened leaf mold, thirty percent coconut coir, twenty percent finished kitchen compost, and ten percent coarse perlite yields a crumbly loam that resists compaction even after heavy autumn showers.\n\n[HEADING=2]Field Note 2.2[/HEADING]\nCycle 2 calibration entry: Seed Starting, Cold Frames, and Succession Timing Starting brassicas and peppers indoors under full-spectrum LED bars keeps stems stocky when fixtures sit eight centimeters above the canopy on a fourteen-hour timer. Before transplanting outside, seedlings need a seven-day hardening schedule in a polycarbonate cold frame whose lid vents automatically whenever interior air climbs above twenty-two degrees Celsius. Staggering lettuce and spinach sowings every fourteen days avoids sudden gluts and fills gaps left when early radishes clear. Keeping a dated notebook beside the potting bench lets gardeners compare germination rates across seed lots without relying on memory.\n\n[HEADING=2]Field Note 2.3[/HEADING]\nCycle 2 calibration entry: Watering Audits, Mulch Layers, and Microclimate Notes Drip emitters rated at two liters per hour save roughly half the water used by overhead cans because moisture reaches the root crown directly without wetting foliage overnight. Spreading a three-centimeter layer of shredded straw or aged pine bark lowers surface evaporation and shields beneficial earthworms from sharp afternoon temperature swings. South-facing brick walls radiate stored warmth after sunset, extending the harvest window for basil and bush beans by nearly three weeks. North-facing corners stay cool enough to prevent cilantro from bolting during midsummer heat waves when paired with light shade cloth.\n\n[HEADING=2]Field Note 2.4[/HEADING]\nCycle 2 calibration entry: Hand-Tool Bench Maintenance and Planter Joinery Building durable cedar boxes with simple hand tools requires dry stock, sharp chisels, and rust-resistant fasteners. A number five jack plane trues rough boards quickly once the iron is honed on a thousand grit waterstone and stropped on leather. Cutting shallow rabbet joints at the corners increases glue-free mechanical strength while allowing seasonal wood movement across wet and dry months. Coating interior walls with food-safe raw linseed oil slows rot without leaching harsh preservatives into edible roots. Every winter, brushing away soil residue and wiping steel blades with camellia oil keeps spades and trowels smooth for spring.\n\n[HEADING=2]Field Note 2.5[/HEADING]\nCycle 2 calibration entry: Backyard Astronomy Logbooks and Dark-Adaptation Habits Once evening chores wrap up in the garden, clear nights invite visual observing with a modest refractor or eight-inch Dobsonian reflector. Allowing twenty-five minutes for dark adaptation under a dim red lantern reveals faint open clusters and planetary nebulae even from suburban patios. Collimating the primary mirror before twilight ensures crisp Airy rings when splitting tight double stars at high magnification. Recording seeing stability, transparency, eyepiece focal length, and cardinal orientation in a structured log makes seasonal comparisons repeatable across lunations and helps newcomers choose realistic targets.\n\n[HEADING=2]Field Note 3.1[/HEADING]\nCycle 3 calibration entry: Seasonal Raised-Bed Planning and Compost Ratios A productive balcony or courtyard garden depends on soil structure, steady drainage, and measured organic matter rather than guesswork. Across three growing seasons in our synthetic community plot we logged bed depth, moisture retention, and midday shade curves for herbs, leafy greens, dwarf tomatoes, and winter radishes. When cedar planters are built to a thirty centimeter depth over coarse gravel trays, excess rain drains away quickly while capillary mats keep root zones evenly moist through dry weeks. Blending forty percent screened leaf mold, thirty percent coconut coir, twenty percent finished kitchen compost, and ten percent coarse perlite yields a crumbly loam that resists compaction even after heavy autumn showers.\n\n[HEADING=2]Field Note 3.2[/HEADING]\nCycle 3 calibration entry: Seed Starting, Cold Frames, and Succession Timing Starting brassicas and peppers indoors under full-spectrum LED bars keeps stems stocky when fixtures sit eight centimeters above the canopy on a fourteen-hour timer. Before transplanting outside, seedlings need a seven-day hardening schedule in a polycarbonate cold frame whose lid vents automatically whenever interior air climbs above twenty-two degrees Celsius. Staggering lettuce and spinach sowings every fourteen days avoids sudden gluts and fills gaps left when early radishes clear. Keeping a dated notebook beside the potting bench lets gardeners compare germination rates across seed lots without relying on memory.\n\n[HEADING=2]Field Note 3.3[/HEADING]\nCycle 3 calibration entry: Watering Audits, Mulch Layers, and Microclimate Notes Drip emitters rated at two liters per hour save roughly half the water used by overhead cans because moisture reaches the root crown directly without wetting foliage overnight. Spreading a three-centimeter layer of shredded straw or aged pine bark lowers surface evaporation and shields beneficial earthworms from sharp afternoon temperature swings. South-facing brick walls radiate stored warmth after sunset, extending the harvest window for basil and bush beans by nearly three weeks. North-facing corners stay cool enough to prevent cilantro from bolting during midsummer heat waves when paired with light shade cloth.\n\n[HEADING=2]Field Note 3.4[/HEADING]\nCycle 3 calibration entry: Hand-Tool Bench Maintenance and Planter Joinery Building durable cedar boxes with simple hand tools requires dry stock, sharp chisels, and rust-resistant fasteners. A number five jack plane trues rough boards quickly once the iron is honed on a thousand grit waterstone and stropped on leather. Cutting shallow rabbet joints at the corners increases glue-free mechanical strength while allowing seasonal wood movement across wet and dry months. Coating interior walls with food-safe raw linseed oil slows rot without leaching harsh preservatives into edible roots. Every winter, brushing away soil residue and wiping steel blades with camellia oil keeps spades and trowels smooth for spring.\n\n[HEADING=2]Field Note 3.5[/HEADING]\nCycle 3 calibration entry: Backyard Astronomy Logbooks and Dark-Adaptation Habits Once evening chores wrap up in the garden, clear nights invite visual observing with a modest refractor or eight-inch Dobsonian reflector. Allowing twenty-five minutes for dark adaptation under a dim red lantern reveals faint open clusters and planetary nebulae even from suburban patios. Collimating the primary mirror before twilight ensures crisp Airy rings when splitting tight double stars at high magnification. Recording seeing stability, transparency, eyepiece focal length, and cardinal orientation in a structured log makes seasonal comparisons repeatable across lunations and helps newcomers choose realistic targets.\n\n[HEADING=2]Field Note 4.1[/HEADING]\nCycle 4 calibration entry: Seasonal Raised-Bed Planning and Compost Ratios A productive balcony or courtyard garden depends on soil structure, steady drainage, and measured organic matter rather than guesswork. Across three growing seasons in our synthetic community plot we logged bed depth, moisture retention, and midday shade curves for herbs, leafy greens, dwarf tomatoes, and winter radishes. When cedar planters are built to a thirty centimeter depth over coarse gravel trays, excess rain drains away quickly while capillary mats keep root zones evenly moist through dry weeks. Blending forty percent screened leaf mold, thirty percent coconut coir, twenty percent finished kitchen compost, and ten percent coarse perlite yields a crumbly loam that resists compaction even after heavy autumn showers.\n\n[HEADING=2]Field Note 4.2[/HEADING]\nCycle 4 calibration entry: Seed Starting, Cold Frames, and Succession Timing Starting brassicas and peppers indoors under full-spectrum LED bars keeps stems stocky when fixtures sit eight centimeters above the canopy on a fourteen-hour timer. Before transplanting outside, seedlings need a seven-day hardening schedule in a polycarbonate cold frame whose lid vents automatically whenever interior air climbs above twenty-two degrees Celsius. Staggering lettuce and spinach sowings every fourteen days avoids sudden gluts and fills gaps left when early radishes clear. Keeping a dated notebook beside the potting bench lets gardeners compare germination rates across seed lots without relying on memory.\n\n[HEADING=2]Field Note 4.3[/HEADING]\nCycle 4 calibration entry: Watering Audits, Mulch Layers, and Microclimate Notes Drip emitters rated at two liters per hour save roughly half the water used by overhead cans because moisture reaches the root crown directly without wetting foliage overnight. Spreading a three-centimeter layer of shredded straw or aged pine bark lowers surface evaporation and shields beneficial earthworms from sharp afternoon temperature swings. South-facing brick walls radiate stored warmth after sunset, extending the harvest window for basil and bush beans by nearly three weeks. North-facing corners stay cool enough to prevent cilantro from bolting during midsummer heat waves when paired with light shade cloth.\n\n[HEADING=2]Field Note 4.4[/HEADING]\nCycle 4 calibration entry: Hand-Tool Bench Maintenance and Planter Joinery Building durable cedar boxes with simple hand tools requires dry stock, sharp chisels, and rust-resistant fasteners. A number five jack plane trues rough boards quickly once the iron is honed on a thousand grit waterstone and stropped on leather. Cutting shallow rabbet joints at the corners increases glue-free mechanical strength while allowing seasonal wood movement across wet and dry months. Coating interior walls with food-safe raw linseed oil slows rot without leaching harsh preservatives into edible roots. Every winter, brushing away soil residue and wiping steel blades with camellia oil keeps spades and trowels smooth for spring.\n\n[HEADING=2]Field Note 4.5[/HEADING]\nCycle 4 calibration entry: Backyard Astronomy Logbooks and Dark-Adaptation Habits Once evening chores wrap up in the garden, clear nights invite visual observing with a modest refractor or eight-inch Dobsonian reflector. Allowing twenty-five minutes for dark adaptation under a dim red lantern reveals faint open clusters and planetary nebulae even from suburban patios. Collimating the primary mirror before twilight ensures crisp Airy rings when splitting tight double stars at high magnification. Recording seeing stability, transparency, eyepiece focal length, and cardinal orientation in a structured log makes seasonal comparisons repeatable across lunations and helps newcomers choose realistic targets.\n\n[HEADING=2]Field Note 5.1[/HEADING]\nCycle 5 calibration entry: Seasonal Raised-Bed Planning and Compost Ratios A productive balcony or courtyard garden depends on soil structure, steady drainage, and measured organic matter rather than guesswork. Across three growing seasons in our synthetic community plot we logged bed depth, moisture retention, and midday shade curves for herbs, leafy greens, dwarf tomatoes, and winter radishes. When cedar planters are built to a thirty centimeter depth over coarse gravel trays, excess rain drains away quickly while capillary mats keep root zones evenly moist through dry weeks. Blending forty percent screened leaf mold, thirty percent coconut coir, twenty percent finished kitchen compost, and ten percent coarse perlite yields a crumbly loam that resists compaction even after heavy autumn showers.\n\n[HEADING=2]Field Note 5.2[/HEADING]\nCycle 5 calibration entry: Seed Starting, Cold Frames, and Succession Timing Starting brassicas and peppers indoors under full-spectrum LED bars keeps stems stocky when fixtures sit eight centimeters above the canopy on a fourteen-hour timer. Before transplanting outside, seedlings need a seven-day hardening schedule in a polycarbonate cold frame whose lid vents automatically whenever interior air climbs above twenty-two degrees Celsius. Staggering lettuce and spinach sowings every fourteen days avoids sudden gluts and fills gaps left when early radishes clear. Keeping a dated notebook beside the potting bench lets gardeners compare germination rates across seed lots without relying on memory.\n\n[HEADING=2]Field Note 5.3[/HEADING]\nCycle 5 calibration entry: Watering Audits, Mulch Layers, and Microclimate Notes Drip emitters rated at two liters per hour save roughly half the water used by overhead cans because moisture reaches the root crown directly without wetting foliage overnight. Spreading a three-centimeter layer of shredded straw or aged pine bark lowers surface evaporation and shields beneficial earthworms from sharp afternoon temperature swings. South-facing brick walls radiate stored warmth after sunset, extending the harvest window for basil and bush beans by nearly three weeks. North-facing corners stay cool enough to prevent cilantro from bolting during midsummer heat waves when paired with light shade cloth.\n\n[HEADING=2]Field Note 5.4[/HEADING]\nCycle 5 calibration entry: Hand-Tool Bench Maintenance and Planter Joinery Building durable cedar boxes with simple hand tools requires dry stock, sharp chisels, and rust-resistant fasteners. A number five jack plane trues rough boards quickly once the iron is honed on a thousand grit waterstone and stropped on leather. Cutting shallow rabbet joints at the corners increases glue-free mechanical strength while allowing seasonal wood movement across wet and dry months. Coating interior walls with food-safe raw linseed oil slows rot without leaching harsh preservatives into edible roots. Every winter, brushing away soil residue and wiping steel blades with camellia oil keeps spades and trowels smooth for spring.\n\n[HEADING=2]Field Note 5.5[/HEADING]\nCycle 5 calibration entry: Backyard Astronomy Logbooks and Dark-Adaptation Habits Once evening chores wrap up in the garden, clear nights invite visual observing with a modest refractor or eight-inch Dobsonian reflector. Allowing twenty-five minutes for dark adaptation under a dim red lantern reveals faint open clusters and planetary nebulae even from suburban patios. Collimating the primary mirror before twilight ensures crisp Airy rings when splitting tight double stars at high magnification. Recording seeing stability, transparency, eyepiece focal length, and cardinal orientation in a structured log makes seasonal comparisons repeatable across lunations and helps newcomers choose realistic targets.\n\n[CODE=text]\nseason_day_01: moisture_pct=49 soil_temp_c=15 canopy_lux=12110\nseason_day_02: moisture_pct=50 soil_temp_c=16 canopy_lux=12220\nseason_day_03: moisture_pct=51 soil_temp_c=17 canopy_lux=12330\nseason_day_04: moisture_pct=52 soil_temp_c=18 canopy_lux=12440\nseason_day_05: moisture_pct=53 soil_temp_c=19 canopy_lux=12550\nseason_day_06: moisture_pct=54 soil_temp_c=20 canopy_lux=12660\nseason_day_07: moisture_pct=55 soil_temp_c=14 canopy_lux=12770\nseason_day_08: moisture_pct=56 soil_temp_c=15 canopy_lux=12880\nseason_day_09: moisture_pct=48 soil_temp_c=16 canopy_lux=12990\nseason_day_10: moisture_pct=49 soil_temp_c=17 canopy_lux=13100\nseason_day_11: moisture_pct=50 soil_temp_c=18 canopy_lux=13210\nseason_day_12: moisture_pct=51 soil_temp_c=19 canopy_lux=13320\nseason_day_13: moisture_pct=52 soil_temp_c=20 canopy_lux=13430\nseason_day_14: moisture_pct=53 soil_temp_c=14 canopy_lux=13540\nseason_day_15: moisture_pct=54 soil_temp_c=15 canopy_lux=13650\nseason_day_16: moisture_pct=55 soil_temp_c=16 canopy_lux=13760\nseason_day_17: moisture_pct=56 soil_temp_c=17 canopy_lux=13870\nseason_day_18: moisture_pct=48 soil_temp_c=18 canopy_lux=13980\nseason_day_19: moisture_pct=49 soil_temp_c=19 canopy_lux=14090\nseason_day_20: moisture_pct=50 soil_temp_c=20 canopy_lux=14200\nseason_day_21: moisture_pct=51 soil_temp_c=14 canopy_lux=14310\nseason_day_22: moisture_pct=52 soil_temp_c=15 canopy_lux=14420\nseason_day_23: moisture_pct=53 soil_temp_c=16 canopy_lux=14530\nseason_day_24: moisture_pct=54 soil_temp_c=17 canopy_lux=14640\nseason_day_25: moisture_pct=55 soil_temp_c=18 canopy_lux=14750\nseason_day_26: moisture_pct=56 soil_temp_c=19 canopy_lux=14860\nseason_day_27: moisture_pct=48 soil_temp_c=20 canopy_lux=14970\nseason_day_28: moisture_pct=49 soil_temp_c=14 canopy_lux=15080\nseason_day_29: moisture_pct=50 soil_temp_c=15 canopy_lux=15190\nseason_day_30: moisture_pct=51 soil_temp_c=16 canopy_lux=15300\nseason_day_31: moisture_pct=52 soil_temp_c=17 canopy_lux=15410\nseason_day_32: moisture_pct=53 soil_temp_c=18 canopy_lux=15520\nseason_day_33: moisture_pct=54 soil_temp_c=19 canopy_lux=15630\nseason_day_34: moisture_pct=55 soil_temp_c=20 canopy_lux=15740\nseason_day_35: moisture_pct=56 soil_temp_c=14 canopy_lux=15850\nseason_day_36: moisture_pct=48 soil_temp_c=15 canopy_lux=15960\nseason_day_37: moisture_pct=49 soil_temp_c=16 canopy_lux=16070\nseason_day_38: moisture_pct=50 soil_temp_c=17 canopy_lux=16180\nseason_day_39: moisture_pct=51 soil_temp_c=18 canopy_lux=16290\nseason_day_40: moisture_pct=52 soil_temp_c=19 canopy_lux=16400\nseason_day_41: moisture_pct=53 soil_temp_c=20 canopy_lux=16510\nseason_day_42: moisture_pct=54 soil_temp_c=14 canopy_lux=16620\nseason_day_43: moisture_pct=55 soil_temp_c=15 canopy_lux=16730\nseason_day_44: moisture_pct=56 soil_temp_c=16 canopy_lux=16840\nseason_day_45: moisture_pct=48 soil_temp_c=17 canopy_lux=16950\n[/CODE]"
+        }
+      ]
+    },
+    {
+      "thread_id": 1005,
+      "node_id": 102,
+      "slug": "hand-plane-chatter-fix",
+      "title": "How do I eliminate hand-plane blade chatter on hard maple?",
+      "discussion_type": "question",
+      "discussion_state": "visible",
+      "guest_visible": true,
+      "http_status_hint": 200,
+      "solved": true,
+      "solution_post_id": 100502,
+      "messages_per_page": 20,
+      "page_count": 1,
+      "canonical_url": "https://synthetic-hobby-forum.example/community/threads/hand-plane-chatter-fix.1005/",
+      "page_urls": [
+        "https://synthetic-hobby-forum.example/community/threads/hand-plane-chatter-fix.1005/"
+      ],
+      "inbound_internal_links": 1,
+      "outbound_internal_links": 1,
+      "tags": [
+        "qa-solved",
+        "woodworking",
+        "hand-planes"
+      ],
+      "posts": [
+        {
+          "post_id": 100501,
+          "thread_id": 1005,
+          "page_number": 1,
+          "position_in_thread": 1,
+          "author_id": 5006,
+          "author_handle": "maple_shavings",
+          "created_at": "2025-10-20T15:00:00Z",
+          "updated_at": "2025-10-20T15:00:00Z",
+          "message_state": "visible",
+          "tombstoned": false,
+          "text_purged": false,
+          "detected_language": "en",
+          "votes": 4,
+          "anchor_url": "https://synthetic-hobby-forum.example/community/threads/hand-plane-chatter-fix.1005/#post-100501",
+          "message_bbcode": "My number four smoothing plane chatters on figured hard maple even right after honing on an 8000-grit stone. What should I check?"
+        },
+        {
+          "post_id": 100502,
+          "thread_id": 1005,
+          "page_number": 1,
+          "position_in_thread": 2,
+          "author_id": 5002,
+          "author_handle": "cedar_joiner",
+          "created_at": "2025-10-20T16:12:00Z",
+          "updated_at": "2025-10-20T16:12:00Z",
+          "message_state": "visible",
+          "tombstoned": false,
+          "text_purged": false,
+          "detected_language": "en",
+          "is_solution": true,
+          "votes": 11,
+          "anchor_url": "https://synthetic-hobby-forum.example/community/threads/hand-plane-chatter-fix.1005/#post-100502",
+          "message_bbcode": "Check three points: seat the frog firmly on the sole bed, close the chipbreaker within 0.2mm of the cutting edge, and lighten the cut depth so shavings stay translucent."
+        }
+      ]
+    },
+    {
+      "thread_id": 1006,
+      "node_id": 103,
+      "slug": "binocular-tripod-adapter-diy",
+      "title": "Lightweight Hardwood Binocular Tripod Adapter Build",
+      "discussion_type": "discussion",
+      "discussion_state": "visible",
+      "guest_visible": true,
+      "http_status_hint": 200,
+      "messages_per_page": 20,
+      "page_count": 1,
+      "canonical_url": "https://synthetic-hobby-forum.example/community/threads/binocular-tripod-adapter-diy.1006/",
+      "page_urls": [
+        "https://synthetic-hobby-forum.example/community/threads/binocular-tripod-adapter-diy.1006/"
+      ],
+      "inbound_internal_links": 0,
+      "outbound_internal_links": 0,
+      "tags": [
+        "orphan",
+        "astronomy",
+        "diy"
+      ],
+      "posts": [
+        {
+          "post_id": 100601,
+          "thread_id": 1006,
+          "page_number": 1,
+          "position_in_thread": 1,
+          "author_id": 5005,
+          "author_handle": "dobsonian_sky",
+          "created_at": "2025-10-22T19:45:00Z",
+          "updated_at": "2025-10-22T19:45:00Z",
+          "message_state": "visible",
+          "tombstoned": false,
+          "text_purged": false,
+          "detected_language": "en",
+          "anchor_url": "https://synthetic-hobby-forum.example/community/threads/binocular-tripod-adapter-diy.1006/#post-100601",
+          "message_bbcode": "Carved a brass-threaded ash wood bracket for 10x50 binoculars so open clusters stay steady without neck strain during long sessions."
+        }
+      ]
+    },
+    {
+      "thread_id": 1007,
+      "node_id": 101,
+      "slug": "cedar-raised-bed-soil-mix-part-a",
+      "title": "Best Cedar Raised-Bed Soil Mix for Balcony Vegetables",
+      "discussion_type": "discussion",
+      "discussion_state": "visible",
+      "guest_visible": true,
+      "http_status_hint": 200,
+      "cannibalization_pair_id": "pair-cedar-soil",
+      "messages_per_page": 20,
+      "page_count": 1,
+      "canonical_url": "https://synthetic-hobby-forum.example/community/threads/cedar-raised-bed-soil-mix-part-a.1007/",
+      "page_urls": [
+        "https://synthetic-hobby-forum.example/community/threads/cedar-raised-bed-soil-mix-part-a.1007/"
+      ],
+      "inbound_internal_links": 1,
+      "outbound_internal_links": 2,
+      "tags": [
+        "cannibalization",
+        "raised-beds",
+        "soil"
+      ],
+      "posts": [
+        {
+          "post_id": 100701,
+          "thread_id": 1007,
+          "page_number": 1,
+          "position_in_thread": 1,
+          "author_id": 5001,
+          "author_handle": "gardener_alpha",
+          "created_at": "2025-10-24T09:30:00Z",
+          "updated_at": "2025-10-24T09:30:00Z",
+          "message_state": "visible",
+          "tombstoned": false,
+          "text_purged": false,
+          "detected_language": "en",
+          "anchor_url": "https://synthetic-hobby-forum.example/community/threads/cedar-raised-bed-soil-mix-part-a.1007/#post-100701",
+          "message_bbcode": "Recommended cedar raised-bed soil mix for balcony vegetables: equal thirds screened compost, coconut coir, and leaf mold with perlite for drainage."
+        }
+      ]
+    },
+    {
+      "thread_id": 1008,
+      "node_id": 101,
+      "slug": "cedar-raised-bed-soil-mix-part-b",
+      "title": "Cedar Raised-Bed Soil Mix Guide for Balcony Vegetable Planters",
+      "discussion_type": "discussion",
+      "discussion_state": "visible",
+      "guest_visible": true,
+      "http_status_hint": 200,
+      "cannibalization_pair_id": "pair-cedar-soil",
+      "messages_per_page": 20,
+      "page_count": 1,
+      "canonical_url": "https://synthetic-hobby-forum.example/community/threads/cedar-raised-bed-soil-mix-part-b.1008/",
+      "page_urls": [
+        "https://synthetic-hobby-forum.example/community/threads/cedar-raised-bed-soil-mix-part-b.1008/"
+      ],
+      "inbound_internal_links": 1,
+      "outbound_internal_links": 1,
+      "tags": [
+        "cannibalization",
+        "raised-beds",
+        "soil"
+      ],
+      "posts": [
+        {
+          "post_id": 100801,
+          "thread_id": 1008,
+          "page_number": 1,
+          "position_in_thread": 1,
+          "author_id": 5004,
+          "author_handle": "patio_botanist",
+          "created_at": "2025-10-25T10:15:00Z",
+          "updated_at": "2025-10-25T10:15:00Z",
+          "message_state": "visible",
+          "tombstoned": false,
+          "text_purged": false,
+          "detected_language": "en",
+          "anchor_url": "https://synthetic-hobby-forum.example/community/threads/cedar-raised-bed-soil-mix-part-b.1008/#post-100801",
+          "message_bbcode": "Overlapping cedar raised-bed soil mix guide for balcony vegetable planters using screened compost, coconut coir, leaf mold, and coarse perlite."
+        }
+      ]
+    },
+    {
+      "thread_id": 1009,
+      "node_id": 101,
+      "slug": "retired-seed-swap-archive",
+      "title": "[Deleted] Archived Seed Swap Thread",
+      "discussion_type": "discussion",
+      "discussion_state": "deleted",
+      "guest_visible": false,
+      "http_status_hint": 404,
+      "soft_404": true,
+      "messages_per_page": 20,
+      "page_count": 1,
+      "canonical_url": "https://synthetic-hobby-forum.example/community/threads/retired-seed-swap-archive.1009/",
+      "page_urls": [
+        "https://synthetic-hobby-forum.example/community/threads/retired-seed-swap-archive.1009/"
+      ],
+      "inbound_internal_links": 0,
+      "outbound_internal_links": 0,
+      "tags": [
+        "soft-404",
+        "deleted",
+        "tombstone"
+      ],
+      "posts": [
+        {
+          "post_id": 100901,
+          "thread_id": 1009,
+          "page_number": 1,
+          "position_in_thread": 1,
+          "author_id": 5003,
+          "author_handle": "seedling_log",
+          "created_at": "2025-10-26T08:00:00Z",
+          "updated_at": "2025-11-02T14:00:00Z",
+          "deleted_at": "2025-11-02T14:00:00Z",
+          "message_state": "deleted",
+          "tombstoned": true,
+          "text_purged": true,
+          "aggregate_word_count": 184,
+          "detected_language": "en",
+          "anchor_url": "https://synthetic-hobby-forum.example/community/threads/retired-seed-swap-archive.1009/#post-100901",
+          "message_bbcode": ""
+        }
+      ]
+    },
+    {
+      "thread_id": 1010,
+      "node_id": 103,
+      "slug": "multilingual-eclipse-observing-notes",
+      "title": "Multilingual Lunar Eclipse Observing Notes",
+      "discussion_type": "discussion",
+      "discussion_state": "visible",
+      "guest_visible": true,
+      "http_status_hint": 200,
+      "messages_per_page": 20,
+      "page_count": 1,
+      "canonical_url": "https://synthetic-hobby-forum.example/community/threads/multilingual-eclipse-observing-notes.1010/",
+      "page_urls": [
+        "https://synthetic-hobby-forum.example/community/threads/multilingual-eclipse-observing-notes.1010/"
+      ],
+      "inbound_internal_links": 1,
+      "outbound_internal_links": 1,
+      "tags": [
+        "non-english",
+        "corenlp-gate",
+        "astronomy"
+      ],
+      "posts": [
+        {
+          "post_id": 101001,
+          "thread_id": 1010,
+          "page_number": 1,
+          "position_in_thread": 1,
+          "author_id": 5005,
+          "author_handle": "dobsonian_sky",
+          "created_at": "2025-10-28T22:00:00Z",
+          "updated_at": "2025-10-28T22:00:00Z",
+          "message_state": "visible",
+          "tombstoned": false,
+          "text_purged": false,
+          "detected_language": "en",
+          "anchor_url": "https://synthetic-hobby-forum.example/community/threads/multilingual-eclipse-observing-notes.1010/#post-101001",
+          "message_bbcode": "English summary: lunar eclipse umbral contact timings recorded with a small refractor and stopwatch."
+        },
+        {
+          "post_id": 101002,
+          "thread_id": 1010,
+          "page_number": 1,
+          "position_in_thread": 2,
+          "author_id": 5007,
+          "author_handle": "observer_fr",
+          "created_at": "2025-10-28T22:15:00Z",
+          "updated_at": "2025-10-28T22:15:00Z",
+          "message_state": "visible",
+          "tombstoned": false,
+          "text_purged": false,
+          "detected_language": "fr",
+          "anchor_url": "https://synthetic-hobby-forum.example/community/threads/multilingual-eclipse-observing-notes.1010/#post-101002",
+          "message_bbcode": "Observation nocturne depuis le balcon : le ciel clair a permis de suivre toute la phase de totalite avec des jumelles stables et une carte lunaire imprimee sur papier mat."
+        },
+        {
+          "post_id": 101003,
+          "thread_id": 1010,
+          "page_number": 1,
+          "position_in_thread": 3,
+          "author_id": 5008,
+          "author_handle": "observer_de",
+          "created_at": "2025-10-28T22:30:00Z",
+          "updated_at": "2025-10-28T22:30:00Z",
+          "message_state": "visible",
+          "tombstoned": false,
+          "text_purged": false,
+          "detected_language": "de",
+          "anchor_url": "https://synthetic-hobby-forum.example/community/threads/multilingual-eclipse-observing-notes.1010/#post-101003",
+          "message_bbcode": "Klare Luft auf der Terrasse: Die kupferrote Färbung während der Mondfinsternis war im kleinen Refraktor bei dreißigfacher Vergrößerung deutlich zu erkennen."
+        },
+        {
+          "post_id": 101004,
+          "thread_id": 1010,
+          "page_number": 1,
+          "position_in_thread": 4,
+          "author_id": 5009,
+          "author_handle": "observer_es",
+          "created_at": "2025-10-28T22:45:00Z",
+          "updated_at": "2025-10-28T22:45:00Z",
+          "message_state": "visible",
+          "tombstoned": false,
+          "text_purged": false,
+          "detected_language": "es",
+          "anchor_url": "https://synthetic-hobby-forum.example/community/threads/multilingual-eclipse-observing-notes.1010/#post-101004",
+          "message_bbcode": "Registro de eclipse lunar desde el patio: la transparencia fue excelente y anotamos cada contacto de sombra junto con la temperatura ambiente del huerto."
+        }
+      ]
+    },
+    {
+      "thread_id": 1011,
+      "node_id": 199,
+      "slug": "staff-queue-restricted-canary",
+      "title": "Staff Moderation Canary Thread (Restricted Node)",
+      "discussion_type": "discussion",
+      "discussion_state": "visible",
+      "guest_visible": false,
+      "http_status_hint": 403,
+      "messages_per_page": 20,
+      "page_count": 1,
+      "canonical_url": "https://synthetic-hobby-forum.example/community/threads/staff-queue-restricted-canary.1011/",
+      "page_urls": [
+        "https://synthetic-hobby-forum.example/community/threads/staff-queue-restricted-canary.1011/"
+      ],
+      "inbound_internal_links": 0,
+      "outbound_internal_links": 0,
+      "tags": [
+        "restricted-node",
+        "permission-boundary"
+      ],
+      "posts": [
+        {
+          "post_id": 101101,
+          "thread_id": 1011,
+          "page_number": 1,
+          "position_in_thread": 1,
+          "author_id": 5099,
+          "author_handle": "mod_synthetic",
+          "created_at": "2025-10-29T07:00:00Z",
+          "updated_at": "2025-10-29T07:00:00Z",
+          "message_state": "visible",
+          "tombstoned": false,
+          "text_purged": false,
+          "detected_language": "en",
+          "anchor_url": "https://synthetic-hobby-forum.example/community/threads/staff-queue-restricted-canary.1011/#post-101101",
+          "message_bbcode": "Synthetic staff-only note: must never be indexed into public OpenSearch indexes or suggested as an internal link destination."
+        }
+      ]
+    }
+  ],
+  "link_graph_summary": {
+    "scale_cap_max_nodes": 500,
+    "public_thread_count": 9,
+    "restricted_thread_count": 2,
+    "edges": [
+      {
+        "source_thread_id": 1001,
+        "target_thread_id": 1004,
+        "anchor": "seasonal balcony handbook"
+      },
+      {
+        "source_thread_id": 1001,
+        "target_thread_id": 1005,
+        "anchor": "hand-plane chatter Q&A"
+      },
+      {
+        "source_thread_id": 1002,
+        "target_thread_id": 1001,
+        "anchor": "cedar planter soil ratios"
+      },
+      {
+        "source_thread_id": 1003,
+        "target_thread_id": 1010,
+        "anchor": "lunar eclipse notes"
+      },
+      {
+        "source_thread_id": 1004,
+        "target_thread_id": 1001,
+        "anchor": "container compost ratios"
+      },
+      {
+        "source_thread_id": 1004,
+        "target_thread_id": 1007,
+        "anchor": "cedar raised-bed soil mix"
+      },
+      {
+        "source_thread_id": 1005,
+        "target_thread_id": 1002,
+        "anchor": "workbench layout notes"
+      },
+      {
+        "source_thread_id": 1007,
+        "target_thread_id": 1001,
+        "anchor": "balcony compost blend"
+      },
+      {
+        "source_thread_id": 1007,
+        "target_thread_id": 1008,
+        "anchor": "balcony vegetable planters"
+      },
+      {
+        "source_thread_id": 1008,
+        "target_thread_id": 1004,
+        "anchor": "balcony garden handbook"
+      },
+      {
+        "source_thread_id": 1010,
+        "target_thread_id": 1003,
+        "anchor": "star catalog notes"
+      }
+    ]
+  }
+}

@@ -20,7 +20,7 @@ inactivity with no commit or GitHub Issue update.
 | `xenforo/` | unclaimed | 2026-12-03 | 2026-12-03 | ready (B2) |
 | `pipeline/` | unclaimed | 2026-12-06 | 2026-12-06 | ready (B0.5 complete) |
 | `compose/` | unclaimed | 2026-12-03 | 2026-12-03 | ready (B1) |
-| `contracts/` | unclaimed | 2026-12-03 | 2026-12-03 | ready (B1) |
+| `contracts/` | unclaimed | 2026-12-06 | 2026-12-06 | active (B1-02 synthetic corpus) |
 | `tools/` | unclaimed | 2026-12-06 | 2026-12-06 | ready (B0.5 complete) |
 | `docs/` | unclaimed | 2026-12-06 | 2026-12-06 | active (B0.5 complete) |
 

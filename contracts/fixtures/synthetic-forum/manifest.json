@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "corpus_id": "meanders-synthetic-forum-v1",
+  "site_id": "site_synth_001",
+  "site_domain": "synthetic-hobby-forum.example",
+  "forum_root": "https://synthetic-hobby-forum.example/community",
+  "generated_at": "2026-01-01T00:00:00Z",
+  "clean_room_attestation": {
+    "adr_references": [
+      "ADR-0019",
+      "ADR-0097"
+    ],
+    "gap_reference": "Gap 260",
+    "allowed_tld": ".example",
+    "contains_real_site_data": false,
+    "contains_pii": false,
+    "statement": "Clean-room fictional hobby forum corpus using strictly RFC 2606 .example domains and synthetic ISO 3166-1 user-assigned region codes."
+  },
+  "counts": {
+    "nodes": 4,
+    "threads": 11,
+    "posts": 20,
+    "gsc_rows": 90,
+    "ga4_rows": 90,
+    "bing_rows": 90,
+    "cold_start_days": 60,
+    "active_days": 30,
+    "golden_queries": 5,
+    "golden_candidates": 15,
+    "golden_candidate_links": 6
+  },
+  "files": [
+    {
+      "path": "threads.json",
+      "schema_version": 1,
+      "bytes": 50122,
+      "sha256": "2793a384cf62f83f955c3bc6a7b9e294000bedd5d61998e74e5671c9d3477987"
+    },
+    {
+      "path": "gsc-timeseries.json",
+      "schema_version": 1,
+      "bytes": 53828,
+      "sha256": "7b92e069650f0bec575876282e86d423413c51a80a615eb0ba0bdd50f446dd71"
+    },
+    {
+      "path": "ga4-timeseries.json",
+      "schema_version": 1,
+      "bytes": 48213,
+      "sha256": "3a5e0f330340383967f266fa68222738ea68756b78fd8afcf45c93cae039d8f4"
+    },
+    {
+      "path": "bing-timeseries.json",
+      "schema_version": 1,
+      "bytes": 27132,
+      "sha256": "28ba2fad1f80e4ce250e5c887ccf8e7aec3a6845bcb9b8a2bac81b8b398114d2"
+    },
+    {
+      "path": "golden-ranking-labels.json",
+      "schema_version": 1,
+      "bytes": 9673,
+      "sha256": "ca027592b2f80f79a96345ef97e711b83ba5811868dcc77f2d2d07bbaa588d65"
+    }
+  ]
+}
