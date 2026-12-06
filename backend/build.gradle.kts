@@ -105,6 +105,15 @@ dependencies {
     implementation(libs.jspecify)
     implementation(libs.micrometer.core)
     implementation(libs.opentelemetry.api)
+    implementation(libs.openfeature.sdk)
+    compileOnly(
+        "com.github.spotbugs:spotbugs-annotations:" +
+            libs.versions.spotbugs.asProvider().get(),
+    )
+    testCompileOnly(
+        "com.github.spotbugs:spotbugs-annotations:" +
+            libs.versions.spotbugs.asProvider().get(),
+    )
 
     errorprone(libs.errorprone.core)
     errorprone(libs.nullaway)
