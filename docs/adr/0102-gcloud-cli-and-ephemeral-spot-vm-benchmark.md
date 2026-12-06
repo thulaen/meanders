@@ -1,6 +1,6 @@
 # ADR-0102: Narrow Rule 4 exception for `gcloud` CLI and optional ephemeral Spot VM guardrails
 
-Status: Accepted
+Status: Superseded by ADR-0107 (GCP and Spot VM infrastructure removed; replaced by AWS CodeBuild in `eu-west-1` and host-only AWS CLI v2)
 Date: 2026-12-06
 Decided by: Owner (thulaen), who approved on 2026-12-06 the host-side `gcloud`
 operator CLI exception, the permanent Dell vs. Spot VM execution placement

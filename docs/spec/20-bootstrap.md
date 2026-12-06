@@ -1,6 +1,6 @@
 # Bootstrap: review skills and hooks
 
-Status: Approved by the owner on 2026-12-06 (ADR-0015, ADR-0039, ADR-0042, ADR-0085, ADR-0086, ADR-0095, ADR-0097, ADR-0098, ADR-0100, ADR-0104, ADR-0105)
+Status: Approved by the owner on 2026-12-06 (ADR-0015, ADR-0039, ADR-0042, ADR-0085, ADR-0086, ADR-0095, ADR-0097, ADR-0098, ADR-0100, ADR-0104, ADR-0105, ADR-0107)
 Part: 20 of the Meanders specification
 Related: [part 15](15-quality-gates.md), [part 17](17-process-and-documentation.md),
 [ADR-0015](../adr/0015-bootstrap-skills-and-hooks-before-spec-approval.md),
@@ -15,6 +15,7 @@ Related: [part 15](15-quality-gates.md), [part 17](17-process-and-documentation.
 [ADR-0100](../adr/0100-global-heavy-run-failure-and-fault-blocking.md),
 [ADR-0104](../adr/0104-spot-auto-issues-jit-tests-infer-guava-assertj-chaos-sync.md),
 [ADR-0105](../adr/0105-three-min-target-fifty-eur-cap-five-subagents-and-link-adaptation.md),
+[ADR-0107](../adr/0107-aws-codebuild-ireland-and-full-gcp-removal.md),
 [handoff brief](../handoff-brief.md)
 
 ## Context
@@ -32,8 +33,8 @@ bootstrap files (including the ADR-0095 tenth core review, 70-family `FAM_RE`,
 `mutate-hooks.sh`, the ADR-0097/ADR-0098 `0.8.0` hardening, and the ADR-0100
 `check-heavy-gate.sh` global heavy-run blocker) plus the `ADR-0104`-approved
 `0.10.0` rollout (`jit-tests-review/SKILL.md`, `check-infer-racerd.sh`,
-`auto-sync-github.sh`, and `tools/ci/run-spot-gate.sh` horizontal Spot fleet
-runner). No project code is covered.
+`auto-sync-github.sh`, and `tools/ci/run-codebuild-gate.sh` AWS CodeBuild
+runner per `ADR-0107`). No project code is covered.
 
 ## Goals and non-goals
 
@@ -55,7 +56,7 @@ runner). No project code is covered.
 
 | Path | Purpose |
 |---|---|
-| `AGENTS.md`, `CLAUDE.md`, `CODEX.md` | Identical operational rules for Gemini (Antigravity), Claude Code, and OpenAI Codex, including the review record format, privacy rules, Dell single-heavy-test lock, and `> 3m` Spot promotion (`ADR-0105`) |
+| `AGENTS.md`, `CLAUDE.md`, `CODEX.md` | Identical operational rules for Gemini (Antigravity), Claude Code, and OpenAI Codex, including the review record format, privacy rules, Dell single-heavy-test lock, and `> 3m` AWS CodeBuild promotion (`ADR-0105`, `ADR-0107`) |
 | `.claude/skills/<name>/SKILL.md` | The mandatory core review skills (`10` in `0.7.0`–`0.9.0` per ADR-0095; `11` adding `jit-tests-review` in `GATE_VERSION` `0.10.0` per ADR-0104), the 19 domain review skills (ADR-0037), and `ganitevolve` (ADR-0038): `30` skill directories in `0.7.0`–`0.9.0`, `31` in `0.10.0` |
 | `.claude/agents/adversarial-reviewer.md` | The subagent definition for the adversarial review. It is instructed not to edit and has no Edit or Write tool. It keeps Bash, which `git diff --cached` needs, so the control is the blocking hook and tier 3, not the tool list |
 | `.claude/settings.json` | Registers the blocking hook for Bash calls |
@@ -64,7 +65,7 @@ runner). No project code is covered.
 | `tools/hooks/check-heavy-gate.sh` | Global heavy-run failure and fault blocker (`GATE_VERSION` `0.9.0`, ADR-0100): blocks all commits, pushes, and releases with zero commit-type exceptions whenever `${MEANDERS_HEAVY_STATE_FILE:-/srv/data/meanders/heavy-runs/status.json}` reports `FAIL`, `open_faults > 0`, `unreviewed_findings > 0`, non-empty `fault_ids`, or invalid schema without an active unexpired `owner_override` |
 | `tools/hooks/check-infer-racerd.sh` | Meta Infer `v1.3.0` (`Pulse` + `RacerD`) hard-blocking gate (`GATE_VERSION` `0.10.0`, ADR-0104): extracts Gradle `compileClasspath` (`printInferCompileClasspath`) and runs `infer run --fail-on-issue -- javac @opts.txt @files.txt` (`--release 25 --enable-preview --add-modules=jdk.incubator.vector`) on `pre-commit` (when Java/Gradle files are staged), `pre-push`, Tier 3 CI, and `--release` |
 | `tools/hooks/auto-sync-github.sh` | Automatic trunk fast-forward sync (`GATE_VERSION` `0.10.0`, ADR-0104): wired into `lefthook.yml` `post-commit` and `--release <tag>`, stops idle Gradle daemons and fast-forward syncs `main` + `--follow-tags` (skipping safely on `MEANDERS_AUTO_SYNC=0`, CI, active rebase/merge/cherry-pick, or non-`main` worktrees, and failing loudly on remote divergence) |
-| `tools/ci/run-spot-gate.sh` | Automated horizontal 32-vCPU Spot VM fleet runner (`ADR-0104`, `ADR-0105`): enforces 80% disk guard, zero-wave `gates.block.target_seconds` warn/auto-split and `gates.block.hard_cap_seconds` `BLOCK_BUDGET_EXCEEDED` ceiling (part 15), `spot.shard.max_modules_per_vm` shard sizing, `spot.cost.*` monthly spend guard with automatic Dell fallback (part 4), guaranteed `EXIT`-trap `STOP` on primary `meanders-spot-bench` and `DELETE` on `--auto-delete` ephemeral `meanders-spot-shard-2..N` VMs, and four-sink redacted reporting (`aegis` / pre-`B4` spool / `[P0]` GitHub issue / `ADR-0100` `status.json`) |
+| `tools/ci/run-codebuild-gate.sh`, `tools/ci/codebuild-prune.sh`, `tools/ci/buildspec.yml`, `tools/ci/aws-codebuild-stack.yml`, `tools/ci/Dockerfile.codebuild`, `tools/hooks/tests/mutate-codebuild-gate.sh` | Automated AWS CodeBuild (`eu-west-1`) CI/CD stack, buildspec, pre-baked toolchain Dockerfile, CLI trigger wrapper, artifact pruner, and shell mutation harness (`ADR-0107`): enforces `gates.block.target_seconds` warn/auto-split and `gates.block.hard_cap_seconds` `BLOCK_BUDGET_EXCEEDED` SLA (part 15), `codebuild.kill_timeout_minutes` AWS kill-switch, `codebuild.stall_kill_minutes` hung-test stall killer, immediate post-upload daemon shutdown, full defect-capture mode (`batch.fast-fail: false`, Gradle `--continue`, full-run mutation), `codebuild.shard.max_modules_per_build` dynamic splitting, `codebuild.cost.*` local spend ledger + AWS Budgets 95% IAM deny guard with automatic Dell fallback (part 4), `INT`/`TERM`/`EXIT` `aws codebuild stop-build`, compact artifact downloads with `codebuild.artifact_retention_days` / `codebuild.dell_artifact_cap_gb` pruning (`meanders-ci-prune.timer`), and four-sink redacted reporting (`aegis` / pre-`B4` spool / `[P0]` GitHub issue / `ADR-0100` `status.json`) |
 | `tools/hooks/check-staged.sh` | Tier 1 built-in checks on the staged change: invokes `check-heavy-gate.sh`, enforces no Python files, class line limit (`<= 300`), non-class script line limit (`<= 400`), 80-character line limit (ADR-0069), cache and temp paths off the OS drive, obvious secret patterns |
 | `tools/hooks/check-commit-msg.sh` | Invokes `check-heavy-gate.sh` first (before any pipeline `Revert`/`Merge` exemption, ADR-0100), then enforces conventional commit subject, `Reviews:` line, path-aware `Domain-Reviews:` line (ADR-0039, ADR-0085), diff-bound review receipt check and `Review-Receipt:` / `Review-Skills:` trailers (ADR-0085), zero-skip `GanitEvolve: <run-id>` for code and hook commits (ADR-0086), and `Gates-Passed` trailer |
 | `tools/hooks/check-push.sh` | Invokes `check-heavy-gate.sh` first (ADR-0100), then checks every outgoing commit has a valid `Gates-Passed` trailer with an accepted version, passes `review-receipt.sh verify-commit`, passes `check-readiness.sh --commit`, and passes `check-readiness.sh --all` |

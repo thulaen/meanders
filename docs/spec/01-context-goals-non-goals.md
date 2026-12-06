@@ -1,15 +1,15 @@
 # Context, goals and non-goals
 
-Status: Approved by the owner on 2026-12-06 (ADR-0001, ADR-0005, ADR-0006, ADR-0018, ADR-0020, ADR-0091, ADR-0096, ADR-0102, ADR-0103, ADR-0104)
+Status: Approved by the owner on 2026-12-06 (ADR-0001, ADR-0005, ADR-0006, ADR-0018, ADR-0020, ADR-0091, ADR-0096, ADR-0103, ADR-0104, ADR-0107)
 Part: 1 of the Meanders specification
 Related: [ADR-0001](../adr/0001-first-release-scope.md),
 [ADR-0005](../adr/0005-no-dataforseo-in-meanders.md),
 [ADR-0006](../adr/0006-meanders-never-publishes.md),
 [ADR-0018](../adr/0018-search-model-module.md),
 [ADR-0020](../adr/0020-search-model-decisions.md),
-[ADR-0102](../adr/0102-gcloud-cli-and-ephemeral-spot-vm-benchmark.md),
 [ADR-0103](../adr/0103-angular-22-m3-expressive-bbc-gel-govuk-kraken.md),
 [ADR-0104](../adr/0104-spot-auto-issues-jit-tests-infer-guava-assertj-chaos-sync.md),
+[ADR-0107](../adr/0107-aws-codebuild-ireland-and-full-gcp-removal.md),
 [handoff brief](../handoff-brief.md)
 
 ## Context
@@ -140,10 +140,10 @@ that Meanders supported, compared with similar pages that it did not touch.
 * Java SE 25 (ADR-0022) with Spring Boot and Spring Modulith, Angular `22.3.2`
   with TypeScript (`ADR-0103`), PHP only in the add-on.
 * No Python anywhere in repository code, containers, pipelines, or runtime
-  services (narrow host-only operator exception for Google's official `gcloud`
-  CLI and its self-contained `bundled-python3-unix` under
-  `/srv/data/meanders/tools/google-cloud-sdk` per `ADR-0102`). WSL only as the
-  backend of Docker Desktop on a Windows host that you choose (ADR-0023).
+  services (narrow host-only operator exception for the official standalone AWS
+  CLI v2 binary under `/srv/data/meanders/tools/aws-cli` per `ADR-0107`). WSL
+  only as the backend of Docker Desktop on a Windows host that you choose
+  (ADR-0023).
 * Everything runs under the Dell memory cap (`resources.cap_gb`, [part 34](34-operating-profile-and-resource-budget.md)). Build caches, runtime data
   and temp files live on the second SSD, never on the OS drive (ADR-0013).
 * Nothing is hardcoded. Every value that could change is a setting with a

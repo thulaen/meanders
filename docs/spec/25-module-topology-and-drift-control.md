@@ -1,6 +1,6 @@
 # Module topology and drift control
 
-Status: Approved by the owner on 2026-12-06 (ADR-0074, ADR-0075, ADR-0081, ADR-0088, ADR-0103, ADR-0105)
+Status: Approved by the owner on 2026-12-06 (ADR-0074, ADR-0075, ADR-0081, ADR-0088, ADR-0103, ADR-0105, ADR-0107)
 Part: 25 of the Meanders specification
 Related: [part 3](03-architecture.md), [part 15](15-quality-gates.md),
 [part 22](22-operations-and-reliability.md), [part 34](34-operating-profile-and-resource-budget.md),
@@ -11,7 +11,8 @@ Related: [part 3](03-architecture.md), [part 15](15-quality-gates.md),
 [ADR-0077](../adr/0077-evolution-and-compatibility-policy.md),
 [ADR-0088](../adr/0088-modular-monolith-topology-outbox-and-repo-layout.md),
 [ADR-0103](../adr/0103-angular-22-m3-expressive-bbc-gel-govuk-kraken.md),
-[ADR-0105](../adr/0105-three-min-target-fifty-eur-cap-five-subagents-and-link-adaptation.md)
+[ADR-0105](../adr/0105-three-min-target-fifty-eur-cap-five-subagents-and-link-adaptation.md),
+[ADR-0107](../adr/0107-aws-codebuild-ireland-and-full-gcp-removal.md)
 
 ## Purpose
 
@@ -34,7 +35,7 @@ The canonical top-level repository layout is fixed by ADR-0088:
 | `pipeline/` | TypeScript Dagger CI and quality-gate functions (ADR-0033) |
 | `compose/` | Single Docker Compose project and `heavy-jvm` / `heavy-native` overrides (ADR-0075, ADR-0087) |
 | `contracts/` | OpenAPI specs (`api/`), event schemas and historical replay fixtures (`events/`, `events/fixtures/`), and XenForo add-on protocol contracts (`xenforo/`) |
-| `tools/` | Git hooks, readiness checker, review-receipt CLI, and weekend runner scripts |
+| `tools/` | Git hooks, readiness checker, review-receipt CLI, AWS CodeBuild CI files (`tools/ci/buildspec.yml`, `tools/ci/aws-codebuild-stack.yml`, `tools/ci/Dockerfile.codebuild`, runner and prune scripts per `ADR-0107`), and weekend runner scripts |
 | `docs/` | Specification parts 01–34, ADRs, method catalog, traceability, `ownership.md`, and `architecture/generated/` |
 
 The base package is `org.meanders` (owner decision, 2026-12-02). A module is

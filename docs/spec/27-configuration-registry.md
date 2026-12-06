@@ -1,6 +1,6 @@
 # Configuration registry specification
 
-Status: Approved by the owner on 2026-12-06 (ADR-0074, ADR-0090, ADR-0092, ADR-0093, ADR-0094, ADR-0096, ADR-0097, ADR-0098, ADR-0105)
+Status: Approved by the owner on 2026-12-06 (ADR-0074, ADR-0090, ADR-0092, ADR-0093, ADR-0094, ADR-0096, ADR-0097, ADR-0098, ADR-0105, ADR-0107)
 Part: 27 of the Meanders specification
 Related: [part 1](01-context-goals-non-goals.md),
 [part 2](02-domain-model-and-glossary.md), [part 3](03-architecture.md),
@@ -26,7 +26,8 @@ Related: [part 1](01-context-goals-non-goals.md),
 [ADR-0079](../adr/0079-staged-weekend-suites-on-the-dell.md),
 [ADR-0080](../adr/0080-weekend-run-window-on-demand-stages-and-priority.md),
 [ADR-0090](../adr/0090-close-method-setting-ownership-conflicts.md),
-[ADR-0105](../adr/0105-three-min-target-fifty-eur-cap-five-subagents-and-link-adaptation.md)
+[ADR-0105](../adr/0105-three-min-target-fifty-eur-cap-five-subagents-and-link-adaptation.md),
+[ADR-0107](../adr/0107-aws-codebuild-ireland-and-full-gcp-removal.md)
 
 ## Purpose
 
@@ -104,13 +105,14 @@ R14 (implemented in `tools/hooks/readiness/rules-r14.sh`, ADR-0086, `REQ-23-090`
 | `storage.free_warn_pct` | 4 | 20 | 10 to 40 | percent free | Owner | No | proposed |
 | `storage.free_stop_pct` | 4 | 8 | 5 to 30 | percent free | Owner | No | proposed |
 | `storage.free_hard_pct` | 4 | 3 | 2 to 15 | percent free | Owner | No | proposed |
-| `spot.cost.soft_warn_eur` | 4 | 35 | 10 to 45 | EUR/month | Owner | No | approved (ADR-0105) |
-| `spot.cost.hard_cutoff_eur` | 4 | 45 | 15 to 49 | EUR/month | Owner | No | approved (ADR-0105; strictly < spot.cost.monthly_cap_eur) |
-| `spot.cost.monthly_cap_eur` | 4 | 50 | 20 to 100 | EUR/month | Owner (ADR) | No | approved (ADR-0105) |
-| `spot.idle_shutdown_minutes` | 4 | 5 | 2 to 15 | minutes | Owner | No | approved (ADR-0105) |
-| `spot.reaper_sweep_minutes` | 4 | 2 | 1 to 10 | minutes | Owner | No | approved (ADR-0105) |
-| `spot.max_run_minutes` | 4 | 10 | 5 to 15 | minutes | Owner | No | approved (ADR-0105) |
-| `spot.shard.max_modules_per_vm` | 4 | 3 | 1 to 6 | modules | Owner | No | approved (ADR-0105) |
+| `codebuild.cost.soft_warn_eur` | 4 | 35 | 10 to 45 | EUR/month | Owner | No | approved (ADR-0107) |
+| `codebuild.cost.hard_cutoff_eur` | 4 | 45 | 15 to 49 | EUR/month | Owner | No | approved (ADR-0107; strictly < codebuild.cost.monthly_cap_eur) |
+| `codebuild.cost.monthly_cap_eur` | 4 | 50 | 20 to 100 | EUR/month | Owner (ADR) | No | approved (ADR-0107) |
+| `codebuild.kill_timeout_minutes` | 4 | 45 | 15 to 60 | minutes | Owner | No | approved (ADR-0107; AWS safety kill-switch, distinct from 15m/30m test SLA) |
+| `codebuild.stall_kill_minutes` | 4 | 5 | 2 to 15 | minutes | Owner | No | approved (ADR-0107; no-output/no-progress hung-test stall killer) |
+| `codebuild.artifact_retention_days` | 4 | 7 | 1 to 30 | days | Owner | No | approved (ADR-0107) |
+| `codebuild.dell_artifact_cap_gb` | 4 | 2 | 1 to 10 | GB | Owner | No | approved (ADR-0107) |
+| `codebuild.shard.max_modules_per_build` | 4 | 3 | 1 to 6 | modules | Owner | No | approved (ADR-0107) |
 | `guard.fresh.ga4_lag_days` | 5 | 2 | 1 to 3 | days | Owner | No | approved (ADR-0090) |
 | `retention.rendered_text_days` | 5 | 90 | 30 to 365 | days | Owner | No | proposed |
 | `retention.rejected_raw_days` | 5 | 30 | 7 to 90 | days | Owner | No | proposed |
@@ -235,8 +237,8 @@ R14 (implemented in `tools/hooks/readiness/rules-r14.sh`, ADR-0086, `REQ-23-090`
 | `checkpoint.hysteresis_minutes` | 14 | 10 | 10 (fixed) | minutes | Owner (ADR) | Yes | stated (part 14 gives one fixed value) |
 | `aegis.lessons_cache.ttl_minutes` | 14 | 15 | 1 to 60 | minutes | Operator | No | approved |
 | `gates.mutation.min_score` | 15 | 90 | 80 to 100 | percent | Owner (ADR) | No | approved (ADR-0098; all other tests and coverage remain 100 percent) |
-| `gates.block.target_seconds` | 15 | 180 | 60 to 240 | seconds | Owner | No | approved (ADR-0105) |
-| `gates.block.hard_cap_seconds` | 15 | 300 | 180 to 300 | seconds | Owner (ADR) | No | approved (ADR-0105; strictly > gates.block.target_seconds) |
+| `gates.block.target_seconds` | 15 | 900 | 180 to 1200 | seconds | Owner | No | approved (ADR-0107) |
+| `gates.block.hard_cap_seconds` | 15 | 1800 | 300 to 2400 | seconds | Owner (ADR) | No | approved (ADR-0107; strictly > gates.block.target_seconds) |
 | `process.ownership_expiry_days` | 17 | 7 | 1 to 30 | days | Owner | No | proposed |
 | `process.min_subagents_per_task` | 17 | 5 | 5 to 10 | subagents | Owner (ADR) | No | approved (ADR-0105) |
 | `process.subagent_watchdog_seconds` | 17 | 300 | 60 to 300 | seconds | Owner (ADR) | No | approved (ADR-0105) |
@@ -381,11 +383,15 @@ Cross-field invariants validated at startup:
 * `opensearch.watermark.low_pct` must be strictly less than
   `opensearch.watermark.high_pct`, which must be strictly less than
   `opensearch.watermark.flood_stage_pct` (ADR-0096).
-* `spot.cost.soft_warn_eur` must be strictly less than
-  `spot.cost.hard_cutoff_eur`, which must be strictly less than
-  `spot.cost.monthly_cap_eur` (ADR-0105).
+* `codebuild.cost.soft_warn_eur` must be strictly less than
+  `codebuild.cost.hard_cutoff_eur`, which must be strictly less than
+  `codebuild.cost.monthly_cap_eur` (ADR-0107).
+* `codebuild.stall_kill_minutes` must be strictly less than
+  `codebuild.kill_timeout_minutes` (ADR-0107).
 * `gates.block.target_seconds` must be strictly less than
-  `gates.block.hard_cap_seconds` (ADR-0105).
+  `gates.block.hard_cap_seconds` (ADR-0105, ADR-0107), and
+  `gates.block.hard_cap_seconds` must be strictly less than
+  `codebuild.kill_timeout_minutes` multiplied by `60` (ADR-0107).
 * `search_model.link_adaptation.min_multiplier` must be strictly less than
   `1.00`, which must be strictly less than
   `search_model.link_adaptation.max_multiplier` (ADR-0105).
@@ -411,7 +417,7 @@ Cross-field invariants validated at startup:
 | Ledger planning rules and thresholds (`ledger.*`) and the Search Console lag window | 9 | 5, 7, 8, 11, 27 |
 | Retry classes, retry budget, derivation key, fencing token, and scheduler class shares | 22 | 3, 14, 25, 26, 28 |
 | Degradation ladder thresholds, checkpoint retention and hysteresis, `logs.retention_days`, `traces.sampling_rate_pct`, PostgreSQL session timeouts, host CPU thermal threshold, and Aegis lessons cache | 14 | 3, 4, 15, 22, 23, 30, 31, 34 |
-| Metrics retention, `logs.retention_size_gb`, trace retention (`traces.retention_*`), WAL spool cap, OpenSearch watermarks, Kafka retention, Docker log rotation, storage free-space/inode levels, quiet hours, and Spot VM shard/timer/spend limits (`spot.*`) | 4 | 14, 15, 23, 29, 30, 31, 33, 34 |
+| Metrics retention, `logs.retention_size_gb`, trace retention (`traces.retention_*`), WAL spool cap, OpenSearch watermarks, Kafka retention, Docker log rotation, storage free-space/inode levels, quiet hours, and AWS CodeBuild shard/kill-switch/retention/spend limits (`codebuild.*`) | 4 | 14, 15, 23, 29, 30, 31, 33, 34 |
 | Holdout share | 1 | 7, 8 |
 | Chunk size settings | 2 | 5, 6 |
 | Worker clock skew and Temporal closed-workflow retention | 3 | 4, 22, 25 |
@@ -505,11 +511,13 @@ Exemptions for R14:
     `checkpoint.retention_days`, expect the latest `checkpoint.retention_min_runs`
     of them to be kept and the rest to be eligible for deletion
     (REQ-27-009).
-17. Load and validate the 16 ADR-0105 settings (`spot.*`, `gates.block.*`,
-    `process.*`, and `search_model.link_adaptation.*`) together with their
-    cross-field ordering invariants (`spot.cost.soft_warn_eur <
-    spot.cost.hard_cutoff_eur < spot.cost.monthly_cap_eur`,
-    `gates.block.target_seconds < gates.block.hard_cap_seconds`, and
+17. Load and validate the 17 ADR-0105/ADR-0107 settings (`codebuild.*` (8),
+    `gates.block.*` (2), `process.*` (3), and `search_model.link_adaptation.*`
+    (4)) together with their cross-field ordering invariants
+    (`codebuild.cost.soft_warn_eur < codebuild.cost.hard_cutoff_eur <
+    codebuild.cost.monthly_cap_eur`, `codebuild.stall_kill_minutes <
+    codebuild.kill_timeout_minutes`, `gates.block.target_seconds <
+    gates.block.hard_cap_seconds < codebuild.kill_timeout_minutes * 60`, and
     `search_model.link_adaptation.min_multiplier < 1.00 <
     search_model.link_adaptation.max_multiplier`), while verifying the
     OpenFeature flag catalog remains unchanged at 21 flags (REQ-27-010).

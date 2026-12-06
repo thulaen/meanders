@@ -1,6 +1,6 @@
 # Aegis and the quality loop
 
-Status: Approved by the owner on 2026-12-06 (ADR-0042, ADR-0072, ADR-0085, ADR-0086, ADR-0091, ADR-0094, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0100, ADR-0104, ADR-0105, ADR-0106)
+Status: Approved by the owner on 2026-12-06 (ADR-0042, ADR-0072, ADR-0085, ADR-0086, ADR-0091, ADR-0094, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0100, ADR-0104, ADR-0105, ADR-0106, ADR-0107)
 Part: 23 of the Meanders specification
 Related: [part 4](04-infrastructure.md), [part 11](11-mcp-toolkit-and-policy.md),
 [part 14](14-reliability-and-operations.md), [part 15](15-quality-gates.md),
@@ -26,7 +26,8 @@ Related: [part 4](04-infrastructure.md), [part 11](11-mcp-toolkit-and-policy.md)
 [ADR-0098](../adr/0098-ninety-percent-mutation-bar-hundred-percent-all-other-gates.md),
 [ADR-0100](../adr/0100-global-heavy-run-failure-and-fault-blocking.md),
 [ADR-0104](../adr/0104-spot-auto-issues-jit-tests-infer-guava-assertj-chaos-sync.md),
-[ADR-0105](../adr/0105-three-min-target-fifty-eur-cap-five-subagents-and-link-adaptation.md)
+[ADR-0105](../adr/0105-three-min-target-fifty-eur-cap-five-subagents-and-link-adaptation.md),
+[ADR-0107](../adr/0107-aws-codebuild-ireland-and-full-gcp-removal.md)
 
 ## Context
 
@@ -221,18 +222,21 @@ case, run by the `readiness-tests` hook and in Tier 2):
     `status != "PASS"` OR `open_faults > 0` OR `unreviewed_findings > 0`, and
     allows bypass only when an explicit unexpired `owner_override` (`owner`,
     `reason`, future UTC `expires_at`) is present.
-25. `GATE_VERSION` `0.10.0` core review, Meta Infer, auto-sync, and 5-minute
-    Spot VM reporting (`ADR-0104`): `review-receipt.sh required` includes
-    `jit-tests` as the eleventh core review (31 skill directories total) while
-    `verify-commit` accepts `commit@0.6.0` (9 core), `commit@0.7.0`–`0.9.0`
-    (10 core), and `commit@0.10.0+` (11 core); `tools/hooks/check-infer-racerd.sh`
-    extracts `printInferCompileClasspath` and runs Meta Infer `v1.3.0` (`Pulse` +
-    `RacerD`) on Java/Gradle changes; `tools/hooks/auto-sync-github.sh`
-    fast-forward syncs `main` + `--follow-tags` on `post-commit` and
-    `--release <tag>`; and `tools/ci/run-spot-gate.sh` enforces `300s`
-    (`BLOCK_BUDGET_EXCEEDED`), `EXIT`-trap VM stop, and four-sink redacted
-    reporting (`aegis`, pre-`B4` spool `defects.jsonl`, `[P0]` issue, and
-    `status.json`).
+25. `GATE_VERSION` `0.10.0` core review, Meta Infer, auto-sync, and AWS
+    CodeBuild reporting (`ADR-0104`, `ADR-0107`): `review-receipt.sh required`
+    includes `jit-tests` as the eleventh core review (31 skill directories
+    total) while `verify-commit` accepts `commit@0.6.0` (9 core),
+    `commit@0.7.0`–`0.9.0` (10 core), and `commit@0.10.0+` (11 core);
+    `tools/hooks/check-infer-racerd.sh` extracts `printInferCompileClasspath`
+    and runs Meta Infer `v1.3.0` (`Pulse` + `RacerD`) on Java/Gradle changes;
+    `tools/hooks/auto-sync-github.sh` fast-forward syncs `main` +
+    `--follow-tags` on `post-commit` and `--release <tag>`; and
+    `tools/ci/run-codebuild-gate.sh` enforces the test-execution SLA
+    (`gates.block.hard_cap_seconds`, part 15), hung-test stall killer
+    (`codebuild.stall_kill_minutes`, part 4), `BLOCK_BUDGET_EXCEEDED` and full
+    defect-capture reporting, `INT`/`TERM`/`EXIT` `aws codebuild stop-build`,
+    and four-sink redacted reporting (`aegis`, pre-`B4` spool `defects.jsonl`,
+    `[P0]` issue, and `status.json`).
 
 **Comment syntax for R8.** `// REQ: ...` in `.java`, `.ts`, `.tsx`, `.php`, `.gradle`, and `.kts`; `/* REQ: ... */` in `.css`; `-- REQ: ...` in `.sql`; `# REQ: ...` in `.sh`, `.yml`, `.yaml`, `.toml`, `.rego`, `Dockerfile*` and `GATE_VERSION`. A file type that is not in this list has no annotation and is exempt from R8, but R7 still applies to it. A new annotated type needs a new row here (a hook-owned change under R11).
 
@@ -801,26 +805,34 @@ Only symptom-based alerts create issues. Alert fatigue is tracked (part 14).
 * **Which issues block.** Open P0 and P1 issues block commit, push and release
   for changes in the same area. The area comes from the module of each changed
   path (part 3). A release is also blocked by any open P0 or P1 anywhere.
-* **Horizontal parallel Spot VM fleet and mandatory 5-subagent floor (`ADR-0104`, `ADR-0105`):**
+* **AWS CodeBuild (`eu-west-1`) execution and mandatory 5-subagent floor (`ADR-0104`, `ADR-0105`, `ADR-0107`):**
   Every agent across Gemini, Claude Code, and Codex orchestrates distinct
   non-overlapping subagents per task (`process.min_subagents_per_task`, part 17,
   verified via `>= 5` distinct session IDs in `0.10.0+` receipts) using
-  liveness-only subagent watchdogs (`process.subagent_watchdog_seconds`, part
-  17; re-arming if healthy with zero timeout on agent thinking, coding, docs,
-  or reviewing) without concurrent edits to the same file (part 17); heavy Spot
-  VM test/CI runs fan out concurrently across `N = 1..6` simultaneous 32-vCPU
-  VMs (`spot.shard.max_modules_per_vm`, part 4) with zero sequential waves,
+  liveness-only subagent and review watchdogs (`process.reviews_watchdog_seconds`
+  and `process.subagent_watchdog_seconds`, part 17; re-arming if healthy with
+  zero timeout on agent thinking, coding, docs, or reviewing; core and domain
+  reviews are never skipped even on a quota stop) without concurrent edits to
+  the same file (part 17); heavy cloud CI runs execute on AWS CodeBuild
+  `BUILD_GENERAL1_2XLARGE` in `eu-west-1` (plus `BUILD_LAMBDA_10GB` for
+  docs-only pushes) with dynamic test splitting across parallel containers
+  (`codebuild.shard.max_modules_per_build`, part 4) and zero sequential waves,
   enforcing the test/CI warn/auto-split target (`gates.block.target_seconds`,
-  part 15), hard `BLOCK_BUDGET_EXCEEDED` cap (`gates.block.hard_cap_seconds`,
-  part 15), Spot idle/reaper/max-run timers (`spot.idle_shutdown_minutes`,
-  `spot.reaper_sweep_minutes`, `spot.max_run_minutes`, part 4), and local GCP
-  spend cutoff with automatic Dell fallback (`spot.cost.*`, part 4).
-* **Global heavy-run stop-the-line block and daily four-sink reporting (ADR-0100, ADR-0104):**
+  part 15), hard `BLOCK_BUDGET_EXCEEDED` SLA (`gates.block.hard_cap_seconds`,
+  part 15), AWS safety kill-switch (`codebuild.kill_timeout_minutes`, part 4),
+  no-progress hung-test stall killer (`codebuild.stall_kill_minutes`, part 4),
+  immediate post-upload exit and full defect-capture mode (`batch.fast-fail:
+  false`, Gradle `--continue`, full-run mutation), dual local + AWS Budgets
+  spend stop with automatic Dell fallback (`codebuild.cost.*`, part 4), and
+  compact artifact pruning (`codebuild.artifact_retention_days` and
+  `codebuild.dell_artifact_cap_gb`, part 4).
+* **Global heavy-run stop-the-line block and daily four-sink reporting (ADR-0100, ADR-0104, ADR-0107):**
   Every failed heavy run (`Heavy-JVM`, `Heavy-Native-AI`, weekday on-demand
-  `heavy` test stage, weekend stage `S1`–`S6`, or Spot VM gate
-  `tools/ci/run-spot-gate.sh`) **and** every fault, defect, `> 300s`
-  `BLOCK_BUDGET_EXCEEDED` timeout (on Dell or 32-vCPU Spot VM), or flagged
-  finding (including test, fuzz, load, chaos, mutation, restore, model/ranker
+  `heavy` test stage, weekend stage `S1`–`S6`, or AWS CodeBuild gate
+  `tools/ci/run-codebuild-gate.sh`) **and** every fault, defect, hung-test
+  stall kill, `BLOCK_BUDGET_EXCEEDED` SLA breach (on Dell or AWS CodeBuild), or
+  flagged finding (including test, fuzz, load, chaos, mutation, restore,
+  model/ranker
   regression, drift, RLAIF bias-quarantine, data-integrity, and forum SEO
   findings) reports atomically to **all four** sinks: (1) live `aegis` (from
   Stage `B4` onward and daily post-v1, deduplicated by Part 28/30 `IncidentKey`
@@ -830,7 +842,7 @@ Only symptom-based alerts create issues. Alert fatigue is tracked (part 14).
   using Part 28/30 `IncidentKey` JSONL schema during `B1`–`B3`, imported
   automatically when `aegis` boots in `B4`), (3) a redacted deduplicated
   `[P0]` GitHub issue (via REST `gh api repos/{owner}/{repo}/issues`, labels
-  `priority:p0`, `spot-vm` or `dell-ci`, and `mandatory-fix`), and (4) the
+  `priority:p0`, `codebuild` or `dell-ci`, and `mandatory-fix`), and (4) the
   global `ADR-0100` block in
   `${MEANDERS_HEAVY_STATE_FILE:-/srv/data/meanders/heavy-runs/status.json}`,
   which blocks **ALL commits, ALL pushes, and ALL releases repo-wide with
@@ -912,7 +924,7 @@ to the Aegis identifier. Stack traces and logs are never mirrored raw.
 | Daily, off-peak | Unit tests with coverage, SpotBugs, PMD, lint, secret scan, docs checks, at low priority | Dell |
 | Weekly | An agent scan of the whole repository for defects, architecture, security, performance, regressions and operability. It starts at the first session of the week, or on demand, and any scan older than seven days is reported at session start | Agents |
 | Weekly | The test restore of the latest backup into a scratch database, a scheduled job of its own (part 14, Backups) | Dell |
-| Saturday night, start `weekend.window_start` (default Saturday 22:00 in the site time zone, confirmed by the owner in ADR-0041) | The full run (ADR-0034, ADR-0104): end-to-end, smoke, mutation, fuzzing, property-based, integration, contract, load and recovery tests | Dell or 32-vCPU Spot VM fleet (`part 4`, `part 29`) |
+| Saturday night, start `weekend.window_start` (default Saturday 22:00 in the site time zone, confirmed by the owner in ADR-0041) | The full run (ADR-0034, ADR-0104, ADR-0107): end-to-end, smoke, full zero-cache mutation, fuzzing, property-based, integration, contract, load and recovery tests | Dell or AWS CodeBuild `BUILD_GENERAL1_2XLARGE` (`part 4`, `part 29`) |
 | When the weekend run ends, or at `weekend.window_end` | The weekend report: pass rate, waivers, overrides, new lessons | `operations`, then Aegis (part 30) |
 | Monthly | Lesson curation, waiver review, access and key review, dependency and licence review | Agents and owner |
 | Quarterly | Restore drill, fault-injection game day, threat model and runbook review | Agents and owner |

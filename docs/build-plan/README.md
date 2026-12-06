@@ -104,15 +104,17 @@ Run these exact steps for every atomic task:
    strictly as non-destructive liveness checks ("re-arm if healthy," with zero
    timeout on agent thinking, coding, writing docs, or reviewing), and never
    lets two subagents edit the same file concurrently.
-9. **Enforce `<= 3m` target / `<= 5m` hard cap on test/CI placement and `<= €50/mo` GCP guard (`ADR-0104`, `ADR-0105`):**
-   Test and CI execution placement keeps single-module Dell test loops targeting
-   `<= 3m` (`180s` warn/auto-split) and hard-failing at `<= 5m` (`300s`), while
-   full suites fan out horizontally across `N = 1..6` simultaneous 32-vCPU Spot
-   VMs (`<= 2–3` backend modules per VM, `~60–110s` per shard, 1 persistent
-   `80 GB` disk + `--auto-delete` ephemeral shard VMs, zero sequential waves)
-   with `10m` max-run / `5m` idle / `2m` reaper auto-shutdown timers and local
-   GCP spend guard (`€35` soft warn, `€45` hard cutoff falling back
-   automatically to the Dell offline runner below the `€50/mo` cap).
+9. **Enforce `<= 15m` target / `<= 30m` hard SLA, `<= 3m` Dell promotion, and `<= €50/mo` AWS CodeBuild guard (`ADR-0104`, `ADR-0105`, `ADR-0107`):**
+   Dell keeps only `<= 3m` local test loops (`flock -n` overflows to AWS
+   CodeBuild when busy), while promoted heavy suites, code/hook/pipeline/release
+   pushes, and full suites run serverlessly on AWS CodeBuild in `eu-west-1`
+   (`BUILD_GENERAL1_2XLARGE` `72 vCPUs / 144 GiB RAM / 824 GB NVMe SSD` +
+   per-second `BUILD_LAMBDA_10GB` for docs-only pushes, 3-layer warm cache,
+   all 8 accelerators, `<= 15m` warn/auto-split, `<= 30m` hard SLA, `45m` AWS
+   kill-switch, `5m` hung-test stall killer, immediate post-upload exit, full
+   defect-capture mode with `batch.fast-fail: false` / `--continue` / full-run
+   mutation, dual `€35` warn / `€45` Dell fallback / AWS Budgets 95% IAM deny
+   at `€50/mo`, and compact 7-day / `2 GB` pruning).
 
 ## Cross-Stage Dependency Order
 

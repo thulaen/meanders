@@ -1,11 +1,12 @@
 # Operations and reliability additions
 
-Status: Approved by the owner on 2026-12-06 (ADR-0024, ADR-0029, ADR-0091, ADR-0103)
+Status: Approved by the owner on 2026-12-06 (ADR-0024, ADR-0029, ADR-0091, ADR-0103, ADR-0107)
 Part: 22 of the Meanders specification
 Related: [ADR-0024](../adr/0024-ideas-from-the-retired-design-pack.md),
 [ADR-0004](../adr/0004-pull-based-forum-sync.md),
 [ADR-0020](../adr/0020-search-model-decisions.md),
 [ADR-0023](../adr/0023-docker-compose-deployment.md),
+[ADR-0107](../adr/0107-aws-codebuild-ireland-and-full-gcp-removal.md),
 [handoff brief](../handoff-brief.md)
 
 ## Context
@@ -38,8 +39,8 @@ Non-goals:
   execution. A lease table with `SKIP LOCKED` exists only for claimable worker
   units (ADR-0075, part 26).
 * Any Python, Django, Airflow, Optuna, Redis or Forgejo component (host-only
-  `gcloud` exception in `ADR-0102`; Angular `22.3.2` adopted for the
-  dashboard in `ADR-0103`).
+  standalone AWS CLI v2 exception in `ADR-0107`; Angular `22.3.2` adopted for
+  the dashboard in `ADR-0103`).
 * Any change to the brief's trunk rules (rule 2).
 
 ## Design

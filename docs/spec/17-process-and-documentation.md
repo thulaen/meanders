@@ -1,6 +1,6 @@
 # Process and documentation
 
-Status: Approved by the owner on 2026-12-06 (ADR-0016, ADR-0037, ADR-0039, ADR-0085, ADR-0086, ADR-0095, ADR-0104, ADR-0105)
+Status: Approved by the owner on 2026-12-06 (ADR-0016, ADR-0037, ADR-0039, ADR-0085, ADR-0086, ADR-0095, ADR-0104, ADR-0105, ADR-0107)
 Part: 17 of the Meanders specification
 Related: [ADR-0019](../adr/0019-license-and-site-privacy.md),
 [ADR-0029](../adr/0029-owner-approval-of-the-specification.md),
@@ -12,6 +12,7 @@ Related: [ADR-0019](../adr/0019-license-and-site-privacy.md),
 [ADR-0095](../adr/0095-maintainability-core-review-and-multi-language-mutation-gates.md),
 [ADR-0104](../adr/0104-spot-auto-issues-jit-tests-infer-guava-assertj-chaos-sync.md),
 [ADR-0105](../adr/0105-three-min-target-fifty-eur-cap-five-subagents-and-link-adaptation.md),
+[ADR-0107](../adr/0107-aws-codebuild-ireland-and-full-gcp-removal.md),
 [ADR-0016](../adr/0016-part-17-process-decisions.md),
 [ADR-0015](../adr/0015-bootstrap-skills-and-hooks-before-spec-approval.md),
 [handoff brief](../handoff-brief.md), [AGENTS.md](../../AGENTS.md)
@@ -226,11 +227,15 @@ parallel workers on multi-module sprints), and run the mandatory **Reviews &
 Subagent Watchdog** using universal `<= 5m` liveness polling
 (`process.reviews_watchdog_seconds`, default `300` seconds, range `60` to `300`,
 and `process.subagent_watchdog_seconds`, default `300` seconds, range `60` to
-`300`). Every orchestrator actively polls all active review and worker subagents
-every `<= 5m` to check whether they finished or are still making live progress,
-re-arming cleanly if healthy and nudging via `send_message` or respawning only if
-stuck, stalled, or errored so no review or subagent ever hangs. The `<= 3m` /
-`<= 5m` test budget (`gates.block.*`, part 15) applies **only** to test
+`300`). Every orchestrator actively polls all active review subagents (both
+mandatory core review subagents and domain review subagents) and worker
+subagents every `<= 5m` to check whether they finished or are still making live
+progress, re-arming cleanly if healthy and nudging via `send_message` or
+respawning only if stuck, stalled, or errored so no review or subagent ever
+hangs. Mandatory core reviews and domain reviews are **never skipped** (not
+even on a model quota stop; wait or switch models instead). The global
+test-execution SLA (`gates.block.target_seconds` and
+`gates.block.hard_cap_seconds`, part 15) applies **only** to test
 execution (including heavy tests), never to mandatory core reviews, domain
 reviews, coding, or documentation. Two subagents must never edit the same file
 concurrently. From

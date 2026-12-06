@@ -1,6 +1,6 @@
 # Test strategy and end-to-end BDD specification
 
-Status: Approved by the owner on 2026-12-06 (ADR-0049, ADR-0069, ADR-0079, ADR-0080, ADR-0086, ADR-0088, ADR-0089, ADR-0091, ADR-0093, ADR-0094, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0100, ADR-0102, ADR-0103, ADR-0104, ADR-0105)
+Status: Approved by the owner on 2026-12-06 (ADR-0049, ADR-0069, ADR-0079, ADR-0080, ADR-0086, ADR-0088, ADR-0089, ADR-0091, ADR-0093, ADR-0094, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0100, ADR-0103, ADR-0104, ADR-0105, ADR-0107)
 Part: 29 of the Meanders specification
 Related: [part 15](15-quality-gates.md), [part 16](16-release.md),
 [part 23](23-aegis-and-quality-loop.md), [part 24](24-foresight-workflow.md),
@@ -21,10 +21,10 @@ Related: [part 15](15-quality-gates.md), [part 16](16-release.md),
 [ADR-0088](../adr/0088-modular-monolith-topology-outbox-and-repo-layout.md),
 [ADR-0089](../adr/0089-unified-build-stage-sequence.md),
 [ADR-0100](../adr/0100-global-heavy-run-failure-and-fault-blocking.md),
-[ADR-0102](../adr/0102-gcloud-cli-and-ephemeral-spot-vm-benchmark.md),
 [ADR-0103](../adr/0103-angular-22-m3-expressive-bbc-gel-govuk-kraken.md),
 [ADR-0104](../adr/0104-spot-auto-issues-jit-tests-infer-guava-assertj-chaos-sync.md),
-[ADR-0105](../adr/0105-three-min-target-fifty-eur-cap-five-subagents-and-link-adaptation.md)
+[ADR-0105](../adr/0105-three-min-target-fifty-eur-cap-five-subagents-and-link-adaptation.md),
+[ADR-0107](../adr/0107-aws-codebuild-ireland-and-full-gcp-removal.md)
 
 ## Purpose
 
@@ -38,13 +38,13 @@ part 34.
 
 ## Test pyramid
 
-| Layer | Scope | Runtime target (`<= 3m` target / `<= 5m` hard cap via `gates.block.*`, part 15) | Tier | Tools |
+| Layer | Scope | Runtime target (`gates.block.target_seconds` / `gates.block.hard_cap_seconds`, part 15; `<= 3m` Dell local cutoff) | Tier | Tools |
 |---|---|---|---|---|
-| Unit and property | Pure domain records, value validation, state transitions, ranking math, upcasters | `<= 3m` warn/auto-split (`gates.block.target_seconds`, part 15), `<= 5m` hard fail (`gates.block.hard_cap_seconds`, part 15); `~40`–`110s` per changed module on Dell | 2 | JUnit 5, jqwik, AssertJ (`3.27.7`), Google Guava (`33.8.0-jre` + `guava-testlib`) |
-| Architecture, static, and contract | Modulith boundaries, ArchUnit rules (`de.codecentric.chaos..` main-code ban), Guava `EqualsTester`/`NullPointerTester`, Meta Infer `v1.3.0` (`Pulse` + `RacerD`), OpenAPI diff, event schema compatibility, `reference/plugin` and `xenforo/` consumer contracts | `<= 3m` warn/auto-split (`gates.block.target_seconds`, part 15), `<= 5m` hard fail (`gates.block.hard_cap_seconds`, part 15); Infer `~25s` | 1 / 2 | Spring Modulith, ArchUnit, Meta Infer `v1.3.0`, Guava `guava-testlib`, Pact / OpenAPI diff |
-| Integration (real backends) | Repositories, Flyway migrations, RLS, jOOQ queries, OpenSearch indexing/search, Kafka relay, Temporal replay | Test/CI target and hard cap per concurrent Spot shard (`gates.block.*`, part 15; permanently promoted off Dell) | 2 / 3 | Testcontainers, WireMock |
-| Mutation and fuzz | Changed classes/modules/scripts (Tier 2), horizontal parallel Spot VM full modules (`spot.shard.max_modules_per_vm` in part 4), parsers and deserializers | Test/CI target and hard cap per concurrent Spot shard (`<= 4m` fuzz + `1m` teardown; `StrykerJS`, full `PITest`/`mutate-hooks.sh`, `Infection`, `Jazzer` permanently promoted off Dell) | 2 / 3 | PITest (`pitestThreads = 32`), StrykerJS (`--concurrency 24`), Infection (`--threads=32`), `tools/hooks/tests/mutate-hooks.sh` (`--jobs 32`) (ADR-0049, ADR-0095, ADR-0103, Gap 207 / #111); Jazzer |
-| End-to-end, load, and chaos | Browser journeys (Playwright), Gatling load at 2x expected traffic, `@Tag("chaos")` `chaosTest` (`chaos-monkey` profile), mid-batch worker kill, backup/restore drill | Test/CI target and hard cap per concurrent Spot shard (`gates.block.*`, part 15; Playwright/Gatling permanently promoted off Dell) | 2 / 3 / 4 | Playwright (`--workers=16`), Gatling, Chaos Monkey for Spring Boot (`4.0.0`), Resilience4j fault harness |
+| Unit and property | Pure domain records, value validation, state transitions, ranking math, upcasters | Warn/auto-split at `gates.block.target_seconds` and hard fail at `gates.block.hard_cap_seconds` (part 15); `~40`–`110s` per changed module on Dell | 2 | JUnit 5, jqwik, AssertJ (`3.27.7`), Google Guava (`33.8.0-jre` + `guava-testlib`) |
+| Architecture, static, and contract | Modulith boundaries, ArchUnit rules (`de.codecentric.chaos..` main-code ban), Guava `EqualsTester`/`NullPointerTester`, Meta Infer `v1.3.0` (`Pulse` + `RacerD`), OpenAPI diff, event schema compatibility, `reference/plugin` and `xenforo/` consumer contracts | Warn/auto-split at `gates.block.target_seconds` and hard fail at `gates.block.hard_cap_seconds` (part 15); Infer `~25s` | 1 / 2 | Spring Modulith, ArchUnit, Meta Infer `v1.3.0`, Guava `guava-testlib`, Pact / OpenAPI diff |
+| Integration (real backends) | Repositories, Flyway migrations, RLS, jOOQ queries, OpenSearch indexing/search, Kafka relay, Temporal replay | Test/CI target and hard cap per concurrent AWS CodeBuild shard (`gates.block.*`, part 15; permanently promoted off Dell) | 2 / 3 | Testcontainers (via `{ECR_REGISTRY}` pull-through cache), WireMock |
+| Mutation and fuzz | Changed classes/modules/scripts (Tier 2 with S3 incremental history), parallel AWS CodeBuild `2XLARGE` full modules (`codebuild.shard.max_modules_per_build`, part 4), parsers and deserializers | Test/CI target and hard cap per concurrent CodeBuild shard (time-boxed fuzzing block within `gates.block.hard_cap_seconds`, part 15; `StrykerJS`, full `PITest`/`mutate-hooks.sh`, `Infection`, `Jazzer` permanently promoted off Dell) | 2 / 3 | PITest (`pitestThreads = 72`), StrykerJS (`--concurrency 48..64`), Infection (`--threads=72`), `tools/hooks/tests/mutate-hooks.sh` (`--jobs 72`) on `2XLARGE` (ADR-0049, ADR-0095, ADR-0103, ADR-0107, Gap 207 / #111); Jazzer |
+| End-to-end, load, and chaos | Browser journeys (Playwright), Gatling load at 2x expected traffic, `@Tag("chaos")` `chaosTest` (`chaos-monkey` profile), mid-batch worker kill, backup/restore drill | Test/CI target and hard cap per concurrent AWS CodeBuild shard (`gates.block.*`, part 15; Playwright/Gatling permanently promoted off Dell) | 2 / 3 / 4 | Playwright (`--workers=32..48` on `2XLARGE`), Gatling, Chaos Monkey for Spring Boot (`4.0.0`), Resilience4j fault harness |
 
 Anti-cheating rules (ADR-0069): `@Disabled`, `@Ignore`, empty `catch`,
 `Thread.sleep` in tests, `// CHECKSTYLE:OFF`, unapproved `@SuppressWarnings`,
@@ -197,115 +197,131 @@ and boundary/idempotency behavior before code is accepted (ADR-0031).
 
 | Level | Required evidence before marking done |
 |---|---|
-| Task | Spec requirement ID cited (`Spec: REQ-...`), code and test annotations present (R7–R10), all Tier 1 and Tier 2 tests (`tasks.check` including Guava `EqualsTester`/`NullPointerTester`, AssertJ, `@Tag("chaos")` `chaosTest`, Meta Infer `Pulse` + `RacerD`) and coverage gates pass at 100 percent within the `<= 5m` (`300s`) per-block budget (ADR-0032, ADR-0104) with mutation meeting `gates.mutation.min_score` (part 15, ADR-0098), real `GanitEvolve: <run-id>` (Mode A Standard or Mode B Ultra, zero skips, ADR-0086) verified by R13, all mandatory core reviews (`10` in `0.7.0`–`0.9.0` per ADR-0095; `11` adding `jit-tests` in `0.10.0+` per ADR-0104) + applicable domain reviews passed (including fresh-subagent adversarial review) with verified patch-bound review receipt (ADR-0085) |
+| Task | Spec requirement ID cited (`Spec: REQ-...`), code and test annotations present (R7–R10), all Tier 1 and Tier 2 tests (`tasks.check` including Guava `EqualsTester`/`NullPointerTester`, AssertJ, `@Tag("chaos")` `chaosTest`, Meta Infer `Pulse` + `RacerD`) and coverage gates pass at 100 percent within the per-block SLA (`gates.block.hard_cap_seconds`, part 15; ADR-0032, ADR-0104, ADR-0107) with mutation meeting `gates.mutation.min_score` (part 15, ADR-0098), real `GanitEvolve: <run-id>` (Mode A Standard or Mode B Ultra, zero skips, ADR-0086) verified by R13, all mandatory core reviews (`10` in `0.7.0`–`0.9.0` per ADR-0095; `11` adding `jit-tests` in `0.10.0+` per ADR-0104) + applicable domain reviews passed (including fresh-subagent adversarial review) with verified patch-bound review receipt (ADR-0085) |
 | Vertical slice | All BDD scenarios for the slice's journeys pass against real Testcontainers/WireMock, mutation gate passes, module diagrams regenerated if topology changed (part 25), zero open P0/P1 issues in the slice |
 | Build stage | All slices in the build stage (`B0`, `B0.5`, `B1`..`B5`) complete, build stage exit gate in part 33 passes, Tier 3 weekend stages green, Aegis (or GitHub Issues through B3) lessons updated |
 | Release | All seven release gates (part 16) pass, golden regression suite passes with zero regressions (part 32), Tier 4 restore drill and load test pass, SBOM and provenance signed |
 
-## Weekend suite stage mapping (ADR-0079 and ADR-0080) and 5-minute block budget (ADR-0104, ADR-0105)
+## Weekend suite stage mapping (ADR-0079 and ADR-0080) and block budget SLA (ADR-0104, ADR-0105, ADR-0107)
 
-Every test and CI block on **both** the Dell and the horizontal parallel fleet
-of `N` simultaneous daily auto-off 32-vCPU London (`europe-west2`) Spot VMs
-(`32` vCPU / `64 GB` RAM across `N2` / `C2D` / `E2`, keeping **only 1**
-persistent `80 GB` `pd-balanced` warm-cache disk `TERMINATED` at €0/hr compute
-between runs while extra shard VMs `meanders-spot-shard-2..N` use `--auto-delete`
-ephemeral boot disks destroyed on `EXIT` trap via all four auto-shutdown
-layers (`EXIT`-trap stop/delete, `meanders-idle-shutdown.timer` via
-`spot.idle_shutdown_minutes` in part 4, Dell `meanders-spot-reaper.timer` via
-`spot.reaper_sweep_minutes` in part 4, and GCP max-run duration via
-`spot.max_run_minutes` in part 4 pairing `--instance-termination-action=STOP`
-on `meanders-spot-bench` with `--instance-termination-action=DELETE` on
-ephemeral `meanders-spot-shard-2..N`)) enforces a **zero-wave test/CI placement
-target and hard wall-clock ceiling** (warning/auto-split trigger via
-`gates.block.target_seconds` in part 15; hard fail `BLOCK_BUDGET_EXCEEDED` via
-`gates.block.hard_cap_seconds` in part 15). Shards size per
-`spot.shard.max_modules_per_vm` in part 4: `N = 1..2` today, scaling
-automatically up to `N = 6` simultaneous 32-vCPU Spot VMs (`192 vCPUs` inside
-regional quotas `200 N2_CPUS`, `100 C2D_CPUS`, `200 CPUS`, `8
-IN_USE_ADDRESSES`, `500 GB SSD_TOTAL_GB`; request a GCP quota increase if
-`v3`–`v4` needs `N > 6`), with monthly Spot charges guarded by the local spend
-ledger (`spot.cost.*` soft warn and automatic Dell fallback cutoff in part 4).
-On hosts with `>= 32 GiB` physical RAM (`/proc/meminfo` `MemTotal`), Spot VM
-shards apply verified multi-core/multi-threaded defaults: Java JUnit 5
-`testForks = 4` JVMs × `junitThreads = 8` threads per JVM = `32` concurrent
-threads (`chaosTest` and stateful tests remain `@Execution(SAME_THREAD)`
-protected), Java `pitestThreads = 32`, `StrykerJS` `--concurrency 24`, shell
-`mutate-hooks.sh --jobs 32`, Vitest `--maxWorkers=32`, Infection
-`--threads=32`, and Playwright `--workers=16`, while `< 32 GiB` hosts (including
-the `15 GiB` Dell) remain capped at `16` (`stryker --concurrency 2` on offline
-fallback) and constrained CI/containers stay capped at `1`–`2`.
+Every test and CI block on **both** the Dell and serverless **AWS CodeBuild**
+in Ireland (`eu-west-1`, `BUILD_GENERAL1_2XLARGE`: `72 vCPUs`, `144 GiB RAM`,
+`824 GB NVMe SSD` with `€0/hr` idle cost, plus per-second `BUILD_LAMBDA_10GB`
+for docs-only pushes per `ADR-0107`) enforces a **zero-wave test/CI placement
+target and hard wall-clock SLA** (warning/auto-split trigger via
+`gates.block.target_seconds` in part 15; hard `BLOCK_BUDGET_EXCEEDED` SLA fail
+via `gates.block.hard_cap_seconds` in part 15). When a CodeBuild run crosses
+`gates.block.hard_cap_seconds`, it finishes cleanly inside AWS's safety
+kill-switch (`codebuild.kill_timeout_minutes` in part 4) so warm S3 caches and
+JUnit/JaCoCo Report Groups persist, then stops all background daemons
+(`./gradlew --stop`), exits immediately, fails the SLA gate, and emits all four
+reporting sinks. Per-test timeouts plus a container no-output/no-progress stall
+watchdog (`codebuild.stall_kill_minutes` in part 4) kill genuinely hung or
+deadlocked tests early, dump thread/stack diagnostics, report to all four
+sinks, and stop the container immediately so hung runs never burn
+`codebuild.kill_timeout_minutes`. Fast warm builds stop all daemons and exit
+immediately after cache and report upload so billing stops the instant results
+are in. All CodeBuild runs operate in **full defect-capture mode**
+(`batch.fast-fail: false`, Gradle `--continue`, full-run mutation testing
+across PITest/StrykerJS/Infection/`mutate-hooks.sh`/`mutate-codebuild-gate.sh`
+listing every surviving mutant without aborting on the first survivor, and all
+parallel stacks Java/Angular/Shell/Infer/PHP running to completion). Dynamic
+test splitting (`codebuild-tests-run` + `batch.build-fanout` / `build-list`)
+fans out across parallel `2XLARGE` containers whenever a build crosses
+`gates.block.target_seconds` or exceeds
+`codebuild.shard.max_modules_per_build` (part 4), with monthly AWS CodeBuild
+spend guarded by the local spend ledger (`codebuild.cost.soft_warn_eur` and
+`codebuild.cost.hard_cutoff_eur` automatic Dell fallback in part 4) plus an AWS
+Budgets 95% IAM `codebuild:StartBuild*` deny action at
+`codebuild.cost.monthly_cap_eur` (part 4).
+
+Inside `BUILD_GENERAL1_2XLARGE`, a runtime sizing script reads `nproc` (`72`)
+and `/proc/meminfo` (`144 GiB`) and allocates `100%` CPU and `85–90%` RAM
+(reserving `10–15%` OS/Docker headroom): Java JUnit 5 `testForks = 9` JVMs ×
+`junitThreads = 8` threads per JVM = `72` concurrent threads (`chaosTest` and
+stateful tests remain `@Execution(SAME_THREAD)` protected), Java
+`pitestThreads = 72`, `StrykerJS` `--concurrency 48..64`, Vitest / Infection /
+`mutate-hooks.sh` at `72` workers, and Playwright `--workers=32..48`, running
+Backend, Frontend/Pipeline, Shell, and Meta Infer concurrently while skipping
+untouched stacks. `< 32 GiB` hosts (including the `15 GiB` Dell) remain capped
+at `16` (`stryker --concurrency 2` on offline fallback) and constrained
+containers stay capped at `1`–`2`.
 
 When executing locally on the Dell, suites run in the weekend state with the
 worker in its day setting (part 34), one stage at a time inside a parent cgroup
 capped at `resources.test_stage_ceiling_gb` (part 34), until
-`weekend.window_end` (part 23). When executing on the horizontal 32-vCPU Spot
-VM fleet (`tools/ci/run-spot-gate.sh`), all shard groups run concurrently
-across `N = 1..6` simultaneous Spot VMs with zero sequential waves within the
-universal test/CI target (`gates.block.target_seconds` in part 15) and hard
-ceiling (`gates.block.hard_cap_seconds` in part 15):
+`weekend.window_end` (part 23). When executing on AWS CodeBuild
+(`tools/ci/buildspec.yml` and `tools/ci/run-codebuild-gate.sh`), all shard
+groups run concurrently across parallel `2XLARGE` containers with zero
+sequential waves within the universal test/CI target
+(`gates.block.target_seconds` in part 15) and hard SLA
+(`gates.block.hard_cap_seconds` in part 15):
 
-| Shard Group / Dell Stage | Concurrent Spot VM shards (`<= 3m` target / `<= 5m` cap, zero sequential waves) | Dell cgroup / offline fallback (`spot.cost.hard_cutoff_eur` or weekend) | Checkpoint boundary | Weekday on-demand allowed? |
+| Shard Group / Dell Stage | Concurrent AWS CodeBuild `2XLARGE` shards (`gates.block.*`, part 15; zero sequential waves, `batch.fast-fail: false`) | Dell cgroup / offline fallback (`codebuild.cost.hard_cutoff_eur` or weekend) | Checkpoint boundary | Weekday on-demand allowed? |
 |---|---|---|---|---|
-| `Spot S1` / `Dell S1` | Full static analysis, fast unit/property, Guava/AssertJ contracts, `@Tag("chaos")` `chaosTest`, Meta Infer `Pulse` + `RacerD`, Angular unit (`--maxWorkers=32`), PHPUnit/PHPStan, shell hook tests | `Dell S1`: `<= 3m` local unit/Infer/vitest under `dell-heavy-test.lock`; `postgres` fallback slice | Per module / test class | Yes (Dell `<= 3m` local or Spot S1) |
-| `Spot S2` (`S2-1..S2-N`) / `Dell S2` | Concurrent Java `PITest` (`pitestThreads = 32`) shards running simultaneously across parallel 32-vCPU Spot VMs (`spot.shard.max_modules_per_vm` in part 4, zero sequential waves) | `Dell S2`: scoped single-module `<= 3m` `PITest`; `opensearch` / multi-module offline fallback | Per concurrent shard / index fixture | Yes (scoped single-module on Dell; parallel Spot shards) |
-| `Spot S3` / `Dell S3a`–`S3b` | Non-Java mutation permanently promoted off Dell (`StrykerJS --concurrency 24` Angular 22 + `Infection --threads=32` PHP + `mutate-hooks.sh --jobs 32` shell) | `Dell S3a`/`S3b`: offline fallback only (`stryker --concurrency 2`, sharded `<= 300s` per target) + weekend `postgres`/`kafka`/`temporal` | Per language / target shard | Yes on Spot S3; Dell only on offline fallback or weekend |
-| `Spot S4` / `Dell S4` | Concurrent `Testcontainers` integration shards permanently promoted off Dell (`PostgreSQL/pgvector/AGE`, `OpenSearch`, `Kafka`, `Temporal`, `WireMock`) | `Dell S4`: offline fallback (`<= 300s` sharded) or bounded weekend slice | Per container shard / module | Yes on Spot S4; Dell only on offline fallback or weekend |
-| `Spot S5` / `Dell S5` | Concurrent Playwright (`--workers=16`) + `axe-core` WCAG 2.2 AA browser journeys + chaos/fault checks permanently promoted off Dell | `Dell S5`: offline fallback (`<= 300s` sharded) or bounded fuzz fallback | Per journey shard / target | Yes on Spot S5; Dell only on offline fallback or weekend |
-| `Spot S6` / `Dell S6` | Time-boxed Jazzer fuzzing (`<= 4m` active + `1m` teardown) and Gatling load bursts permanently promoted off Dell across concurrent 32-vCPU Spot VMs | `Dell S6`: target subset per test (waits for weekend or offline fallback) | Per scenario / target | Yes on Spot S6; Dell waits for weekend |
+| `CB S1` / `Dell S1` | Full static analysis, fast unit/property, Guava/AssertJ contracts, `@Tag("chaos")` `chaosTest`, Meta Infer `Pulse` + `RacerD`, Angular unit (`--maxWorkers=72`), PHPUnit/PHPStan, shell hook tests | `Dell S1`: `<= 3m` local unit/Infer/vitest under `dell-heavy-test.lock`; `postgres` fallback slice | Per module / test class | Yes (Dell `<= 3m` local or CB S1) |
+| `CB S2` (`S2-1..S2-N`) / `Dell S2` | Concurrent Java `PITest` (`pitestThreads = 72`, S3 `.pitest-history` incremental on commits / zero-cache full sweep on releases and weekends, full mutant run) via `codebuild-tests-run` + `batch.build-fanout` (`codebuild.shard.max_modules_per_build` in part 4) | `Dell S2`: scoped single-module `<= 3m` `PITest`; `opensearch` / multi-module offline fallback | Per concurrent shard / index fixture | Yes (scoped single-module on Dell; parallel CB shards) |
+| `CB S3` / `Dell S3a`–`S3b` | Non-Java mutation permanently promoted off Dell (`StrykerJS --concurrency 48..64` with S3 `--incremental` + `Infection --threads=72` PHP + `mutate-hooks.sh --jobs 72` shell; zero-cache full sweep on releases/weekends; full mutant run listing all survivors) | `Dell S3a`/`S3b`: offline fallback only (`stryker --concurrency 2`, sharded inside `gates.block.hard_cap_seconds`) + weekend `postgres`/`kafka`/`temporal` | Per language / target shard | Yes on CB S3; Dell only on offline fallback or weekend |
+| `CB S4` / `Dell S4` | Concurrent `Testcontainers` integration shards permanently promoted off Dell pulling via `{ECR_REGISTRY}` pull-through cache (`PostgreSQL/pgvector/AGE`, `OpenSearch`, `Kafka`, `Temporal`, `WireMock`) | `Dell S4`: offline fallback (sharded inside `gates.block.hard_cap_seconds`) or bounded weekend slice | Per container shard / module | Yes on CB S4; Dell only on offline fallback or weekend |
+| `CB S5` / `Dell S5` | Concurrent Playwright (`--workers=32..48`) + `axe-core` WCAG 2.2 AA browser journeys + chaos/fault checks permanently promoted off Dell | `Dell S5`: offline fallback (sharded inside `gates.block.hard_cap_seconds`) or bounded fuzz fallback | Per journey shard / target | Yes on CB S5; Dell only on offline fallback or weekend |
+| `CB S6` / `Dell S6` | Time-boxed Jazzer fuzzing and Gatling load bursts permanently promoted off Dell across parallel `2XLARGE` containers | `Dell S6`: target subset per test (waits for weekend or offline fallback) | Per scenario / target | Yes on CB S6; Dell waits for weekend |
 
-Priority, budget, and resume rules (ADR-0080, ADR-0100, ADR-0104):
+Priority, budget, and resume rules (ADR-0080, ADR-0100, ADR-0104, ADR-0105, ADR-0107):
 
-* **Dell `<= 3m` local rule and automatic Spot VM test-type promotion (`ADR-0105`):**
+* **Dell `<= 3m` local rule and automatic CodeBuild test-type promotion (`ADR-0105`, `ADR-0107`):**
   Tier 1 pre-commit/docs/readiness (`~3`–`10s`), cached `clean check` (`~0.6s`),
   Meta Infer `Pulse` + `RacerD` (`~25s`), `vitest`, scoped `mutate-hooks.sh`
   (`<= 3m`), and `<= 3m` single changed-module `check + chaosTest + scoped PITest`
   (`~40`–`120s`) stay on Dell. Any test type that fails to finish in `<= 3
-  minutes` on the Dell host (`StrykerJS` (observed locally at `> 5m 49s`),
-  multi-module or full-backend `PITest`, full `mutate-hooks.sh`, `Infection`
-  PHP mutation, `Testcontainers`, `Playwright`, `Jazzer`, `Gatling`) permanently
-  runs on the `32-vCPU / 64 GB` Spot VM fleet (targeting
-  `gates.block.target_seconds` in part 15, monthly spend cap via
-  `spot.cost.monthly_cap_eur` in part 4, `TERMINATED` on exit) with verified
-  32-vCPU concurrency defaults (`testForks = 4` × `junitThreads = 8` = `32`,
-  `pitestThreads = 32`, StrykerJS `--concurrency 24`, `mutate-hooks.sh --jobs
-  32`, Vitest `--maxWorkers=32`, Infection `--threads=32`, Playwright
-  `--workers=16`), plus post-v1 runs while live Meanders occupies
-  `resources.cap_gb`. Dell runs promoted heavy types only as an offline
-  fallback if `spot.cost.hard_cutoff_eur` (part 4) hits, sharding promoted
-  suites into `<= 300s` per-target/per-module blocks sequentially inside Tier
-  3's 45-minute Dell fallback window so throttled runs never deadlock
-  `BLOCK_BUDGET_EXCEEDED`. Note that `<= 3m` / `<= 5m`
+  minutes` on the Dell host (`StrykerJS`, multi-module or full-backend `PITest`,
+  full `mutate-hooks.sh`, `Infection` PHP mutation, `Testcontainers`,
+  `Playwright`, `Jazzer`, `Gatling`) permanently runs on AWS CodeBuild
+  `BUILD_GENERAL1_2XLARGE` (`gates.block.target_seconds` in part 15, monthly
+  spend cap via `codebuild.cost.monthly_cap_eur` in part 4, `€0/hr` idle) with
+  dynamic `72-vCPU` sizing (`9 × 8 = 72` JUnit, `pitestThreads = 72`, StrykerJS
+  `--concurrency 48..64`, Vitest/Infection/shell `72`, Playwright `32..48`),
+  plus post-v1 runs while live Meanders occupies `resources.cap_gb`. Docs-only
+  pushes route to `BUILD_LAMBDA_10GB` (per-second billing). Dell runs promoted
+  heavy types only as an offline fallback if `codebuild.cost.hard_cutoff_eur`
+  (part 4) hits, sharding promoted suites into per-target/per-module blocks
+  within `gates.block.hard_cap_seconds` (part 15) sequentially inside Tier 3's
+  45-minute Dell fallback window so throttled runs never deadlock
+  `BLOCK_BUDGET_EXCEEDED`. Note that the global test SLA
   (`gates.block.target_seconds` and `gates.block.hard_cap_seconds` in part 15)
-  applies strictly to **test execution** (including heavy tests), never to
-  mandatory core reviews (`code` through `adversarial`), domain reviews,
+  applies strictly to **test execution** (including heavy tests), never
+  to mandatory core reviews (`code` through `adversarial`), domain reviews,
   coding, or documentation, which run under liveness-only monitoring
   (`process.reviews_watchdog_seconds` and `process.subagent_watchdog_seconds`,
-  part 17).
-* **Persistent Spot VM cache layout (`meanders-spot-bench`, `ADR-0105`):**
-  The single persistent `80 GB` `pd-balanced` disk on `meanders-spot-bench`
-  retains warm caches at `/var/cache/meanders/{gradle,pitest,stryker,npm,
-  composer,playwright,infer}` plus `/var/lib/docker` pre-pulled container image
-  layers for Testcontainers (`PostgreSQL 19`, `OpenSearch`, `Kafka`, `Valkey`),
-  paired with the 32-vCPU multi-core × multi-threaded defaults above so all
-  heavy suites finish `< 5m` (`<= 3m` target). Ephemeral `--auto-delete`
-  shards (`meanders-spot-shard-2..N`) hydrate via warm repo/tarball caches
-  before test execution and delete on `EXIT` trap.
-* **Dell single-heavy-test lock (`/srv/data/meanders/locks/dell-heavy-test.lock`, `ADR-0105`):**
+  part 17; core and domain reviews are never skipped even on a quota stop).
+* **Three-layer always-warm CodeBuild caching and compact Dell pruning (`ADR-0107`):**
+  CodeBuild uses (1) pre-baked Amazon ECR toolchain image
+  (`tools/ci/Dockerfile.codebuild` in `{ECR_REGISTRY}`), (2) native `LOCAL`
+  NVMe caches (`LOCAL_SOURCE_CACHE`, `LOCAL_DOCKER_LAYER_CACHE`,
+  `LOCAL_CUSTOM_CACHE`), and (3) parallel `s5cmd` + shared Gradle remote build
+  cache + incremental mutation state in `{CODEBUILD_BUCKET}` (`eu-west-1`,
+  lifecycle expiry `codebuild.artifact_retention_days`, part 4), plus
+  `{ECR_REGISTRY}` pull-through cache for Testcontainers. Dell downloads only
+  compact JUnit/JaCoCo summaries, failure logs, and redacted `status.json`
+  into `/srv/data/meanders/ci-artifacts/<build-id>/`, pruned on every
+  `run-codebuild-gate.sh` invocation and daily via `meanders-ci-prune.timer`
+  (`tools/ci/codebuild-prune.sh`) enforcing `codebuild.artifact_retention_days`
+  and `codebuild.dell_artifact_cap_gb` (part 4).
+* **Dell single-heavy-test lock (`/srv/data/meanders/locks/dell-heavy-test.lock`, `ADR-0105`, `ADR-0107`):**
   Parallel subagents run code/doc edits and reviews simultaneously, while any
   `<= 3m` local test or build suite running on Dell (`./gradlew`, `vitest`,
   scoped `mutate-hooks.sh`, `run-all.sh`, `infer`, `dagger`) and any promoted
-  suite running on Dell strictly under `spot.cost.hard_cutoff_eur` offline
+  suite running on Dell strictly under `codebuild.cost.hard_cutoff_eur` offline
   fallback (`stryker --concurrency 2`, `Testcontainers`, full
   `mutate-hooks.sh`, multi-module `PITest`) MUST acquire
   `flock /srv/data/meanders/locks/dell-heavy-test.lock` (using an inherited
   lock FD or `MEANDERS_DELL_HEAVY_LOCK_HELD=1` re-entrancy guard in wrappers
   and stopping Gradle daemons after runs) so parallel coding/doc/review
   subagents never run overlapping heavy test processes or OOM the Dell. These
-  parallel review and worker subagents operate with zero 5-minute completion
-  timeout, monitored only by liveness-only watchdogs
+  parallel review and worker subagents operate with zero completion timeout,
+  monitored only by liveness-only watchdogs
   (`process.reviews_watchdog_seconds` and `process.subagent_watchdog_seconds`,
   part 17).
-* **Dell-Lock non-blocking overflow (`flock -n` -> Spot VM, `REQ-29-024`):**
+* **Dell-Lock non-blocking overflow (`flock -n` -> AWS CodeBuild, `REQ-29-024`, `REQ-29-025`):**
   Tiny checks (`< 30s`, for example `bash -n`, `markdownlint`, small script
   unit tests) stay on Dell and bypass `dell-heavy-test.lock`. Medium suites
   (`30s–180s`, for example Gradle `check`, single-module `PITest`, scoped
@@ -313,26 +329,27 @@ Priority, budget, and resume rules (ADR-0080, ADR-0100, ADR-0104):
   `MEANDERS_DELL_HEAVY_LOCK_HELD=1` re-entrancy guard **before** `flock -n` (so
   inner tools stay on Dell). Dell-only tasks (`B1-19`, `B4-27`, Runbooks,
   `ADR-0019` secrets) are exempt and wait on blocking `flock`. Otherwise,
-  `flock -n` runs on Dell (`€0`) if free or overflows immediately onto
-  `meanders-spot-bench` / `--auto-delete` `meanders-spot-shard-2..N`
-  (`tools/ci/run-spot-gate.sh`, never stopping an active primary run) when busy
-  below `spot.cost.hard_cutoff_eur` (part 4), falling back to blocking `flock`
-  only at cutoff. Heavy suites (`> 180s` on Dell) always go straight to Spot
-  without touching Dell's queue.
+  `flock -n` runs on Dell (`€0`) if free or overflows immediately onto AWS
+  CodeBuild (`tools/ci/run-codebuild-gate.sh`) when busy below
+  `codebuild.cost.hard_cutoff_eur` (part 4), falling back to blocking `flock`
+  only at cutoff. Heavy suites (`> 180s` on Dell) always go straight to AWS
+  CodeBuild without touching Dell's queue.
 * **Daily four-sink reporting (`BLOCK_BUDGET_EXCEEDED` and failures):** Any
-  shard crossing `180s` (`gates.block.target_seconds`, part 15) emits a warning
-  and auto-split signal; any shard crossing `300s`
-  (`gates.block.hard_cap_seconds`, part 15) fails hard with
-  `BLOCK_BUDGET_EXCEEDED` and forces optimization or adding another parallel
-  shard VM (zero sequential waves). Every failure, defect, or `> 300s`
-  breach on Dell or Spot VM fleet (plus weekend stage failures) triggers
-  `EXIT`-trap shutdown (`TERMINATED`) across every launched VM and reports
-  atomically to (1) live `aegis` (from `B4` onward and daily post-v1,
+  shard crossing `gates.block.target_seconds` (part 15) emits a warning and
+  auto-split signal; any shard crossing `gates.block.hard_cap_seconds` (part
+  15) finishes cleanly inside `codebuild.kill_timeout_minutes` (part 4) to save
+  warm caches and Report Groups, then fails the SLA gate with
+  `BLOCK_BUDGET_EXCEEDED` and triggers dynamic splitting across parallel
+  `2XLARGE` containers (zero sequential waves). Every failure, defect,
+  hung-test stall kill (`codebuild.stall_kill_minutes`, part 4), or
+  `BLOCK_BUDGET_EXCEEDED` SLA breach on Dell or AWS CodeBuild (plus weekend
+  stage failures) reports atomically to (1) live `aegis` (from `B4` onward and
+  daily post-v1,
   deduplicated by Part 28/30 `IncidentKey`), (2) the redacted pre-`B4` Aegis
   spool
   (`${MEANDERS_AEGIS_SPOOL_DIR:-/srv/data/meanders/aegis-spool}/defects.jsonl`),
   (3) a redacted deduplicated `[P0]` GitHub issue (`priority:p0`,
-  `spot-vm`/`dell-ci`, `mandatory-fix`), and (4) `{DATA_ROOT}/heavy-runs/status.json`
+  `codebuild`/`dell-ci`, `mandatory-fix`), and (4) `{DATA_ROOT}/heavy-runs/status.json`
   (`ADR-0100` global block across all commits, pushes, and releases until fixed
   and re-run green or cleared by an unexpired owner override).
 * If an agent starts a build or test during a Dell weekend stage, the stage
@@ -343,10 +360,10 @@ Priority, budget, and resume rules (ADR-0080, ADR-0100, ADR-0104):
   weekend report and runs first on the next weekend or on-demand trigger.
 * Hardware and cgroup memory-budget proofs (`B1-19`, `B4-27`), Runbooks 1–12
   drills, and tasks touching encrypted real-site secrets (`ADR-0019`) always
-  stay Dell-only; offloaded Spot VM runs transfer clean-room `git archive`
-  snapshots only and sync redacted verdicts (`status.json`, Aegis/spool
-  defects, `[P0]` issue links, and clean-room diffs) back to the Dell
-  (`ADR-0102`, `ADR-0104`).
+  stay Dell-only; offloaded AWS CodeBuild runs use clean-room repository commits
+  only (zero tokens, SOPS secrets, real AWS account IDs, or owner site domains)
+  and download only compact redacted verdicts and failure logs back to the Dell
+  (`ADR-0107`).
 
 ## Test cases
 
@@ -372,24 +389,31 @@ Priority, budget, and resume rules (ADR-0080, ADR-0100, ADR-0104):
 8. Request an on-demand run of stage `S2`, `S3a`, or `S3b` on a weekday; expect
    an on-demand weekday `heavy` test-stage transition under
    `resources.test_stage_ceiling_gb`, while requesting stage `Dell S6` on a
-   weekday queues for the weekend (and `Spot S6` runs concurrently `<= 5m`)
-   (REQ-29-006, ADR-0097 / Gap 235, ADR-0104).
+   weekday queues for the weekend (and `CB S6` runs concurrently within
+   `gates.block.hard_cap_seconds`, part 15) (REQ-29-006, ADR-0097 / Gap 235,
+   ADR-0104, ADR-0107).
 9. Attempt to mark a task done without a real `GanitEvolve: <run-id>` evidence
    record or verified review receipt; expect task DoD check to fail
    (REQ-29-005).
-10. Execute a horizontal parallel Spot VM fleet (`N = 1..6` simultaneous
-    32-vCPU VMs at `<= 2–3` modules/VM, 1 persistent `80 GB` warm-cache disk
-    holding `/var/cache/meanders/{gradle,pitest,stryker,npm,composer,playwright,
-    infer}` plus `/var/lib/docker` Testcontainers layers, `--auto-delete`
-    ephemeral shard VMs hydrated via warm repo/tarball caches,
-    `--max-run-duration=10m`, zero sequential waves) or Dell block that runs
-    `190s` (emits `gates.block.target_seconds` warning and auto-split signal,
-    passes) vs. `> 300s` (fails with `BLOCK_BUDGET_EXCEEDED` at
-    `gates.block.hard_cap_seconds`, stops/deletes all fleet Spot VMs, and writes
-    to live `aegis` / pre-`B4` spool `defects.jsonl`, deduplicated `[P0]`
-    GitHub issue, and `ADR-0100` `status.json`), plus simulate
-    `spot.cost.hard_cutoff_eur` tripping automatic Dell fallback (REQ-29-021,
-    REQ-29-022, REQ-29-024).
+10. **Given** an AWS CodeBuild `BUILD_GENERAL1_2XLARGE` run (`eu-west-1`,
+    three-layer cache, dynamic `codebuild-tests-run` + `batch.build-fanout` at
+    `codebuild.shard.max_modules_per_build` in part 4, zero sequential waves,
+    `batch.fast-fail: false`) or Dell block, **when** a shard runs `960s`
+    (above `gates.block.target_seconds`) vs. `1830s` (above
+    `gates.block.hard_cap_seconds` while inside
+    `codebuild.kill_timeout_minutes`, part 4) vs. exceeds
+    `codebuild.kill_timeout_minutes`, **then** `960s` emits a
+    `gates.block.target_seconds` warning and auto-split signal and passes,
+    `1830s` finishes cleanly so warm S3 caches and JUnit/JaCoCo Report Groups
+    save before stopping daemons, failing the SLA gate with
+    `BLOCK_BUDGET_EXCEEDED`, and writing all four sinks (`aegis` / pre-`B4`
+    spool `defects.jsonl`, redacted deduplicated `[P0]` issue labeled
+    `codebuild`, and `ADR-0100` `status.json`), and a container hitting
+    `codebuild.kill_timeout_minutes` terminates hard and writes all four sinks;
+    simulating `codebuild.cost.hard_cutoff_eur` trips automatic Dell fallback
+    and `95%` of `codebuild.cost.monthly_cap_eur` triggers AWS Budgets IAM deny
+    on `codebuild:StartBuild*` (REQ-29-021, REQ-29-022, REQ-29-024,
+    REQ-29-025).
 11. Run `tasks.check` and `check-infer-racerd.sh` with Guava
     `EqualsTester`/`NullPointerTester`, AssertJ `3.27.7`, Chaos Monkey `4.0.0`
     (`chaosTest`), and Meta Infer `v1.3.0` (`Pulse` + `RacerD`); expect 100
@@ -403,57 +427,105 @@ Priority, budget, and resume rules (ADR-0080, ADR-0100, ADR-0104):
     shadow holdout `nDCG@10`/`Precision@6`, roll back cleanly on `M1.3` drop,
     and never pause continuous link placement (`ADR-0020`, `ADR-0105`)
     (REQ-29-024).
-13. Verify automatic `> 3m` Dell-to-Spot VM test-type promotion (`StrykerJS` with
-    `--concurrency 24`, multi-module/full-backend `PITest` with
-    `pitestThreads = 32`, `testForks = 4` × `junitThreads = 8` = `32` threads,
-    full `mutate-hooks.sh --jobs 32`, `Infection --threads=32`, Vitest
-    `--maxWorkers=32`, Playwright `--workers=16`, `Testcontainers`, `Jazzer`,
-    and `Gatling` routed permanently to the `32-vCPU / 64 GB` Spot VM fleet with
-    `TERMINATED` on exit) and verify that two parallel subagents running
-    Dell-local suites (`./gradlew`, `vitest`, scoped `mutate-hooks.sh`,
-    `run-all.sh`, `infer`, `dagger`, plus nested wrapper + inner tool) or
-    sharded `<= 300s` offline-fallback suites (`stryker --concurrency 2`,
-    `Testcontainers`) serialize cleanly via
-    `flock /srv/data/meanders/locks/dell-heavy-test.lock` with re-entrancy
-    guard and stop Gradle daemons after runs without blocking concurrent
-    coding/doc/review subagents (which run with zero 5-minute completion
-    deadline under `process.reviews_watchdog_seconds`, part 17), and verify
-    that a second medium `30s–180s` suite finding `dell-heavy-test.lock` held
-    via `flock -n` overflows immediately to `meanders-spot-shard-2..N` when
-    below `spot.cost.hard_cutoff_eur` (part 4) without stopping an active
-    `meanders-spot-bench`, inner tools with `MEANDERS_DELL_HEAVY_LOCK_HELD=1`
-    checked before `flock -n` stay on Dell, Dell-only tasks wait on blocking
-    `flock`, `< 30s` tiny checks bypass the lock, and `> 180s` heavy suites
-    bypass Dell's queue (REQ-29-024).
+13. **Given** permanent `> 3m` Dell-to-CodeBuild test-type promotion
+    (`StrykerJS` `--concurrency 48..64`, multi-module/full-backend `PITest`
+    `pitestThreads = 72`, JUnit `9 × 8 = 72` threads, full `mutate-hooks.sh`
+    `--jobs 72`, `Infection --threads=72`, Vitest `--maxWorkers=72`, Playwright
+    `--workers=32..48`, `Testcontainers`, `Jazzer`, `Gatling`), **when** two
+    parallel subagents run Dell-local suites or sharded offline-fallback suites
+    (`stryker --concurrency 2`, `Testcontainers`), **then** Dell runs serialize
+    cleanly via `flock /srv/data/meanders/locks/dell-heavy-test.lock` with
+    re-entrancy guard and stop Gradle daemons after runs without blocking
+    concurrent coding/doc/review subagents (which run with zero completion
+    deadline under `process.reviews_watchdog_seconds`, part 17, and
+    never skip core or domain reviews); a second medium `30s–180s` suite
+    finding `dell-heavy-test.lock` held via `flock -n` overflows immediately to
+    AWS CodeBuild when below `codebuild.cost.hard_cutoff_eur` (part 4), inner
+    tools with `MEANDERS_DELL_HEAVY_LOCK_HELD=1` stay on Dell, Dell-only tasks
+    wait on blocking `flock`, `< 30s` tiny checks bypass the lock, and `> 180s`
+    heavy suites go straight to AWS CodeBuild (REQ-29-024, REQ-29-025).
+14. **Given** all eight AWS CodeBuild accelerators (`ADR-0107`), compact Dell
+    artifact downloads in `/srv/data/meanders/ci-artifacts/<build-id>/`, and
+    zero-GCP cleanup, **when** testing (a) a docs-only push (`BUILD_LAMBDA_10GB`
+    routing), (b) rapid back-to-back commits (auto-cancel superseded build via
+    `aws codebuild stop-build`), (c) S3 incremental mutation + shared Gradle
+    remote cache + `{ECR_REGISTRY}` pull-through cache + JUnit/JaCoCo Report
+    Groups, (d) `tools/ci/codebuild-prune.sh` (invoked by
+    `run-codebuild-gate.sh` and daily `meanders-ci-prune.timer`) enforcing both
+    `codebuild.artifact_retention_days` and `codebuild.dell_artifact_cap_gb`
+    (part 4), and (e) a zero-GCP repository audit, **then** every accelerator
+    executes cleanly, expired and oldest-first excess artifacts prune
+    accurately, and zero active GCP Compute/Spot/`gcloud` references or real
+    AWS identifiers remain (REQ-29-025).
+15. **Given** a deadlocked test inside CodeBuild producing no output/progress
+    for `codebuild.stall_kill_minutes` (part 4), a fast warm run finishing in
+    `2` minutes, and a multi-defect commit (Java unit failure + two surviving
+    mutants across PITest/StrykerJS/shell mutation + Angular/Infer failure),
+    **when** executing each scenario on AWS CodeBuild, **then** (a) the stall
+    watchdog kills the deadlocked test early without burning
+    `codebuild.kill_timeout_minutes` (part 4), dumps thread/stack diagnostics,
+    emits all four sinks, and stops the container immediately; (b) the fast
+    warm run executes `./gradlew --stop` and exits immediately after cache and
+    report upload so billing ends at `2` minutes; and (c) full defect-capture
+    mode (`batch.fast-fail: false`, Gradle `--continue`, full-run mutation
+    across all mutants, all parallel stacks running to completion) surfaces
+    every failure and surviving mutant in one pass before exiting non-zero and
+    emitting all four sinks (REQ-29-025).
 
 ## Edge cases
 
 * A Testcontainers image pull fails due to offline network: pinned local cache
-  under `{DATA_ROOT}` serves the image; if missing, the stage fails closed and
-  reports an infrastructure failure (never silently skips tests).
+  under `{DATA_ROOT}` (or `{ECR_REGISTRY}` pull-through cache on CodeBuild)
+  serves the image; if missing, the stage fails closed and reports an
+  infrastructure failure (never silently skips tests).
 * A stage or sharded block exceeds `resources.test_stage_ceiling_gb` (part 34)
-  or `300s` (`BLOCK_BUDGET_EXCEEDED`) during a run: the block fails closed,
-  writes all four reporting sinks (`aegis` / pre-`B4` spool `defects.jsonl`,
-  deduplicated `[P0]` issue, `status.json`), and is split into finer shards
-  (or flagged not feasible under ADR-0032 if still impossible).
-* A fuzz target discovers a crash during a `<= 4m` active fuzzing block (within
-  the `300s` total cap): the reproducer artifact is saved under `{DATA_ROOT}`,
-  four-sink failure reporting opens an Aegis/spool entry plus deduplicated `[P0]`
-  issue, and `ADR-0100` `status.json` blocks all commits, pushes, and releases
-  until fixed and re-run green or explicitly overridden by the owner.
+  or `gates.block.hard_cap_seconds` (part 15, `BLOCK_BUDGET_EXCEEDED`) during a
+  run: on CodeBuild the container finishes cleanly within
+  `codebuild.kill_timeout_minutes` (part 4) so warm caches and Report Groups
+  persist, stops background daemons, fails the SLA gate, writes all four
+  reporting sinks (`aegis` / pre-`B4` spool `defects.jsonl`, redacted
+  deduplicated `[P0]` issue, `status.json`), and splits into finer parallel
+  shards (or is flagged not feasible under ADR-0032 if still impossible).
+* A genuinely hung or deadlocked test produces zero output/progress for
+  `codebuild.stall_kill_minutes` (part 4): the stall watchdog kills it early
+  without burning `codebuild.kill_timeout_minutes` (part 4), dumps
+  thread/stack diagnostics, emits all four sinks, and terminates the container
+  immediately.
+* A slow non-hung CodeBuild container hits `codebuild.kill_timeout_minutes`
+  (part 4): AWS kills the container hard, `run-codebuild-gate.sh` marks
+  `TIMED_OUT`, writes all four sinks, and incurs zero idle billing.
+* A fast warm build finishes with lingering Gradle/browser background daemons:
+  `post_build` runs `./gradlew --stop` and terminates background helpers before
+  exit so CodeBuild stops billing immediately.
+* A multi-defect build hits a failure in Java, a surviving mutant in PITest or
+  StrykerJS or `mutate-hooks.sh` / `mutate-codebuild-gate.sh`, and a Meta Infer
+  issue: `batch.fast-fail: false`, Gradle `--continue`, and full-run mutation
+  prevent aborting on the first failure or first surviving mutant, reporting
+  every defect and survivor together before exiting non-zero.
+* A fuzz target discovers a crash during a time-boxed fuzzing block (within
+  `gates.block.hard_cap_seconds`, part 15): the reproducer artifact is saved
+  under `{DATA_ROOT}`, four-sink failure reporting opens an Aegis/spool entry
+  plus deduplicated `[P0]` issue, and `ADR-0100` `status.json` blocks all
+  commits, pushes, and releases until fixed and re-run green or explicitly
+  overridden by the owner.
 * Parallel subagents invoke local `30s–180s` suites simultaneously, or
-  `spot.cost.hard_cutoff_eur` (part 4) forces offline Dell fallback: inner
-  tools check `MEANDERS_DELL_HEAVY_LOCK_HELD=1` / inherited FD **before**
-  `flock -n` so they stay on Dell without spurious Spot overflow; `< 30s` tiny
-  checks bypass the lock; Dell-only tasks (`B1-19`, `B4-27`, Runbooks,
-  `ADR-0019` secrets) and cutoff fallback wait on blocking `flock`; otherwise,
-  busy medium suites overflow immediately via `flock -n` onto
-  `meanders-spot-bench` or ephemeral `meanders-spot-shard-2..N` (never stopping
-  an active primary run). Cutoff fallback shards promoted heavy suites into
-  `<= 300s` per-target blocks inside Tier 3's 45-minute window, caps Dell
-  `stryker --concurrency 2`, and stops Gradle daemons after each run while
-  parallel coding, doc, and review subagents continue with zero 5-minute
-  completion timeout under `process.reviews_watchdog_seconds` (part 17).
+  `codebuild.cost.hard_cutoff_eur` (part 4) / AWS Budgets 95% IAM deny forces
+  offline Dell fallback: inner tools check `MEANDERS_DELL_HEAVY_LOCK_HELD=1` /
+  inherited FD **before** `flock -n` so they stay on Dell without spurious
+  CodeBuild overflow; `< 30s` tiny checks bypass the lock; Dell-only tasks
+  (`B1-19`, `B4-27`, Runbooks, `ADR-0019` secrets) and cutoff fallback wait on
+  blocking `flock`; otherwise, busy medium suites overflow immediately via
+  `flock -n` onto AWS CodeBuild (`tools/ci/run-codebuild-gate.sh`). Cutoff
+  fallback shards promoted heavy suites inside Tier 3's 45-minute window, caps
+  Dell `stryker --concurrency 2`, and stops Gradle daemons after each run while
+  parallel coding, doc, and review subagents continue with zero completion
+  timeout under `process.reviews_watchdog_seconds` (part 17).
+* `tools/ci/codebuild-prune.sh` runs while `/srv/data/meanders/ci-artifacts/`
+  contains both expired directories (older than
+  `codebuild.artifact_retention_days`, part 4) and newer artifacts exceeding
+  `codebuild.dell_artifact_cap_gb` (part 4): expired directories delete first,
+  then oldest remaining build directories delete until usage is within cap
+  without touching any in-flight staging directory.
 
 ## Module contract
 

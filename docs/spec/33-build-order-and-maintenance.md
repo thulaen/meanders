@@ -1,6 +1,6 @@
 # Build order and maintenance
 
-Status: Approved by the owner on 2026-12-06 (ADR-0081, ADR-0074, ADR-0089, ADR-0091, ADR-0092, ADR-0093, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0099, ADR-0102, ADR-0103, ADR-0104, ADR-0105)
+Status: Approved by the owner on 2026-12-06 (ADR-0081, ADR-0074, ADR-0089, ADR-0091, ADR-0092, ADR-0093, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0099, ADR-0103, ADR-0104, ADR-0105, ADR-0107)
 Part: 33 of the Meanders specification
 Related: [part 3](03-architecture.md), [part 4](04-infrastructure.md),
 [part 15](15-quality-gates.md), [part 16](16-release.md),
@@ -23,10 +23,10 @@ Related: [part 3](03-architecture.md), [part 4](04-infrastructure.md),
 [ADR-0097](../adr/0097-pre-coding-hardening-gaps-233-to-261-and-gate-080.md),
 [ADR-0098](../adr/0098-ninety-percent-mutation-bar-hundred-percent-all-other-gates.md),
 [ADR-0099](../adr/0099-atomic-400k-context-build-task-decomposition.md),
-[ADR-0102](../adr/0102-gcloud-cli-and-ephemeral-spot-vm-benchmark.md),
 [ADR-0103](../adr/0103-angular-22-m3-expressive-bbc-gel-govuk-kraken.md),
 [ADR-0104](../adr/0104-spot-auto-issues-jit-tests-infer-guava-assertj-chaos-sync.md),
-[ADR-0105](../adr/0105-three-min-target-fifty-eur-cap-five-subagents-and-link-adaptation.md)
+[ADR-0105](../adr/0105-three-min-target-fifty-eur-cap-five-subagents-and-link-adaptation.md),
+[ADR-0107](../adr/0107-aws-codebuild-ireland-and-full-gcp-removal.md)
 
 ## Purpose
 
@@ -99,8 +99,9 @@ and passes `100` percent on every non-mutation gate plus
 `>= gates.mutation.min_score` on mutation testing (ADR-0098) within the test/CI
 execution placement warn/auto-split target and hard wall-clock budget
 (`gates.block.target_seconds` and `gates.block.hard_cap_seconds`, part 15)
-across Dell and horizontal `N = 1..6` Spot VMs (`spot.shard.max_modules_per_vm`
-and `spot.cost.*` spend cap in part 4) before commit. Stage `N+1` starts only
+across Dell and AWS CodeBuild `BUILD_GENERAL1_2XLARGE` in `eu-west-1`
+(`codebuild.shard.max_modules_per_build` and `codebuild.cost.*` spend guard in
+part 4) before commit. Stage `N+1` starts only
 after Stage `N`'s `*-EXIT` task passes.
 
 ## Authoritative stack version table
@@ -206,12 +207,18 @@ scheduled scan, gate run, restore drill, or waiver is overdue (part 23).
    `v1.3.0` (`sha256: 02be62ba931cb43e2d42bbf7abf4bd9a410cf8464cce5453934e25c90a825850`);
    expect `verifyVersionLocks` and Infer checksum verification to fail on any
    unapproved bump or tampered archive (REQ-33-007).
-7. Verify `ADR-0105` build-stage ordering and operational guardrails:
-   `searchmodel` in `B2` emits `LinkAdaptationProfile` before `linkmethods` in
-   `B3` consumes it (acyclic layer order), while build-plan execution enforces
-   `<= 3m` warn/auto-split target, `<= 5m` hard cap, `<= €50/mo` GCP spend
-   guard, `<= 5m` subagent watchdogs, and `>= 5` distinct session IDs in
-   review receipts (REQ-33-008).
+7. Verify `ADR-0105` and `ADR-0107` build-stage ordering and operational
+   guardrails: `searchmodel` in `B2` emits `LinkAdaptationProfile` before
+   `linkmethods` in `B3` consumes it (acyclic layer order), while build-plan
+   execution enforces the global test SLA (`gates.block.target_seconds` and
+   `gates.block.hard_cap_seconds` in part 15), hung-test stall killer and AWS
+   kill-switch (`codebuild.stall_kill_minutes` and
+   `codebuild.kill_timeout_minutes` in part 4), full defect capture, AWS
+   CodeBuild dual spend guard (`codebuild.cost.*` in part 4), liveness-only
+   subagent/review watchdogs (`process.subagent_watchdog_seconds` and
+   `process.reviews_watchdog_seconds` in part 17), and the distinct subagent
+   session floor (`process.min_subagents_per_task` in part 17) in review
+   receipts (REQ-33-008).
 
 ## Edge cases
 
