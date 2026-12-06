@@ -16,6 +16,11 @@ WORK=$(mktemp -d "${BASE_TMP}/mutate-bkl.XXXXXX") || exit 2
 trap 'rm -rf "$WORK"' EXIT
 mkdir -p "${WORK}/res"
 
+if ! bash "${HERE}/test-backup-layout.sh" >/dev/null 2>&1; then
+  printf 'mutate-backup-layout: ERR baseline test failed\n' >&2
+  exit 1
+fi
+
 JOBS=6 total=0 running=0
 IDS=()
 

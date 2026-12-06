@@ -23,8 +23,12 @@ const hookTgts = () => new Set(["check-commit-msg", "review-receipt",
   "readiness/common", "check-staged", "readiness/rules-r13", "check-readiness",
   "readiness/rules-r14", "check-heavy-gate", "check-privacy-encoding",
 ].map((s) => `tools/hooks/${s}.sh`));
-const shAlias = (b: string) => ({ "meanders-receiptd": "receiptd",
-  "meanders-ci-slice-guard": "docker-cgroups", "verify-host": "harden-os" })[b];
+const shAlias = (b: string) => ({
+  "meanders-receiptd": "receiptd",
+  "meanders-ci-slice-guard": "docker-cgroups",
+  "pgbackrest-ssh-filter": "backup-layout",
+  "verify-host": "harden-os",
+})[b];
 
 export function validateRelPath(raw: string): string {
   const p = raw.trim();

@@ -61,7 +61,7 @@ function baseContainer(
   const { homeDir: home, tmpDir: tmp, repoDir, image } = CI_DEFAULTS;
   const apt = "apt-get update -qq && apt-get install -y -qq " +
     "--no-install-recommends bash git jq gawk curl ca-certificates unzip " +
-    "procps";
+    "procps openssh-client";
   const mkUser = `{ id -u ${user} >/dev/null 2>&1 || ` +
     `useradd -m -u 1001 -d ${home} ${user}; }`;
   const setup = [

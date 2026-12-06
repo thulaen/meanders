@@ -149,3 +149,16 @@ test("evaluateMutationScore and runMutationSuite edge cases", async () => {
   }), { nowMs: () => now, waivers: [{ ...base, target: "php:xenforo" }] });
   expect(wPick.passed).toBe(false);
 });
+
+test("pgbackrest-ssh-filter.sh aliases cleanly to backup-layout suite", () => {
+  expect(resolveShellStem("tools/host/pgbackrest-ssh-filter.sh"))
+    .toBe("backup-layout");
+  const tgts = classifyMutationTargets([
+    "tools/host/setup-backup-layout.sh",
+    "tools/host/pgbackrest-ssh-filter.sh",
+  ]);
+  expect(tgts.map((t) => [t.moduleKey, t.plan.args])).toEqual([
+    ["shell:tools/host/tests/mutate-backup-layout.sh",
+      ["bash", "tools/host/tests/mutate-backup-layout.sh"]],
+  ]);
+});

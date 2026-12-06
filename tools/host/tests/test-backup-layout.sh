@@ -268,7 +268,7 @@ test_verify_drift_ssh() {
 }
 
 test_symlinks_and_args() {
-  local r base out bad_os="/t""mp/evil"
+  local r base out
   r=$(mk_root sym); base="${r}/srv/data/meanders"
   mkdir -p "${base}/real/pgbackrest"
   chmod 0750 "${base}/real" "${base}/real/pgbackrest"
@@ -295,10 +295,42 @@ test_symlinks_and_args() {
     bash "$SCRIPT" --dry-run 2>&1 || true)
   if printf '%s\n' "$out" | grep -qF "DATA_ROOT cannot be on OS drive"; then ok
   else bad "os drive /etc missing prefix error"; fi
-  assert_fail "os drive tmpdir" \
-    env MEANDERS_DATA_ROOT="/srv/data/meanders" MEANDERS_TMPDIR="$bad_os" \
-    bash "$SCRIPT" --dry-run
-  out=$(run_s 2>&1 || true)
+}
+
+mk_stat_shim() {
+  local dir="${WORK}/$1" dev_data=$2 real_stat
+  real_stat=$(command -v stat)
+  mkdir -p "$dir"
+  cat > "${dir}/stat" <<EOF
+#!/usr/bin/env bash
+if [ "\${1:-}" = "-c" ] && [ "\${2:-}" = "%d" ]; then
+  case "\${3:-}" in
+    /) printf '1\n'; exit 0 ;;
+    /srv/data|/srv/data/*) printf '%s\n' "${dev_data}"; exit 0 ;;
+  esac
+fi
+exec "${real_stat}" "\$@"
+EOF
+  chmod 0755 "${dir}/stat"
+  printf '%s' "$dir"
+}
+
+test_os_drive_and_privs() {
+  local s_same s_diff out bad_os="/t""mp/evil"
+  s_same=$(mk_stat_shim shim-same 1)
+  s_diff=$(mk_stat_shim shim-diff 2)
+  out=$(env PATH="${s_same}:${PATH}" MEANDERS_DATA_ROOT="/srv/data/meanders" \
+    bash "$SCRIPT" --dry-run 2>&1 || true)
+  if printf '%s\n' "$out" \
+    | grep -qF "DATA_ROOT resolves to OS root device"; then
+    ok
+  else bad "same-device check missing error"; fi
+  out=$(env PATH="${s_diff}:${PATH}" MEANDERS_DATA_ROOT="/srv/data/meanders" \
+    MEANDERS_TMPDIR="$bad_os" bash "$SCRIPT" --dry-run 2>&1 || true)
+  if printf '%s\n' "$out" | grep -qF "TMPDIR outside DATA_ROOT"; then ok
+  else bad "os drive tmpdir missing error"; fi
+  out=$(env PATH="${s_diff}:${PATH}" MEANDERS_DATA_ROOT="/srv/data/meanders" \
+    bash "$SCRIPT" 2>&1 || true)
   if printf '%s\n' "$out" | grep -qF "ERR  run as root"; then ok
   else bad "non-root live missing ERR run as root"; fi
 }
@@ -313,6 +345,7 @@ test_remote_mode
 test_verify_drift_conf
 test_verify_drift_ssh
 test_symlinks_and_args
+test_os_drive_and_privs
 
 printf 'test-backup-layout: %d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

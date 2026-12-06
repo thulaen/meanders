@@ -110,7 +110,7 @@ test("checkHeavyGate sets up grouped user and 0444 heavy file", async () => {
   expect(setup.args.slice(0, 3)).toEqual(["sh", "-eu", "-c"]);
   expect(setup.args[3]).toBe(
     "apt-get update -qq && apt-get install -y -qq --no-install-recommends" +
-      " bash git jq gawk curl ca-certificates unzip procps" +
+      " bash git jq gawk curl ca-certificates unzip procps openssh-client" +
       " && mkdir -p /run/meanders/home /run/meanders/tmp" +
       " && printf '[safe]\\n\\tdirectory = *\\n' > " +
       "/run/meanders/home/.gitconfig" +
