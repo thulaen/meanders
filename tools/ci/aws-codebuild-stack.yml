@@ -1,0 +1,390 @@
+# AWS CodeBuild serverless CI/CD stack in eu-west-1 (Ireland) (ADR-0107).
+# REQ: REQ-04-079
+# REQ: REQ-04-080
+# REQ: REQ-04-081
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  Meanders serverless AWS CodeBuild stack in eu-west-1 (ADR-0107): 2XLARGE
+  main/batch CI, Lambda docs, ECR pull-through, 7d S3, Report Groups, Budgets.
+
+Rules:
+  RequireIrelandRegion:
+    Assertions:
+      - Assert: !Equals [!Ref 'AWS::Region', eu-west-1]
+        AssertDescription: Deploy strictly in eu-west-1 (Ireland, ADR-0107).
+
+Parameters:
+  ProjectPrefix: { Type: String, Default: meanders,
+    AllowedPattern: '^[a-z0-9-]+$' }
+  GitHubRepoUrl: { Type: String,
+    AllowedPattern: '^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' }
+  GitHubConnectionArn: { Type: String, Default: '' }
+  MonthlyBudgetUsd: { Type: Number, Default: 55, MinValue: 22, MaxValue: 110,
+    Description: 'USD cap (~EUR 50 codebuild.cost.monthly_cap_eur; AWS=USD).' }
+  AlertEmail: { Type: String,
+    AllowedPattern: '^[^@\s]+@[^@\s]+\.[^@\s]+$' }
+  ArtifactRetentionDays: { Type: Number, Default: 7,
+    AllowedValues: [1, 3, 5, 7, 14, 30] }
+  KillTimeoutMinutes: { Type: Number, Default: 45, MinValue: 15, MaxValue: 60 }
+  StallKillMinutes: { Type: Number, Default: 5, MinValue: 2, MaxValue: 15 }
+  BlockTargetSeconds: { Type: Number, Default: 900, MinValue: 180,
+    MaxValue: 1200 }
+  BlockHardCapSeconds: { Type: Number, Default: 1800, MinValue: 300,
+    MaxValue: 2400 }
+  MaxModulesPerBuild: { Type: Number, Default: 3, MinValue: 1, MaxValue: 6 }
+  ToolchainImageDigest: { Type: String,
+    AllowedPattern: '^sha256:[0-9a-f]{64}$' }
+  DockerHubCredsArn: { Type: String, Default: '' }
+  GhcrCredsArn: { Type: String, Default: '' }
+Conditions:
+  HasGitHubConn: !Not [!Equals [!Ref GitHubConnectionArn, '']]
+  HasDockerHubCreds: !Not [!Equals [!Ref DockerHubCredsArn, '']]
+  HasGhcrCreds: !Not [!Equals [!Ref GhcrCredsArn, '']]
+Resources:
+  ToolchainRepo:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: !Sub '${ProjectPrefix}-ci-toolchain'
+      ImageScanningConfiguration: { ScanOnPush: true }
+      LifecyclePolicy:
+        LifecyclePolicyText: >-
+          {"rules":[{"rulePriority":1,"description":"Expire untagged 1d",
+          "selection":{"tagStatus":"untagged","countType":"sinceImagePushed",
+          "countUnit":"days","countNumber":1},"action":{"type":"expire"}},
+          {"rulePriority":2,"description":"Keep last 3 images",
+          "selection":{"tagStatus":"any","countType":"imageCountMoreThan",
+          "countNumber":3},"action":{"type":"expire"}}]}
+  EcrPtcPublic:
+    Type: AWS::ECR::PullThroughCacheRule
+    Properties:
+      EcrRepositoryPrefix: !Sub '${ProjectPrefix}-ecr-public'
+      UpstreamRegistry: ecr-public
+      UpstreamRegistryUrl: public.ecr.aws
+  EcrPtcDockerHub:
+    Type: AWS::ECR::PullThroughCacheRule
+    Condition: HasDockerHubCreds
+    Properties:
+      EcrRepositoryPrefix: !Sub '${ProjectPrefix}-dockerhub'
+      UpstreamRegistry: docker-hub
+      UpstreamRegistryUrl: registry-1.docker.io
+      CredentialArn: !Ref DockerHubCredsArn
+  EcrPtcGhcr:
+    Type: AWS::ECR::PullThroughCacheRule
+    Condition: HasGhcrCreds
+    Properties:
+      EcrRepositoryPrefix: !Sub '${ProjectPrefix}-ghcr'
+      UpstreamRegistry: github-container-registry
+      UpstreamRegistryUrl: ghcr.io
+      CredentialArn: !Ref GhcrCredsArn
+  ArtifactBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub '${ProjectPrefix}-ci-${AWS::AccountId}-${AWS::Region}'
+      PublicAccessBlockConfiguration: { BlockPublicAcls: true,
+        BlockPublicPolicy: true, IgnorePublicAcls: true,
+        RestrictPublicBuckets: true }
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+      LifecycleConfiguration:
+        Rules:
+          - { Id: ExpireCaches, Prefix: caches/, Status: Enabled,
+              ExpirationInDays: !Ref ArtifactRetentionDays }
+          - { Id: ExpireArtifacts, Prefix: artifacts/, Status: Enabled,
+              ExpirationInDays: !Ref ArtifactRetentionDays }
+          - { Id: ExpireReports, Prefix: reports/, Status: Enabled,
+              ExpirationInDays: !Ref ArtifactRetentionDays }
+          - { Id: AbortIncompleteMultipart, Status: Enabled,
+              AbortIncompleteMultipartUpload: { DaysAfterInitiation: 1 } }
+  ArtifactBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref ArtifactBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{ Sid: DenyInsecureTransport, Effect: Deny, Principal: '*',
+          Action: 's3:*', Resource: [!GetAtt ArtifactBucket.Arn,
+            !Sub '${ArtifactBucket.Arn}/*'],
+          Condition: { Bool: { 'aws:SecureTransport': 'false' } } }]
+  MainLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties: { LogGroupName: !Sub '/aws/codebuild/${ProjectPrefix}-ci',
+      RetentionInDays: !Ref ArtifactRetentionDays }
+  DocsLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties: { LogGroupName: !Sub '/aws/codebuild/${ProjectPrefix}-docs',
+      RetentionInDays: !Ref ArtifactRetentionDays }
+  CodeBuildServiceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{ Effect: Allow,
+          Principal: { Service: codebuild.amazonaws.com },
+          Action: 'sts:AssumeRole' }]
+      Policies:
+        - PolicyName: LeastPrivilegeCodeBuild
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - { Effect: Allow, Action: ['ecr:GetAuthorizationToken'],
+                  Resource: '*' }
+              - Effect: Allow
+                Action: ['ecr:BatchCheckLayerAvailability',
+                  'ecr:GetDownloadUrlForLayer', 'ecr:BatchGetImage',
+                  'ecr:BatchImportUpstreamImage', 'ecr:CreateRepository']
+                Resource: !Join ['', [
+                  !Sub 'arn:${AWS::Partition}:ecr:${AWS::Region}:',
+                  !Sub '${AWS::AccountId}:repository/${ProjectPrefix}-*']]
+              - { Effect: Allow, Action: ['s3:ListBucket',
+                  's3:GetBucketLocation', 's3:GetBucketAcl'],
+                  Resource: !GetAtt ArtifactBucket.Arn }
+              - Effect: Allow
+                Action: ['s3:GetObject', 's3:PutObject', 's3:DeleteObject',
+                  's3:AbortMultipartUpload', 's3:ListMultipartUploadParts']
+                Resource: !Sub '${ArtifactBucket.Arn}/*'
+              - Effect: Allow
+                Action: ['logs:CreateLogStream', 'logs:PutLogEvents']
+                Resource: [!GetAtt MainLogGroup.Arn, !GetAtt DocsLogGroup.Arn]
+              - Effect: Allow
+                Action: ['codebuild:CreateReportGroup',
+                  'codebuild:CreateReport', 'codebuild:UpdateReport',
+                  'codebuild:BatchPutTestCases',
+                  'codebuild:BatchPutCodeCoverages']
+                Resource: !Join ['', [
+                  !Sub 'arn:${AWS::Partition}:codebuild:${AWS::Region}:',
+                  !Sub '${AWS::AccountId}:report-group/${ProjectPrefix}-*']]
+              - Effect: Allow
+                Action: ['codebuild:StartBuild', 'codebuild:StopBuild',
+                  'codebuild:RetryBuild', 'codebuild:ListBuildsForProject',
+                  'codebuild:BatchGetBuilds']
+                Resource:
+                  - !Join ['', [
+                    !Sub 'arn:${AWS::Partition}:codebuild:${AWS::Region}:',
+                    !Sub '${AWS::AccountId}:project/${ProjectPrefix}-ci']]
+                  - !Join ['', [
+                    !Sub 'arn:${AWS::Partition}:codebuild:${AWS::Region}:',
+                    !Sub '${AWS::AccountId}:project/${ProjectPrefix}-docs']]
+              - !If [HasGitHubConn, { Effect: Allow,
+                  Action: ['codeconnections:UseConnection',
+                    'codeconnections:GetConnectionToken',
+                    'codeconnections:GetConnection',
+                    'codestar-connections:UseConnection',
+                    'codestar-connections:GetConnectionToken',
+                    'codestar-connections:GetConnection'],
+                  Resource: !Ref GitHubConnectionArn }, !Ref 'AWS::NoValue']
+              - !If [HasDockerHubCreds, { Effect: Allow,
+                  Action: ['secretsmanager:GetSecretValue'],
+                  Resource: !Ref DockerHubCredsArn }, !Ref 'AWS::NoValue']
+              - !If [HasGhcrCreds, { Effect: Allow,
+                  Action: ['secretsmanager:GetSecretValue'],
+                  Resource: !Ref GhcrCredsArn }, !Ref 'AWS::NoValue']
+  CodeBuildTriggerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              AWS: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:root'
+            Action: 'sts:AssumeRole'
+      Policies:
+        - PolicyName: TriggerStackProjectsOnly
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: ['codebuild:StartBuild', 'codebuild:StartBuildBatch',
+                  'codebuild:StopBuild', 'codebuild:StopBuildBatch',
+                  'codebuild:BatchGetBuilds', 'codebuild:BatchGetBuildBatches',
+                  'codebuild:ListBuildsForProject',
+                  'codebuild:ListBuildBatchesForProject']
+                Resource: [!GetAtt MainProject.Arn, !GetAtt DocsProject.Arn]
+              - Effect: Allow
+                Action: ['s3:GetObject', 's3:ListBucket']
+                Resource: [!GetAtt ArtifactBucket.Arn,
+                  !Sub '${ArtifactBucket.Arn}/artifacts/*',
+                  !Sub '${ArtifactBucket.Arn}/reports/*']
+              - { Effect: Allow, Action: ['logs:GetLogEvents'],
+                  Resource: [!GetAtt MainLogGroup.Arn,
+                    !GetAtt DocsLogGroup.Arn] }
+  BudgetStartBuildDenyPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      Description: Denies CodeBuild starts at 95% monthly budget (ADR-0107).
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{ Sid: DenyCodeBuildStartAtBudgetCeiling, Effect: Deny,
+          Action: ['codebuild:StartBuild', 'codebuild:StartBuildBatch'],
+          Resource: '*' }]
+  BudgetsActionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{ Effect: Allow,
+          Principal: { Service: budgets.amazonaws.com },
+          Action: 'sts:AssumeRole' }]
+      Policies:
+        - PolicyName: AttachBudgetDenyPolicy
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement: [{ Effect: Allow,
+              Action: ['iam:AttachRolePolicy', 'iam:DetachRolePolicy'],
+              Resource: [!GetAtt CodeBuildTriggerRole.Arn,
+                !GetAtt CodeBuildServiceRole.Arn],
+              Condition: { ArnEquals: {
+                'iam:PolicyARN': !Ref BudgetStartBuildDenyPolicy } } }]
+  JunitReportGroup:
+    Type: AWS::CodeBuild::ReportGroup
+    Properties:
+      Name: !Sub '${ProjectPrefix}-ci-junit-reports'
+      Type: TEST
+      ExportConfig: { ExportConfigType: S3, S3Destination: {
+        Bucket: !Ref ArtifactBucket, Path: reports/junit, Packaging: NONE } }
+  JacocoReportGroup:
+    Type: AWS::CodeBuild::ReportGroup
+    Properties:
+      Name: !Sub '${ProjectPrefix}-ci-jacoco-reports'
+      Type: CODE_COVERAGE
+      ExportConfig: { ExportConfigType: S3, S3Destination: {
+        Bucket: !Ref ArtifactBucket, Path: reports/jacoco, Packaging: NONE } }
+  MainProject:
+    Type: AWS::CodeBuild::Project
+    Properties:
+      Name: !Sub '${ProjectPrefix}-ci'
+      ServiceRole: !GetAtt CodeBuildServiceRole.Arn
+      TimeoutInMinutes: !Ref KillTimeoutMinutes
+      Source:
+        Type: GITHUB
+        Location: !Ref GitHubRepoUrl
+        BuildSpec: tools/ci/buildspec.yml
+        ReportBuildStatus: true
+        GitCloneDepth: 0
+        Auth: !If [HasGitHubConn,
+          { Type: CODECONNECTIONS, Resource: !Ref GitHubConnectionArn },
+          !Ref 'AWS::NoValue']
+      Environment:
+        Type: LINUX_CONTAINER
+        ComputeType: BUILD_GENERAL1_2XLARGE
+        Image: !Join ['', [
+          !Sub '${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/',
+          !Sub '${ToolchainRepo}@${ToolchainImageDigest}']]
+        ImagePullCredentialsType: SERVICE_ROLE
+        PrivilegedMode: true
+        EnvironmentVariables:
+          - { Name: CODEBUILD_BUCKET, Value: !Ref ArtifactBucket }
+          - Name: ECR_REGISTRY
+            Value: !Sub '${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com'
+          - { Name: STALL_KILL_MINUTES, Value: !Ref StallKillMinutes }
+          - { Name: BLOCK_TARGET_SECONDS, Value: !Ref BlockTargetSeconds }
+          - { Name: BLOCK_HARD_CAP_SECONDS, Value: !Ref BlockHardCapSeconds }
+          - { Name: MAX_MODULES_PER_BUILD, Value: !Ref MaxModulesPerBuild }
+          - !If [HasDockerHubCreds,
+              { Name: TESTCONTAINERS_HUB_IMAGE_NAME_PREFIX, Value: !Join ['', [
+                !Sub '${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/',
+                !Sub '${ProjectPrefix}-dockerhub/']] }, !Ref 'AWS::NoValue']
+      Cache: { Type: LOCAL, Modes: [LOCAL_DOCKER_LAYER_CACHE,
+        LOCAL_SOURCE_CACHE, LOCAL_CUSTOM_CACHE] }
+      Artifacts: { Type: S3, Location: !Ref ArtifactBucket, Path: artifacts,
+        NamespaceType: BUILD_ID, Packaging: NONE }
+      LogsConfig:
+        CloudWatchLogs: { Status: ENABLED, GroupName: !Ref MainLogGroup }
+      BuildBatchConfig: { ServiceRole: !GetAtt CodeBuildServiceRole.Arn,
+        BatchReportMode: REPORT_AGGREGATED_BATCH, CombineArtifacts: true,
+        TimeoutInMins: !Ref KillTimeoutMinutes,
+        Restrictions: { MaximumBuildsAllowed: 6 } }
+      Triggers:
+        Webhook: true
+        BuildType: BUILD_BATCH
+        FilterGroups:
+          - - { Type: EVENT, Pattern: PUSH }
+            - Type: FILE_PATH
+              Pattern: !Join ['', [
+                '^(backend|frontend|xenforo|pipeline|compose|contracts|',
+                'tools|\.claude|\.github)/|^lefthook\.yml$|^GATE_VERSION$']]
+          - - { Type: EVENT, Pattern: PUSH }
+            - { Type: HEAD_REF, Pattern: '^refs/tags/v' }
+  DocsProject:
+    Type: AWS::CodeBuild::Project
+    Properties:
+      Name: !Sub '${ProjectPrefix}-docs'
+      ServiceRole: !GetAtt CodeBuildServiceRole.Arn
+      Source:
+        Type: GITHUB
+        Location: !Ref GitHubRepoUrl
+        BuildSpec: tools/ci/buildspec-docs.yml
+        ReportBuildStatus: true
+        GitCloneDepth: 0
+        Auth: !If [HasGitHubConn,
+          { Type: CODECONNECTIONS, Resource: !Ref GitHubConnectionArn },
+          !Ref 'AWS::NoValue']
+      Environment:
+        Type: LINUX_LAMBDA_CONTAINER
+        ComputeType: BUILD_LAMBDA_10GB
+        Image: !Join ['', [
+          !Sub '${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/',
+          !Sub '${ToolchainRepo}@${ToolchainImageDigest}']]
+        ImagePullCredentialsType: SERVICE_ROLE
+      Artifacts: { Type: NO_ARTIFACTS }
+      LogsConfig:
+        CloudWatchLogs: { Status: ENABLED, GroupName: !Ref DocsLogGroup }
+      Triggers:
+        Webhook: true
+        FilterGroups:
+          - - { Type: EVENT, Pattern: PUSH }
+            - { Type: FILE_PATH,
+                Pattern: '^(docs/.*|(AGENTS|CLAUDE|CODEX|README)\.md)$' }
+            - Type: FILE_PATH
+              Pattern: !Join ['', [
+                '^(backend|frontend|xenforo|pipeline|compose|contracts|',
+                'tools|\.claude|\.github)/|^lefthook\.yml$|^GATE_VERSION$']]
+              ExcludeMatchedPattern: true
+  MonthlyCostBudget:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: !Sub '${ProjectPrefix}-codebuild-monthly'
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: { Amount: !Ref MonthlyBudgetUsd, Unit: USD }
+      NotificationsWithSubscribers:
+        - Notification: { ComparisonOperator: GREATER_THAN,
+            NotificationType: ACTUAL, Threshold: 50,
+            ThresholdType: PERCENTAGE }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref AlertEmail }]
+        - Notification: { ComparisonOperator: GREATER_THAN,
+            NotificationType: ACTUAL, Threshold: 80,
+            ThresholdType: PERCENTAGE }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref AlertEmail }]
+        - Notification: { ComparisonOperator: GREATER_THAN,
+            NotificationType: ACTUAL, Threshold: 90,
+            ThresholdType: PERCENTAGE }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref AlertEmail }]
+        - Notification: { ComparisonOperator: GREATER_THAN,
+            NotificationType: ACTUAL, Threshold: 100,
+            ThresholdType: PERCENTAGE }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref AlertEmail }]
+  BudgetDenyAction:
+    Type: AWS::Budgets::BudgetsAction
+    DependsOn: MonthlyCostBudget
+    Properties:
+      BudgetName: !Sub '${ProjectPrefix}-codebuild-monthly'
+      NotificationType: ACTUAL
+      ActionType: APPLY_IAM_POLICY
+      ActionThreshold: { Type: PERCENTAGE, Value: 95 }
+      ApprovalModel: AUTOMATIC
+      ExecutionRoleArn: !GetAtt BudgetsActionRole.Arn
+      Definition:
+        IamActionDefinition: { PolicyArn: !Ref BudgetStartBuildDenyPolicy,
+          Roles: [!Ref CodeBuildTriggerRole, !Ref CodeBuildServiceRole] }
+      Subscribers: [{ Type: EMAIL, Address: !Ref AlertEmail }]
+Outputs:
+  ArtifactBucketName: { Value: !Ref ArtifactBucket }
+  ToolchainRepoUri: { Value: !GetAtt ToolchainRepo.RepositoryUri }
+  MainProjectName: { Value: !Ref MainProject }
+  DocsProjectName: { Value: !Ref DocsProject }
+  JunitReportGroupArn: { Value: !GetAtt JunitReportGroup.Arn }
+  JacocoReportGroupArn: { Value: !GetAtt JacocoReportGroup.Arn }
+  TriggerRoleArn: { Value: !GetAtt CodeBuildTriggerRole.Arn }
