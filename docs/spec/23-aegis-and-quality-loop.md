@@ -668,10 +668,27 @@ variables) the way it does inside a linked worktree.
   (`REQ-23-098`, `REQ-23-099`). Each step is its own code commit with
   `Owner-Approval: ADR-0106`.
 * **Temp-root refusal (`REQ-23-099`).** A fixture refuses to run, with exit
-  code `2` and a plain message on standard error, when `TMPDIR` is unset, when
-  the resolved `TMPDIR` is not under `/srv/data` (`AGENTS.md` rule 5), or when
-  the resolved working directory is not under the resolved `TMPDIR`. Resolving
-  real paths means a symlink out of the temp root does not pass.
+  code `2` and a plain message on standard error, creating no files or
+  directories, when `TMPDIR` is unset or empty, when `TMPDIR` is not an
+  absolute path, when `realpath -m` fails, when the resolved `TMPDIR` does not
+  match one of the three canonical allowed temp roots reconciling `ADR-0106`
+  item 4 across host and CI containers: (1) strict child `/srv/data/*` (Dell
+  host and default, `AGENTS.md` rule 5 and `ADR-0106`), (2) strict child
+  `/run/meanders/*` (Tier 3 Dagger CI container `CI_DEFAULTS.tmpDir`,
+  `ADR-0033`), or (3) exact `${cb_src}/.meanders-tmp` or strict child
+  `${cb_src}/.meanders-tmp/*` (AWS CodeBuild NVMe, `ADR-0107`), strictly when
+  `CODEBUILD_SRC_DIR` is non-empty, absolute, and its resolved path `cb_src`
+  (`realpath -m "$CODEBUILD_SRC_DIR"`) is a strict child under `/codebuild/*`
+  (forming the anchor `${cb_src}/.meanders-tmp` without following symlinks on
+  `.meanders-tmp` itself); or when the fixture working directory argument is
+  empty or its resolved real path is not equal to or a strict child under the
+  resolved `TMPDIR`. Resolving real paths first (`realpath -m`) means relative
+  paths, bare root paths (`/srv/data`, `/run/meanders`, `/codebuild`, bare
+  `${cb_src}`), prefix collisions (`/srv/data2`, `/run/meanders2`,
+  `/codebuild2`, `${cb_src}/.meanders-tmp2`, sibling `${TMPDIR}2`), untrusted
+  `CODEBUILD_SRC_DIR` values (`/`, `/tmp/*`, `/var/*`, `/home/*`, `/root/*`,
+  `/srv`, `/run`, `/etc`, `/workspace`), and symlinks escaping an allowed root
+  or `TMPDIR` (including a `.meanders-tmp` symlink) all fail closed.
 * **Tamper guard (`REQ-23-098`).** `run-all.sh` finds the real repository from
   its own script path, using `git rev-parse --git-common-dir` in a clean
   environment, never the inherited one. Before the suites run and again after,
@@ -711,14 +728,28 @@ Then:
    suites end, then the guard fails, names the branch ref and restores nothing.
 5. Given `GIT_DIR`, `GIT_WORK_TREE` and `GIT_PREFIX` preset to the real
    repository before a nested fixture starts, when it runs under `env -i`
-   plus `PATH`, then it acts only on its own temp repository.
+   plus `PATH` and `TMPDIR` (plus `CODEBUILD_SRC_DIR` when running on AWS
+   CodeBuild), then it acts only on its own temp repository.
 6. Given a run from the main checkout (`GIT_INDEX_FILE=.git/index`, relative),
    when `run-all.sh` runs, then all suites pass and the guard passes.
-7. Given a working directory outside `TMPDIR`, when a fixture starts, then it
-   exits `2` and creates nothing.
-8. Given `TMPDIR` unset, or set outside `/srv/data`, when a fixture starts,
-   then it exits `2`. Given a working directory inside a valid `TMPDIR`, then
-   it runs (positive control).
+7. Given an empty working directory or a working directory outside `TMPDIR`
+   (including a symlink escaping `TMPDIR` or a sibling prefix collision
+   `${TMPDIR}2`), when a fixture starts, then it exits `2`, prints a plain
+   error on standard error, and creates nothing.
+8. Given `TMPDIR` unset, empty, relative, pointing to `/tmp`, `/var`, `/home`,
+   `/root`, a bare root (`/srv/data`, `/run/meanders`, bare
+   `${CODEBUILD_SRC_DIR}`), a prefix collision (`/srv/data2/...`,
+   `/run/meanders2/...`, `${CODEBUILD_SRC_DIR}/.meanders-tmp2`), a symlink
+   escaping the allowed root (including `.meanders-tmp` symlinked outside), or
+   an invalid/untrusted `CODEBUILD_SRC_DIR` (unset, empty, relative, bare
+   `/codebuild`, `/codebuild2/...`, `/`, `/tmp/*`, `/var/*`, `/home/*`,
+   `/root/*`, `/srv`, `/run`, `/etc`, or a symlink resolving outside
+   `/codebuild/*`), when a fixture starts, then it exits `2`, prints a plain
+   error on standard error, and creates nothing. Given a working directory
+   equal to or inside a valid `TMPDIR` matching `/srv/data/*`,
+   `/run/meanders/*`, or exact `${cb_src}/.meanders-tmp` /
+   `${cb_src}/.meanders-tmp/*` (with `CODEBUILD_SRC_DIR` resolving under
+   `/codebuild/*`), then it passes validation (positive controls).
 9. Given a failing suite and a tampering double in the same run, when the run
    ends, then it exits `1` and the output names both.
 10. Given another branch moves during the run, when the suites end, then the
@@ -746,12 +777,18 @@ Edge cases:
 * `GIT_DIR` pointing to `.git/worktrees/<name>`, and `GIT_COMMON_DIR` set:
   case 1. `GIT_WORK_TREE` set without `GIT_DIR`: case 5.
 * Submodule environment (`GIT_DIR` plus `GIT_PREFIX`): case 5.
-* `env -i` minimal environment with only `PATH`: case 5. Empty or unset
+* `env -i` minimal environment with only `PATH` and `TMPDIR` (plus
+  `CODEBUILD_SRC_DIR` when running on AWS CodeBuild): case 5. Empty or unset
   `HOME`, and unreadable global config: case 2.
 * Concurrent runs under the Dell `flock`: each uses its own temp root and the
   guard only reads (derived, checked by running two `run-all.sh` together).
 * Each test script run directly versus through `run-all.sh`: cases 2 and 5.
-* `TMPDIR` unset or a symlink: case 8 and case 7.
+* `TMPDIR` unset, empty, relative, bare root (`/srv/data`, `/run/meanders`,
+  bare `${CODEBUILD_SRC_DIR}`), prefix collision (`/srv/data2/...`,
+  `/run/meanders2/...`, `/codebuild2/...`, `${cb_src}/.meanders-tmp2`,
+  `${TMPDIR}2`), untrusted/symlinked `CODEBUILD_SRC_DIR` outside
+  `/codebuild/*`, or symlink out of an allowed root (including
+  `.meanders-tmp` symlink escape) or out of `TMPDIR`: cases 7 and 8.
 * A fixture that fails midway still leaves the guard values comparable: case 9.
 * Detached `HEAD` in the worktree: the guard records `HEAD` only.
 
