@@ -1,6 +1,6 @@
 # Aegis and the quality loop
 
-Status: Approved by the owner on 2026-12-06 (ADR-0042, ADR-0072, ADR-0085, ADR-0086, ADR-0091, ADR-0094, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0100, ADR-0104, ADR-0105)
+Status: Approved by the owner on 2026-12-06 (ADR-0042, ADR-0072, ADR-0085, ADR-0086, ADR-0091, ADR-0094, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0100, ADR-0104, ADR-0105, ADR-0106)
 Part: 23 of the Meanders specification
 Related: [part 4](04-infrastructure.md), [part 11](11-mcp-toolkit-and-policy.md),
 [part 14](14-reliability-and-operations.md), [part 15](15-quality-gates.md),
@@ -611,6 +611,140 @@ before installing the updated hook, or generate receipts for them before push.
     deterministic non-empty key invariant to `core.abbrev`.
 11. Pre-hook unpushed commits lack trailers and fail push until pushed before
     activation or reviewed.
+
+### Hook test git-environment isolation (ADR-0106)
+
+In plain words: hook tests build fake repositories. They must never act on the
+real one, even when git hands them hidden repository settings (environment
+variables) the way it does inside a linked worktree.
+
+* **Clean start (`REQ-23-097`).** `tools/hooks/tests/run-all.sh`, every hook
+  test script and every readiness fixture helper clear `GIT_DIR`,
+  `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_PREFIX`, `GIT_COMMON_DIR`,
+  `GIT_OBJECT_DIRECTORY`, `GIT_ALTERNATE_OBJECT_DIRECTORIES`, `GIT_NAMESPACE`,
+  `GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_*`, `GIT_CONFIG_VALUE_*`,
+  `GIT_CONFIG_PARAMETERS` and every `GIT_AUTHOR_*` and `GIT_COMMITTER_*`
+  variable. They clear the inherited `GIT_CEILING_DIRECTORIES` and then set it
+  to the parent of the fixture directory, so git never walks up into the real
+  repository. They set `GIT_TEMPLATE_DIR` to empty. Each script does this
+  itself, so a script run directly is as safe as one run through `run-all.sh`.
+* **Own config (`REQ-23-097`).** Fixtures never read the repo-local or global
+  git config. They use their own temp repositories, pass `-c user.name=...`,
+  `-c user.email=...` and `-c core.hooksPath=/dev/null` explicitly, set `HOME`
+  to the fixture directory, and run with `GIT_CONFIG_GLOBAL=/dev/null` and
+  `GIT_CONFIG_NOSYSTEM=1`.
+* **Caller mode variables (`REQ-23-100`).** The same scripts clear every
+  inherited `MEANDERS_*` variable except the lock guard
+  `MEANDERS_DELL_HEAVY_LOCK_HELD`, so a CI or developer shell cannot change
+  what a suite tests. The behaviour switches found in `tools/hooks/**` are
+  `MEANDERS_CI`, `MEANDERS_AMEND`, `MEANDERS_HEAVY_REQUIRE_STATE`,
+  `MEANDERS_PRIVACY_REQUIRE_BLOCKLIST`, `MEANDERS_NOW_UTC`,
+  `MEANDERS_AUTHOR_SESSION`, `MEANDERS_DISK_USED_PCT` and
+  `MEANDERS_MOCK_ELAPSED_SECS`; the path and tool overrides are cleared too.
+  A test sets only what it explicitly wants, and a test of CI mode passes
+  `MEANDERS_CI=1` itself. The clearing runs only in test and fixture entry
+  points (`run-all.sh`, test scripts, `readiness-lib.sh` as used by tests),
+  never in production hook paths, where these variables are legitimate input.
+  A test that touches a path override (receipts, evidence, spool, heavy
+  state, spend file, data root) sets it explicitly to a directory under
+  `TMPDIR`, and a suite that needs a tool override (such as the Node binary)
+  passes it explicitly. Incident: Tier 3 CI (issue #36) failed the case
+  `m90 partial fields bypass rejected even on 0.7.0 --commit` because the CI
+  step exports `MEANDERS_CI=1` and `rules-r13.sh` then returns early; it was
+  first noticed on the CI run for the `3b` push and reproduced on the
+  previous two commits.
+* **Two-step rollout.** Step A (urgent, fixes issue #36) clears `GIT_*` and
+  `MEANDERS_*` in `run-all.sh` and `readiness-lib.sh` (`REQ-23-097`,
+  `REQ-23-100`). Step B adds the tamper guard and the temp-root refusal
+  (`REQ-23-098`, `REQ-23-099`). Each step is its own code commit with
+  `Owner-Approval: ADR-0106`.
+* **Temp-root refusal (`REQ-23-099`).** A fixture refuses to run, with exit
+  code `2` and a plain message on standard error, when `TMPDIR` is unset, when
+  the resolved `TMPDIR` is not under `/srv/data` (`AGENTS.md` rule 5), or when
+  the resolved working directory is not under the resolved `TMPDIR`. Resolving
+  real paths means a symlink out of the temp root does not pass.
+* **Tamper guard (`REQ-23-098`).** `run-all.sh` finds the real repository from
+  its own script path, using `git rev-parse --git-common-dir` in a clean
+  environment, never the inherited one. Before the suites run and again after,
+  it records: the SHA-256 of the bytes of `.git/config`, of any
+  `config.worktree`, of the current worktree's index file and of a listing of
+  `.git/hooks`, plus the commit ID of the current worktree's `HEAD` and of
+  the branch it points to (a detached `HEAD` has only the first). Other
+  branches are not recorded, because other workers legitimately commit to them
+  at the same time. If any value changed it exits `1` with a message naming
+  what changed and both values, and reports the failure as a defect to Aegis
+  (or the spool before Stage B4, `AGENTS.md` rule 9) without unredacted paths.
+  It never restores anything silently and never edits the repository.
+* **Order.** The tamper guard runs last, after the suites, and a suite failure
+  does not hide a guard failure: both are reported.
+* **Owner approval.** The code that implements this section changes
+  `tools/hooks/*` and carries `Owner-Approval: ADR-0106` (R11).
+* **Dell lock.** The guard only reads and hashes the repository, so it takes no
+  new lock and the `dell-heavy-test.lock` rules (`AGENTS.md` rule 9, part 15)
+  are unchanged.
+
+Test cases below are numbered inside this section ("isolation test case N")
+to keep them apart from the numbered list of the rest of this part. Given/When/
+Then:
+
+1. Given a linked worktree hook environment (exported `GIT_DIR` at
+   `.git/worktrees/<name>` and an absolute `GIT_INDEX_FILE`), when `run-all.sh`
+   runs, then it exits `0`, and the real `.git/config`, `HEAD` and worker
+   branch ref are identical afterwards and no `init` commit exists.
+2. Given fixtures that commit and a preset `GIT_AUTHOR_NAME`, when they run,
+   then the real config gains no `user.name` or `user.email`, no real commit
+   shows `Test` or `t@fixture.test`, and the fixture author equals the
+   explicit `-c` values.
+3. Given a test double that changes the real `.git/config` during a suite,
+   when `run-all.sh` finishes, then it exits `1`, names the config change, and
+   leaves the changed state in place.
+4. Given a test double that adds a commit to the worker branch, when the
+   suites end, then the guard fails, names the branch ref and restores nothing.
+5. Given `GIT_DIR`, `GIT_WORK_TREE` and `GIT_PREFIX` preset to the real
+   repository before a nested fixture starts, when it runs under `env -i`
+   plus `PATH`, then it acts only on its own temp repository.
+6. Given a run from the main checkout (`GIT_INDEX_FILE=.git/index`, relative),
+   when `run-all.sh` runs, then all suites pass and the guard passes.
+7. Given a working directory outside `TMPDIR`, when a fixture starts, then it
+   exits `2` and creates nothing.
+8. Given `TMPDIR` unset, or set outside `/srv/data`, when a fixture starts,
+   then it exits `2`. Given a working directory inside a valid `TMPDIR`, then
+   it runs (positive control).
+9. Given a failing suite and a tampering double in the same run, when the run
+   ends, then it exits `1` and the output names both.
+10. Given another branch moves during the run, when the suites end, then the
+    guard passes.
+11. Given `GIT_DIR` preset to a decoy repository, when `run-all.sh` runs, then
+    the guard hashes the real repository, not the decoy.
+12. Given preset `GIT_CONFIG_PARAMETERS` carrying `core.bare=true`, when a
+    fixture runs `git init`, then the fixture repository is not bare and the
+    real config is unchanged.
+13. Given the caller exports `MEANDERS_CI=1`, then `MEANDERS_CI=0`, then
+    nothing (plus sentinels `MEANDERS_AMEND=1` and `MEANDERS_NOW_UTC` set,
+    and `MEANDERS_DELL_HEAVY_LOCK_HELD=1`), when `run-all.sh` runs every
+    suite, then all suites pass each time, the case `m90 partial fields
+    bypass rejected even on 0.7.0 --commit` exits `1`, the sentinels do not
+    change any result, and the lock guard is still set inside the suites. The
+    existing cases that pass `MEANDERS_CI=1` inline still behave as CI mode.
+
+Edge cases:
+
+* Caller exports `MEANDERS_CI=1`, `MEANDERS_CI=0` or leaves it unset: case 13
+  (all three give the same suite results). Other `MEANDERS_*` switches
+  exported by the caller: case 13.
+* `GIT_INDEX_FILE` relative (main checkout) and absolute (linked worktree):
+  isolation test cases 1 and 6.
+* `GIT_DIR` pointing to `.git/worktrees/<name>`, and `GIT_COMMON_DIR` set:
+  case 1. `GIT_WORK_TREE` set without `GIT_DIR`: case 5.
+* Submodule environment (`GIT_DIR` plus `GIT_PREFIX`): case 5.
+* `env -i` minimal environment with only `PATH`: case 5. Empty or unset
+  `HOME`, and unreadable global config: case 2.
+* Concurrent runs under the Dell `flock`: each uses its own temp root and the
+  guard only reads (derived, checked by running two `run-all.sh` together).
+* Each test script run directly versus through `run-all.sh`: cases 2 and 5.
+* `TMPDIR` unset or a symlink: case 8 and case 7.
+* A fixture that fails midway still leaves the guard values comparable: case 9.
+* Detached `HEAD` in the worktree: the guard records `HEAD` only.
 
 ### Aegis components
 

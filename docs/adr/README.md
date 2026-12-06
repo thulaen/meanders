@@ -112,6 +112,7 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0103 | Angular 22.3.2 with Material 3 Expressive, BBC GEL, GOV.UK, and Kraken palette |
 | 0104 | 32-vCPU Spot standard, 5-min test blocks, auto-P0/Aegis, jit-tests, Meta Infer, test libraries, and auto-sync |
 | 0105 | <= 3-min target, €50/mo GCP cap, 5-min watchdogs, enforced >= 5 subagents, and searchmodel -> linkmethods adaptation |
+| 0106 | Hook test git-environment isolation, tamper guard, and temp-root refusal |
 
 ## Where these decisions supersede the brief
 
