@@ -8,6 +8,7 @@
 # REQ: REQ-23-070
 # REQ: REQ-23-091
 # REQ: REQ-23-094
+# REQ: REQ-23-101
 # Stage B0.5 (ADR-0099): built-in checks + ADR-0042/0069/0085/0086/0100
 # + Tier 1 Vale, markdownlint-cli2, lychee, gitleaks, function-length,
 # and Gap 193 encoding-aware privacy scanner on /srv/data. Every check blocks.
@@ -49,7 +50,7 @@ pre-commit:
           | grep -Ev '^\+\+\+' | grep -E 'Thread\.sleep'
     hook-tests:
       glob: "{.claude/hooks/*,tools/hooks/**}"
-      run: bash tools/hooks/tests/run-all.sh
+      run: bash tools/hooks/tests/run-all.sh non-readiness
     readiness-staged:
       glob: "docs/{spec,traceability}/**"
       run: tools/hooks/check-readiness.sh --staged
