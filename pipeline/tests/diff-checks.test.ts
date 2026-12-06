@@ -110,7 +110,7 @@ test("evaluateCommitDiff enforces 40-line C-style functions", () => {
     "function f() {", "  /*\n}\n*/", "  const u = 'a/{}';", ...pad(34), "}",
   ].join("\n");
   const badPlain = [
-    "function p() { const x = '}';", ...pad(39), "}",
+    "function p() { const x = '}'; const t = `}`;", ...pad(39), "}",
   ].join("\n");
   const badTs = [
     "function g(): { a: number } {", ...pad(39), "}",
@@ -267,5 +267,117 @@ test("evaluateCommitDiff detects Base64 privacy and safe boundaries", () => {
     { path: "docs/b64u.md", content: b64Url, addedLines: [] },
   ], [term])).toEqual([
     "privacy violation: docs/b64.md", "privacy violation: docs/b64u.md",
+  ]);
+});
+
+test("evaluateCommitDiff treats Java record declarations as types", () => {
+  const pad = (n: number): string[] =>
+    Array.from({ length: n }, () => "    // x");
+  const okRec = [
+    "@NullMarked",
+    "public/*c*/final/*c*/record  Box <T extends Map<String, List<T>>> (",
+    "    @Size(min = 1) String a, T b",
+    ") {",
+    "    static {", ...pad(41), "    }",
+    "    class Box {", ...pad(41), "    }",
+    "    public Box x {", ...pad(41), "    }",
+    "    public Box { String s = \"\"\"\n}\n\"\"\"; }",
+    "    @Override",
+    "    public String toString() {", ...pad(38), "    }",
+    "}",
+  ].join("\n");
+  const modRec = [
+    "public sealed record S(int a) {", ...pad(41), "}",
+    "public non-sealed record NS(int a) {",
+    "    record Inner(int b) {", ...pad(41), "    }",
+    "}",
+    "static { if(a) { synchronized (\n o) {", ...pad(41), "} } }",
+    "Runnable r = new  Runnable (\n) {", ...pad(41), "};",
+    "foo() bar {", ...pad(41), "}",
+  ].join("\n");
+  expect(evaluateCommitDiff([
+    { path: "src/Box.java", content: okRec, addedLines: [] },
+    { path: "src/Mod.java", content: modRec, addedLines: [] },
+  ])).toEqual([]);
+});
+
+test("evaluateCommitDiff catches long methods and ctors inside records", () => {
+  const pad = (n: number): string[] =>
+    Array.from({ length: n }, () => "    // x");
+  const bigMethod = [
+    "public record RecM(String v) {",
+    "    public String big(\n        int a) {", ...pad(38), "    }",
+    "}",
+  ].join("\n");
+  const bigCompact = [
+    "public record RecC(String v) implements Serializable {",
+    "    private static final int X = 1;",
+    "    RecC { /*\n}\n*/", ...pad(37), "    }",
+    "}",
+  ].join("\n");
+  const bigAnnCompact = [
+    "public record RecA(String v) {",
+    "    @Deprecated",
+    "    @Ann(\n        x = 1,\n        y = 2)",
+    "    public RecA {", ...pad(39), "    }",
+    "}",
+  ].join("\n");
+  const bigNested = [
+    "public record Outer(int a) {",
+    "    record Inner(int b) {",
+    "        protected Inner {", ...pad(39), "        }",
+    "    }",
+    "}",
+  ].join("\n");
+  expect(evaluateCommitDiff([
+    { path: "src/RecM.java", content: bigMethod, addedLines: [] },
+    { path: "src/RecC.java", content: bigCompact, addedLines: [] },
+    { path: "src/RecA.java", content: bigAnnCompact, addedLines: [] },
+    { path: "src/Outer.java", content: bigNested, addedLines: [] },
+  ])).toEqual([
+    "fn-length > 40 lines: src/RecM.java:2",
+    "fn-length > 40 lines: src/RecC.java:3",
+    "fn-length > 40 lines: src/RecA.java:6",
+    "fn-length > 40 lines: src/Outer.java:3",
+  ]);
+});
+
+test("evaluateCommitDiff handles record-named fns and nested TS types", () => {
+  const pad = (n: number): string[] =>
+    Array.from({ length: n }, () => "  // x");
+  const recNamed = [
+    ") class C { void record(String record) {", ...pad(39), "} }",
+  ].join("\n");
+  const leadCmt = ["// c", "function q() {", ...pad(39), "}"].join("\n");
+  const tsNested = [
+    "function h() :Foo | { a: { b: number } } {", ...pad(39), "}",
+  ].join("\n");
+  const tsTight = [
+    "function j():{ a: number } {", ...pad(39), "}",
+  ].join("\n");
+  const tsArrow = [
+    "if (a) return () => {", ...pad(39), "};",
+    "new Foo() => {", ...pad(39), "};",
+  ].join("\n");
+  const bigCtor = [
+    "public record RecK(int x) {",
+    "    public RecK(int x) {", ...pad(39), "    }",
+    "}",
+  ].join("\n");
+  expect(evaluateCommitDiff([
+    { path: "src/RecNamed.java", content: recNamed, addedLines: [] },
+    { path: "src/lead.ts", content: leadCmt, addedLines: [] },
+    { path: "src/nested.ts", content: tsNested, addedLines: [] },
+    { path: "src/tight.ts", content: tsTight, addedLines: [] },
+    { path: "src/arrow.ts", content: tsArrow, addedLines: [] },
+    { path: "src/RecK.java", content: bigCtor, addedLines: [] },
+  ])).toEqual([
+    "fn-length > 40 lines: src/RecNamed.java:1",
+    "fn-length > 40 lines: src/lead.ts:2",
+    "fn-length > 40 lines: src/nested.ts:1",
+    "fn-length > 40 lines: src/tight.ts:1",
+    "fn-length > 40 lines: src/arrow.ts:1",
+    "fn-length > 40 lines: src/arrow.ts:42",
+    "fn-length > 40 lines: src/RecK.java:2",
   ]);
 });

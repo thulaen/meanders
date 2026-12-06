@@ -22,13 +22,15 @@ const CHEAT_RE = new RegExp(
 const SUPPRESS_RE = new RegExp("[@]" + "SuppressWarnings");
 const APPROVED_RE = /\/\/\s*(APPROVED:|ADR-[0-9]{4})/;
 const SLEEP_RE = new RegExp("Thread" + "\\.sleep");
-const NON_FN_KW =
-  /^\s*(?:\}\s*)?(?:if|else|for|while|switch|catch|try|do|finally)\b/;
-const FN_HDR_RE = /(?:=>|\))\s*(?::[^;]+|throws\b[^;]+)?$/;
 const SH_FN_RE = /^\s*(?:function\s+[A-Za-z_]\w*|[A-Za-z_]\w*\s*\(\s*\))\s*\{/;
 const STR_CMT_RE = new RegExp(
-  "/\\*[\\s\\S]*?\\*/|//[^\\n]*|'(?:\\\\.|[^'\\\\])*'" +
-    "|\"(?:\\\\.|[^\"\\\\])*\"|`(?:\\\\.|[^`\\\\])*`", "g");
+  '"""(?:\\\\[\\s\\S]|(?!""")[^\\\\])*"""|/\\*[\\s\\S]*?\\*/|//[^\\n]*' +
+    "|'(?:\\\\.|[^'\\\\])*'|\"(?:\\\\.|[^\"\\\\])*\"" +
+    "|`(?:\\\\.|[^`\\\\])*`", "g");
+const PHP_CMT_RE = new RegExp(`#[^\\n]*|${STR_CMT_RE.source}`, "g");
+const NON_FN_KWS = new Set(
+  "if elseif for foreach while switch match catch try synchronized with"
+    .split(" "));
 
 export function lineLimitFor(filePath: string): number {
   const p = filePath.toLowerCase();
@@ -73,26 +75,93 @@ function checkShFnLen(file: CommitDiffFile): string[] {
   }
   return errs;
 }
-function checkCFnLen(file: CommitDiffFile): string[] {
-  const errs: string[] = [];
-  const stripped = file.content.replace(STR_CMT_RE, (m) =>
-    m.replace(/[^\n]/g, " "));
-  const stk: Array<{ s: number; fn: boolean }> = [];
-  for (const [i, ln] of stripped.split(/\r?\n/).entries()) {
-    for (let pos = 0; pos < ln.length; pos++) {
-      const ch = ln[pos];
-      if (ch === "{" ) {
-        const pre = ln.slice(0, pos);
-        const fn = FN_HDR_RE.test(pre) && !NON_FN_KW.test(pre);
-        stk.push({ s: i + 1, fn });
-      } else if (ch === "}" && stk.length > 0) {
-        const top = stk.pop()!;
-        if (top.fn && i + 1 - top.s + 1 > 40)
-          errs.push(`fn-length > 40 lines: ${file.path}:${top.s}`);
-      }
-    }
+type CLang = "java" | "ts" | "php";
+type BraceFrame = Readonly<{ s: number; fn: boolean; rec?: string }>;
+type CScan = {
+  ln: number; hSt: number; hdr: string; pd: number; td: number;
+  stk: BraceFrame[]; errs: string[];
+};
+const detectCLang = (p: string): CLang =>
+  /\.java$/i.test(p) ? "java" : /\.php$/i.test(p) ? "php" : "ts";
+
+function dropAngles(s: string): string {
+  let out = "", dep = 0;
+  for (const ch of s) {
+    if (ch === "<") dep++;
+    else if (ch === ">" && dep > 0) dep--;
+    else if (dep === 0) out += ch;
   }
-  return errs;
+  return out;
+}
+function classifyJavaRec(
+  hdr: string, rec?: string,
+): { fn: boolean; rec?: string } | null {
+  const noAng = dropAngles(hdr);
+  const recM = /(?<!@)\brecord\s+([A-Za-z_$]\w*)\s*\(\s*\)/.exec(noAng);
+  if (recM) return { fn: false, rec: recM[1] };
+  const cmp = hdr.replace(/@[\w.$]+(?:\s*\(\s*\))?/g, " ")
+    .replace(/\b(?:public|protected|private)\b/g, "").trim();
+  return cmp === rec ? { fn: true } : null;
+}
+function classifyBlock(
+  rawHdr: string, lang: CLang, rec?: string,
+): { fn: boolean; rec?: string; off: number } {
+  const hdr = rawHdr.trimEnd();
+  if (lang === "java") {
+    const jr = classifyJavaRec(hdr, rec);
+    if (jr) return {
+      fn: jr.fn, rec: jr.rec, off: (hdr.match(/\n/g) ?? []).length,
+    };
+  }
+  const fnM = /(?:=>|\(\s*\))\s*(?::[^;]+|throws\b[^;]+)?$/.exec(hdr);
+  if (!fnM) return { fn: false, off: 0 };
+  const kwM = /\b([A-Za-z_$]\w*)\s*\(\s*\)$/.exec(hdr);
+  const newM = /\bnew\s+[\w.$]+\s*\(\s*\)$/.test(dropAngles(hdr));
+  if ((kwM && NON_FN_KWS.has(kwM[1]!)) || newM) return { fn: false, off: 0 };
+  return { fn: true, off: (hdr.slice(0, fnM.index).match(/\n/g) ?? []).length };
+}
+function stepParens(st: CScan, ch: string): boolean {
+  if (ch === "(") { if (st.pd++ === 0) st.hdr += ch; return true; }
+  if (ch === ")") { if (st.pd > 0 && --st.pd === 0) st.hdr += ch; return true; }
+  return st.pd > 0;
+}
+function stepTypeBrace(st: CScan, ch: string): boolean {
+  if (st.td === 0) return false;
+  if (ch === "{") st.td++; else if (ch === "}") st.td--;
+  return true;
+}
+function isTsReturnBrace(hdr: string, lang: CLang): boolean {
+  if (lang !== "ts" || /[?]|\bcase\b/.test(hdr)) return false;
+  return /\)\s*:(?:[^;=>]*(?:[:|&<,([]|\b(?:readonly|is)\b))?\s*$/.test(hdr);
+}
+function handleBrace(
+  st: CScan, ch: "{" | "}", path: string, lang: CLang,
+): void {
+  if (ch === "{") {
+    if (isTsReturnBrace(st.hdr, lang)) { st.td = 1; st.hdr += ch; return; }
+    const blk = classifyBlock(st.hdr, lang, st.stk.at(-1)?.rec);
+    st.stk.push({ s: st.hSt + blk.off, fn: blk.fn, rec: blk.rec });
+  } else {
+    const top = st.stk.pop();
+    if (top?.fn && st.ln - top.s + 1 > 40)
+      st.errs.push(`fn-length > 40 lines: ${path}:${top.s}`);
+  }
+  st.hdr = ""; st.hSt = st.ln;
+}
+function checkCFnLen(file: CommitDiffFile): string[] {
+  const lang = detectCLang(file.path);
+  const stripRe = lang === "php" ? PHP_CMT_RE : STR_CMT_RE;
+  const stripped = file.content.replace(stripRe, (m) =>
+    m.replace(/[^\n]/g, " "));
+  const st: CScan = { ln: 1, hSt: 1, hdr: "", pd: 0, td: 0, stk: [], errs: [] };
+  for (const ch of stripped) {
+    if (ch === "\n") { st.ln++; st.hdr += ch; continue; }
+    if (stepParens(st, ch) || stepTypeBrace(st, ch)) continue;
+    if (ch === ";") { st.hdr = ""; st.hSt = st.ln; continue; }
+    if (ch === "{" || ch === "}") handleBrace(st, ch, file.path, lang);
+    else st.hdr += ch;
+  }
+  return st.errs;
 }
 function checkLineRules(
   raw: string, path: string, code: boolean, test: boolean, ctr: boolean,
