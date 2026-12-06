@@ -90,6 +90,16 @@ Tier 3 behavior beyond the revert:
   `check-commit-msg.sh` and `check-push.sh` each need tests, as the blocking
   hook already has (part 20). The tests run in Tier 2 when a hook file changes
   and again in Tier 3.
+* **CI image tool completeness.** Every container image that runs gates
+  (the Tier 3 Dagger base container, ADR-0033, and the AWS CodeBuild image,
+  ADR-0107) must contain every external command that the changed gate scripts
+  and their tests call unconditionally. A test that needs a tool the image
+  lacks fails the gate and is never skipped or weakened to pass. The receipt
+  registrar daemon and its tests need `socat`, so both images install it. An
+  image change is tested by asserting the package list (Dagger:
+  `pipeline/tests/index.test.ts`; CodeBuild:
+  `tools/hooks/tests/test-codebuild-iac.sh`), and the registrar test is also
+  run with `socat` hidden from `PATH` to prove that the failure is real.
 
 ### Tier 1 tools installed today
 
