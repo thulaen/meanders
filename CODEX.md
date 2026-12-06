@@ -56,8 +56,10 @@ ADRs in `docs/adr/`, which supersede `docs/handoff-brief.md` where they differ.
    agent thinking, coding, writing docs, or reviewing)**, verify `>= 5`
    distinct session IDs across `author_session` and review verdicts in
    `review-receipt.sh` (`GATE_VERSION` `0.10.0+`, `process.min_subagents_per_task`,
-   `ADR-0105`), and never let two subagents edit the same file concurrently
-   (`ADR-0104`, `ADR-0105`).
+   `ADR-0105`), never let two subagents edit the same file concurrently
+   (`ADR-0104`, `ADR-0105`), and keep code/doc edits and reviews parallel while
+   serializing any local Dell heavy test or build suite under
+   `flock /srv/data/meanders/locks/dell-heavy-test.lock` (Rule 9).
 8. Nothing is hardcoded. Record each significant decision as an ADR in
    `docs/adr/`. Cite canonical settings from Part 27 without restating defaults
    or limits outside their owning part (`ADR-0074`, R14).
@@ -84,7 +86,35 @@ ADRs in `docs/adr/`, which supersede `docs/handoff-brief.md` where they differ.
    auto-shutdown timers with `5m` idle and `--max-run-duration=10m`, and
    `<= €50/mo` GCP cost guard with `€35` warn / `€45` local cutoff -> Dell
    fallback, 1 persistent `80 GB` disk plus ephemeral `--auto-delete` shards;
-   `ADR-0105`). Never ignore, retry until green, or bypass a gate.
+   `ADR-0105`). **Automatic `> 3 min` (`180s`) Dell-to-Spot test-type
+   promotion:** any test type that fails to finish in `<= 3 min` (`180s`) on
+   the Dell host (`StrykerJS` (observed at `> 5m 49s` locally), multi-module
+   or full-backend `PITest`, full `mutate-hooks.sh`, `Infection` PHP mutation,
+   `Testcontainers`, `Playwright`, `Jazzer`, `Gatling`) permanently runs on the
+   `32-vCPU` / `64 GB` Spot VM fleet (`<= 3 min` SLA, `<= €50/mo`
+   `spot.cost.monthly_cap_eur`, `TERMINATED` on exit) rather than on the Dell
+   host; Dell keeps ONLY `<= 3 min` checks (plus emergency offline fallback if
+   the `€45/mo` `spot.cost.hard_cutoff_eur` cap hits, sharding promoted suites
+   into `<= 300s` per-target/per-module blocks inside Tier 3's 45-minute Dell
+   fallback window). **Verified `32-vCPU` multi-core/multi-threaded Spot VM
+   defaults:** Java JUnit 5 `testForks = 4` JVMs × `junitThreads = 8` threads
+   per JVM = `32` concurrent threads (`chaosTest` / stateful
+   `@Execution(SAME_THREAD)` protected), Java `pitestThreads = 32`, `StrykerJS`
+   `--concurrency 24`, shell `mutate-hooks.sh --jobs 32`, Vitest
+   `--maxWorkers=32`, Infection `--threads=32`, and Playwright `--workers=16`.
+   **Dell single-heavy-test lock
+   (`/srv/data/meanders/locks/dell-heavy-test.lock`):** parallel subagents run
+   code/doc edits and reviews simultaneously, while ANY `<= 3 min` local heavy
+   test or build suite running on Dell (`./gradlew`, `vitest`, scoped
+   `mutate-hooks.sh`, `run-all.sh`, `infer`, `dagger`) and any promoted suite
+   running on Dell strictly under `spot.cost.hard_cutoff_eur` offline fallback
+   (`stryker --concurrency 2`, `Testcontainers`, full `mutate-hooks.sh`) MUST
+   execute one at a time under
+   `flock /srv/data/meanders/locks/dell-heavy-test.lock` (with inherited FD /
+   `MEANDERS_DELL_HEAVY_LOCK_HELD=1` re-entrancy guard in wrappers and stopping
+   Gradle daemons after runs) so parallel subagents never run overlapping heavy
+   test processes or OOM the Dell host. Never ignore, retry until green, or
+   bypass a gate.
 10. Everything passes at 100 percent: every unit, integration, E2E, smoke,
     contract, fuzzing, property-based test, code coverage, static-analysis,
     accessibility, and readiness gate, except mutation testing, which passes at

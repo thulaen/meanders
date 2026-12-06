@@ -42,9 +42,9 @@ part 34.
 |---|---|---|---|---|
 | Unit and property | Pure domain records, value validation, state transitions, ranking math, upcasters | `<= 3m` warn/auto-split (`gates.block.target_seconds`, part 15), `<= 5m` hard fail (`gates.block.hard_cap_seconds`, part 15); `~40`–`110s` per changed module on Dell | 2 | JUnit 5, jqwik, AssertJ (`3.27.7`), Google Guava (`33.8.0-jre` + `guava-testlib`) |
 | Architecture, static, and contract | Modulith boundaries, ArchUnit rules (`de.codecentric.chaos..` main-code ban), Guava `EqualsTester`/`NullPointerTester`, Meta Infer `v1.3.0` (`Pulse` + `RacerD`), OpenAPI diff, event schema compatibility, `reference/plugin` and `xenforo/` consumer contracts | `<= 3m` warn/auto-split (`gates.block.target_seconds`, part 15), `<= 5m` hard fail (`gates.block.hard_cap_seconds`, part 15); Infer `~25s` | 1 / 2 | Spring Modulith, ArchUnit, Meta Infer `v1.3.0`, Guava `guava-testlib`, Pact / OpenAPI diff |
-| Integration (real backends) | Repositories, Flyway migrations, RLS, jOOQ queries, OpenSearch indexing/search, Kafka relay, Temporal replay | `<= 3m` warn/auto-split, `<= 5m` hard fail per shard (`gates.block.*`, part 15) | 2 / 3 | Testcontainers, WireMock |
-| Mutation and fuzz | Changed classes/modules/scripts (Tier 2), horizontal parallel Spot VM full modules (`<= 2–3` modules/VM), parsers and deserializers | `<= 3m` warn/auto-split, `<= 5m` hard fail per concurrent shard (`~60–110s` per shard; `<= 4m` fuzz + `1m` teardown) | 2 / 3 | PITest (Java), StrykerJS (TypeScript/Angular), Infection (PHP), `tools/hooks/tests/mutate-hooks.sh` (shell) (ADR-0049, ADR-0095, ADR-0103, Gap 207 / #111); Jazzer |
-| End-to-end, load, and chaos | Browser journeys (Playwright), Gatling load at 2x expected traffic, `@Tag("chaos")` `chaosTest` (`chaos-monkey` profile), mid-batch worker kill, backup/restore drill | `<= 3m` warn/auto-split, `<= 5m` hard fail per shard (`gates.block.*`, part 15) | 2 / 3 / 4 | Playwright (`--workers=8..16`), Gatling, Chaos Monkey for Spring Boot (`4.0.0`), Resilience4j fault harness |
+| Integration (real backends) | Repositories, Flyway migrations, RLS, jOOQ queries, OpenSearch indexing/search, Kafka relay, Temporal replay | Test/CI target and hard cap per concurrent Spot shard (`gates.block.*`, part 15; permanently promoted off Dell) | 2 / 3 | Testcontainers, WireMock |
+| Mutation and fuzz | Changed classes/modules/scripts (Tier 2), horizontal parallel Spot VM full modules (`spot.shard.max_modules_per_vm` in part 4), parsers and deserializers | Test/CI target and hard cap per concurrent Spot shard (`<= 4m` fuzz + `1m` teardown; `StrykerJS`, full `PITest`/`mutate-hooks.sh`, `Infection`, `Jazzer` permanently promoted off Dell) | 2 / 3 | PITest (`pitestThreads = 32`), StrykerJS (`--concurrency 24`), Infection (`--threads=32`), `tools/hooks/tests/mutate-hooks.sh` (`--jobs 32`) (ADR-0049, ADR-0095, ADR-0103, Gap 207 / #111); Jazzer |
+| End-to-end, load, and chaos | Browser journeys (Playwright), Gatling load at 2x expected traffic, `@Tag("chaos")` `chaosTest` (`chaos-monkey` profile), mid-batch worker kill, backup/restore drill | Test/CI target and hard cap per concurrent Spot shard (`gates.block.*`, part 15; Playwright/Gatling permanently promoted off Dell) | 2 / 3 / 4 | Playwright (`--workers=16`), Gatling, Chaos Monkey for Spring Boot (`4.0.0`), Resilience4j fault harness |
 
 Anti-cheating rules (ADR-0069): `@Disabled`, `@Ignore`, empty `catch`,
 `Thread.sleep` in tests, `// CHECKSTYLE:OFF`, unapproved `@SuppressWarnings`,
@@ -224,38 +224,68 @@ automatically up to `N = 6` simultaneous 32-vCPU Spot VMs (`192 vCPUs` inside
 regional quotas `200 N2_CPUS`, `100 C2D_CPUS`, `200 CPUS`, `8
 IN_USE_ADDRESSES`, `500 GB SSD_TOTAL_GB`; request a GCP quota increase if
 `v3`–`v4` needs `N > 6`), with monthly Spot charges guarded by the local spend
-ledger (`spot.cost.*` soft warn and automatic Dell fallback cutoff in part 4). On hosts with `>= 32 GiB` physical
-RAM (`/proc/meminfo` `MemTotal`), unconstrained `pitestThreads` scales up to
-`32` and `testForks` defaults to `16` (overridable to `32`), while `< 32 GiB`
-hosts (including the `15 GiB` Dell) remain capped at `16` and constrained
-CI/containers stay capped at `1`–`2`.
+ledger (`spot.cost.*` soft warn and automatic Dell fallback cutoff in part 4).
+On hosts with `>= 32 GiB` physical RAM (`/proc/meminfo` `MemTotal`), Spot VM
+shards apply verified multi-core/multi-threaded defaults: Java JUnit 5
+`testForks = 4` JVMs × `junitThreads = 8` threads per JVM = `32` concurrent
+threads (`chaosTest` and stateful tests remain `@Execution(SAME_THREAD)`
+protected), Java `pitestThreads = 32`, `StrykerJS` `--concurrency 24`, shell
+`mutate-hooks.sh --jobs 32`, Vitest `--maxWorkers=32`, Infection
+`--threads=32`, and Playwright `--workers=16`, while `< 32 GiB` hosts (including
+the `15 GiB` Dell) remain capped at `16` (`stryker --concurrency 2` on offline
+fallback) and constrained CI/containers stay capped at `1`–`2`.
 
 When executing locally on the Dell, suites run in the weekend state with the
 worker in its day setting (part 34), one stage at a time inside a parent cgroup
 capped at `resources.test_stage_ceiling_gb` (part 34), until
 `weekend.window_end` (part 23). When executing on the horizontal 32-vCPU Spot
 VM fleet (`tools/ci/run-spot-gate.sh`), all shard groups run concurrently
-across `N = 1..6` simultaneous Spot VMs with zero sequential waves so the
-entire suite completes in `<= 5m` (`300s`) total wall-clock:
+across `N = 1..6` simultaneous Spot VMs with zero sequential waves within the
+universal test/CI target (`gates.block.target_seconds` in part 15) and hard
+ceiling (`gates.block.hard_cap_seconds` in part 15):
 
-| Shard Group / Dell Stage | Concurrent Spot VM shards (`<= 5m` / `300s` total wall-clock, zero sequential waves) | Dell fallback cgroup / containers | Checkpoint boundary | Weekday on-demand allowed? |
+| Shard Group / Dell Stage | Concurrent Spot VM shards (`<= 3m` target / `<= 5m` cap, zero sequential waves) | Dell cgroup / offline fallback (`spot.cost.hard_cutoff_eur` or weekend) | Checkpoint boundary | Weekday on-demand allowed? |
 |---|---|---|---|---|
-| `Spot S1` / `Dell S1` | Full static analysis, fast unit/property, Guava/AssertJ contracts, `@Tag("chaos")` `chaosTest`, Meta Infer `Pulse` + `RacerD`, Angular unit, PHPUnit/PHPStan, shell hook tests | `Dell S1`: `postgres` (PostgreSQL/Flyway/RLS/jOOQ/locking slice) | Per module / test class | Yes (Dell single-module `<= 5m` or Spot S1) |
-| `Spot S2` (`S2-1..S2-N`) / `Dell S2` | Concurrent Java `PITest` shards running simultaneously across parallel 32-vCPU Spot VMs (`<= 2–3` modules per VM, `~60–110s` per shard, zero sequential waves) | `Dell S2`: `opensearch` (retrieval slice via `heavy` test-stage) | Per concurrent shard / index fixture | Yes (scoped single-module on Dell; parallel Spot shards) |
-| `Spot S3` / `Dell S3a`–`S3b` | Non-Java mutation in parallel (`StrykerJS` Angular 22 + `Infection` PHP + `mutate-hooks.sh` shell) | `Dell S3a`/`S3b`: `postgres`, `kafka` / `temporal` | Per language / suite | Yes via on-demand `heavy` test-stage or Spot VM |
-| `Spot S4` / `Dell S4` | Concurrent Testcontainers integration shards (`PostgreSQL/pgvector/AGE`, `OpenSearch`, `Kafka`, `Temporal`, `WireMock`) | `Dell S4`: bounded single-module mutation fallback | Per container shard / module | Yes (parallel Spot S4 shards `<= 5m`) |
-| `Spot S5` / `Dell S5` | Concurrent Playwright (`--workers=8..16`) + `axe-core` WCAG 2.2 AA browser journeys + chaos/fault checks | `Dell S5`: bounded fuzz target fallback | Per journey shard / target | Yes (parallel Spot S5 shards `<= 5m`) |
-| `Spot S6` / `Dell S6` | Time-boxed Jazzer fuzzing (`<= 4m` active + `1m` teardown) and Gatling load bursts across concurrent 32-vCPU Spot VMs | `Dell S6`: target subset per test (waits for weekend) | Per scenario / target | Yes on Spot S6 (`<= 5m`); Dell waits for weekend |
+| `Spot S1` / `Dell S1` | Full static analysis, fast unit/property, Guava/AssertJ contracts, `@Tag("chaos")` `chaosTest`, Meta Infer `Pulse` + `RacerD`, Angular unit (`--maxWorkers=32`), PHPUnit/PHPStan, shell hook tests | `Dell S1`: `<= 3m` local unit/Infer/vitest under `dell-heavy-test.lock`; `postgres` fallback slice | Per module / test class | Yes (Dell `<= 3m` local or Spot S1) |
+| `Spot S2` (`S2-1..S2-N`) / `Dell S2` | Concurrent Java `PITest` (`pitestThreads = 32`) shards running simultaneously across parallel 32-vCPU Spot VMs (`spot.shard.max_modules_per_vm` in part 4, zero sequential waves) | `Dell S2`: scoped single-module `<= 3m` `PITest`; `opensearch` / multi-module offline fallback | Per concurrent shard / index fixture | Yes (scoped single-module on Dell; parallel Spot shards) |
+| `Spot S3` / `Dell S3a`–`S3b` | Non-Java mutation permanently promoted off Dell (`StrykerJS --concurrency 24` Angular 22 + `Infection --threads=32` PHP + `mutate-hooks.sh --jobs 32` shell) | `Dell S3a`/`S3b`: offline fallback only (`stryker --concurrency 2`, sharded `<= 300s` per target) + weekend `postgres`/`kafka`/`temporal` | Per language / target shard | Yes on Spot S3; Dell only on offline fallback or weekend |
+| `Spot S4` / `Dell S4` | Concurrent `Testcontainers` integration shards permanently promoted off Dell (`PostgreSQL/pgvector/AGE`, `OpenSearch`, `Kafka`, `Temporal`, `WireMock`) | `Dell S4`: offline fallback (`<= 300s` sharded) or bounded weekend slice | Per container shard / module | Yes on Spot S4; Dell only on offline fallback or weekend |
+| `Spot S5` / `Dell S5` | Concurrent Playwright (`--workers=16`) + `axe-core` WCAG 2.2 AA browser journeys + chaos/fault checks permanently promoted off Dell | `Dell S5`: offline fallback (`<= 300s` sharded) or bounded fuzz fallback | Per journey shard / target | Yes on Spot S5; Dell only on offline fallback or weekend |
+| `Spot S6` / `Dell S6` | Time-boxed Jazzer fuzzing (`<= 4m` active + `1m` teardown) and Gatling load bursts permanently promoted off Dell across concurrent 32-vCPU Spot VMs | `Dell S6`: target subset per test (waits for weekend or offline fallback) | Per scenario / target | Yes on Spot S6; Dell waits for weekend |
 
 Priority, budget, and resume rules (ADR-0080, ADR-0100, ADR-0104):
 
-* **Dell `<= 5m` (`300s`) ceiling:** Tier 1 pre-commit/docs/readiness (`~3`–`10s`),
-  cached `clean check` (`~0.6s`), Meta Infer `Pulse` + `RacerD` (`~25s`), and
-  single changed-module `check + chaosTest + scoped PITest` (`~40`–`120s`) run
-  locally when free. Multi-module runs, container-heavy suites, full
-  4-language mutation, Playwright, fuzz/load, anything projecting `> 5m`, or
-  post-v1 runs while live Meanders occupies `resources.cap_gb` offload to the
-  horizontal 32-vCPU Spot VM fleet.
+* **Dell `<= 3m` local rule and automatic Spot VM test-type promotion (`ADR-0105`):**
+  Tier 1 pre-commit/docs/readiness (`~3`–`10s`), cached `clean check` (`~0.6s`),
+  Meta Infer `Pulse` + `RacerD` (`~25s`), `vitest`, scoped `mutate-hooks.sh`
+  (`<= 3m`), and `<= 3m` single changed-module `check + chaosTest + scoped PITest`
+  (`~40`–`120s`) stay on Dell. Any test type that fails to finish in `<= 3
+  minutes` on the Dell host (`StrykerJS` (observed locally at `> 5m 49s`),
+  multi-module or full-backend `PITest`, full `mutate-hooks.sh`, `Infection`
+  PHP mutation, `Testcontainers`, `Playwright`, `Jazzer`, `Gatling`) permanently
+  runs on the `32-vCPU / 64 GB` Spot VM fleet (targeting
+  `gates.block.target_seconds` in part 15, monthly spend cap via
+  `spot.cost.monthly_cap_eur` in part 4, `TERMINATED` on exit) with verified
+  32-vCPU concurrency defaults (`testForks = 4` × `junitThreads = 8` = `32`,
+  `pitestThreads = 32`, StrykerJS `--concurrency 24`, `mutate-hooks.sh --jobs
+  32`, Vitest `--maxWorkers=32`, Infection `--threads=32`, Playwright
+  `--workers=16`), plus post-v1 runs while live Meanders occupies
+  `resources.cap_gb`. Dell runs promoted heavy types only as an offline
+  fallback if `spot.cost.hard_cutoff_eur` (part 4) hits, sharding promoted
+  suites into `<= 300s` per-target/per-module blocks sequentially inside Tier
+  3's 45-minute Dell fallback window so throttled runs never deadlock
+  `BLOCK_BUDGET_EXCEEDED`.
+* **Dell single-heavy-test lock (`/srv/data/meanders/locks/dell-heavy-test.lock`, `ADR-0105`):**
+  Parallel subagents run code/doc edits and reviews simultaneously, while any
+  `<= 3m` local test or build suite running on Dell (`./gradlew`, `vitest`,
+  scoped `mutate-hooks.sh`, `run-all.sh`, `infer`, `dagger`) and any promoted
+  suite running on Dell strictly under `spot.cost.hard_cutoff_eur` offline
+  fallback (`stryker --concurrency 2`, `Testcontainers`, full
+  `mutate-hooks.sh`, multi-module `PITest`) MUST acquire
+  `flock /srv/data/meanders/locks/dell-heavy-test.lock` (using an inherited
+  lock FD or `MEANDERS_DELL_HEAVY_LOCK_HELD=1` re-entrancy guard in wrappers
+  and stopping Gradle daemons after runs) so parallel coding/doc/review
+  subagents never run overlapping heavy test processes or OOM the Dell.
 * **Daily four-sink reporting (`BLOCK_BUDGET_EXCEEDED` and failures):** Any
   shard crossing `180s` (`gates.block.target_seconds`, part 15) emits a warning
   and auto-split signal; any shard crossing `300s`
@@ -337,6 +367,20 @@ Priority, budget, and resume rules (ADR-0080, ADR-0100, ADR-0104):
     shadow holdout `nDCG@10`/`Precision@6`, roll back cleanly on `M1.3` drop,
     and never pause continuous link placement (`ADR-0020`, `ADR-0105`)
     (REQ-29-024).
+13. Verify automatic `> 3m` Dell-to-Spot VM test-type promotion (`StrykerJS` with
+    `--concurrency 24`, multi-module/full-backend `PITest` with
+    `pitestThreads = 32`, `testForks = 4` × `junitThreads = 8` = `32` threads,
+    full `mutate-hooks.sh --jobs 32`, `Infection --threads=32`, Vitest
+    `--maxWorkers=32`, Playwright `--workers=16`, `Testcontainers`, `Jazzer`,
+    and `Gatling` routed permanently to the `32-vCPU / 64 GB` Spot VM fleet with
+    `TERMINATED` on exit) and verify that two parallel subagents running
+    Dell-local suites (`./gradlew`, `vitest`, scoped `mutate-hooks.sh`,
+    `run-all.sh`, `infer`, `dagger`, plus nested wrapper + inner tool) or
+    sharded `<= 300s` offline-fallback suites (`stryker --concurrency 2`,
+    `Testcontainers`) serialize cleanly via
+    `flock /srv/data/meanders/locks/dell-heavy-test.lock` with re-entrancy
+    guard and stop Gradle daemons after runs without blocking concurrent
+    coding/doc/review subagents (REQ-29-024).
 
 ## Edge cases
 
@@ -353,6 +397,14 @@ Priority, budget, and resume rules (ADR-0080, ADR-0100, ADR-0104):
   four-sink failure reporting opens an Aegis/spool entry plus deduplicated `[P0]`
   issue, and `ADR-0100` `status.json` blocks all commits, pushes, and releases
   until fixed and re-run green or explicitly overridden by the owner.
+* Parallel subagents invoke local Dell builds or tests simultaneously, or
+  `spot.cost.hard_cutoff_eur` (part 4) forces offline Dell fallback:
+  `flock /srv/data/meanders/locks/dell-heavy-test.lock` (with inherited FD /
+  `MEANDERS_DELL_HEAVY_LOCK_HELD=1` re-entrancy guard in wrappers) serializes
+  the test processes, shards promoted heavy suites into `<= 300s` per-target
+  blocks inside Tier 3's 45-minute fallback window, caps Dell `stryker
+  --concurrency 2` on fallback, and stops Gradle daemons after each run while
+  parallel coding, doc, and review subagents continue without OOMing the Dell.
 
 ## Module contract
 

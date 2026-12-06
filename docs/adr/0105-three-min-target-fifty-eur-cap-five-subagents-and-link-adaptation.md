@@ -3,11 +3,12 @@
 Status: Accepted
 Date: 2026-12-06
 Decided by: Owner (thulaen), who instructed on 2026-12-06 tightening the
-heavy-run target to `<= 3 min` (`180s`), capping monthly GCP spend at
-`<= €50/month`, enforcing universal `<= 5-minute` (`300s`) watchdogs and
-hard-verified `>= 5` subagents per task across Gemini, Claude Code, and Codex,
-and adding `searchmodel -> linkmethods` internal-link adaptation to Google
-updates.
+heavy-run target to `<= 3 min` (`180s`), promoting `> 3 min` Dell test types
+permanently to the Spot VM fleet, serializing Dell heavy tests under a single
+`flock` lock, capping monthly GCP spend at `<= €50/month`, enforcing universal
+`<= 5-minute` (`300s`) watchdogs and hard-verified `>= 5` subagents per task
+across Gemini, Claude Code, and Codex, and adding `searchmodel -> linkmethods`
+internal-link adaptation to Google updates.
 Drafted by an agent.
 Amends: [ADR-0003](0003-interim-ranking-gate-and-agent-labeling.md),
 [ADR-0017](0017-method-catalog-approval-and-balance.md),
@@ -24,12 +25,17 @@ Following `ADR-0104`, five operational, cost, governance, and domain-adaptation
 gaps required tightening before scaling Stage `B1`–`B5` sprints and post-v1
 (`v2`–`v4`) continuous evolution:
 
-1. **Tighter `<= 3 min` (`180s`) fast-feedback target:** Under `ADR-0104`, the
-   warning threshold sat at `240s` and `PITest` Spot shards packed `4`–`6`
-   modules per VM, leaving minimal headroom beneath the `300s` hard
-   `BLOCK_BUDGET_EXCEEDED` ceiling. Shrinking each `32-vCPU` shard to `<= 2–3`
-   backend modules and setting the warning/auto-split trigger at `180s` keeps
-   every parallel wave around `~60–110s` with zero serial waves.
+1. **Tighter `<= 3 min` (`180s`) fast-feedback target and Dell host safety:**
+   Under `ADR-0104`, the warning threshold sat at `240s` and `PITest` Spot shards
+   packed `4`–`6` modules per VM, leaving minimal headroom beneath the `300s`
+   hard `BLOCK_BUDGET_EXCEEDED` ceiling. Shrinking each `32-vCPU` shard to
+   `<= 2–3` backend modules and setting the warning/auto-split trigger at `180s`
+   keeps every parallel wave around `~60–110s` with zero serial waves. On the
+   Dell host, local heavy suites such as `StrykerJS` (observed at `> 5m 49s`
+   locally) exceed `180s`, and overlapping heavy test or build processes from
+   parallel subagents risk OOMing the Dell host unless `> 3 min` test types move
+   permanently to Spot VMs and remaining `<= 3 min` Dell heavy runs serialize
+   under a single host lock.
 2. **Bounded `<= €50 / month` GCP spend:** Horizontal parallel Spot VMs
    (`N = 1..6`) risk unnecessary persistent-disk storage charges if every
    shard keeps an `80 GB` `pd-balanced` disk, and lack a hard local monthly
@@ -77,6 +83,46 @@ All canonical settings introduced below are registered in
   failure sinks (live `aegis` / pre-`B4` spool, redacted `[P0]` GitHub issue,
   and `ADR-0100` `status.json` block), and blocks commits/pushes/releases until
   re-sharded or optimized and re-run green.
+* **Automatic `> 3 min` (`180s`) Dell-to-Spot test-type promotion:** Any test
+  type that fails to finish in `<= 3 min` (`180s`) on the Dell host (`StrykerJS`
+  (observed at `> 5m 49s` locally), multi-module or full-backend `PITest`, full
+  `mutate-hooks.sh`, `Infection` PHP mutation, `Testcontainers`, `Playwright`,
+  `Jazzer`, and `Gatling`) **permanently runs on the `32-vCPU` / `64 GB` Spot
+  VM fleet** (`<= 3 min` SLA, `<= €50/mo` `spot.cost.monthly_cap_eur`,
+  `TERMINATED` on exit) rather than on the Dell host. The Dell host keeps ONLY
+  `<= 3 min` checks (plus emergency offline fallback if the `€45/mo`
+  `spot.cost.hard_cutoff_eur` cap hits). On `spot.cost.hard_cutoff_eur` Dell
+  offline fallback, promoted heavy suites (`stryker --concurrency 2`,
+  multi-module `PITest`, `Testcontainers`, full `mutate-hooks.sh`, etc.)
+  shard into `<= 300s` per-target/per-module blocks executed sequentially under
+  `flock /srv/data/meanders/locks/dell-heavy-test.lock` inside Tier 3's
+  45-minute Dell fallback window (or the `resources.test_stage_ceiling_gb`
+  weekend-stage window) so throttled fallback runs never trigger a false
+  `BLOCK_BUDGET_EXCEEDED` deadlock.
+* **Verified `32-vCPU` multi-core and multi-threaded defaults (on `>= 32 GiB` Spot VMs):**
+  * **Java JUnit 5:** `testForks = 4` JVMs × `junitThreads = 8` threads per JVM
+    = **`32` concurrent threads** (`chaosTest` and stateful tests remain
+    `@Execution(SAME_THREAD)` protected).
+  * **Java PITest:** **`32` threads** (`pitestThreads = 32` on `>= 32 GiB`).
+  * **StrykerJS:** **`--concurrency 24`** on `32-vCPU` Spot VM (`> 3 min`
+    promoted off Dell; offline Dell fallback capped at `--concurrency 2`).
+  * **Shell `mutate-hooks.sh`:** **`--jobs 32`** parallel scratch sandboxes
+    (`> 3 min` promoted off Dell).
+  * **Vitest / Angular / PHP / Playwright:** Vitest `--maxWorkers=32`,
+    Infection `--threads=32`, and Playwright `--workers=16` on `32-vCPU` Spot
+    VMs.
+* **Dell single-heavy-test lock (`/srv/data/meanders/locks/dell-heavy-test.lock`):**
+  Parallel subagents run code/doc edits and reviews simultaneously, while ANY
+  `<= 3 min` local heavy test or build suite running on Dell (`./gradlew`
+  single-module checks, `vitest`, scoped `mutate-hooks.sh`, `run-all.sh`,
+  `infer`, `dagger`) and any promoted suite executing on Dell strictly under
+  `spot.cost.hard_cutoff_eur` offline fallback (`stryker --concurrency 2`,
+  `Testcontainers`, full `mutate-hooks.sh`) MUST execute one at a time under
+  `flock /srv/data/meanders/locks/dell-heavy-test.lock` (using an inherited lock
+  FD or `MEANDERS_DELL_HEAVY_LOCK_HELD=1` re-entrancy guard in wrapper scripts
+  so outer orchestrators like `dagger` or `run-all.sh` do not self-deadlock on
+  inner tools, and stopping Gradle daemons after runs) so parallel subagents
+  never run overlapping heavy test processes or OOM the Dell host.
 
 ### 2. Hard `<= €50 / month` GCP Cost Cap
 
@@ -139,10 +185,12 @@ All canonical settings introduced below are registered in
   [`AGENTS.md`](../../AGENTS.md) so all three agent runtimes enforce identical
   rules: `>= 5` distinct non-overlapping subagents per task, `<= 5-min`
   (`300s`) watchdogs, `<= 3-min` (`180s`) warn/auto-split target and `<= 5-min`
-  (`300s`) hard `BLOCK_BUDGET_EXCEEDED` cap, `<= €50/mo` GCP cost guard,
-  Meta Infer `Pulse` + `RacerD`, locked Guava/AssertJ/Chaos Monkey gates, 11
-  core reviews (including `jit-tests` from `GATE_VERSION` `0.10.0`), zero-skip
-  `GanitEvolve` Mode A/B, Aegis lessons/blocking, plain-English owner
+  (`300s`) hard `BLOCK_BUDGET_EXCEEDED` cap, automatic `> 3-min` Dell-to-Spot
+  test-type promotion, serialized Dell heavy tests under
+  `flock /srv/data/meanders/locks/dell-heavy-test.lock`, `<= €50/mo` GCP cost
+  guard, Meta Infer `Pulse` + `RacerD`, locked Guava/AssertJ/Chaos Monkey
+  gates, 11 core reviews (including `jit-tests` from `GATE_VERSION` `0.10.0`),
+  zero-skip `GanitEvolve` Mode A/B, Aegis lessons/blocking, plain-English owner
   communication, and `ADR-0019` privacy placeholders.
 * Require `tools/hooks/review-receipt.sh` (from `GATE_VERSION` `0.10.0` onward,
   landing under `Owner-Approval: ADR-0105` per readiness rule R11) to verify
@@ -203,6 +251,12 @@ All canonical settings introduced below are registered in
 * **Keep `240s` warning and `4`–`6` modules per Spot shard:** Rejected; leaves
   too little margin under `300s` `BLOCK_BUDGET_EXCEEDED` as Stage `B2`–`B3`
   modules grow.
+* **Keep `> 3 min` mutation/integration suites or concurrent heavy runs on Dell:**
+  Rejected; local `StrykerJS` (`> 5m 49s`) exceeds the `<= 3 min` feedback
+  target and overlapping heavy suites from parallel subagents risk OOMing the
+  Dell host, whereas permanent Spot promotion plus
+  `flock /srv/data/meanders/locks/dell-heavy-test.lock` keeps Dell fast and
+  memory-safe.
 * **Give every parallel Spot shard a persistent `80 GB` disk or rely only on
   GCP billing emails:** Rejected; persistent disks across `6` shards burn
   monthly storage quota even while `TERMINATED`, and billing emails arrive too
@@ -220,17 +274,21 @@ All canonical settings introduced below are registered in
 ## Consequences
 
 * **Easier:** Heavy CI waves consistently finish in `~60–110s` (`<= 180s`
-  target) with zero serial waves; monthly GCP spend stays deterministically
-  capped under `€50/mo` with automatic Dell fallback at `€45/mo`; Gemini,
-  Claude Code, and Codex share identical, hook-verified multi-agent rules; and
-  internal-linking families adapt safely to Google updates via bounded,
-  shadow-validated `LinkAdaptationProfile` signals.
+  target) with zero serial waves; `> 3 min` heavy suites run permanently on the
+  `32-vCPU` Spot fleet while Dell keeps only `<= 3 min` checks serialized cleanly
+  under `flock`; monthly GCP spend stays deterministically capped under
+  `€50/mo` with automatic Dell fallback at `€45/mo`; Gemini, Claude Code, and
+  Codex share identical, hook-verified multi-agent rules; and internal-linking
+  families adapt safely to Google updates via bounded, shadow-validated
+  `LinkAdaptationProfile` signals.
 * **Harder:** Parallel `32-vCPU` shard runs must spin up ephemeral `--auto-delete`
-  shards (`2..N`) cleanly within the `EXIT` trap; every commit under
-  `GATE_VERSION` `0.10.0+` must record at least `5` distinct session IDs in its
-  review receipt; and `searchmodel` / `linkmethods` contract tests must verify
-  schema compatibility, multiplier clamps, shadow holdout gating, and `M1.3`
-  rollback.
+  shards (`2..N`) cleanly within the `EXIT` trap; every local heavy run on Dell
+  must wrap in `flock /srv/data/meanders/locks/dell-heavy-test.lock` (capping
+  fallback `stryker --concurrency 2` and stopping Gradle daemons after runs);
+  every commit under `GATE_VERSION` `0.10.0+` must record at least `5` distinct
+  session IDs in its review receipt; and `searchmodel` / `linkmethods` contract
+  tests must verify schema compatibility, multiplier clamps, shadow holdout
+  gating, and `M1.3` rollback.
 * **To revisit:** Revisit `spot.cost.monthly_cap_eur` (`€50/mo`) and shard
   counts (`N <= 6`) if post-v1 (`v3`–`v4`) load suites exceed `€45/mo` before
   month-end, and review `search_model.link_adaptation.*` bounds once Stage

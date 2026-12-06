@@ -215,15 +215,20 @@ result that the row reads (item 38).
   `src/main/java`.
 * **32-vCPU horizontal parallel Spot VM fleet, `<= 3m` target / `<= 5m` hard wall-clock budget, and four-sink reporting (`ADR-0104`, `ADR-0105`):** Hosts with
   `>= 32 GiB` physical RAM (such as the `32`-vCPU `N2`/`C2D`/`E2` London Spot
-  VMs) scale Gradle/PITest unconstrained concurrency up to `32`, while `< 32 GiB`
-  hosts (including the `15 GiB` Dell) remain capped at `16`. Heavy suites fan
-  out concurrently across `N = 1..6` simultaneous 32-vCPU Spot VMs (sized per
-  `spot.shard.max_modules_per_vm` in part 4, up to `192` vCPUs inside regional
-  quotas `200 N2_CPUS`, `100 C2D_CPUS`, `200 CPUS`, `8 IN_USE_ADDRESSES`,
-  `500 GB SSD_TOTAL_GB`; request GCP quota increase if `v3`–`v4` needs `N > 6`)
-  with zero sequential waves so the entire test/CI suite finishes within the
-  universal `<= 3m` target (`gates.block.target_seconds`, default `180` seconds
-  warning and auto-split trigger) and `<= 5m` hard ceiling
+  VMs) apply verified multi-core/multi-threaded concurrency defaults (Java JUnit
+  5 `testForks = 4` JVMs × `junitThreads = 8` threads per JVM = `32` concurrent
+  threads with `chaosTest`/stateful `@Execution(SAME_THREAD)` protection, Java
+  `pitestThreads = 32`, `StrykerJS` `--concurrency 24`, shell `mutate-hooks.sh`
+  `--jobs 32`, Vitest `--maxWorkers=32`, Infection `--threads=32`, and
+  Playwright `--workers=16`), while `< 32 GiB` hosts (including the `15 GiB`
+  Dell) remain capped at `16` (`stryker --concurrency 2` on offline fallback).
+  Heavy suites fan out concurrently across `N = 1..6` simultaneous 32-vCPU Spot
+  VMs (sized per `spot.shard.max_modules_per_vm` in part 4, up to `192` vCPUs
+  inside regional quotas `200 N2_CPUS`, `100 C2D_CPUS`, `200 CPUS`, `8
+  IN_USE_ADDRESSES`, `500 GB SSD_TOTAL_GB`; request GCP quota increase if
+  `v3`–`v4` needs `N > 6`) with zero sequential waves so the entire test/CI
+  suite finishes within the universal `<= 3m` target (`gates.block.target_seconds`, default `180` seconds warning
+  and auto-split trigger) and `<= 5m` hard ceiling
   (`gates.block.hard_cap_seconds`, default `300` seconds
   `BLOCK_BUDGET_EXCEEDED` failure) across both Dell and Spot VM shards. Monthly
   Spot spend stays guarded under `spot.cost.soft_warn_eur`,
@@ -234,6 +239,30 @@ result that the row reads (item 38).
   `aegis` (or pre-`B4` redacted spool
   `${MEANDERS_AEGIS_SPOOL_DIR:-/srv/data/meanders/aegis-spool}/defects.jsonl`),
   a redacted deduplicated `[P0]` GitHub issue, and `ADR-0100` `status.json`.
+* **Automatic `> 3m` Dell-to-Spot VM test-type promotion (`ADR-0105`):** Any gate
+  or test type that fails to finish in `<= 3 minutes`
+  (`gates.block.target_seconds`) on the Dell host (`StrykerJS` (observed
+  locally at `> 5m 49s`), multi-module or full-backend `PITest`, full
+  `mutate-hooks.sh`, `Infection` PHP mutation, `Testcontainers`, `Playwright`,
+  `Jazzer`, `Gatling`) permanently runs on the `32-vCPU / 64 GB` Spot VM fleet
+  (`<= 3m` SLA via `gates.block.target_seconds`, monthly budget via
+  `spot.cost.monthly_cap_eur` in part 4, `TERMINATED` on exit) rather than on
+  the Dell. Dell executes only `<= 3m` checks (plus emergency offline fallback
+  when `spot.cost.hard_cutoff_eur` in part 4 trips, sharding promoted suites
+  into `<= 300s` per-target/per-module blocks sequentially inside Tier 3's
+  45-minute Dell fallback window so throttled fallback runs do not deadlock
+  `BLOCK_BUDGET_EXCEEDED`).
+* **Dell single-heavy-test lock (`/srv/data/meanders/locks/dell-heavy-test.lock`, `ADR-0105`):**
+  Parallel subagents run code/doc edits and reviews simultaneously, while any
+  `<= 3m` local test or build gate running on Dell (`./gradlew`, `vitest`,
+  scoped `mutate-hooks.sh`, `run-all.sh`, `infer`, `dagger`) and any promoted
+  suite running on Dell strictly under `spot.cost.hard_cutoff_eur` offline
+  fallback (`stryker --concurrency 2`, `Testcontainers`, full
+  `mutate-hooks.sh`, multi-module `PITest`) MUST acquire
+  `flock /srv/data/meanders/locks/dell-heavy-test.lock` (using an inherited
+  lock FD or `MEANDERS_DELL_HEAVY_LOCK_HELD=1` re-entrancy guard in wrappers
+  and stopping Gradle daemons after runs) so parallel coding, doc, and review
+  subagents never run overlapping heavy test processes or OOM the Dell.
 * **Extended verification gates (ADR-0096, Gaps 208–219 / #112–#123):**
   * **PHP version parity:** Composer `config.platform.php` targets live
     `{FORUM_ROOT}` minimum PHP alongside local PHP 8.5+ gates; shared
@@ -331,10 +360,13 @@ the documentation review checks.
 
 ### Test databases (ADR-0011)
 
-Testcontainers with a Docker Engine on the Dell uses real PostgreSQL, OpenSearch
-and Kafka in Tier 2 through Spring Boot's service connections. Containers carry
-labels that seven-day pruning uses. Embedded Postgres is not used, because it
-does not match RLS, AGE and extensions.
+Testcontainers integration suites run permanently on the horizontal
+`32-vCPU / 64 GB` Spot VM fleet (and on a Docker Engine on the Dell strictly as
+an offline fallback if `spot.cost.hard_cutoff_eur` in part 4 triggers,
+serialized under `flock /srv/data/meanders/locks/dell-heavy-test.lock`) using
+real PostgreSQL, OpenSearch, and Kafka in Tier 2 through Spring Boot's service
+connections. Containers carry labels that seven-day pruning uses. Embedded
+Postgres is not used, because it does not match RLS, AGE and extensions.
 
 ### Test strategy
 
@@ -351,11 +383,17 @@ events. WireMock stands in for outside services in tests only.
   code, Infection (BSD-3-Clause) for PHP add-on code, and
   `tools/hooks/tests/mutate-hooks.sh` (GPL-3.0-or-later) for shell hook scripts
   (all test-time only).
-* **Enforcement (Gap 235, ADR-0098):** Runs incrementally on changed files in
-  **Tier 2**, on changed/affected modules in **Tier 3** (keeping Tier 3 within
-  its 45-minute window), and in full-repo mode across all 700 methods in
-  **Weekend Stage S4** (part 29). The enforced mutation score floor is
-  `gates.mutation.min_score` (default `90` percent, limits `80 to 100`,
+* **Enforcement (Gap 235, ADR-0098, ADR-0105):** Runs incrementally on changed
+  files in **Tier 2**, on changed/affected modules in **Tier 3**, and in
+  full-repo mode across all 700 methods in **Weekend Stage S4** (part 29). Any
+  mutation suite exceeding `gates.block.target_seconds` on Dell (`StrykerJS`,
+  observed locally at `> 5m 49s`; multi-module or full-backend `PITest`; full
+  `mutate-hooks.sh`; `Infection`) permanently runs on the `32-vCPU / 64 GB`
+  Spot VM fleet (`TERMINATED` on exit), using Dell only as offline fallback
+  (`stryker --concurrency 2` under
+  `flock /srv/data/meanders/locks/dell-heavy-test.lock`) if
+  `spot.cost.hard_cutoff_eur` (part 4) trips. The enforced mutation score floor
+  is `gates.mutation.min_score` (default `90` percent, limits `80 to 100`,
   computed over non-equivalent mutants: `mutants_killed * 100 >= 90 *
   (mutants_total - equivalent_count)`) per ADR-0098, while all other tests and
   coverage gates stay at 100 percent.

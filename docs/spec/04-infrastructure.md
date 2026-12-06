@@ -450,12 +450,12 @@ IN_USE_ADDRESSES`, and `500 GB SSD_TOTAL_GB` (requesting a GCP quota increase if
 `<= 5m` hard wall-clock ceiling (`gates.block.hard_cap_seconds`, part 15), and
 mandatory guardrails:
 
-| Host | Permanent workload placement (`v1` build and `v2`–`v4` development; `<= 3m` target / `<= 5m` hard cap) |
+| Host | Permanent workload placement (`v1` build and `v2`–`v4` development; `<= 3m` target / `<= 5m` cap) |
 |---|---|
-| **Dell host (always local, `<= 3m` target / `<= 5m` cap)** | Tier 1 pre-commit/docs/readiness (`~3`–`10s`), cached `clean check` (`~0.6s`), Meta Infer `Pulse` + `RacerD` (`~25s`), review receipts |
-| **Dell host (when free; offloaded post-v1, `<= 3m` target / `<= 5m` cap)** | Single changed-module `check + chaosTest + scoped PITest` (`~40`–`120s`, `pitestThreads`/`testForks` capped at `16` on `< 32 GiB` hosts); multi-module, container-heavy, >3-min auto-split or >5-min projections, or post-v1 runs while live Meanders uses `resources.cap_gb` offload to the 32-vCPU Spot VM fleet |
+| **Dell host (always local, `<= 3m` target / `<= 5m` cap)** | Tier 1 pre-commit/docs/readiness (`~3`–`10s`), cached `clean check` (`~0.6s`), Meta Infer `Pulse` + `RacerD` (`~25s`), review receipts, `vitest`, scoped `mutate-hooks.sh` (`<= 3m`), and `<= 3m` single changed-module `check + chaosTest + scoped PITest` (`~40`–`120s`, `pitestThreads`/`testForks` capped at `16` on `< 32 GiB` hosts); all local suites serialize under `flock /srv/data/meanders/locks/dell-heavy-test.lock` (with re-entrancy guard and Gradle daemons stopped after runs) |
+| **Dell host (offline fallback only when `spot.cost.hard_cutoff_eur` triggers)** | Offline fallback for promoted heavy suites (`stryker --concurrency 2`, `Testcontainers`, full `mutate-hooks.sh`, multi-module `PITest`, `Infection`, `Playwright`, `Jazzer`, `Gatling`) sharded into `<= 300s` per-target/per-module blocks and serialized under `flock /srv/data/meanders/locks/dell-heavy-test.lock` inside Tier 3's 45-minute fallback window so parallel coding, doc, and review subagents never OOM the Dell |
 | **Dell-only (never cloud)** | Hardware and cgroup memory-budget proofs (`B1-19`, `B4-27`), Runbooks 1–12 backup and UPS drills, and any task touching encrypted real-site secrets (`ADR-0019`) |
-| **Horizontal 32-vCPU Spot VM fleet (`europe-west2`, `N = 1..6` `N2`/`C2D`/`E2` VMs, `<= 2–3` modules/VM, `~60–110s` per shard)** | Daily heavy CI, parallel sprint verification, and concurrent `S1`–`S6` shard groups running simultaneously with zero sequential waves across up to `6` 32-vCPU VMs (`pitestThreads` up to `32` on `>= 32 GiB` RAM, `testForks` default `16` overridable to `32`; Dell rootless runner stays offline fallback), syncing redacted `status.json`, Aegis/spool defects, `[P0]` issue links, and clean-room diffs back to the Dell |
+| **Horizontal 32-vCPU Spot VM fleet (`europe-west2`, `N = 1..6` `N2`/`C2D`/`E2` VMs, `<= 2–3` modules/VM, `~60–110s` per shard)** | Permanent home for every test type that fails to finish in `<= 3m` on Dell (`StrykerJS` (observed locally at `> 5m 49s`), multi-module or full-backend `PITest`, full `mutate-hooks.sh`, `Infection` PHP mutation, `Testcontainers`, `Playwright`, `Jazzer`, `Gatling`), plus daily heavy CI, parallel sprint verification, concurrent `S1`–`S6` shard groups with zero sequential waves (`testForks = 4` × `junitThreads = 8` = `32` concurrent threads, `pitestThreads = 32`, StrykerJS `--concurrency 24`, `mutate-hooks.sh --jobs 32`, Vitest `--maxWorkers=32`, Infection `--threads=32`, Playwright `--workers=16`), and post-v1 runs while live Meanders occupies `resources.cap_gb`, syncing redacted `status.json`, Aegis/spool defects, `[P0]` issue links, and clean-room diffs back to the Dell |
 
 1. **Four-layer 5-minute auto-shutdown (Never-Left-Running Protection, `ADR-0104`, `ADR-0105`):**
    * **Layer 1:** Immediate `EXIT`-trap `gcloud compute instances stop` on the
@@ -507,6 +507,35 @@ mandatory guardrails:
    and automatically falls back to the Dell offline runner, backed by an
    owner-authorized GCP Billing Budget Alert (`€50/mo` at
    `50%`/`80%`/`90%`/`100%`).
+6. **Automatic `> 3m` Dell-to-Spot VM test-type promotion (`ADR-0105`):**
+   Any test type that fails to finish in `<= 3 minutes` on the Dell host
+   (`StrykerJS`, observed locally at `> 5m 49s`; multi-module or full-backend
+   `PITest`; full `mutate-hooks.sh`; `Infection` PHP mutation; `Testcontainers`;
+   `Playwright`; `Jazzer`; `Gatling`) permanently runs on the `32-vCPU / 64 GB`
+   Spot VM fleet (`<= 3m` SLA via `gates.block.target_seconds` in part 15,
+   `<= €50/mo` via `spot.cost.monthly_cap_eur`, `TERMINATED` on exit) using
+   verified multi-core/multi-threaded defaults (`testForks = 4` ×
+   `junitThreads = 8` = `32` threads with `chaosTest`/stateful
+   `@Execution(SAME_THREAD)` protection, `pitestThreads = 32`, `StrykerJS`
+   `--concurrency 24`, `mutate-hooks.sh --jobs 32`, Vitest `--maxWorkers=32`,
+   Infection `--threads=32`, and Playwright `--workers=16`) rather than on the
+   Dell. The Dell host keeps only `<= 3m` checks (plus emergency offline
+   fallback if the `€45/mo` `spot.cost.hard_cutoff_eur` cap hits, sharding
+   promoted suites into `<= 300s` per-target/per-module blocks sequentially
+   inside Tier 3's 45-minute Dell fallback window so throttled fallback runs
+   never deadlock `BLOCK_BUDGET_EXCEEDED`).
+7. **Dell single-heavy-test lock (`/srv/data/meanders/locks/dell-heavy-test.lock`, `ADR-0105`):**
+   Parallel subagents run code/doc edits and reviews simultaneously, while any
+   `<= 3m` local test or build suite running on Dell (`./gradlew`, `vitest`,
+   scoped `mutate-hooks.sh`, `run-all.sh`, `infer`, `dagger`) and any promoted
+   suite running on Dell strictly under `spot.cost.hard_cutoff_eur` offline
+   fallback (`stryker --concurrency 2`, `Testcontainers`, full
+   `mutate-hooks.sh`, multi-module `PITest`) MUST acquire
+   `flock /srv/data/meanders/locks/dell-heavy-test.lock` (using an inherited
+   lock FD or `MEANDERS_DELL_HEAVY_LOCK_HELD=1` re-entrancy guard in wrappers
+   so outer orchestrators do not self-deadlock on inner tools, and stopping
+   Gradle daemons after runs) so parallel coding, documentation, and review
+   subagents never run overlapping heavy test processes or OOM the Dell.
 
 ### Updates and rollback (gaps 37 and 39)
 
