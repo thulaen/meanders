@@ -108,6 +108,8 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0099 | Atomic 400k-token self-contained build task decomposition for Stages B0.5 to B5 |
 | 0100 | Global zero-exception commit, push, and release blocking on heavy-run failures and flagged findings (GATE_VERSION 0.9.0) |
 | 0101 | Local Dell-only backup target mode with optional `{BACKUP_HOST}` SSH expansion |
+| 0102 | Narrow Rule 4 exception for `gcloud` CLI and optional ephemeral Spot VM guardrails |
+| 0103 | Angular 22.3.2 with Material 3 Expressive, BBC GEL, GOV.UK, and Kraken palette |
 
 ## Where these decisions supersede the brief
 
@@ -173,3 +175,5 @@ ADR-0019, ADR-0074, and ADR-0076). Where an ADR changes it, the ADR wins.
 | 100 percent mutation testing score bar (`ADR-0032`, `ADR-0038`, `ADR-0049`, `ADR-0070`, `ADR-0086`, `ADR-0095`) | ADR-0098 (90 percent mutation bar across all 4 languages and `GanitEvolve`; 100 percent retained on all other tests, coverage, fuzzing, PBT, integration, and E2E gates) |
 | Coarse stage-only build plan (`ADR-0089`, `Part 33`) | ADR-0099 (atomic `<= 400k`-token self-contained task catalog in `docs/build-plan/` for Stages `B0.5` to `B5`) |
 | Area-only P0/P1 commit blocking without heavy-run fault hook (`ADR-0030`, `ADR-0080`, `ADR-0085`) | ADR-0100 (global zero-exception commit, push, and release blocking on any failed heavy run or unreviewed heavy-run fault/finding via `check-heavy-gate.sh` and `GATE_VERSION` `0.9.0`) |
+| No Python anywhere (`AGENTS.md` Rule 4, `ADR-0023`) | ADR-0102 (narrow host-only exception for Google `gcloud` CLI under `/srv/data/meanders/tools/google-cloud-sdk`; repo/containers/pipelines remain 100% Python-free; permanent Dell vs. `europe-west2` Spot VM placement matrix and 4-layer auto-shutdown guardrails) |
+| React 19 + Vite + React Aria + Style Dictionary (`Part 12`, `Part 33`, `ADR-0081`, `ADR-0095`, `ADR-0098`); Angular left out (`Part 22`) | ADR-0103 (Angular `22.3.2` + `@angular/material@22.3.2` M3 Expressive blended with BBC GEL, GOV.UK, and Kraken.com palette) |

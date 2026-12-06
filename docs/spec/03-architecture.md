@@ -1,6 +1,6 @@
 # Architecture
 
-Status: Approved by the owner on 2026-12-03 (amended by ADR-0075, ADR-0076, ADR-0081, ADR-0088)
+Status: Approved by the owner on 2026-12-06 (amended by ADR-0075, ADR-0076, ADR-0081, ADR-0088, ADR-0103)
 Part: 3 of the Meanders specification
 Related: [part 2](02-domain-model-and-glossary.md),
 [part 4](04-infrastructure.md), [part 22](22-operations-and-reliability.md),
@@ -20,6 +20,7 @@ Related: [part 2](02-domain-model-and-glossary.md),
 [ADR-0076](../adr/0076-single-balanced-profile-and-budget-decisions.md),
 [ADR-0081](../adr/0081-owner-approval-of-parts-27-to-33-and-stack-versions.md),
 [ADR-0088](../adr/0088-modular-monolith-topology-outbox-and-repo-layout.md),
+[ADR-0103](../adr/0103-angular-22-m3-expressive-bbc-gel-govuk-kraken.md),
 [handoff brief](../handoff-brief.md)
 
 ## Context
@@ -74,7 +75,7 @@ are visible to others.
 
 | # | Module | Package | Schema |
 |---|---|---|---|
-| 1 | Web dashboard | `web` (serves the built frontend) | none |
+| 1 | Web dashboard | `web` (serves the built Angular `22.3.2` frontend, ADR-0103) | none |
 | 2 | Settings and profiles | `settings` | `settings` |
 | 3 | Model hub | `modelhub` | `modelhub` |
 | 4 | Storage and drives | `storage` | `storage` |
@@ -100,7 +101,7 @@ are visible to others.
 | 24 | Search model | `searchmodel` | `search_model` |
 
 The module count of 24 is accepted (ADR-0029). The brief marked the list
-"open: refine in the specification", and any change after approval needs an
+"open: refine in the specification," and any change after approval needs an
 ADR. A module with schema "none" owns no tables (the web module serves a built
 frontend, and retrieval keeps its data in OpenSearch). The "data owned" item of
 the contract template then reads "none" for that module.
@@ -283,8 +284,8 @@ cache correctness).
 ### API conventions (gap 84)
 
 * OpenAPI first. The contract lives in `contracts/api/`, the build generates
-  the server interfaces and the typed frontend client from it, and a
-  compatibility check runs in Tier 2.
+  the server interfaces and the typed Angular `HttpClient` frontend client from
+  it, and a compatibility check runs in Tier 2.
 * Versioning follows the Spring Framework API versioning support. A breaking
   change gets a new major path version, and the old one stays for one release.
 * Every list endpoint is paginated with a bounded page size.
@@ -308,7 +309,7 @@ with a benchmark in Tier 3.
   machine.
 * **Hibernate.** Rejected by ADR-0025.
 * **Load method code at run time from plug-in files.** Rejected for release 1:
-  it adds a supply-chain risk and needs signing of plug-ins. Settings and the M1.10
+  it adds a supply chain risk and needs signing of plug-ins. Settings and the M1.10
   switch give the same owner-visible control.
 * **Native libraries in the application JVM.** Rejected: a native crash would
   end the application.

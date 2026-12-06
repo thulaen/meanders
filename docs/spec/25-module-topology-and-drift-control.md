@@ -1,6 +1,6 @@
 # Module topology and drift control
 
-Status: Approved by the owner on 2026-12-03 (ADR-0074, ADR-0075, ADR-0081, ADR-0088)
+Status: Approved by the owner on 2026-12-06 (ADR-0074, ADR-0075, ADR-0081, ADR-0088, ADR-0103)
 Part: 25 of the Meanders specification
 Related: [part 3](03-architecture.md), [part 15](15-quality-gates.md),
 [part 22](22-operations-and-reliability.md), [part 34](34-operating-profile-and-resource-budget.md),
@@ -9,7 +9,8 @@ Related: [part 3](03-architecture.md), [part 15](15-quality-gates.md),
 [ADR-0074](../adr/0074-single-source-of-truth-for-specification.md),
 [ADR-0075](../adr/0075-single-compose-project-and-queue-scope-rules.md),
 [ADR-0077](../adr/0077-evolution-and-compatibility-policy.md),
-[ADR-0088](../adr/0088-modular-monolith-topology-outbox-and-repo-layout.md)
+[ADR-0088](../adr/0088-modular-monolith-topology-outbox-and-repo-layout.md),
+[ADR-0103](../adr/0103-angular-22-m3-expressive-bbc-gel-govuk-kraken.md)
 
 ## Purpose
 
@@ -27,7 +28,7 @@ The canonical top-level repository layout is fixed by ADR-0088:
 | Directory | Contents |
 |---|---|
 | `backend/` | Java 25 modular monolith (Gradle Kotlin DSL `build.gradle.kts`, `settings.gradle.kts`), source under `backend/src/main/java/org/meanders/`, tests under `backend/src/test/`, fuzz targets under `backend/src/fuzz/` |
-| `frontend/` | React + TypeScript + pnpm dashboard |
+| `frontend/` | Angular 22.3.2 + TypeScript + pnpm dashboard (`ADR-0103`) |
 | `xenforo/` | PHP 8.5+ XenForo add-on |
 | `pipeline/` | TypeScript Dagger CI and quality-gate functions (ADR-0033) |
 | `compose/` | Single Docker Compose project and `heavy-jvm` / `heavy-native` overrides (ADR-0075, ADR-0087) |

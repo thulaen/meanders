@@ -1,6 +1,6 @@
 # Quality gates
 
-Status: Approved by the owner on 2026-12-04 (ADR-0032, ADR-0049, ADR-0069, ADR-0085, ADR-0086, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0100)
+Status: Approved by the owner on 2026-12-06 (ADR-0032, ADR-0049, ADR-0069, ADR-0085, ADR-0086, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0100, ADR-0102, ADR-0103)
 Part: 15 of the Meanders specification
 Related: [part 3](03-architecture.md), [part 7](07-methods-framework.md),
 [part 17](17-process-and-documentation.md), [part 16](16-release.md),
@@ -13,6 +13,8 @@ Related: [part 3](03-architecture.md), [part 7](07-methods-framework.md),
 [ADR-0086](../adr/0086-mandatory-ganitevolve-all-coding-tasks.md),
 [ADR-0089](../adr/0089-unified-build-stage-sequence.md),
 [ADR-0100](../adr/0100-global-heavy-run-failure-and-fault-blocking.md),
+[ADR-0102](../adr/0102-gcloud-cli-and-ephemeral-spot-vm-benchmark.md),
+[ADR-0103](../adr/0103-angular-22-m3-expressive-bbc-gel-govuk-kraken.md),
 [handoff brief](../handoff-brief.md)
 
 ## Context
@@ -83,7 +85,6 @@ Tier 3 behavior beyond the revert:
   hook already has (part 20). The tests run in Tier 2 when a hook file changes
   and again in Tier 3.
 
-
 ### Tier 1 tools installed today
 
 Installed and enforced by `tools/hooks/check-staged.sh`: the no-Python check,
@@ -142,7 +143,7 @@ result that the row reads (item 38).
 | 29 | Code duplication and maintainability smells | 2 | Duplication detector, complexity limits | Within limits |
 | 30 | Modified Condition/Decision Coverage of 100% | 2 | Approach below | 100 percent on core logic |
 | 31 | API versioning and backward compatibility breaks | 2 | OpenAPI diff and versioning rules; suite (4) | Compatible |
-| 32 | Tests that execute code without proving behavior | 2 | Multi-language mutation testing (`PITest` Java, `StrykerJS` TS/React, `Infection` PHP, `tools/hooks/tests/mutate-hooks.sh` shell; ADR-0049, ADR-0095, ADR-0097, ADR-0098, Gap 207 / #111, Gap 235; changed modules in 2 and 3, full-repo in Weekend S4), assertion rules | `gates.mutation.min_score` (default 90 percent, ADR-0098), or an owner waiver |
+| 32 | Tests that execute code without proving behavior | 2 | Multi-language mutation testing (`PITest` Java, `StrykerJS` TS/Angular, `Infection` PHP, `tools/hooks/tests/mutate-hooks.sh` shell; ADR-0049, ADR-0095, ADR-0097, ADR-0098, ADR-0103, Gap 207 / #111, Gap 235; changed modules in 2 and 3, full-repo in Weekend S4), assertion rules | `gates.mutation.min_score` (default 90 percent, ADR-0098), or an owner waiver |
 | 33 | Generated or vendored code accidentally edited | 1 | Path and checksum rule | No edits to generated paths |
 | 34 | Database tables must have Row-Level Security | 2 | Catalog test over all tables | Every table has RLS |
 | 35 | Does the system stay consistent when things get messy | 4 | Fault injection suite (part 14) | Consistent |
@@ -338,7 +339,7 @@ events. WireMock stands in for outside services in tests only.
   value records prevent primitive obsession; sealed interfaces + exhaustive
   `switch` (no `default`) model lifecycles; schema-first jOOQ/DTO codegen
   replaces hand-typed SQL column strings.
-* **Anti-bloat & supply-chain controls:** Spotless, Checkstyle/PMD (`<= 300`
+* **Anti-bloat & supply chain controls:** Spotless, Checkstyle/PMD (`<= 300`
   lines/class, cyclomatic complexity `<= 10`, `<= 5` params), PMD CPD, unused
   dependency/dead-code checks, locked dependencies (no unapproved bumps), plus
   SpotBugs/FindSecBugs (or Semgrep), Gitleaks, and Trivy/OWASP scans.

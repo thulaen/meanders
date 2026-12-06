@@ -1,6 +1,6 @@
 # Build order and maintenance
 
-Status: Approved by the owner on 2026-12-04 (ADR-0081, ADR-0074, ADR-0089, ADR-0091, ADR-0092, ADR-0093, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0099)
+Status: Approved by the owner on 2026-12-06 (ADR-0081, ADR-0074, ADR-0089, ADR-0091, ADR-0092, ADR-0093, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0099, ADR-0102, ADR-0103)
 Part: 33 of the Meanders specification
 Related: [part 3](03-architecture.md), [part 4](04-infrastructure.md),
 [part 15](15-quality-gates.md), [part 16](16-release.md),
@@ -22,7 +22,9 @@ Related: [part 3](03-architecture.md), [part 4](04-infrastructure.md),
 [ADR-0089](../adr/0089-unified-build-stage-sequence.md),
 [ADR-0097](../adr/0097-pre-coding-hardening-gaps-233-to-261-and-gate-080.md),
 [ADR-0098](../adr/0098-ninety-percent-mutation-bar-hundred-percent-all-other-gates.md),
-[ADR-0099](../adr/0099-atomic-400k-context-build-task-decomposition.md)
+[ADR-0099](../adr/0099-atomic-400k-context-build-task-decomposition.md),
+[ADR-0102](../adr/0102-gcloud-cli-and-ephemeral-spot-vm-benchmark.md),
+[ADR-0103](../adr/0103-angular-22-m3-expressive-bbc-gel-govuk-kraken.md)
 
 ## Purpose
 
@@ -78,8 +80,8 @@ percent headroom for reading, coding, `GanitEvolve`, and all mandatory reviews).
 | `B0.5` | [B0.5-pipeline-and-host.md](../build-plan/B0.5-pipeline-and-host.md) | 16 (`B0.5-01`..`B0.5-15` + `B0.5-EXIT`) | Host toolchains, cgroups, egress proxy, `meanders-ctl`, 3 spikes, Dagger CI, path protection |
 | `B1` | [B1-walking-skeleton.md](../build-plan/B1-walking-skeleton.md) | 20 (`B1-01`..`B1-19` + `B1-EXIT`) | Gradle skeleton, synthetic corpus, core modules, 16-service Compose stack, Slice 1 BDD, measurement harness |
 | `B2` | [B2-data-and-retrieval.md](../build-plan/B2-data-and-retrieval.md) | 27 (`B2-01`..`B2-26` + `B2-EXIT`) | `modelhub`, `xenforo`, `google`, `nlp` (CoreNLP + Qwen BPE + late chunking), `embedding`, `knowledge`, `linkgraph`, `retrieval`, `policy` (OPA/Z3/ADR-0056/ADR-0063), `searchmodel` |
-| `B3` | [B3-engines-and-decisions.md](../build-plan/B3-engines-and-decisions.md) | 104 (`B3-01`..`B3-103` + `B3-EXIT`) | `settings.yaml` extractor/codegen, engine SPIs, 70 one-family-per-task modules (`C1`–`C20`, `L1`–`L30`, `M1`–`M20`), `ranking`, `meta` (autotuner + ADR-0059 synthesis), `ledger`, `bridge`, `xenforo/` add-on |
-| `B4` | [B4-surfaces-and-aegis.md](../build-plan/B4-surfaces-and-aegis.md) | 28 (`B4-01`..`B4-27` + `B4-EXIT`) | `mcp`, `web` backend REST/SSE/OpenAPI + all 14 `frontend/` dashboard pages, isolated `backend/aegis/` service & weekend runner, 24h 16-service soak, Slice 7 BDD |
+| `B3` | [B3-engines-and-decisions.md](../build-plan/B3-engines-and-decisions.md) | 104 (`B3-01`..`B3-103` + `B3-EXIT`) | `settings.yaml` extractor/codegen, engine SPIs, 70 single-family modules (`C1`–`C20`, `L1`–`L30`, `M1`–`M20`), `ranking`, `meta` (autotuner + ADR-0059 synthesis), `ledger`, `bridge`, `xenforo/` add-on |
+| `B4` | [B4-surfaces-and-aegis.md](../build-plan/B4-surfaces-and-aegis.md) | 28 (`B4-01`..`B4-27` + `B4-EXIT`) | `mcp`, `web` backend REST/SSE/OpenAPI + all 14 `frontend/` dashboard pages, isolated `backend/aegis/` service & weekend runner, 24-hour 16-service soak, Slice 7 BDD |
 | `B5` | [B5-hardening-and-release.md](../build-plan/B5-hardening-and-release.md) | 12 (`B5-01`..`B5-11` + `B5-EXIT`) | 4-language mutation audit (`>= gates.mutation.min_score`), fuzzing, load, chaos, Runbooks 1–12 drills, SBOM/signing, flag graduation & gain-rule eval, all 7 release gates |
 | **Total** | **6 stage plans** | **207 atomic tasks** | One focused commit on `main` per task (`<= 400` non-test lines, zero hidden context) |
 
@@ -110,14 +112,14 @@ owner approval (ADR-0021, ADR-0069).
 | Event broker | Apache Kafka 4.x (KRaft mode, pinned digest) | Outbox relay and Aegis intake (ADR-0075) |
 | Workflow engine | Temporal Server (latest pinned stable digest) | Multi-step durable workflows (ADR-0075) |
 | Policy engine | Open Policy Agent (OPA, latest pinned digest) | Fail-closed policy evaluation (part 28) |
-| Build and frontend | Gradle 9.x, Node 24 LTS, pnpm 10.x, TypeScript 5.x | Caches on `/srv/data` |
+| Build and frontend | Gradle 9.x, Node 24 LTS, pnpm 10.x, TypeScript 5.x (`pipeline/`) and TypeScript `6.0.x` (`frontend/`), Angular `22.3.2` (`@angular/core@22.3.2`, `@angular/material@22.3.2`, `@angular/cdk@22.3.2`, `@angular/build` `^22.3.0`, `vitest@^4.0.8` in `frontend/`) | Caches on `/srv/data`; ADR-0081, ADR-0103 |
 | XenForo add-on tooling | PHP 8.5 or newer for local gates (`config.platform.php` set to live `{FORUM_ROOT}` PHP version, Gap 208 / #112), Composer 2.x, PHPStan max level, Infection | ADR-0081, ADR-0095, `contracts/xenforo/vectors.json` verified (part 32) |
 | Deep NLP & tokenization | Stanford CoreNLP (latest pinned GPLv3 release, isolated subprocess in `Heavy-JVM` staged passes), Apache OpenNLP (Apache-2.0, lightweight sentence/token fallback), Java Qwen BPE / ONNX WordPiece tokenizer (Apache-2.0/MIT) | ADR-0021, ADR-0092, ADR-0097 (Gaps 137, 237, 241) |
 | Java math, statistics, graph & SMT | Apache Commons Statistics & Numbers (Apache-2.0, distributions/tests), Hipparchus (Apache-2.0, matrices/linear algebra/optimization), JGraphT (EPL-2.0/LGPL-2.1, graph algorithms), Z3 Java bindings (MIT, SMT constraint verification) | ADR-0036, ADR-0054, ADR-0097 (Gap 237) |
 | Java ML, ranking & ONNX runtime | XGBoost4J / LightGBM (Apache-2.0/MIT, LambdaMART & GBDT surrogates in Release 1), Tribuo (Apache-2.0, calibration/classification), Smile (GPLv3 core modules only; never `serve`/`studio` per ADR-0021) & Tablesaw (Apache-2.0, analytics), ONNX Runtime Java (MIT, strictly in `onnx`/`worker` containers) | ADR-0021, ADR-0075, ADR-0097 (Gap 237) |
-| Local AI runtimes & pinned weights | `llama.cpp` server (MIT, pinned container digest), Qwen3-Embedding-0.6B / Qwen3-Reranker-0.6B / Qwen3-4B GGUF weights (Apache-2.0, SHA-256 pinned), ONNX Learned Sparse (`neural_sparse` v3-gte / SPLADE-v3 doc-only, SHA-256 pinned), Stanford CoreNLP English model JARs (`{DATA_ROOT}/models/corenlp/`, SHA-256 pinned) | ADR-0052, ADR-0087, ADR-0092, ADR-0097 (Gaps 180, 237, 241) |
+| Local AI runtimes & pinned weights | `llama.cpp` server (MIT, pinned container digest), `Qwen3-Embedding-0.6B` / `Qwen3-Reranker-0.6B` / `Qwen3-4B` GGUF weights (Apache-2.0, SHA-256 pinned), ONNX Learned Sparse (`neural_sparse` v3-gte / SPLADE-v3 doc-only, SHA-256 pinned), Stanford CoreNLP English model JARs (`{DATA_ROOT}/models/corenlp/`, SHA-256 pinned) | ADR-0052, ADR-0087, ADR-0092, ADR-0097 (Gaps 180, 237, 241) |
 | Windows MCP stdio bridge | `mcp-remote` (MIT, pinned npm version) | ADR-0008, ADR-0097 (Gap 237) |
-| Mutation & property testing | `PITest` (Java), `StrykerJS` (`@stryker-mutator/core`, TS/React), `Infection` (PHP), `tools/hooks/tests/mutate-hooks.sh` (shell), `jqwik` (Java), `fast-check` (TS) | ADR-0049, ADR-0095, ADR-0098 (`gates.mutation.min_score`), Gaps 207, 211 / #111, #115 |
+| Mutation & property testing | `PITest` (Java), `StrykerJS` (`@stryker-mutator/core`, TS/Angular), `Infection` (PHP), `tools/hooks/tests/mutate-hooks.sh` (shell), `jqwik` (Java), `fast-check` (TS) | ADR-0049, ADR-0095, ADR-0098 (`gates.mutation.min_score`), ADR-0103, Gaps 207, 211 / #111, #115 |
 | Observability stack (Grafana LGTM) | Grafana, Prometheus, custom `ocb`-built OpenTelemetry Collector, Grafana Loki (24/7), Grafana Tempo (24/7), optional Pyroscope (`resources.cap_gb >= 20.0`) (all pinned digests; Prometheus and OpenTelemetry Collector Apache-2.0, Grafana/Loki/Tempo/Pyroscope AGPL-3.0 standalone containers) | ADR-0034, ADR-0093, ADR-0097 (Gap 249), part 30, part 34 |
 | Host power safety | Linux UPS daemon (`nut` or `apcupsd`) wired to Runbook 2 | ADR-0096, Gap 162 / #66 |
 
@@ -168,10 +170,11 @@ scheduled scan, gate run, restore drill, or waiver is overdue (part 23).
 
 1. Attempt to start a B2 task while the B1 exit gate check is failing;
    expect the build stage gate check to block (REQ-33-001).
-2. Verify build files against the authoritative stack version table (ADR-0081:
-   Java 25 Corretto, Spring Boot 4.2.0, Spring Modulith 2, PostgreSQL 19, Gradle
-   9.x, Node 24 LTS, pnpm 10.x, Kafka 4.x, OpenSearch 3.x); expect a
-   Tier 2 version-lock check to fail on an unapproved bump (REQ-33-002).
+2. Verify build files against the authoritative stack version table (ADR-0081,
+   ADR-0103: Java 25 Corretto, Spring Boot 4.2.0, Spring Modulith 2, PostgreSQL
+   19, Gradle 9.x, Node 24 LTS, pnpm 10.x, Angular 22.3.2, Angular Material
+   22.3.2, Kafka 4.x, OpenSearch 3.x); expect a Tier 2 version-lock check to
+   fail on an unapproved bump (REQ-33-002).
 3. Run the B1 walking-skeleton measurement suite across all 5 targets;
    expect a structured measurement report proving part 25, part 26, and part 34
    bounds (REQ-33-003).

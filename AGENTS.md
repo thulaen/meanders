@@ -17,7 +17,12 @@ Appendix A) plus accepted ADRs in `docs/adr/`, which supersede
    `git pull --rebase` before starting and before every push.
 3. Never force-push. Never use `--no-verify`, `--force`, `-f` on push, or any
    history rewrite of pushed commits. Hooks block these commands.
-4. No Python, anywhere. WSL is allowed only as the backend of Docker Desktop
+4. No Python, anywhere in repository code, scripts, Docker containers,
+   pipelines, or runtime services. Narrow host-only exception: Google's
+   official `gcloud` CLI (and its self-contained `bundled-python3-unix`) is
+   permitted strictly as a host-side operator CLI under
+   `/srv/data/meanders/tools/google-cloud-sdk` with `CLOUDSDK_CONFIG` on
+   `/srv/data` (ADR-0102). WSL is allowed only as the backend of Docker Desktop
    on a Windows host that the owner sets up (ADR-0023). Agents never invoke
    `wsl` directly.
 5. Keep every cache, temp file and package store on `/srv/data`. Run
@@ -139,7 +144,7 @@ matching `git write-tree`, and carry `GanitEvolve: <run-id>`:
 
 ### 4. Commit message format
 
-```
+```text
 <type>(<scope>): <subject <= 72 chars>
 
 <why this change exists>

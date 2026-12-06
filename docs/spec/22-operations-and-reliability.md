@@ -1,6 +1,6 @@
 # Operations and reliability additions
 
-Status: Approved by the owner on 2026-12-03 (ADR-0024, ADR-0029, ADR-0091)
+Status: Approved by the owner on 2026-12-06 (ADR-0024, ADR-0029, ADR-0091, ADR-0103)
 Part: 22 of the Meanders specification
 Related: [ADR-0024](../adr/0024-ideas-from-the-retired-design-pack.md),
 [ADR-0004](../adr/0004-pull-based-forum-sync.md),
@@ -37,7 +37,9 @@ Non-goals:
 * A general job table that replaces Temporal. Temporal owns durable multi-step
   execution. A lease table with `SKIP LOCKED` exists only for claimable worker
   units (ADR-0075, part 26).
-* Any Python, Django, Angular, Airflow, Optuna, Redis or Forgejo component.
+* Any Python, Django, Airflow, Optuna, Redis or Forgejo component (host-only
+  `gcloud` exception in `ADR-0102`; Angular `22.3.2` adopted for the
+  dashboard in `ADR-0103`).
 * Any change to the brief's trunk rules (rule 2).
 
 ## Design
@@ -184,7 +186,7 @@ content or signed payloads. The owner sees a preview before sharing.
 Throughput is measured in weighted work units, not job counts, with p50, p95
 and p99 service times. The estimated drain time is remaining work divided by
 spare capacity. When arrivals reach or pass capacity, the dashboard shows "No
-finite drain estimate at current capacity", names the limiting resource and
+finite drain estimate at current capacity," names the limiting resource and
 recommends a measured change. It never shows an invented countdown.
 
 Candidate generation is bounded. Comparing every page with every other page
@@ -228,7 +230,7 @@ approval gate.
 
 * A tolerance for "no worse" is valid only if it exceeds the champion's
   variability against itself. Run the current model against itself over at
-  least 30 seeds and use the 99th percentile of the paired difference as the
+  least 30 seeds and use the ninety-ninth percentile of the paired difference as the
   floor for that metric.
 * If a labeled set is too small to detect the tolerance with 80 percent power,
   the autotuner's no-worse check reports the result and records the
@@ -289,7 +291,7 @@ that needs SSH access and the age key (see the cross-part list). Each code works
 | A general PostgreSQL job table with `SKIP LOCKED` polling | Temporal and Spring Batch own multi-step work. Only the worker lease table of ADR-0075 exists |
 | Airflow and Optuna | Python, banned (rule 4); Temporal and the autotuner cover the work |
 | Kafka plus custom outbox | The Modulith event publication registry is the outbox |
-| Django, Angular, Redis, Forgejo | Not in the brief's stack; each would add a service or a language |
+| Django, Redis, Forgejo | Not in the brief's stack; each would add a service or a language (Angular `22.3.2` was later adopted for `frontend/` in `ADR-0103`) |
 | Trusted merge admission with a separate verifier | Conflicts with trunk work (rule 2); hooks and the push check cover it |
 | Traffic canary for rankings | Meanders serves no live ranking traffic |
 | Complete-read receipts for a writing assistant | Meanders never writes articles (ADR-0006) |
@@ -297,7 +299,7 @@ that needs SSH access and the age key (see the cross-part list). Each code works
 | Writer-facing MCP tools | Part 11 defines Meanders' own tools |
 | 224-method research registry | Replaced by the 700-method catalog (ADR-0017, amended by ADR-0091) |
 | Competitor tracking | The owner removed it (ADR-0019) |
-| Embedding and reranker model choice | Resolved by part 6 and ADR-0076 (Qwen3-Embedding-0.6B and Qwen3-Reranker-0.6B) |
+| Embedding and reranker model choice | Resolved by part 6 and ADR-0076 (`Qwen3-Embedding-0.6B` and `Qwen3-Reranker-0.6B`) |
 
 ## Alternatives considered
 

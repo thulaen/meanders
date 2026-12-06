@@ -1,6 +1,6 @@
 # Test strategy and end-to-end BDD specification
 
-Status: Approved by the owner on 2026-12-04 (ADR-0049, ADR-0069, ADR-0079, ADR-0080, ADR-0086, ADR-0088, ADR-0089, ADR-0091, ADR-0093, ADR-0094, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0100)
+Status: Approved by the owner on 2026-12-06 (ADR-0049, ADR-0069, ADR-0079, ADR-0080, ADR-0086, ADR-0088, ADR-0089, ADR-0091, ADR-0093, ADR-0094, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0100, ADR-0102, ADR-0103)
 Part: 29 of the Meanders specification
 Related: [part 15](15-quality-gates.md), [part 16](16-release.md),
 [part 23](23-aegis-and-quality-loop.md), [part 24](24-foresight-workflow.md),
@@ -20,7 +20,9 @@ Related: [part 15](15-quality-gates.md), [part 16](16-release.md),
 [ADR-0086](../adr/0086-mandatory-ganitevolve-all-coding-tasks.md),
 [ADR-0088](../adr/0088-modular-monolith-topology-outbox-and-repo-layout.md),
 [ADR-0089](../adr/0089-unified-build-stage-sequence.md),
-[ADR-0100](../adr/0100-global-heavy-run-failure-and-fault-blocking.md)
+[ADR-0100](../adr/0100-global-heavy-run-failure-and-fault-blocking.md),
+[ADR-0102](../adr/0102-gcloud-cli-and-ephemeral-spot-vm-benchmark.md),
+[ADR-0103](../adr/0103-angular-22-m3-expressive-bbc-gel-govuk-kraken.md)
 
 ## Purpose
 
@@ -39,7 +41,7 @@ part 34.
 | Unit and property | Pure domain records, value validation, state transitions, ranking math, upcasters | Under 2 minutes | 2 | JUnit 5, jqwik, AssertJ |
 | Architecture and contract | Modulith boundaries, ArchUnit rules, OpenAPI diff, event schema compatibility, `reference/plugin` and `xenforo/` consumer contracts | Under 2 minutes | 2 | Spring Modulith, ArchUnit, Pact / OpenAPI diff |
 | Integration (real backends) | Repositories, Flyway migrations, RLS, jOOQ queries, OpenSearch indexing/search, Kafka relay, Temporal replay | Under 10 minutes per stage | 2 / 3 | Testcontainers, WireMock |
-| Mutation and fuzz | Changed classes/modules/scripts (Tier 2), full critical modules (Tier 3 weekend), parsers and deserializers | Bounded per stage | 2 / 3 | PITest (Java), StrykerJS (TypeScript/React), Infection (PHP), `tools/hooks/tests/mutate-hooks.sh` (shell) (ADR-0049, ADR-0095, Gap 207 / #111); Jazzer |
+| Mutation and fuzz | Changed classes/modules/scripts (Tier 2), full critical modules (Tier 3 weekend), parsers and deserializers | Bounded per stage | 2 / 3 | PITest (Java), StrykerJS (TypeScript/Angular), Infection (PHP), `tools/hooks/tests/mutate-hooks.sh` (shell) (ADR-0049, ADR-0095, ADR-0103, Gap 207 / #111); Jazzer |
 | End-to-end, load, and chaos | Browser journeys (Playwright), Gatling load at 2x expected traffic, mid-batch worker kill, backup/restore drill | Staged weekend or Tier 4 | 3 / 4 | Playwright, Gatling, Resilience4j fault harness |
 
 Anti-cheating rules (ADR-0069): `@Disabled`, `@Ignore`, empty `catch`,
@@ -53,68 +55,82 @@ Every build stage and vertical slice implements executable Given/When/Then
 scenarios covering happy paths, error/failure paths, security/policy denials,
 and boundary/idempotency behavior before code is accepted (ADR-0031).
 
-### Journey 1 — Walking skeleton, startup validation, and module boundaries (Slice 1)
+### Journey 1: Walking skeleton, startup validation, and module boundaries (Slice 1)
+
 * **Happy path:** **Given** a valid SOPS/age encrypted settings file, a fresh PostgreSQL Testcontainer, and all 24 modules registered in `backend/` **When** `app` starts **Then** Flyway applies schemas in layer order `0..6` (part 25), `GET /actuator/health/readiness` returns HTTP 200, and `ApplicationModules.verify()` passes with zero cycles.
 * **Invalid config fail-fast:** **Given** `lease.heartbeat_seconds = 35` with `lease.duration_seconds = 60` (violating part 27's cross-field invariant) **When** `app` starts **Then** startup fails immediately with a typed configuration error naming both settings and zero partial migrations or HTTP listeners open.
 * **Corrupted secrets fail-closed:** **Given** a tampered SOPS/age settings file **When** `app` starts **Then** startup exits non-zero with `SecurityError.SecretDecryptFailed` and zero secret bytes in stdout or logs (part 28).
 
-### Journey 2 — XenForo sync, revisions, deletions, and permission boundaries (Slice 2)
+### Journey 2: XenForo sync, revisions, deletions, and permission boundaries (Slice 2)
+
 * **Idempotent sync with 429 retry:** **Given** a WireMock `{FORUM_ROOT}` with 50 threads and HTTP 429 injected on page 2 **When** incremental sync runs twice **Then** all 50 threads commit once under unique `(item_id, revision)`, the contiguous watermark advances only after page commit, and the second run creates zero duplicates (part 26, part 28).
 * **Post edit, thread move, and deletion text-purge:** **Given** an already synced thread whose post 1 is edited, moved to a new node, and then soft-deleted on `{FORUM_ROOT}` **When** incremental sync and periodic reconciliation run **Then** the new revision supersedes the old one cleanly, the node move updates metadata without duplicating the thread, and the deleted post's text is purged while aggregate numeric counts remain (part 2, part 5).
 * **Restricted permission exclusion:** **Given** a staff-only forum node that returns HTTP 403 to the logged-out crawl and is marked restricted in XenForo **When** sync and crawl execute **Then** no restricted post text enters OpenSearch or public caches, and a privacy tombstone prevents leakage (part 13).
 
-### Journey 3 — Google Search Console and GA4 ingest, lag windows, and quota recovery (Slice 2)
+### Journey 3: Google Search Console and GA4 ingest, lag windows, and quota recovery (Slice 2)
+
 * **OAuth loopback and 16-month backfill:** **Given** valid OAuth credentials and WireMock GSC/GA4 endpoints **When** the owner completes the localhost OAuth loopback and backfill starts **Then** GSC rows commit idempotently by `(source, page, date, device)`, GA4 rows commit by `(site, page, date, event_name)`, and dates inside `guard.fresh.gsc_lag_days` / `guard.fresh.ga4_lag_days` are tagged `provisional`.
 * **Provisional replacement and GA4 sampling lineage:** **Given** provisional rows from 2 days ago and a GA4 response carrying a `sampled` metadata flag **When** the reporting lag passes and GA4 returns final data **Then** provisional rows are replaced cleanly without duplicates and the GA4 lineage badge records sampling metadata (part 5, part 28).
 * **Token quota and `invalid_grant` revocation:** **Given** GA4 returns HTTP 429 token-bucket exhaustion on one run and GSC returns `401 invalid_grant` on the next **When** pulls run **Then** GA4 backs off until bucket refill without affecting GSC, while GSC immediately halts retries (permanent `GoogleError.AuthRevoked`), opens one grouped P1 incident in `observability`, and keeps serving the last committed snapshot.
 
-### Journey 4 — Retrieval, OpenSearch blue/green alias, and Apache AGE knowledge graph (Slice 3)
+### Journey 4: Retrieval, OpenSearch blue/green alias, and Apache AGE knowledge graph (Slice 3)
+
 * **Zero-downtime blue/green reindex:** **Given** a corpus indexed behind the active read and write aliases (`meanders_posts_read` and `meanders_posts_write`, part 32, filtered by `site_id` per part 6) **When** a mapping/embedding reindex creates a new versioned index, backfills chunks while dual-writing live edits, verifies counts/checksums/golden parity, and executes an atomic `_aliases` swap **Then** queries return updated results with zero errors and the previous index stays retained for the part 32 rollback window.
 * **Hybrid learned-sparse + dense RRF (no BM25):** **Given** an indexed corpus with ONNX learned-sparse and dense vectors **When** a composer duplicate query runs **Then** OpenSearch executes doc-only inference-free sparse + dense + exact/phrase RRF with zero BM25 clauses and zero ONNX calls inside the `app` JVM (part 6, ADR-0052).
 * **OpenSearch outage fallback:** **Given** the OpenSearch container stops mid-request **When** a dashboard search or bulk index job runs **Then** search degrades to PostgreSQL fallback with a degraded banner (`SearchError.ClusterUnhealthy`), failed bulk item IDs requeue without corrupting the read alias, and recovery replays cleanly.
 
-### Journey 5 — Content analysis pipeline (`C1–C20`) (Slice 4)
+### Journey 5: Content analysis pipeline (`C1–C20`) (Slice 4)
+
 * **End-to-end article plan audit:** **Given** a proposed article topic with existing related threads in PostgreSQL, OpenSearch, and Apache AGE **When** the `contentmethods` engine runs `C1–C20` (information gain, claims/entities, cannibalization `C6`, rule checking `C9`, content safety `C17`) **Then** every method runs purely with no I/O, outputs deterministic scores and reason codes, renorm-clamps weights under M1.1 bounds, and records any missing-input method as `"not run"` (never zero, part 7).
 * **Hard rule veto (cannibalization or exclusion):** **Given** a candidate topic matching an existing thread above `C6` cannibalization thresholds or hitting a `C9` / `C17` exclusion rule **When** `contentmethods` evaluates the plan **Then** the failing rule vetoes the candidate with an explicit reason code without altering the scores of other candidates.
 * **Zero-data cold boundary:** **Given** an empty forum fixture with zero threads and zero Search Console rows **When** `contentmethods` runs **Then** it produces zero errors, zero divide-by-zero exceptions, and zero recommendations (part 28).
 
-### Journey 6 — Internal linking pipeline (`L1–L30`) (Slice 4)
-* **Full linking pipeline:** **Given** a source post and 200 candidate destinations with `Heavy-JVM` pre-computed cross-pollination tables (ADR-0091) **When** `linkmethods` runs candidate retrieval (`L1–L4`), destination need (`L5`), source suitability (`L6`), sentence/anchor selection (`L7–L9`), reranking (`L12`), ranking (`L13`), business rules (`L10`, `L11`, `L14`, `L15`), cross-pollination biology/physics/law/game-theory scorers (`L21–L30`), and explanation (`L20`) **Then** every suggested link respects `ledger.link.*` pacing limits, passes quote/code/signature/hidden-BBCode placement safety (`L10`), avoids cannibalization (`L15`), finishes online scoring under 2s p95, and includes plain-English `L20` reason codes.
+### Journey 6: Internal linking pipeline (`L1–L30`) (Slice 4)
+
+* **Full linking pipeline:** **Given** a source post and 200 candidate destinations with `Heavy-JVM` pre-computed cross-pollination tables (ADR-0091) **When** `linkmethods` runs candidate retrieval (`L1–L4`), destination need (`L5`), source suitability (`L6`), sentence/anchor selection (`L7–L9`), reranking (`L12`), ranking (`L13`), business rules (`L10`, `L11`, `L14`, `L15`), cross-pollination biology/physics/law/game-theory scorers (`L21–L30`), and explanation (`L20`) **Then** every suggested link respects `ledger.link.*` pacing limits, passes quote/code/signature/hidden-BBCode placement safety (`L10`), avoids cannibalization (`L15`), finishes online scoring under 2 s p95, and includes plain-English `L20` reason codes.
 * **Pacing cap enforcement:** **Given** a destination page that has already reached `ledger.link.max_30_days` (part 9) inside its rolling window **When** `linkmethods` runs **Then** `L11` vetoes any additional link to that page and records the pacing reason code.
 * **Reranker outage recovery:** **Given** `llm-rerank` is killed with `SIGKILL` mid-batch **When** a linking batch runs **Then** the adapter waits within `integration.model.read_timeout_ms`, returns typed `ModelError.Unavailable`, requeues the batch without losing committed progress, and `app` stays healthy (part 28, part 34).
 
-### Journey 7 — Ledger, planning, Sheet migration, and reservations (Slice 5)
+### Journey 7: Ledger, planning, Sheet migration, and reservations (Slice 5)
+
 * **Sheet migration and parallel run:** **Given** an exported sample of the legacy Claude Sheet ledger **When** the migration importer runs twice **Then** rows import idempotently by `sheet_row_id`, a parallel run lasting `migration.parallel_run_weeks` (part 5) diffs Meanders against the Sheet with zero unexplained divergence, and switch-over retires Sheet writes (part 5, part 9).
 * **Atomic run, plan approval, and OPA gate:** **Given** Search Console snapshots and active OPA rules **When** `ledger.start_run` and `ledger.approve_plan` execute **Then** candidate pool, `C6` duplicate checks, and planned article rows (`PLANNED`) commit atomically, while an OPA denial (`PolicyError.Denied`) blocks mutation and writes an `audit_log` entry.
 * **Reservation contention and expiry + page lifecycle:** **Given** Agent A holds an active reservation on topic X **When** Agent B requests duplicate/candidate checks on topic X **Then** Agent B sees topic X as reserved until expiry; once the owner pastes the article on `{FORUM_ROOT}`, normal sync transitions the row `WRITTEN -> PUBLISHED`, and `page_state` transitions follow `ACTIVE -> HOLDING -> GRADUATED | RETIRED` (only explicit owner action re-opens `GRADUATED -> ACTIVE` or `RETIRED -> ACTIVE`, part 26).
 
-### Journey 8 — XenForo add-on bridge, Ed25519 signing, ACP decisions, and Revert (Slice 6)
+### Journey 8: XenForo add-on bridge, Ed25519 signing, ACP decisions, and Revert (Slice 6)
+
 * **Ed25519 push, timeout resend, and deduplication:** **Given** a suggestion batch signed with the Dell's Ed25519 private key and a WireMock add-on endpoint that times out on attempt 1 **When** `bridge` retries **Then** attempt 2 sends a fresh nonce and timestamp (reusing the old nonce returns HTTP 409 `ReplayRejected`), the add-on verifies the Ed25519 public key and deduplicates by `suggestion_id`, and feedback polling acknowledges cleanly (part 10, part 26).
 * **ACP accept, anchor edit, reject, and Revert:** **Given** pushed suggestions in the XenForo Admin Control Panel **When** the owner accepts suggestion 1 (editing its anchor text), rejects suggestion 2 with a reason code, applies suggestion 1, and then clicks **Revert** **Then** BBCode AST round-trip preserves all unrelated post bytes verbatim, Revert restores the exact original post text, and `bridge` replays the ordered transition log (`PUSHED -> ACCEPTED -> APPLIED -> REVERTED`) into `ranking.api` (part 10, part 26, ADR-0088).
 * **Stale post and unsafe-block refusal:** **Given** a forum post edited after the suggestion was created (SHA-256 mismatch) or a match inside a `[QUOTE]` / `[CODE]` block or signature **When** the add-on attempts to apply the suggestion **Then** it refuses cleanly, marks the suggestion `STALE` with reason code, leaves the post untouched, and reports the refusal on the next poll (part 10).
 
-### Journey 9 — MCP toolkit, permission tiers, Dangerous approval, and OPA fail-closed (Slice 7)
+### Journey 9: MCP toolkit, permission tiers, Dangerous approval, and OPA fail-closed (Slice 7)
+
 * **Tier and version-conflict enforcement:** **Given** an agent key scoped to `Tune` tier **When** it calls `settings.set` with a stale `version` number **Then** the server rejects the write with `VersionConflict` including the current value and diff; when it retries with the current version within M1 limits and outside M5.2 cooldown, the write succeeds and records an append-only `audit_log` row (part 11, part 30).
 * **Dangerous approval lifecycle:** **Given** an agent invokes a `Dangerous` MCP tool (`data.purge`, destructive `restore.start`, or owner-only security/key write, ADR-0094) **When** submitted **Then** the server returns `PENDING` in the Async Approval Inbox with a request ID bound to the exact request hash; if `mcp.approval.inbox_expiry_hours` (part 11) elapses without owner dashboard approval, the request transitions to `EXPIRED` and replay is rejected; if approved within that window with matching hash and passing staleness check, it executes once (`EXECUTED`) and rejects any modified payload.
 * **OPA fail-closed outage:** **Given** the `opa` container is stopped **When** an agent calls any mutating MCP tool **Then** the call fails closed within `integration.opa.timeout_ms` with `PolicyError.Unavailable` and an `audit_log` denial row, while non-restricted read diagnostics continue.
 
-### Journey 10 — Dashboard, authentication, MFA, recovery codes, SSE, and diagnostics (Slice 7)
+### Journey 10: Dashboard, authentication, MFA, recovery codes, SSE, and diagnostics (Slice 7)
+
 * **Auth, MFA, and offline recovery codes:** **Given** an unauthenticated browser session **When** the owner logs in with password + TOTP authenticator code (or hardware key) **Then** the session activates; when a lost MFA device uses one of the offline recovery codes (`security.recovery_codes.count` / `security.recovery_codes.length`, part 13), that single code is invalidated and a warning appears once fewer than `security.recovery_codes.warn_below` remain (part 13).
 * **First-run wizard, SSE replay, and accessibility:** **Given** an authenticated operator session and an active grouped incident in `observability` **When** the operator walks through the wizard or opens the dashboard, disconnects for 30 seconds, reconnects with `Last-Event-ID`, snoozes an alert, triggers an audited dead-letter replay, and clicks **Copy diagnostics** **Then** missed SSE events replay without loss (or prompt snapshot refresh if buffer expired), the diagnostic bundle omits all seeded secrets via allowlist `Redactor`, `audit_log` records actor and reason, and Playwright + `axe-core` passes with zero WCAG 2.2 AA violations (part 12, part 22, part 30).
 
-### Journey 11 — Ranking, autotuner, shadow mode, interleaving, and M1 rollbacks (Slice 4)
+### Journey 11: Ranking, autotuner, shadow mode, interleaving, and M1 rollbacks (Slice 4)
+
 * **Deterministic golden ranking and shadow promotion:** **Given** a sealed holdout set and a pinned `(model_id, version)` in `modelhub` **When** the ranking pipeline executes **Then** scores match deterministic golden baselines with zero regression; a challenger ranker enters `SHADOW`, collects `ranking.shadow.min_decisions` (part 8) decisions across the M4.6 shadow duration (`alloc.shadow.min_days`) and `ranking.interleaving.min_sessions` (part 8) team-draft interleaving sessions, and promotes `SHADOW -> ACTIVE` only on statistically significant gain with zero gate violations (part 8, part 32).
 * **Automatic rollback (M1.3) and owner kill switch (M1.10):** **Given** an `ACTIVE` ranker whose key metric drops past M1.3's guard threshold **When** the evaluation job runs **Then** M1.3 automatically rolls back to the prior validated version with a "why this changed" note; when the owner flips an M1.10 kill switch in the dashboard, the method stops immediately without restart and no agent or autotuner can override it (part 7, part 8).
 
-### Journey 12 — Search model, Search Status updates, forecasting, and MCTS (Slice 4)
+### Journey 12: Search model, Search Status updates, forecasting, and MCTS (Slice 4)
+
 * **Search Status update-window parsing and preliminary vs final analysis:** **Given** a WireMock Google Search Status feed announcing a core update (`PRE_ANNOUNCED -> ROLLING_OUT -> COMPLETE`, plus a cancelled incident landing in `UNCONFIRMED`) **When** `searchmodel` polls the feed **Then** affected page-day rows are flagged (never pausing link placement or tuning, ADR-0020), preliminary vs final update models run in forward-in-time validation with zero future leakage, and `signal-weights.updated` publishes via `outbox` to Kafka (part 21).
 * **World model MCTS and synthetic cold-start retirement:** **Given** `search_model.world_model_mcts` and `search_model.synthetic_cold_start` enabled on fixture data **When** MCTS runs within `search_model.mcts.max_rollouts` (part 21) **Then** every emitted plan passes Z3 SMT verification (`policy.smt_invariants`), `SYNTHETIC_COLD_START` rows are strictly excluded from real release-gate evaluation, and advancing the injected `Clock` past `search_model.synthetic.retire_after_real_days` (part 21) prunes synthetic rows while keeping real history intact (part 21).
 
-### Journey 13 — Aegis, quality loop, weekend suites, and backup/restore DR (Slice 7)
+### Journey 13: Aegis, quality loop, weekend suites, and backup/restore DR (Slice 7)
+
 * **Aegis defect lifecycle, lessons, waivers, and Kafka buffering:** **Given** a failing quality gate or review finding **When** posted to `aegis` **Then** duplicate events merge into one defect, an open P0/P1 blocks new work in that area until fixed or granted an expiring owner waiver (ADR-0032), and lessons feed review skills and `GanitEvolve`; while `aegis` is stopped during the heavy/weekend window, defects buffer on Kafka, `operations` evaluates alerts in process and writes the weekend report to `{DATA_ROOT}`, and `aegis` imports everything once on restart (part 23, part 30, part 34).
 * **Backup, PITR restore, watermark reconciliation, and quarterly drill:** **Given** a verified pgBackRest backup on `{BACKUP_HOST}` **When** Runbook 4 restores PostgreSQL to a point in time ahead of OpenSearch on a scratch target (Runbook 5) **Then** post-restore verification detects the watermark/index mismatch, blocks stale search with a banner, triggers a blue/green OpenSearch reindex, verifies RTO/RPO targets and `audit_log` continuity, and saves the drill report to Aegis (part 28, part 31).
 
-### Journey 14 — Memory degradation ladder, heavy-window modes, and v2/v3/v4 upgrades (Slice 1 & Release)
+### Journey 14: Memory degradation ladder, heavy-window modes, and v2/v3/v4 upgrades (Slice 1 & Release)
+
 * **PSI/headroom degradation ladder and Heavy-JVM / Heavy-Native-AI transitions:** **Given** healthy day operation (`L0_FULL`, part 34 day always-on budget) **When** kernel memory PSI and active-state headroom cross `reliability.degradation.thresholds_pct` (part 14) **Then** the scheduler escalates `L0_FULL -> L1_DEFER_HEAVY -> L2_REDUCE_CANDIDATES -> L3_READ_ONLY_CORE -> L4_EMERGENCY_SHED` and steps down only after `checkpoint.hysteresis_minutes` (part 14); when a pure-native `llama.cpp` job within part 34's heavy-window native RSS cap enters the heavy window, `worker` drains, switches to the `Heavy-Native-AI` override (part 34, ADR-0087), and keeps total memory strictly `<= resources.cap_gb` while remaining at `L0_FULL`.
 * **v2/v3/v4 upgrade, rollback, event upcasting, and Compose PC move:** **Given** Release N running with an expand-only Flyway migration and historical `v1` event fixtures **When** Release N+1 fails its smoke check and Runbook 3 rolls back to Release N **Then** Release N runs cleanly against the expanded schema (part 31, part 32), `v1 -> v2 -> v3` pure event upcasters replay historical fixtures deterministically (part 32), OpenSearch rollback preserves privacy deletion tombstones (part 26, part 32), and Runbook 11 moves `{DATA_ROOT}` to a second host with all 16 readiness probes green including 24/7 `loki` and `tempo` (part 31, ADR-0093).
 
@@ -151,7 +167,7 @@ and boundary/idempotency behavior before code is accepted (ADR-0031).
   * **Java (`backend/`):** `PITest` on changed classes in Tier 2 and all
     critical domain, policy, locking, state-machine, and ranking modules in
     Stage S4.
-  * **TypeScript / React (`frontend/`, `pipeline/`):** `StrykerJS`
+  * **TypeScript / Angular (`frontend/`, `pipeline/`):** `StrykerJS`
     (`@stryker-mutator/core`, concurrency capped to fit `resources.day_job_ceiling_gb`).
   * **PHP (`xenforo/`):** `Infection` (bounded concurrency against pinned
     PHPUnit suite).
@@ -195,11 +211,12 @@ setting (part 34), one stage at a time, inside a parent cgroup capped at
 | S2 | OpenSearch indexing, alias swap, and retrieval integration | `opensearch` | Per index fixture | Yes via on-demand weekday `heavy` test-stage (`resources.test_stage_ceiling_gb`, ADR-0097 / Gap 235) |
 | S3a | Kafka outbox relay and dead-letter integration (split per Gap 235 / ADR-0097) | `postgres`, `kafka` | Per event suite | Yes via on-demand weekday `heavy` test-stage |
 | S3b | Temporal workflow replay, continue-as-new, and `PayloadCodec` integration (split per Gap 235 / ADR-0097) | `postgres`, `temporal` | Per workflow suite | Yes via on-demand weekday `heavy` test-stage |
-| S4 | Full multi-language mutation run across all 700 methods (`PITest` Java, `StrykerJS` TS/React, `Infection` PHP, `mutate-hooks.sh` shell; ADR-0095, ADR-0097, ADR-0098; floor `gates.mutation.min_score` in part 15) | none (bounded runtime processes) | Per module / package | Yes (one module/package at a time within `resources.day_job_ceiling_gb`) |
+| S4 | Full multi-language mutation run across all 700 methods (`PITest` Java, `StrykerJS` TS/Angular, `Infection` PHP, `mutate-hooks.sh` shell; ADR-0095, ADR-0097, ADR-0098, ADR-0103; floor `gates.mutation.min_score` in part 15) | none (bounded runtime processes) | Per module / package | Yes (one module/package at a time within `resources.day_job_ceiling_gb`) |
 | S5 | Jazzer fuzz corpus and time-bounded fuzzing (100 percent pass) | none (JVM only) | Per fuzz target | Yes (one target at a time) |
 | S6 | Gatling load, Playwright journeys, and fault/chaos injection (100 percent pass) | target subset per test | Per scenario | No (waits for weekend) |
 
 Priority and resume rules (ADR-0080):
+
 * If an agent starts a build or test during a weekend stage, the stage stops at
   its next checkpoint boundary, tears down all stage containers (never pauses
   them), yields to the agent job, and resumes from the checkpoint when the
@@ -213,6 +230,20 @@ Priority and resume rules (ADR-0080):
   commits, pushes, and releases repository-wide with zero commit-type exceptions
   until fixed locally and re-run green, or explicitly overridden by a time-bound
   owner override.
+* Execution placement between Dell and optional Spot VM (`ADR-0102`, [part 4](04-infrastructure.md)):
+  Tier 1 checks, cached `clean check`, hardware/cgroup memory-budget proofs
+  (`B1-19`, `B4-27`), Runbooks 1–12 drills, and tasks touching encrypted
+  real-site secrets (`ADR-0019`) always run on the Dell; single-module dev loops
+  and scoped PITest run locally when free and offload to the London
+  (`europe-west2`) Spot VM (`e2-standard-16` or `e2-custom-32-65536`, kept
+  `TERMINATED` between runs under 4-layer auto-shutdown) post-v1 while the live
+  stack occupies `resources.cap_gb`. Heavy Docker, Testcontainers,
+  Playwright/`axe-core`, full 4-language mutation CI gates (with Dell rootless
+  CI kept as offline fallback), and compute-heavy weekend stages (`S2`–`S6`
+  integration, full mutation, Jazzer fuzzing soak, Gatling load, Playwright
+  journeys, and chaos tests) may execute on the clean-room Spot VM, syncing
+  only the redacted `status.json` verdict back to the Dell under `ADR-0019` and
+  `ADR-0100`.
 
 ## Test cases
 

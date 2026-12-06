@@ -1,6 +1,6 @@
 # Meanders Atomic Build Plan (Stages B0.5 to B5)
 
-Status: Approved by the owner on 2026-12-04 (ADR-0089, ADR-0097, ADR-0098, ADR-0099, ADR-0100)
+Status: Approved by the owner on 2026-12-06 (ADR-0089, ADR-0097, ADR-0098, ADR-0099, ADR-0100, ADR-0103)
 Authoritative parent: [Part 33: Build order and maintenance](../spec/33-build-order-and-maintenance.md)
 
 ## Purpose
@@ -20,8 +20,8 @@ history.
 | B0.5 | [B0.5-pipeline-and-host.md](B0.5-pipeline-and-host.md) | 16 (`B0.5-01` to `B0.5-15` + `B0.5-EXIT`) | `B0.5-EXIT` | Dell toolchain on `/srv/data`, host/cgroup/UPS hardening, egress proxy, `meanders-ctl`, 3 spikes, Tier 3 Dagger CI, path protection |
 | B1 | [B1-walking-skeleton.md](B1-walking-skeleton.md) | 20 (`B1-01` to `B1-19` + `B1-EXIT`) | `B1-EXIT` | Gradle build, synthetic bootstrap corpus, `kernel`/`security`/`observability`/`settings`/`storage`/`jobs`/`operations`, 16-service Compose stack, Slice 1 BDD, measurement harness |
 | B2 | [B2-data-and-retrieval.md](B2-data-and-retrieval.md) | 27 (`B2-01` to `B2-26` + `B2-EXIT`) | `B2-EXIT` | `modelhub`, `xenforo`, `google`, `nlp` (CoreNLP subprocess + Qwen BPE + streaming late chunking), `embedding`, `knowledge`, `linkgraph`, `retrieval` (zero BM25), `policy` (OPA/Z3/ADR-0056/ADR-0063), `searchmodel`, Slice 2/3 BDD |
-| B3 | [B3-engines-and-decisions.md](B3-engines-and-decisions.md) | 104 (`B3-01` to `B3-103` + `B3-EXIT`) | `B3-EXIT` | `settings.yaml` extractor/codegen, engine APIs/SPIs, 70 one-family-per-task modules (`C1`–`C20`, `L1`–`L30`, `M1`–`M20`), `ranking`, `meta` (`autotuner` + ADR-0059 synthesis), `ledger`, `bridge`, `xenforo/` PHP add-on, Slice 4/5/6 BDD |
-| B4 | [B4-surfaces-and-aegis.md](B4-surfaces-and-aegis.md) | 28 (`B4-01` to `B4-27` + `B4-EXIT`) | `B4-EXIT` | `mcp` (taint barrier, Approval Inbox, Diagnostic MCP), `web` backend REST/SSE/OpenAPI + all 14 `frontend/` dashboard pages (WCAG 2.2 AA), isolated `backend/aegis/` service & weekend runner, 24h 16-service soak, Slice 7 BDD |
+| B3 | [B3-engines-and-decisions.md](B3-engines-and-decisions.md) | 104 (`B3-01` to `B3-103` + `B3-EXIT`) | `B3-EXIT` | `settings.yaml` extractor/codegen, engine APIs/SPIs, 70 single-family modules (`C1`–`C20`, `L1`–`L30`, `M1`–`M20`), `ranking`, `meta` (`autotuner` + ADR-0059 synthesis), `ledger`, `bridge`, `xenforo/` PHP add-on, Slice 4/5/6 BDD |
+| B4 | [B4-surfaces-and-aegis.md](B4-surfaces-and-aegis.md) | 28 (`B4-01` to `B4-27` + `B4-EXIT`) | `B4-EXIT` | `mcp` (taint barrier, Approval Inbox, Diagnostic MCP), `web` backend REST/SSE/OpenAPI + all 14 `frontend/` dashboard pages (WCAG 2.2 AA), isolated `backend/aegis/` service & weekend runner, 24-hour 16-service soak, Slice 7 BDD |
 | B5 | [B5-hardening-and-release.md](B5-hardening-and-release.md) | 12 (`B5-01` to `B5-11` + `B5-EXIT`) | `B5-EXIT` | 4-language mutation audit, Jazzer fuzzing, Gatling load, chaos/fault injection, Runbooks 1–12 drills, N-1 Flyway check, SBOM/signing, flag graduation & gain-rule eval, all 7 release gates |
 | **Total** | **6 stage files** | **207 atomic tasks** | **6 exit gates** | **Complete Release 1 (`700` methods, `261` gaps closed)** |
 
