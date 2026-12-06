@@ -9,6 +9,7 @@
 # REQ: REQ-20-029
 # REQ: REQ-23-095
 # REQ: REQ-23-096
+# REQ: REQ-23-099
 # REQ: REQ-29-021
 # REQ: REQ-29-022
 # REQ: REQ-29-024
@@ -16,8 +17,9 @@
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 . "$here/clean-env.sh"
+te_check_temp_root || exit 2
 root=$(cd "$here/../../.." && pwd)
-tmp=${TMPDIR:-$root/../tmp}
+tmp=$TMPDIR
 mkdir -p "$tmp" || exit 2
 work=$(mktemp -d "$tmp/cb-gate-test.XXXXXX") || exit 2
 trap 'rm -rf "$work"' EXIT

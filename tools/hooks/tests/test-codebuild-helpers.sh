@@ -5,14 +5,16 @@
 # REQ: REQ-04-080
 # REQ: REQ-04-081
 # REQ: REQ-23-095
+# REQ: REQ-23-099
 # REQ: REQ-29-022
 # REQ: REQ-29-024
 # REQ: REQ-29-025
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 . "$here/clean-env.sh"
+te_check_temp_root || exit 2
 root=$(cd "$here/../../.." && pwd)
-tmp=${TMPDIR:-$root/../tmp}
+tmp=$TMPDIR
 mkdir -p "$tmp" || exit 2
 work=$(mktemp -d "$tmp/cb-helpers.XXXXXX") || exit 2
 trap 'rm -rf "$work"' EXIT

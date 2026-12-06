@@ -6,11 +6,13 @@
 # REQ: REQ-23-087
 # REQ: REQ-23-088
 # REQ: REQ-23-092
+# REQ: REQ-23-099
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 . "$here/clean-env.sh"
+te_check_temp_root || exit 2
 root=$(cd "$here/../../.." && pwd)
-tmp=${TMPDIR:-$root/../tmp}
+tmp=$TMPDIR
 mkdir -p "$tmp" || exit 2
 work=$(mktemp -d "$tmp/receipt-edge.XXXXXX") || exit 2
 trap 'rm -rf "$work"' EXIT

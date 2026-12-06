@@ -6,11 +6,13 @@
 # REQ: REQ-23-087
 # REQ: REQ-23-088
 # REQ: REQ-23-092
+# REQ: REQ-23-099
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 . "$here/clean-env.sh"
+te_check_temp_root || exit 2
 root=$(cd "$here/../../.." && pwd)
-tmp=${TMPDIR:-$root/../tmp}
+tmp=$TMPDIR
 mkdir -p "$tmp" || exit 2
 work=$(mktemp -d "$tmp/receipt-test.XXXXXX") || exit 2
 trap 'rm -rf "$work"' EXIT
@@ -20,7 +22,6 @@ pass=0; fail=0; fx_n=0
 REV="Reviews: code,performance,architecture,security,tdd"
 REV="${REV},observability,qa,docs,maintainability,adversarial"
 DOM="Domain-Reviews: privacy-redaction,aegis-lessons"
-
 check() { # NAME WANT_RC [GREP_PAT]
   local name=$1 want=$2 pat=${3:-}
   if [ "$RC" -ne "$want" ]; then
@@ -37,7 +38,6 @@ check() { # NAME WANT_RC [GREP_PAT]
   fi
   pass=$((pass + 1))
 }
-
 new_repo() { # [pipe]
   fx_n=$((fx_n + 1))
   FX="$work/r$fx_n"; RDIR="$work/rcpt$fx_n"; REM="$work/rem$fx_n.git"

@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
-# Tests for hook test environment isolation (ADR-0106, step A): a test must
-# start from a clean git and MEANDERS environment, whatever the caller set.
+# Tests for hook test environment isolation (ADR-0106, steps A and B): clean
+# git/MEANDERS env, temp-root refusal, and repo tamper guard.
 # REQ: REQ-23-097
+# REQ: REQ-23-098
+# REQ: REQ-23-099
 # REQ: REQ-23-100
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 . "$here/clean-env.sh"
+te_check_temp_root || exit 2
 real=$(cd "$here/../../.." && pwd -P)
-tmp=${TMPDIR:-$(cd "$real/.." && pwd)/tmp}
+tmp=$TMPDIR
 mkdir -p "$tmp" || exit 2
 work=$(mktemp -d "$tmp/env-isolation.XXXXXX") || exit 2
 trap 'rm -rf "$work"' EXIT
@@ -75,7 +78,11 @@ eq "e13b lock guard stays unset when caller has none" \
   "$got" "LOCK=unset;$want_base"
 
 # Cases 5 and 12: all GIT_* vars cleared; child process sees exported vars.
-got=$(env -i PATH="$PATH" TMPDIR="$tmp" HOME="" \
+cb_env=()
+if [ -n "${CODEBUILD_SRC_DIR:-}" ]; then
+  cb_env=("CODEBUILD_SRC_DIR=$CODEBUILD_SRC_DIR")
+fi
+got=$(env -i PATH="$PATH" TMPDIR="$tmp" HOME="" "${cb_env[@]}" \
   GIT_DIR="$real_gdir" GIT_WORK_TREE="$real" \
   GIT_INDEX_FILE="$real_gdir/index" GIT_PREFIX=x/ GIT_COMMON_DIR="$real_cdir" \
   GIT_OBJECT_DIRECTORY="$real_cdir/objects" \
@@ -192,6 +199,197 @@ for ci in 1 0 -; do
   grep -q 'm90 partial fields bypass' "$work/g.out" \
     && bad "e13f m90 case failed with CI=$ci" || ok
 done
+
+# Cases 7 and 8 (REQ-23-099): temp-root refusal and allowed CI roots.
+chk_tr() {
+  local lbl=$1 want=$2 cmd=$3 out="" err="" rc=0
+  out=$(bash -c "$cmd" _ "$here" "$work" 2>"$work/tr.err"); rc=$?
+  err=$(cat "$work/tr.err" 2>/dev/null || true)
+  eq "$lbl rc" "$rc" "$want"
+  if [ "$want" -ne 0 ]; then
+    [ -n "$err" ] && ok || bad "$lbl missing stderr"
+    eq "$lbl stdout empty" "$out" ""
+  fi
+}
+chk_tr "e08a /srv/data/* child ok" 0 \
+  '. "$1/clean-env.sh"; TMPDIR=/srv/data/meanders/tmp
+   te_check_temp_root /srv/data/meanders/tmp/fx'
+chk_tr "e08b /srv/data/* equal ok" 0 \
+  '. "$1/clean-env.sh"; TMPDIR=/srv/data/meanders/tmp
+   te_check_temp_root /srv/data/meanders/tmp'
+chk_tr "e08c /run/meanders/* Dagger ok" 0 \
+  '. "$1/clean-env.sh"; TMPDIR=/run/meanders/tmp
+   te_check_temp_root /run/meanders/tmp/fx'
+chk_tr "e08d CodeBuild exact .meanders-tmp ok" 0 \
+  '. "$1/clean-env.sh"; CODEBUILD_SRC_DIR=/codebuild/output/s1/src
+   TMPDIR=/codebuild/output/s1/src/.meanders-tmp
+   te_check_temp_root /codebuild/output/s1/src/.meanders-tmp/fx'
+chk_tr "e08e CodeBuild subdir .meanders-tmp/* ok" 0 \
+  '. "$1/clean-env.sh"; CODEBUILD_SRC_DIR=/codebuild/output/s1/src
+   TMPDIR=/codebuild/output/s1/src/.meanders-tmp/sub
+   te_check_temp_root /codebuild/output/s1/src/.meanders-tmp/sub/fx'
+for bad_t in "" "rel/tmp" "/tmp/bad" "/var/tmp/bad" "/home/u/bad" "/root/bad" \
+  "/srv/data" "/run/meanders" "/srv/data2/tmp" "/run/meanders2/tmp"; do
+  chk_tr "e08f bad TMPDIR=${bad_t:-empty}" 2 \
+    '. "$1/clean-env.sh"; unset CODEBUILD_SRC_DIR
+     TMPDIR="'"$bad_t"'"; te_check_temp_root "${TMPDIR:-/x}"'
+done
+chk_tr "e08g unset TMPDIR refused" 2 \
+  '. "$1/clean-env.sh"; unset TMPDIR CODEBUILD_SRC_DIR
+   te_set_fixture_env "$2/never_unset"'
+[ ! -e "$work/never_unset" ] && ok || bad "e08g created dir on unset TMPDIR"
+for bad_cb in "" "codebuild/s" "/codebuild" "/codebuild2/s" "/" "/tmp" \
+  "/tmp/s" "/var/s" "/home/u" "/root/s" "/srv" "/run" "/etc" "/workspace"; do
+  chk_tr "e08h untrusted CODEBUILD_SRC_DIR=${bad_cb:-empty}" 2 \
+    '. "$1/clean-env.sh"; CODEBUILD_SRC_DIR="'"$bad_cb"'"
+     TMPDIR="${CODEBUILD_SRC_DIR:-/codebuild/output/s1}/.meanders-tmp"
+     te_check_temp_root "$TMPDIR/fx"'
+done
+for bad_ct in "/codebuild/output/s1/src" \
+  "/codebuild/output/s1/src/.meanders-tmp2"; do
+  chk_tr "e08i CodeBuild boundary $bad_ct" 2 \
+    '. "$1/clean-env.sh"; CODEBUILD_SRC_DIR=/codebuild/output/s1/src
+     TMPDIR="'"$bad_ct"'"; te_check_temp_root "$TMPDIR/fx"'
+done
+mkdir -p "$work/sub" "$work/shim"
+ln -s /tmp "$work/tmp_esc"; ln -s /tmp "$work/sub/dir_esc"
+ln -s /tmp "$work/cb_esc"
+printf '#!/usr/bin/env bash\ncase "$3" in\n  */.meanders-tmp*) echo /tmp ;;\n' \
+  > "$work/shim/realpath"
+printf '  *) echo /codebuild/output/s1/src ;;\nesac\n' >> "$work/shim/realpath"
+chmod +x "$work/shim/realpath"
+chk_tr "e07a empty working dir refused" 2 \
+  '. "$1/clean-env.sh"; TMPDIR="$2/sub"; te_set_fixture_env ""'
+chk_tr "e07b dir outside TMPDIR refused" 2 \
+  '. "$1/clean-env.sh"; TMPDIR="$2/sub"; te_set_fixture_env "$2/outside"'
+[ ! -e "$work/outside" ] && ok || bad "e07b created dir outside TMPDIR"
+chk_tr "e07c sibling prefix dir refused" 2 \
+  '. "$1/clean-env.sh"; TMPDIR="$2/sub"; te_set_fixture_env "$2/sub2"'
+[ ! -e "$work/sub2" ] && ok || bad "e07c created sibling prefix dir"
+chk_tr "e07d dir symlink escape refused" 2 \
+  '. "$1/clean-env.sh"; TMPDIR="$2/sub"; te_set_fixture_env "$2/sub/dir_esc"'
+chk_tr "e08j TMPDIR symlink escape refused" 2 \
+  '. "$1/clean-env.sh"; TMPDIR="$2/tmp_esc"; te_set_fixture_env "$2/tmp_esc/x"'
+chk_tr "e08k1 symlink CODEBUILD_SRC_DIR refused" 2 \
+  '. "$1/clean-env.sh"; CODEBUILD_SRC_DIR="$2/cb_esc"
+   TMPDIR="$2/cb_esc/.meanders-tmp"; te_check_temp_root "$TMPDIR/fx"'
+chk_tr "e08k2 .meanders-tmp symlink under /codebuild refused" 2 \
+  'PATH="$2/shim:$PATH"; . "$1/clean-env.sh"
+   CODEBUILD_SRC_DIR=/codebuild/output/s1/src
+   TMPDIR=/codebuild/output/s1/src/.meanders-tmp
+   te_check_temp_root "$TMPDIR/fx"'
+bad_os="/tmp/meanders-bad-test"
+chk_tr "e08l readiness-lib unset TMPDIR exits 2" 2 \
+  'unset TMPDIR; . "$1/readiness-lib.sh"'
+chk_tr "e08m readiness-lib /tmp TMPDIR exits 2" 2 \
+  'TMPDIR="'"$bad_os"'"; . "$1/readiness-lib.sh"'
+for ds in test-codebuild-iac.sh test-heavy-gate.sh test-review-receipt.sh \
+  test-run-all-parallel.sh mutate-hooks.sh; do
+  chk_tr "e08n $ds /tmp refused" 2 'TMPDIR="'"$bad_os"'"; bash "$1/'"$ds"'"'
+  chk_tr "e08o $ds unset TMPDIR refused" 2 'unset TMPDIR; bash "$1/'"$ds"'"'
+done
+[ ! -e "$bad_os" ] && ok || bad "e08m/n created dir under /tmp"
+
+# Cases 3, 4, 9, 10, 11 (REQ-23-098): tamper guard in run-all.sh.
+mk_mock_repo() {
+  local d=$1
+  mkdir -p "$d/tools/hooks/tests" "$d/.git"
+  cp "$here/run-all.sh" "$here/clean-env.sh" "$d/tools/hooks/tests/"
+  git -C "$d" init -q -b main; mkdir -p "$d/.git/hooks"
+  printf '#!/usr/bin/env bash\nexit 0\n' > "$d/.git/hooks/pre-commit"
+  chmod +x "$d/.git/hooks/pre-commit"; printf 'v1\n' > "$d/a.txt"
+  git -C "$d" add -A
+  git -C "$d" -c user.name="Mock" -c user.email="m@fixture.test" \
+    -c core.hooksPath=/dev/null commit -q -m "base"
+  git -C "$d" branch other
+}
+wr_t() { printf '#!/usr/bin/env bash\n%s\n' "$2" > "$1"; chmod +x "$1"; }
+run_mg() {
+  local d=$1 sp=$2; shift 2
+  env MEANDERS_AEGIS_SPOOL_DIR="$sp" TMPDIR="$tmp" "$@" \
+    bash "$d/tools/hooks/tests/run-all.sh" --jobs 1 2>&1
+}
+has_s() { printf '%s' "$2" | grep -qF "$3" && ok || bad "$1 ($2)"; }
+
+# Case 3: .git/config tamper fails, names change, keeps edit, writes spool.
+mr3="$work/mr3"; sp3="$work/sp3"; mk_mock_repo "$mr3"
+wr_t "$mr3/tools/hooks/tests/test-tamper.sh" \
+  'printf "SP=%s\n" "${MEANDERS_AEGIS_SPOOL_DIR-unset}"
+   printf "# tampered\n" >> "'"$mr3"'/.git/config"'
+out=$(run_mg "$mr3" "$sp3"); eq "e03a config tamper exits 1" "$?" "1"
+has_s "e03b git-config tamper msg" "$out" "TAMPER GUARD FAILED: git-config"
+has_s "e03c spool env cleared" "$out" "SP=unset"
+grep -qF "# tampered" "$mr3/.git/config" && ok || bad "e03d restored config"
+[ -s "$sp3/defects.jsonl" ] && jq -e '.error_code == "REPO_TAMPER_DETECTED"' \
+  "$sp3/defects.jsonl" >/dev/null 2>&1 && ok || bad "e03e bad spool JSON"
+grep -qF "$work" "$sp3/defects.jsonl" && bad "e03f spool path leak" || ok
+
+# Case 4: worker branch commit fails, names HEAD and branch-ref, keeps commit.
+mr4="$work/mr4"; sp4="$work/sp4"; mk_mock_repo "$mr4"
+h4_b=$(git -C "$mr4" rev-parse HEAD)
+wr_t "$mr4/tools/hooks/tests/test-br.sh" \
+  'git -C "'"$mr4"'" -c user.name="M" -c user.email="m@f.t" \
+   -c core.hooksPath=/dev/null commit -q --allow-empty -m "junk"'
+out=$(run_mg "$mr4" "$sp4"); eq "e04a branch tamper exits 1" "$?" "1"
+has_s "e04b HEAD tamper" "$out" "TAMPER GUARD FAILED: HEAD changed"
+has_s "e04c branch-ref tamper" "$out" "TAMPER GUARD FAILED: branch-ref"
+ne "e04d junk commit kept" "$(git -C "$mr4" rev-parse HEAD)" "$h4_b"
+
+# Case 9: failing suite does not hide guard failure (both reported).
+mr9="$work/mr9"; sp9="$work/sp9"; mk_mock_repo "$mr9"
+wr_t "$mr9/tools/hooks/tests/test-fail.sh" 'echo "FAIL boom"; exit 1'
+wr_t "$mr9/tools/hooks/tests/test-tamp.sh" \
+  'printf "# t9\n" >> "'"$mr9"'/.git/config"'
+out=$(run_mg "$mr9" "$sp9"); eq "e09a fail + tamper exits 1" "$?" "1"
+has_s "e09b suite fail shown" "$out" "FAIL  test-fail.sh"
+has_s "e09c guard fail shown" "$out" "TAMPER GUARD FAILED: git-config"
+
+# Case 10: another branch moving concurrently passes the guard.
+mr10="$work/mr10"; sp10="$work/sp10"; mk_mock_repo "$mr10"
+wr_t "$mr10/tools/hooks/tests/test-other.sh" \
+  't=$(git -C "'"$mr10"'" rev-parse other^{tree})
+   p=$(git -C "'"$mr10"'" rev-parse other)
+   c=$(git -C "'"$mr10"'" -c user.name="M" -c user.email="m@f.t" \
+     commit-tree "$t" -p "$p" -m "other move")
+   git -C "'"$mr10"'" update-ref refs/heads/other "$c"'
+out=$(run_mg "$mr10" "$sp10"); eq "e10 other branch move ok" "$?" "0"
+
+# Case 11: decoy GIT_DIR ignored; guard hashes real repo, not decoy.
+mr11="$work/mr11"; dec="$work/decoy"; sp11="$work/sp11"
+mk_mock_repo "$mr11"; mk_mock_repo "$dec"
+wr_t "$mr11/tools/hooks/tests/test-dec.sh" \
+  'printf "# dec\n" >> "'"$dec"'/.git/config"'
+out=$(run_mg "$mr11" "$sp11" GIT_DIR="$dec/.git")
+eq "e11a decoy edit ok" "$?" "0"
+wr_t "$mr11/tools/hooks/tests/test-dec.sh" \
+  'printf "# real\n" >> "'"$mr11"'/.git/config"'
+out=$(run_mg "$mr11" "$sp11" GIT_DIR="$dec/.git")
+eq "e11b real edit fails despite decoy GIT_DIR" "$?" "1"
+
+# Edge cases: detached HEAD, git-hooks, git-index, config.worktree.
+mre="$work/mre"; spe="$work/spe"; mk_mock_repo "$mre"
+git -C "$mre" checkout -q --detach HEAD
+wr_t "$mre/tools/hooks/tests/test-ok.sh" 'echo "ok"'
+out=$(run_mg "$mre" "$spe"); eq "e14a detached HEAD clean ok" "$?" "0"
+wr_t "$mre/tools/hooks/tests/test-ok.sh" \
+  'printf "x\n" > "'"$mre"'/.git/hooks/injected"'
+out=$(run_mg "$mre" "$spe"); eq "e14b hooks tamper exits 1" "$?" "1"
+has_s "e14b git-hooks msg" "$out" "TAMPER GUARD FAILED: git-hooks"
+wr_t "$mre/tools/hooks/tests/test-ok.sh" \
+  'printf "wt\n" > "'"$mre"'/.git/config.worktree"'
+out=$(run_mg "$mre" "$spe"); eq "e14c config.worktree exits 1" "$?" "1"
+has_s "e14c config.worktree msg" "$out" "TAMPER GUARD FAILED: config.worktree"
+wr_t "$mre/tools/hooks/tests/test-ok.sh" \
+  'printf "mod\n" > "'"$mre"'/a.txt"; git -C "'"$mre"'" add a.txt'
+out=$(run_mg "$mre" "$spe"); eq "e14d index tamper exits 1" "$?" "1"
+has_s "e14d git-index msg" "$out" "TAMPER GUARD FAILED: git-index"
+# Linked worktree: guard_gdir != guard_cdir (worktree index vs common config).
+wt1="$work/mre-wt"; git -C "$mre" worktree add -q -b wtb "$wt1" HEAD
+wt_gd=$(git -C "$wt1" rev-parse --git-dir)
+wr_t "$wt1/tools/hooks/tests/test-wt.sh" \
+  'printf "wt\n" > "'"$wt_gd"'/config.worktree"'
+out=$(run_mg "$wt1" "$spe"); eq "e14e linked wt config.wt exits 1" "$?" "1"
+has_s "e14e linked wt msg" "$out" "TAMPER GUARD FAILED: config.worktree"
 
 printf 'test-env-isolation: %s passed, %s failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

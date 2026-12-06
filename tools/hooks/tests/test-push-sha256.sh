@@ -2,11 +2,13 @@
 # pre-push hook with SHA-256 repositories: a new branch or a deleted
 # branch sends an all-zero id that is 64 characters long, not 40.
 # REQ: REQ-20-008
+# REQ: REQ-23-099
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 . "$here/clean-env.sh"
+te_check_temp_root || exit 2
 root=$(cd "$here/../../.." && pwd)
-tmp=${TMPDIR:-$root/../tmp}
+tmp=$TMPDIR
 mkdir -p "$tmp" || exit 2
 work=$(mktemp -d "$tmp/push-sha256.XXXXXX") || exit 2
 trap 'rm -rf "$work"' EXIT

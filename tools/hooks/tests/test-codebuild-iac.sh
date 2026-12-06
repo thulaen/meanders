@@ -5,6 +5,7 @@
 # REQ: REQ-04-080
 # REQ: REQ-04-081
 # REQ: REQ-15-123
+# REQ: REQ-23-099
 # REQ: REQ-29-021
 # REQ: REQ-29-024
 # REQ: REQ-29-025
@@ -12,11 +13,13 @@ set -u
 export LC_ALL=C.UTF-8
 here=$(cd "$(dirname "$0")" && pwd)
 . "$here/clean-env.sh"
+te_check_temp_root || exit 2
 root=$(cd "$here/../../.." && pwd)
-tmp=${TMPDIR:-$root/../tmp}
+tmp=$TMPDIR
 mkdir -p "$tmp" || exit 2
 work=$(mktemp -d "$tmp/cb-iac-test.XXXXXX") || exit 2
 trap 'rm -rf "$work"' EXIT
+te_set_fixture_env "$work" || exit 2
 
 CFN="$root/tools/ci/aws-codebuild-stack.yml"
 DF="$root/tools/ci/Dockerfile.codebuild"

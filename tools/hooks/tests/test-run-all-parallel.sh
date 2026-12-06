@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Tests for parallel run-all.sh and disjoint lefthook.yml split (REQ-23-101).
 # REQ: REQ-23-070
+# REQ: REQ-23-099
 # REQ: REQ-23-101
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 . "$here/clean-env.sh"
+te_check_temp_root || exit 2
 root=$(cd "$here/../../.." && pwd -P)
-tmp=${TMPDIR:-$(te_default_tmp)}
+tmp=$TMPDIR
 mkdir -p "$tmp" || exit 2
 work=$(mktemp -d "$tmp/run-all-par.XXXXXX") || exit 2
 trap 'rm -rf "$work"' EXIT

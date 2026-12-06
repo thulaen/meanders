@@ -6,21 +6,23 @@
 # REQ: REQ-15-019
 # REQ: REQ-15-074
 # REQ: REQ-15-112
+# REQ: REQ-23-099
 set -euo pipefail; export LC_ALL=C.UTF-8
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/clean-env.sh"
+te_check_temp_root || exit 2
 ROOT=$(cd "${HERE}/../../.." && pwd)
 SUT="${HERE}/../check-privacy-encoding.sh"
 STAGED="${HERE}/../check-staged.sh"
 T1BIN="${MEANDERS_TIER1_BIN:-/srv/data/meanders/tools/bin}"
 T1DIR="${MEANDERS_TOOLS_ROOT:-/srv/data/meanders/tools}/tier1"
-BASE_TMP="${TMPDIR:-/srv/data/meanders/tmp}"
+BASE_TMP="$TMPDIR"
 mkdir -p "$BASE_TMP"
 WORK=$(mktemp -d "${BASE_TMP}/test-priv.XXXXXX")
 cleanup() { chmod -R u+rwx "$WORK" 2>/dev/null || true; rm -rf "$WORK"; }
 trap cleanup EXIT
-te_set_fixture_env "$WORK"
+te_set_fixture_env "$WORK" || exit 2
 
 PASS=0 FAIL=0 OUT="" RC=0
 ok() { PASS=$((PASS + 1)); }

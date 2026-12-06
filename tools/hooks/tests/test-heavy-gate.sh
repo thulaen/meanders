@@ -3,11 +3,13 @@
 # Covers check-heavy-gate.sh, lefthook.yml wiring, and end-to-end blocking
 # across check-staged.sh, check-commit-msg.sh (including Revert), check-push.sh.
 # REQ: REQ-23-094
+# REQ: REQ-23-099
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 . "$here/clean-env.sh"
+te_check_temp_root || exit 2
 root=$(cd "$here/../../.." && pwd)
-tmp=${TMPDIR:-$root/../tmp}
+tmp=$TMPDIR
 mkdir -p "$tmp" || exit 2
 work=$(mktemp -d "$tmp/heavy-gate.XXXXXX") || exit 2
 trap 'chmod 700 "$work/locked" 2>/dev/null || true; rm -rf "$work"' EXIT

@@ -12,6 +12,7 @@
 # REQ: REQ-20-029
 # REQ: REQ-23-095
 # REQ: REQ-23-096
+# REQ: REQ-23-099
 # REQ: REQ-29-021
 # REQ: REQ-29-022
 # REQ: REQ-29-024
@@ -20,9 +21,10 @@ set -u
 saved_jobs=${MEANDERS_MUTATE_JOBS:-}
 here=$(cd "$(dirname "$0")" && pwd)
 . "$here/clean-env.sh"
+te_check_temp_root || exit 2
 [ -n "$saved_jobs" ] && export MEANDERS_MUTATE_JOBS="$saved_jobs"
 root=$(cd "$here/../../.." && pwd)
-tmp=${TMPDIR:-$root/../tmp}
+tmp=$TMPDIR
 mkdir -p "$tmp" || {
   echo "mutate-codebuild-gate: cannot create tmp dir" >&2; exit 2
 }

@@ -10,13 +10,17 @@
 # REQ: REQ-23-092
 # REQ: REQ-23-093
 # REQ: REQ-23-094
+# REQ: REQ-23-099
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
+. "$here/clean-env.sh"
+te_check_temp_root || exit 2
 root=$(cd "$here/../../.." && pwd)
-tmp=${TMPDIR:-$root/../tmp}
+tmp=$TMPDIR
 mkdir -p "$tmp" || { echo "mutate-hooks: cannot create tmp dir" >&2; exit 2; }
 work=$(mktemp -d "$tmp/mutate-hooks.XXXXXX") || exit 2
 trap 'rm -rf "$work"' EXIT
+te_set_fixture_env "$work" || exit 2
 
 filter=""
 while [ $# -gt 0 ]; do

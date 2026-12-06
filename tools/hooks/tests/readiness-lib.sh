@@ -3,6 +3,7 @@
 # REQ: REQ-23-070
 # REQ: REQ-23-092
 # REQ: REQ-23-097
+# REQ: REQ-23-099
 # REQ: REQ-23-100
 # Every fixture is a small git repository under a scratch directory that
 # lives on /srv/data (TMPDIR) and is removed on exit.
@@ -15,7 +16,8 @@ RT_FAIL=0
 RT_SCRIPT=tools/hooks/check-readiness.sh
 RT_BIN=${RT_BIN:-/srv/data/meanders/tools/node_modules/.bin}
 
-RT_TMP=${TMPDIR:-$RT_ROOT/../tmp}
+te_check_temp_root || exit 2
+RT_TMP=$TMPDIR
 mkdir -p "$RT_TMP" || { echo "no scratch directory" >&2; exit 2; }
 RT_WORK=$(mktemp -d "$RT_TMP/readiness-test.XXXXXX") || exit 2
 trap 'rm -rf "$RT_WORK"' EXIT
