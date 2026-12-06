@@ -85,14 +85,14 @@ fun hostMemoryBytes(): Long? {
 }
 
 val cgroupLim = cgroupLimitBytes()
-val isSpotHighMem = (hostMemoryBytes() ?: 0L) >= 32L * 1024 * 1024 * 1024
+val isHighMemHost = (hostMemoryBytes() ?: 0L) >= 32L * 1024 * 1024 * 1024
 
 fun defaultConcurrencyCap(): Int {
     val constrained = System.getenv("MEANDERS_CI") == "1" ||
         (cgroupLim != null && cgroupLim < 4L * 1024 * 1024 * 1024)
     val cap = if (constrained) {
         if (cgroupLim != null && cgroupLim < 2L * 1024 * 1024 * 1024) 1 else 2
-    } else if (isSpotHighMem) 32 else 16
+    } else if (isHighMemHost) 72 else 16
     return Runtime.getRuntime().availableProcessors().coerceAtMost(cap)
 }
 
@@ -109,7 +109,7 @@ fun defaultJunitThreads(): Int = when {
     System.getenv("MEANDERS_CI") == "1" ||
         (cgroupLim != null && cgroupLim < 2L * 1024 * 1024 * 1024) -> 1
     cgroupLim != null && cgroupLim < 4L * 1024 * 1024 * 1024 -> 2
-    isSpotHighMem -> 8
+    isHighMemHost -> 8
     else -> 4
 }
 
@@ -120,7 +120,7 @@ fun resolveHeapProp(propName: String, fallback: String): String {
 
 val targetPkgs = parsePackages("targetPackage")
 val targetTestPkgs = parsePackages("targetTests").ifEmpty { targetPkgs }
-val pitestThreads = resolveBoundedIntProp("pitestThreads", 32)
+val pitestThreads = resolveBoundedIntProp("pitestThreads", 72)
 val junitThreads = findProperty("junitThreads")?.toString()?.trim()
     ?.toIntOrNull()?.coerceIn(1, 16)
     ?: defaultJunitThreads()
