@@ -48,8 +48,14 @@ final class SettingBuilder {
             new SettingPolicy(OWNER_ADR, HOT, APPROVED);
     static final SettingPolicy OA_H_P =
             new SettingPolicy(OWNER_ADR, HOT, PROPOSED);
+    static final SettingPolicy OA_R_A = new SettingPolicy(
+            OWNER_ADR, RestartPolicy.RESTART_REQUIRED, APPROVED);
+    static final SettingPolicy OA_R_S = new SettingPolicy(
+            OWNER_ADR, RestartPolicy.RESTART_REQUIRED, STATED);
     static final SettingPolicy OA_R_P = new SettingPolicy(
             OWNER_ADR, RestartPolicy.RESTART_REQUIRED, PROPOSED);
+    static final SettingPolicy OP_H_A =
+            new SettingPolicy(OPERATOR, HOT, APPROVED);
     static final SettingPolicy OP_H_P =
             new SettingPolicy(OPERATOR, HOT, PROPOSED);
 
