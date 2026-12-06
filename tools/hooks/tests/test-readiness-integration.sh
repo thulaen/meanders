@@ -218,7 +218,8 @@ for k in staged-checks hook-tests readiness-staged readiness-message \
   truth "i7 lefthook.yml has $k" grep -q "^    $k:" "$RT_ROOT/lefthook.yml"
 done
 truth "i7 lefthook.yml is valid" \
-  sh -c "cd '$RT_ROOT' && '$RT_BIN/lefthook' validate >/dev/null 2>&1"
+  sh -c "cd '$RT_ROOT' && GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory \
+    GIT_CONFIG_VALUE_0='*' '$RT_BIN/lefthook' validate >/dev/null 2>&1"
 truth "i7 readiness-staged runs --staged" \
   grep -q 'check-readiness.sh --staged' "$RT_ROOT/lefthook.yml"
 truth "i7 readiness-message runs --message {1}" \

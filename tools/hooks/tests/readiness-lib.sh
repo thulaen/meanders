@@ -2,24 +2,26 @@
 # REQ: REQ-23-063
 # REQ: REQ-23-070
 # REQ: REQ-23-092
+# REQ: REQ-23-097
+# REQ: REQ-23-100
 # Every fixture is a small git repository under a scratch directory that
 # lives on /srv/data (TMPDIR) and is removed on exit.
 
 RT_HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+. "$RT_HERE/clean-env.sh"
 RT_ROOT=$(cd "$RT_HERE/../../.." && pwd)
 RT_PASS=0
 RT_FAIL=0
 RT_SCRIPT=tools/hooks/check-readiness.sh
 RT_BIN=${RT_BIN:-/srv/data/meanders/tools/node_modules/.bin}
 
-for v in $(env | sed -n 's/^\(GIT_[A-Z_]*\)=.*/\1/p'); do unset "$v"; done
 RT_TMP=${TMPDIR:-$RT_ROOT/../tmp}
 mkdir -p "$RT_TMP" || { echo "no scratch directory" >&2; exit 2; }
 RT_WORK=$(mktemp -d "$RT_TMP/readiness-test.XXXXXX") || exit 2
 trap 'rm -rf "$RT_WORK"' EXIT
+te_set_fixture_env "$RT_WORK" || exit 2
 export MEANDERS_HEAVY_STATE_FILE="$RT_WORK/no-heavy-state.json"
 export MEANDERS_HEAVY_REQUIRE_STATE=0
-unset MEANDERS_NOW_UTC
 
 rt_ok() { RT_PASS=$((RT_PASS + 1)); }
 rt_bad() {
@@ -79,13 +81,8 @@ spec_file() { # NN title status section
   printf '## Open questions\n\nOpen questions: none.\n'
 }
 
-rt_build_tpl() {
-  local t=$RT_WORK/tpl h=$RT_ROOT/tools/hooks
-  mkdir -p "$t/docs/spec" "$t/docs/traceability" "$t/docs/adr" \
-    "$t/src/test" "$t/tools/hooks" "$t/.claude/skills/x"
-  git -C "$t" init -q -b main
-  git -C "$t" config user.name "Fixture User"
-  git -C "$t" config user.email "dev@fixture.test"
+rt_build_tpl_docs() {
+  local t=$1
   spec_file 01 "Alpha part" "Approved by the owner on 2026-01-01" \
     "Alpha rules" > "$t/docs/spec/01-alpha.md"
   printf '## Beta rules\n\nMore text.\n' >> "$t/docs/spec/01-alpha.md"
@@ -116,6 +113,17 @@ rt_build_tpl() {
     > "$t/docs/adr/0002-proposed-thing.md"
   printf '# ADR-0003\n\nStatus: Accepted\nDecided by: Agent\n' \
     > "$t/docs/adr/0003-agent-decision.md"
+}
+
+rt_build_tpl() {
+  local t=$RT_WORK/tpl h=$RT_ROOT/tools/hooks
+  mkdir -p "$t/docs/spec" "$t/docs/traceability" "$t/docs/adr" \
+    "$t/src/test" "$t/tools/hooks" "$t/.claude/skills/x"
+  git -C "$t" init -q -b main
+  mkdir -p "$t/.git/info" "$t/.git/hooks"
+  git -C "$t" config user.name "Fixture User"
+  git -C "$t" config user.email "dev@fixture.test"
+  rt_build_tpl_docs "$t"
   { printf 'class Alpha {}\n'; ann // REQ-01-001; } > "$t/src/Alpha.java"
   { printf 'class AlphaTest {}\n'; ann // REQ-01-001; } \
     > "$t/src/test/AlphaTest.java"
@@ -131,7 +139,8 @@ rt_build_tpl() {
   printf 'tools/hooks/readiness/BASELINE\nmsg.txt\n' \
     >> "$t/.git/info/exclude"
   git -C "$t" add -A
-  git -C "$t" commit -q -m "chore: fixture base"
+  git -C "$t" -c user.name="Fixture User" -c user.email="dev@fixture.test" \
+    -c core.hooksPath=/dev/null commit -q -m "chore: fixture base"
   git -C "$t" rev-parse HEAD > "$t/tools/hooks/readiness/BASELINE"
 }
 
@@ -204,7 +213,12 @@ rt_append_rcpt() {
     tools/hooks/review-receipt.sh verify-staged "" 2>/dev/null || true)
   [ -n "$trl" ] && printf '%s\n' "$trl" >> "$MSG"
 }
-g() { git -C "$FX" "$@"; }
+g() {
+  local em
+  em=$(git -C "$FX" config --local --get user.email 2>/dev/null) \
+    || em="dev@fixture.test"
+  git -C "$FX" -c user.name="Fixture User" -c user.email="$em" "$@"
+}
 
 ready() {
   local ed=${EDIR:-$RT_WORK/ev0}

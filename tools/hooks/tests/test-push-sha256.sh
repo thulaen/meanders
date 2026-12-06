@@ -4,15 +4,15 @@
 # REQ: REQ-20-008
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
+. "$here/clean-env.sh"
 root=$(cd "$here/../../.." && pwd)
 tmp=${TMPDIR:-$root/../tmp}
 mkdir -p "$tmp" || exit 2
 work=$(mktemp -d "$tmp/push-sha256.XXXXXX") || exit 2
 trap 'rm -rf "$work"' EXIT
+te_set_fixture_env "$work" || exit 2
 export MEANDERS_HEAVY_STATE_FILE="$work/no-heavy-state.json"
 export MEANDERS_HEAVY_REQUIRE_STATE=0
-unset MEANDERS_NOW_UTC
-for v in $(env | sed -n 's/^\(GIT_[A-Z_]*\)=.*/\1/p'); do unset "$v"; done
 pass=0
 fail=0
 ver=$(grep -vE '^[[:space:]]*(#|$)' "$here/../GATE_VERSION" | tail -1)

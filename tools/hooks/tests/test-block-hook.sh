@@ -2,8 +2,11 @@
 # Tests for .claude/hooks/block-unsafe-git.sh.
 # Usage: tools/hooks/tests/test-block-hook.sh [path-to-hook]
 # "no" cases must be blocked (exit 2). "ok" cases must be allowed (exit 0).
+# REQ: REQ-23-097
+# REQ: REQ-23-100
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
+. "$here/clean-env.sh"
 hook=${1:-"$here/../../../.claude/hooks/block-unsafe-git.sh"}
 bad=0
 total=0

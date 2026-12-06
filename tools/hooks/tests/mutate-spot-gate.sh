@@ -37,6 +37,7 @@ copy_tree() {
   mkdir -p "$d/tools/ci" "$d/tools/hooks/tests"
   cp -R "$root/tools/ci/." "$d/tools/ci/"
   cp "$root/tools/hooks/check-heavy-gate.sh" "$d/tools/hooks/"
+  cp "$root/tools/hooks/tests/clean-env.sh" "$d/tools/hooks/tests/"
   cp "$root/tools/hooks/tests/test-spot-gate.sh" "$d/tools/hooks/tests/"
   cp "$root/tools/hooks/tests/test-spot-gate-helpers.sh" \
     "$d/tools/hooks/tests/"

@@ -6,11 +6,13 @@
 # REQ: REQ-29-022
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
+. "$here/clean-env.sh"
 root=$(cd "$here/../../.." && pwd)
 tmp=${TMPDIR:-$root/../tmp}
 mkdir -p "$tmp" || exit 2
 work=$(mktemp -d "$tmp/spot-helpers.XXXXXX") || exit 2
 trap 'rm -rf "$work"' EXIT
+te_set_fixture_env "$work" || exit 2
 export MEANDERS_DATA_ROOT="$work/default-data"
 
 spend_bin="$root/tools/ci/spot-gate-spend.sh"

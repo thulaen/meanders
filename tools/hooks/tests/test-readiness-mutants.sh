@@ -49,6 +49,7 @@ expect "m4 --amend after the double dash is not an amend" 0
 
 # An outer git commit --amend in another repository does not count.
 amfx; O=$RT_WORK/outer$RT_N; git init -q -b main "$O"
+mkdir -p "$O/.git/hooks"
 git -C "$O" config user.name Outer; git -C "$O" config user.email o@x.test
 git -C "$O" commit -q --allow-empty -m outer
 printf '#!/bin/sh\nfor v in $(env | cut -d= -f1 | grep ^GIT_); do\n' \

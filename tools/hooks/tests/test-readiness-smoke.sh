@@ -31,14 +31,15 @@ truth "script has a bash shebang" \
   test "$(head -1 "$RT_ROOT/$RT_SCRIPT")" = '#!/usr/bin/env bash'
 base=$(tr -d '[:space:]' < tools/hooks/readiness/BASELINE)
 truth "baseline is a full id" test "${#base}" -ge 40
-truth "baseline is a commit" git cat-file -e "${base}^{commit}"
-want=$(git log --format='%H %s' -- \
+truth "baseline is a commit" git -c safe.directory='*' cat-file -e \
+  "${base}^{commit}"
+want=$(git -c safe.directory='*' log --format='%H %s' -- \
   docs/adr/0042-readiness-check-and-its-hook-changes.md \
   | grep " docs(adr): accept ADR-0042 and approve part 23$" | cut -d" " -f1)
 truth "baseline is the commit that accepted ADR-0042" \
   test "$base" = "$want"
-truth "baseline is an ancestor of HEAD" git merge-base --is-ancestor \
-  "$base" HEAD
+truth "baseline is an ancestor of HEAD" git -c safe.directory='*' \
+  merge-base --is-ancestor "$base" HEAD
 truth "lefthook.yml has readiness-staged" \
   grep -q '^    readiness-staged:' lefthook.yml
 truth "lefthook.yml has readiness-message" \
@@ -64,7 +65,8 @@ ready --commit; expect "commit without a sha" 2 'usage'
 # A copy of the real working tree as a scratch repository.
 snap=$RT_WORK/snap
 mkdir -p "$snap"
-git ls-files -co --exclude-standard -z | xargs -0 cp --parents -t "$snap"
+git -c safe.directory='*' ls-files -co --exclude-standard -z \
+  | xargs -0 cp --parents -t "$snap"
 git -C "$snap" init -q -b main
 git -C "$snap" config user.name "Fixture User"
 git -C "$snap" config user.email "dev@fixture.test"
@@ -88,7 +90,8 @@ expect "--commit on the real tree" 0
 
 # The real repository itself (reads its index).
 FX=$RT_ROOT
-timed "--all in the real repository" 30000 --all
+GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0='*' \
+  timed "--all in the real repository" 30000 --all
 expect "--all in the real repository" 0
 
 # Output format, and no private detail in the output.

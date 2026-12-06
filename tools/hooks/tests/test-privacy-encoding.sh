@@ -9,6 +9,7 @@
 set -euo pipefail; export LC_ALL=C.UTF-8
 
 HERE=$(cd "$(dirname "$0")" && pwd)
+. "$HERE/clean-env.sh"
 ROOT=$(cd "${HERE}/../../.." && pwd)
 SUT="${HERE}/../check-privacy-encoding.sh"
 STAGED="${HERE}/../check-staged.sh"
@@ -19,6 +20,7 @@ mkdir -p "$BASE_TMP"
 WORK=$(mktemp -d "${BASE_TMP}/test-priv.XXXXXX")
 cleanup() { chmod -R u+rwx "$WORK" 2>/dev/null || true; rm -rf "$WORK"; }
 trap cleanup EXIT
+te_set_fixture_env "$WORK"
 
 PASS=0 FAIL=0 OUT="" RC=0
 ok() { PASS=$((PASS + 1)); }

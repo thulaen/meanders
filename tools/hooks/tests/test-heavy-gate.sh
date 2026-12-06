@@ -5,12 +5,13 @@
 # REQ: REQ-23-094
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
+. "$here/clean-env.sh"
 root=$(cd "$here/../../.." && pwd)
 tmp=${TMPDIR:-$root/../tmp}
 mkdir -p "$tmp" || exit 2
 work=$(mktemp -d "$tmp/heavy-gate.XXXXXX") || exit 2
 trap 'chmod 700 "$work/locked" 2>/dev/null || true; rm -rf "$work"' EXIT
-for v in $(env | sed -n 's/^\(GIT_[A-Z_]*\)=.*/\1/p'); do unset "$v"; done
+te_set_fixture_env "$work" || exit 2
 
 gate="$here/../check-heavy-gate.sh"
 sf="$work/status.json"

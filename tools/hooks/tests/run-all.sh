@@ -3,8 +3,11 @@
 # Usage: tools/hooks/tests/run-all.sh [readiness]
 # With the word "readiness" only the readiness test scripts run.
 # REQ: REQ-23-070
+# REQ: REQ-23-097
+# REQ: REQ-23-100
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
+. "$here/clean-env.sh"
 filter=${1:-}
 case "$filter" in
   ''|readiness) ;;
