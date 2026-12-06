@@ -5,6 +5,7 @@
 # REQ: REQ-04-080
 # REQ: REQ-04-081
 # REQ: REQ-15-123
+# REQ: REQ-15-125
 # REQ: REQ-23-099
 # REQ: REQ-29-021
 # REQ: REQ-29-024
@@ -146,6 +147,7 @@ validate_dockerfile() {
   assert_re "df infer 1.3.0" "$f" "INFER_SHA=02be62ba"
   assert_re "df s5cmd" "$f" "S5CMD_SHA=[0-9a-f]{64}"
   assert_re "df ecr helper" "$f" "docker-credential-ecr-login"
+  assert_re "df socat" "$f" "[ ]procps socat docker\.io"
   assert_re "df ecr credhelpers" "$f" '"credHelpers":\{"public\.ecr\.aws"'
   assert_no_re "df no global credsStore" "$f" '"credsStore"'
   assert_re "df dockerd" "$f" "docker\.io"
@@ -329,6 +331,8 @@ test_negative_mutants() {
   assert_validator_catches "df md060" validate_dockerfile "$mut"
   sed 's/docker-cli//g' "$DF" > "$mut"
   assert_validator_catches "df docker cli" validate_dockerfile "$mut"
+  sed 's/ socat//' "$DF" > "$mut"
+  assert_validator_catches "df socat" validate_dockerfile "$mut"
   sed 's/fast-fail: false/fast-fail: true/' "$BS" > "$mut"
   assert_validator_catches "bs fast-fail" validate_buildspec "$mut" "$BSD"
   cp "$BS" "$mut"; printf 'export %s=%s/bad\n' "TMPDIR" "/tmp" >> "$mut"

@@ -4,6 +4,7 @@
 // REQ: REQ-15-110
 // REQ: REQ-15-113
 // REQ: REQ-15-114
+// REQ: REQ-15-125
 // REQ: REQ-15-120
 // REQ: REQ-23-088
 // REQ: REQ-23-089
@@ -83,7 +84,7 @@ function baseContainer(
   const { homeDir: home, tmpDir: tmp, repoDir, image, javaHome } = CI_DEFAULTS;
   const apt = "apt-get update -qq && apt-get install -y -qq " +
     "--no-install-recommends bash git jq gawk curl ca-certificates unzip " +
-    "procps openssh-client";
+    "procps openssh-client socat";
   const mkUser = `{ id -u ${user} >/dev/null 2>&1 || ` +
     `useradd -m -u 1001 -d ${home} ${user}; }`;
   const setup = [

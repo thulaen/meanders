@@ -4,6 +4,7 @@
 // REQ: REQ-15-110
 // REQ: REQ-15-113
 // REQ: REQ-15-114
+// REQ: REQ-15-125
 // REQ: REQ-15-120
 // REQ: REQ-23-088
 // REQ: REQ-23-089
@@ -136,7 +137,8 @@ test("checkHeavyGate sets up grouped user and 0444 heavy file", async () => {
   expect(setup.args.slice(0, 3)).toEqual(["sh", "-eu", "-c"]);
   expect(setup.args[3]).toBe(
     "apt-get update -qq && apt-get install -y -qq --no-install-recommends" +
-      " bash git jq gawk curl ca-certificates unzip procps openssh-client" +
+      " bash git jq gawk curl ca-certificates unzip procps" +
+      " openssh-client socat" +
       " && mkdir -p /run/meanders/home /run/meanders/tmp" +
       " && printf '[safe]\\n\\tdirectory = *\\n' > " +
       "/run/meanders/home/.gitconfig" +

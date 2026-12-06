@@ -2,6 +2,7 @@
 # Zero Python; downloaded binaries SHA-256 verified, images digest-pinned.
 # REQ: REQ-04-080
 # REQ: REQ-04-081
+# REQ: REQ-15-125
 FROM php:8.5-cli-trixie@sha256:e33c9c494e41d56e18c4e9609b98dbdeac68682916cd7d2917582492a6e15618 AS php85
 
 FROM node:24-trixie-slim@sha256:83079001d4ca6bf276035aa1c7b819b9542fc87a858a4fdc52ccc014bbf92143
@@ -51,7 +52,7 @@ COPY --from=php85 /usr/local/etc/php /usr/local/etc/php
 COPY --from=php85 /usr/local/lib/php /usr/local/lib/php
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      ca-certificates curl git jq gawk unzip xz-utils procps docker.io \
+      ca-certificates curl git jq gawk unzip xz-utils procps socat docker.io \
       docker-cli libffi8 libzstd1 debianutils \
       libargon2-1 libcurl4t64 libedit2 libonig5 libsodium23 libsqlite3-0 \
       libxml2 libnss3 libnspr4 libatk1.0-0t64 libatk-bridge2.0-0t64 \
