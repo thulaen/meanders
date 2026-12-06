@@ -1,0 +1,15 @@
+# GitHub CODEOWNERS for protected governance, hook, skill, and CI paths.
+# REQ: REQ-23-068
+# REQ: REQ-23-088
+# REQ: REQ-33-001
+
+/tools/hooks/ @thulaen
+/.claude/ @thulaen
+/.githooks/ @thulaen
+/lefthook.yml @thulaen
+*lefthook*.yml @thulaen
+*lefthook*.yaml @thulaen
+*lefthook*.toml @thulaen
+*lefthook*.json @thulaen
+/.github/ @thulaen
+/pipeline/ @thulaen

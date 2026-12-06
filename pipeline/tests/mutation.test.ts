@@ -35,6 +35,8 @@ test("validators enforce path, minScore 90..100, and budget <= 2700s", () => {
   expect(resolveShellStem("tools/host/meanders-ci-slice-guard.sh"))
     .toBe("docker-cgroups");
   expect(resolveShellStem("tools/host/verify-host.sh")).toBe("harden-os");
+  expect(resolveShellStem("tools/host/verify-github-protection.sh"))
+    .toBe("github-protection");
   expect(resolveShellStem("tools/host/setup-ups.sh")).toBe("ups");
   expect(resolveShellStem("tools/ctl/tests/test-meanders-ctl.sh"))
     .toBe("meanders-ctl");

@@ -1,0 +1,129 @@
+# Tier 3 Dagger CI backstop workflow on self-hosted rootless Dell runner.
+# REQ: REQ-23-068
+# REQ: REQ-23-088
+# REQ: REQ-33-001
+name: Tier 3 CI
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: tier3-ci-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  tier3-ci:
+    name: Tier 3 Readiness and Quality
+    runs-on: [self-hosted, linux, x64, meanders-dell]
+    timeout-minutes: 45
+    env:
+      MEANDERS_CI: "1"
+      MEANDERS_STAGE: "B0.5"
+      MEANDERS_HEAVY_STATE_FILE: /srv/data/meanders/heavy-runs/status.json
+      HOME: /srv/data/meanders/rootless-ci/home
+      TMPDIR: /srv/data/meanders/rootless-ci/tmp
+      XDG_CACHE_HOME: /srv/data/meanders/rootless-ci/cache
+      XDG_CONFIG_HOME: /srv/data/meanders/rootless-ci/config
+      XDG_DATA_HOME: /srv/data/meanders/rootless-ci/data
+      DAGGER_CACHE_DIR: /srv/data/meanders/rootless-ci/cache/dagger
+      DOCKER_HOST: unix:///srv/data/meanders/rootless-ci/run/docker.sock
+      DO_NOT_TRACK: "1"
+      DAGGER_NO_NAG: "1"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify identity and resolve commit range
+        id: guard
+        shell: bash
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          [ "$(id -u)" -ne 0 ] && [ "$(id -un)" = "meanders-ci" ]
+          [ ! -r /var/run/docker.sock ] && [ ! -w /var/run/docker.sock ]
+          test -S /srv/data/meanders/rootless-ci/run/docker.sock
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ -n "${BEFORE_SHA:-}" ] \
+            && ! [[ "$BEFORE_SHA" =~ ^0+$ ]]; then
+            git cat-file -e "${BEFORE_SHA}^{commit}"
+            shas=$(git rev-list --reverse "${BEFORE_SHA}..${GITHUB_SHA}" \
+              | tr '\n' ' ')
+            [ -n "${shas// /}" ]
+          else shas="$GITHUB_SHA"; fi
+          printf 'commits=%s\n' "${shas% }" >> "$GITHUB_OUTPUT"
+      - name: Run Tier 3 Dagger readiness gates
+        id: readiness
+        shell: bash
+        env:
+          COMMITS: ${{ steps.guard.outputs.commits }}
+        run: |
+          set -euo pipefail
+          hf="$MEANDERS_HEAVY_STATE_FILE"; hd=$(dirname -- "$hf"); harg=()
+          { [ ! -e "$hd" ] && [ ! -L "$hd" ]; } || { [ -d "$hd" ] && [ -x "$hd" ]; }
+          if [ -e "$hf" ] || [ -L "$hf" ]; then
+            [ -f "$hf" ] && [ -r "$hf" ]; harg=(--heavy-state "$hf")
+          fi
+          for sha in $COMMITS; do
+            setsid -w timeout -k 5 900 /srv/data/meanders/tools/dagger/dagger \
+              --progress=plain -m ./pipeline call tier-3-readiness --source . \
+              --commit-sha "$sha" --stage "$MEANDERS_STAGE" "${harg[@]}" \
+              < /dev/null
+          done
+      - name: Run Tier 3 Dagger coverage and mutation gates
+        id: quality
+        shell: bash
+        env:
+          COMMITS: ${{ steps.guard.outputs.commits }}
+        run: |
+          set -euo pipefail
+          for sha in $COMMITS; do
+            setsid -w timeout -k 5 1620 /srv/data/meanders/tools/dagger/dagger \
+              --progress=plain -m ./pipeline call tier-3-quality --source . \
+              --commit-sha "$sha" --min-score 90 --budget-seconds 1500 \
+              < /dev/null
+          done
+      - name: Open or update deduplicated P0 failure issue
+        if: failure()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_REPO: ${{ github.repository }}
+          RUN_SHA: ${{ github.sha }}
+          RUN_URL: >-
+            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{
+            github.run_id }}
+          OUT_GUARD: ${{ steps.guard.outcome }}
+          OUT_READINESS: ${{ steps.readiness.outcome }}
+          OUT_QUALITY: ${{ steps.quality.outcome }}
+        run: |
+          set -euo pipefail
+          api="https://api.github.com/repos/${RUN_REPO}/issues"
+          title="[P0] Tier 3 CI failed on main"
+          body=$(printf '%s\n' \
+            "Tier 3 CI failed on \`main\` (redacted summary, ADR-0019)." "" \
+            "- Commit: \`${RUN_SHA}\`" "- Run: ${RUN_URL}" \
+            "- Guard: \`${OUT_GUARD}\`" "- Readiness: \`${OUT_READINESS}\`" \
+            "- Quality: \`${OUT_QUALITY}\`")
+          cfg=$(mktemp "${TMPDIR}/gh-curl.XXXXXX"); trap 'rm -f "$cfg"' EXIT
+          chmod 600 "$cfg"
+          printf 'header = "Accept: application/vnd.github+json"\n' > "$cfg"
+          printf 'header = "Authorization: Bearer %s"\n' "$GH_TOKEN" >> "$cfg"
+          jq_f='[.[]|select(.pull_request==null and .title==$t)][0].number//""'
+          num=$(curl -fsSL --max-time 30 -K "$cfg" \
+            "${api}?state=open&labels=P0,ci-failure&per_page=50" < /dev/null \
+            | jq -r --arg t "$title" "$jq_f")
+          if [ -n "$num" ]; then
+            jq -n --arg body "$body" '{body:$body}' | curl -fsSL --max-time 30 \
+              -X POST -K "$cfg" -H "Content-Type: application/json" \
+              "${api}/${num}/comments" --data-binary @- >/dev/null
+          else
+            jq -n --arg title "$title" --arg body "$body" \
+              '{title:$title,body:$body,labels:["P0","ci-failure"]}' | curl \
+              -fsSL --max-time 30 -X POST -K "$cfg" \
+              -H "Content-Type: application/json" "${api}" --data-binary @- >/dev/null
+          fi

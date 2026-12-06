@@ -39,7 +39,7 @@ export function validateBudgetSeconds(raw = TIER3_BUDGET_SECONDS) {
 }
 export function resolveShellStem(p: string): string {
   const b = p.slice(p.lastIndexOf("/") + 1).replace(/\.sh$/, "");
-  return shAlias(b) ?? b.replace(/^(?:setup|test|mutate)-/, "");
+  return shAlias(b) ?? b.replace(/^(?:setup|verify|test|mutate)-/, "");
 }
 export function parseJsonObj(
   raw: string, key: string, label: string,
