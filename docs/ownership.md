@@ -33,7 +33,7 @@ inactivity with no commit or GitHub Issue update.
 
 | Module | Layer | Build stage | Owner | Since | Last activity | Status |
 |---|---|---|---|---|---|---|
-| `kernel` | 0 Kernel | B1 | unclaimed | 2026-12-03 | 2026-12-06 | active (B1-04 error/result types complete) |
+| `kernel` | 0 Kernel | B1 | unclaimed | 2026-12-03 | 2026-12-06 | active (B1-03 core + B1-04 error/result + B1-05 snapshots complete) |
 | `security` | 1 Foundation | B1 | unclaimed | 2026-12-03 | 2026-12-03 | ready |
 | `observability` | 1 Foundation | B1 | unclaimed | 2026-12-03 | 2026-12-03 | ready |
 | `settings` | 1 Foundation | B1 | unclaimed | 2026-12-03 | 2026-12-03 | ready |
