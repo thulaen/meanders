@@ -1,10 +1,15 @@
 // Unit tests for Dagger SDK MeandersPipeline entrypoint (ADR-0033).
+// REQ: REQ-15-041
 // REQ: REQ-15-069
 // REQ: REQ-15-110
+// REQ: REQ-15-113
+// REQ: REQ-15-114
+// REQ: REQ-15-120
 // REQ: REQ-23-088
 // REQ: REQ-23-089
 // REQ: REQ-23-090
 // REQ: REQ-23-094
+// REQ: REQ-29-004
 // REQ: REQ-33-001
 
 import { beforeEach, expect, test, vi } from "vitest";
@@ -23,6 +28,8 @@ const state = {
   execs: [] as RecordedExec[],
   nextResults: new Map<string, { code: number; out: string; err: string }>(),
   mountedDirs: [] as Array<{ path: string; readOnly?: boolean }>,
+  copiedDirs: [] as Array<{ path: string; owner?: string }>,
+  reportFiles: new Map<string, string | Error>(),
   addedFiles: [] as Array<{ path: string; permissions?: number }>,
   dirFileLookups: [] as string[],
   fromImage: "",
@@ -42,8 +49,18 @@ function makeFakeContainer(
       return next();
     },
     withMountedDirectory(p: string, _d: Directory, o?: { readOnly?: boolean }) {
-      state.mountedDirs.push({ path: p, readOnly: o?.readOnly });
-      return next();
+      state.mountedDirs.push({ path: p, readOnly: o?.readOnly }); return next();
+    },
+    withDirectory(p: string, _d: Directory, o?: { owner?: string }) {
+      state.copiedDirs.push({ path: p, owner: o?.owner }); return next();
+    },
+    file(p: string) {
+      return { async contents() {
+        const v = state.reportFiles.get(p);
+        if (v instanceof Error) throw v;
+        if (v === undefined) throw "missing file";
+        return v;
+      } };
     },
     withWorkdir(w: string) { return next({ ...env }, user, w); },
     withEnvVariable(k: string, v: string) { return next({ ...env, [k]: v }); },
@@ -78,6 +95,8 @@ beforeEach(() => {
   state.execs = [];
   state.nextResults.clear();
   state.mountedDirs = [];
+  state.copiedDirs = [];
+  state.reportFiles.clear();
   state.addedFiles = [];
   state.dirFileLookups = [];
   state.fromImage = "";
@@ -219,3 +238,42 @@ test("tier3Readiness runs full suite with B4 and blocklist", async () => {
   await expect(p.tier3Readiness(fakeDir, "HEAD", "B0.5")).rejects.toThrow(
     "FAIL review-receipt (exit=1): bad receipt");
 });
+
+test("checkCoverage, checkMutation, tier3Quality run in writable ctr",
+  async () => {
+    const p = new MeandersPipeline();
+    const listCmd = "git diff-tree --root -m --first-parent --no-commit-id " +
+      "--name-only -r --diff-filter=ACMD -z HEAD";
+    state.nextResults.set(listCmd, {
+      code: 0, out: "pipeline/src/mutation.ts\0tools/hooks/check-staged.sh\0",
+      err: "" });
+    state.nextResults.set("bash tools/hooks/tests/mutate-hooks.sh --target " +
+      "tools/hooks/check-staged.sh", { code: 0,
+      out: "mutate-hooks: 10/10 killed (100%), 0 survived\n", err: "" });
+    state.reportFiles.set("pipeline/reports/coverage/coverage-summary.json",
+      JSON.stringify({ total: { lines: { pct: 100 }, branches: { pct: 100 },
+        statements: { pct: 100 }, functions: { pct: 100 } } }));
+    state.reportFiles.set("pipeline/reports/mutation.json",
+      JSON.stringify({ files: { a: { mutants: [{ status: "Killed" }] } } }));
+    expect(await p.checkCoverage(fakeDir)).toBe("PASS coverage (2 targets)");
+    expect(state.copiedDirs[0]).toEqual(
+      { path: "/workspace", owner: "meanders-ci" });
+    expect(state.execs[1]!.args[3]).toContain("pnpm@10.34.9");
+    expect(state.execs.some((e) => e.args.join(" ") ===
+      "pnpm --dir pipeline install --frozen-lockfile")).toBe(true);
+    const covRun = state.execs.find((e) => e.args[3] === "test")!;
+    expect([covRun.env["MEANDERS_CI"], covRun.env["PNPM_STORE_DIR"]]).toEqual(
+      ["1", "/srv/data/meanders/cache/pnpm/store"]);
+    expect(await p.checkMutation(fakeDir)).toBe(
+      "PASS mutation (2 targets, min=90%)");
+    const c = new MeandersPipeline("ci_runner");
+    expect(await c.tier3Quality(fakeDir, "HEAD", 95, 1800)).toContain(
+      "STATUS=PASS\nCOMMIT=HEAD\nSERVICE_USER=ci_runner\n");
+    await expect(p.checkCoverage(fakeDir, "HEAD", 0)).rejects.toThrow("budget");
+    await expect(p.checkMutation(fakeDir, "HEAD", 80)).rejects.toThrow("min");
+    await expect(p.tier3Quality(fakeDir, "HEAD", 80)).rejects.toThrow("min");
+    state.reportFiles.set("pipeline/reports/mutation.json", new Error("no"));
+    await expect(p.checkMutation(fakeDir)).rejects.toThrow("missing mutation");
+    state.reportFiles.delete("pipeline/reports/coverage/coverage-summary.json");
+    await expect(p.checkCoverage(fakeDir)).rejects.toThrow("missing coverage");
+  });

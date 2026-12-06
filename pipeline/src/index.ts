@@ -1,10 +1,15 @@
 // Dagger TypeScript SDK entrypoint for Tier 3 CI quality gates (ADR-0033).
+// REQ: REQ-15-041
 // REQ: REQ-15-069
 // REQ: REQ-15-110
+// REQ: REQ-15-113
+// REQ: REQ-15-114
+// REQ: REQ-15-120
 // REQ: REQ-23-088
 // REQ: REQ-23-089
 // REQ: REQ-23-090
 // REQ: REQ-23-094
+// REQ: REQ-29-004
 // REQ: REQ-33-001
 
 import {
@@ -18,11 +23,40 @@ import {
   validateServiceIdentity, type CommitDiffFile, type GateCommandPlan,
   type StepExecution,
 } from "./readiness.js";
+import {
+  DEFAULT_MUTATION_MIN_SCORE, TIER3_BUDGET_SECONDS, classifyChangedModules,
+  runMutationSuite, type QualityExecution,
+} from "./mutation.js";
+import {
+  assertQualityPassed, assertSuitePassed, runCoverageSuite, runTier3Quality,
+} from "./coverage.js";
 
 const DEF_USER = CI_DEFAULTS.serviceUser;
 
+function withTier1Tools(
+  ctr: Container, source: Directory, home: string, user: string,
+  writable: boolean,
+): Container {
+  const inst = "/run/meanders/setup-tier1-tools.sh";
+  const tRoot = "/srv/data/meanders/tools";
+  const pkgs = writable ? "lefthook@2.2.4 pnpm@10.34.9" : "lefthook@2.2.4";
+  const cacheFix = writable
+    ? [`mkdir -p /srv/data/meanders/cache/pnpm/store && ` +
+      `chown -R ${user} /srv/data/meanders/cache`] : [];
+  const tCmd = [
+    `mkdir -p ${tRoot}/node-24 /srv/data/meanders/cache`,
+    `mkdir -p /srv/data/meanders/tmp && ln -sfn /usr/local/bin ` +
+      `${tRoot}/node-24/bin`,
+    `MEANDERS_SKIP_PROFILE_D=1 MEANDERS_BASHRC=${home}/.bashrc bash ${inst}`,
+    `npm_config_cache=/srv/data/meanders/cache/npm npm --prefix ${tRoot} ` +
+      `install --no-save --no-audit --no-fund ${pkgs}`,
+    `chmod -R a+rX ${tRoot}`, ...cacheFix,
+  ].join(" && ");
+  return ctr.withFile(inst, source.file("tools/host/setup-tier1-tools.sh"))
+    .withExec(["sh", "-eu", "-c", tCmd]);
+}
 function baseContainer(
-  source: Directory, user: string, withTier1 = false,
+  source: Directory, user: string, withTier1 = false, writable = false,
 ): Container {
   const { homeDir: home, tmpDir: tmp, repoDir, image } = CI_DEFAULTS;
   const apt = "apt-get update -qq && apt-get install -y -qq " +
@@ -35,24 +69,37 @@ function baseContainer(
     mkUser, `chown -R ${user} ${home} ${tmp}`,
   ].join(" && ");
   let ctr = dag.container().from(image).withExec(["sh", "-eu", "-c", setup]);
-  if (withTier1) {
-    const inst = "/run/meanders/setup-tier1-tools.sh";
-    const tRoot = "/srv/data/meanders/tools";
-    const tCmd = [
-      `mkdir -p ${tRoot}/node-24 /srv/data/meanders/cache`,
-      `mkdir -p /srv/data/meanders/tmp && ln -sfn /usr/local/bin ` +
-        `${tRoot}/node-24/bin`,
-      `MEANDERS_SKIP_PROFILE_D=1 MEANDERS_BASHRC=${home}/.bashrc bash ${inst}`,
-      `npm_config_cache=/srv/data/meanders/cache/npm npm --prefix ${tRoot} ` +
-        "install --no-save --no-audit --no-fund lefthook@2.2.4",
-      `chmod -R a+rX ${tRoot}`,
-    ].join(" && ");
-    ctr = ctr.withFile(inst, source.file("tools/host/setup-tier1-tools.sh"))
-      .withExec(["sh", "-eu", "-c", tCmd]);
-  }
-  return ctr.withMountedDirectory(repoDir, source, { readOnly: true })
-    .withWorkdir(repoDir).withEnvVariable("HOME", home)
+  if (withTier1) ctr = withTier1Tools(ctr, source, home, user, writable);
+  const withSrc = writable
+    ? ctr.withDirectory(repoDir, source, { owner: user })
+      .withEnvVariable("PATH",
+        "/srv/data/meanders/tools/node_modules/.bin:" +
+        "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin")
+      .withEnvVariable("PNPM_STORE_DIR", "/srv/data/meanders/cache/pnpm/store")
+      .withEnvVariable("npm_config_cache", "/srv/data/meanders/cache/npm")
+    : ctr.withMountedDirectory(repoDir, source, { readOnly: true });
+  return withSrc.withWorkdir(repoDir).withEnvVariable("HOME", home)
     .withEnvVariable("TMPDIR", tmp).withUser(user);
+}
+async function execQuality(
+  base: Container, plan: GateCommandPlan, reportPath?: string,
+): Promise<QualityExecution> {
+  let ctr = base;
+  for (const [k, v] of Object.entries(plan.env))
+    ctr = ctr.withEnvVariable(k, v);
+  const ex = ctr.withExec([...plan.args], { expect: ReturnType.Any });
+  const [exitCode, o, e] = await Promise.all([
+    ex.exitCode(), ex.stdout(), ex.stderr()]);
+  let reportContent: string | undefined;
+  let reportErr = "";
+  if (reportPath !== undefined) {
+    try { reportContent = await ex.file(reportPath).contents(); }
+    catch (err: unknown) {
+      reportErr = err instanceof Error ? err.message : String(err);
+    }
+  }
+  const output = [o.trim(), e.trim(), reportErr].filter(Boolean).join("\n");
+  return { exitCode, output, reportContent };
 }
 async function execPlan(
   base: Container, plan: GateCommandPlan, heavyState?: File,
@@ -68,14 +115,19 @@ async function execPlan(
     ex.exitCode(), ex.stdout(), ex.stderr()]);
   return { exitCode, output: [o.trim(), e.trim()].filter(Boolean).join("\n") };
 }
+async function listChangedPaths(
+  base: Container, sha: string, filter = "ACM",
+): Promise<string[]> {
+  const list = await base.withExec([
+    "git", "diff-tree", "--root", "-m", "--first-parent", "--no-commit-id",
+    "--name-only", "-r", `--diff-filter=${filter}`, "-z", sha]).stdout();
+  return list.split("\0").filter((x) => x.length > 0);
+}
 async function collectDiff(
   base: Container, sha: string,
 ): Promise<CommitDiffFile[]> {
-  const list = await base.withExec([
-    "git", "diff-tree", "--root", "-m", "--first-parent", "--no-commit-id",
-    "--name-only", "-r", "--diff-filter=ACM", "-z", sha]).stdout();
   const files: CommitDiffFile[] = [];
-  for (const p of list.split("\0").filter((x) => x.length > 0)) {
+  for (const p of await listChangedPaths(base, sha)) {
     const cmd = [
       "git", "diff-tree", "--root", "-m", "--first-parent",
       "-p", "-U0", sha, "--", p];
@@ -100,6 +152,21 @@ async function runSingle(
   if (!s.passed)
     throw new Error(`FAIL ${s.name} (exit=${s.exitCode}): ${s.output}`);
   return `PASS ${s.name} (exit=0)`;
+}
+
+async function qualityCtx(
+  source: Directory, user: string, commitSha: string,
+) {
+  const sha = validateCommitSha(commitSha);
+  let base = baseContainer(source, user, true, true);
+  const paths = await listChangedPaths(base, sha, "ACMD");
+  const mods = classifyChangedModules(paths);
+  for (const [on, d] of [[mods.hasPipe, "pipeline"],
+    [mods.hasFront, "frontend"]] as const) {
+    if (on) base = base.withExec(
+      ["pnpm", "--dir", d, "install", "--frozen-lockfile"]);
+  }
+  return { sha, base, paths };
 }
 
 @object()
@@ -154,5 +221,36 @@ export class MeandersPipeline {
         serviceUser: this.user, privacyTerms: terms },
       (p) => execPlan(base, p, heavyState), () => collectDiff(base, sha));
     return assertTier3Passed(report);
+  }
+  @func() async checkCoverage(
+    source: Directory, commitSha: string = "HEAD",
+    budgetSeconds: number = TIER3_BUDGET_SECONDS,
+  ): Promise<string> {
+    const { base, paths } = await qualityCtx(source, this.user, commitSha);
+    const r = await runCoverageSuite(
+      paths, (p, rp) => execQuality(base, p, rp), { budgetSeconds });
+    return assertSuitePassed("coverage", r.passed, r.budgetExceeded, r.steps);
+  }
+  @func() async checkMutation(
+    source: Directory, commitSha: string = "HEAD",
+    minScore: number = DEFAULT_MUTATION_MIN_SCORE,
+    budgetSeconds: number = TIER3_BUDGET_SECONDS,
+  ): Promise<string> {
+    const { base, paths } = await qualityCtx(source, this.user, commitSha);
+    const r = await runMutationSuite(
+      paths, (p, rp) => execQuality(base, p, rp), { minScore, budgetSeconds });
+    return assertSuitePassed(
+      "mutation", r.passed, r.budgetExceeded, r.steps, `, min=${r.minScore}%`);
+  }
+  @func() async tier3Quality(
+    source: Directory, commitSha: string = "HEAD",
+    minScore: number = DEFAULT_MUTATION_MIN_SCORE,
+    budgetSeconds: number = TIER3_BUDGET_SECONDS,
+  ): Promise<string> {
+    const { sha, base, paths } = await qualityCtx(source, this.user, commitSha);
+    const report = await runTier3Quality(
+      paths, { commitSha: sha, serviceUser: this.user, minScore,
+        budgetSeconds }, (p, rp) => execQuality(base, p, rp));
+    return assertQualityPassed(report);
   }
 }
