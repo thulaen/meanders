@@ -1,0 +1,6 @@
+.gradle/
+.jqwik-database
+build/
+*.iml
+.idea/
+.DS_Store

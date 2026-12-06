@@ -15,7 +15,7 @@ inactivity with no commit or GitHub Issue update.
 
 | Directory | Owner | Since | Last activity | Status |
 |---|---|---|---|---|
-| `backend/` | unclaimed | 2026-12-03 | 2026-12-03 | ready (B1) |
+| `backend/` | unclaimed | 2026-12-06 | 2026-12-06 | active (B1-01 scaffold complete) |
 | `frontend/` | unclaimed | 2026-12-03 | 2026-12-03 | ready (B4) |
 | `xenforo/` | unclaimed | 2026-12-03 | 2026-12-03 | ready (B2) |
 | `pipeline/` | unclaimed | 2026-12-06 | 2026-12-06 | ready (B0.5 complete) |

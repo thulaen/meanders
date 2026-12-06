@@ -1,0 +1,113 @@
+# Locked authoritative backend stack versions (Part 33, ADR-0021, ADR-0069).
+# Every version is strictly pinned; bumps require explicit owner approval.
+# REQ: REQ-15-010
+# REQ: REQ-15-113
+# REQ: REQ-15-116
+# REQ: REQ-15-117
+# REQ: REQ-15-118
+# REQ: REQ-33-002
+
+[versions]
+# Core runtime & Spring (Part 33, ADR-0081)
+java = "25"
+spring-boot = "4.2.0"
+spring-modulith = "2.2.0"
+
+# Compile-time null safety & static analysis (ADR-0069)
+errorprone-plugin = "5.2.0"
+errorprone-core = "2.53.0"
+nullaway-plugin = "3.3.0"
+nullaway = "0.14.4"
+jspecify = "1.0.1"
+checkstyle = "14.5.0"
+spotbugs-plugin = "6.5.15"
+spotbugs = "4.10.5"
+findsecbugs = "1.14.0"
+pmd = "7.30.0"
+spotless = "8.12.0"
+
+# Coverage, mutation, architecture & property testing (ADR-0049, ADR-0098)
+jacoco = "0.8.16"
+pitest-plugin = "1.19.0"
+pitest = "1.30.2"
+pitest-junit5 = "1.2.3"
+archunit = "1.5.1"
+jqwik = "1.10.2"
+approvaltests = "32.2.0"
+testcontainers = "2.0.5"
+wiremock = "3.13.2"
+
+# Persistence, messaging, workflow, flags & observability (Part 33)
+jooq = "3.21.9"
+flyway = "12.11.0"
+postgresql = "42.7.14"
+kafka = "4.4.0"
+temporal = "1.41.1"
+openfeature = "1.23.0"
+micrometer = "1.18.0"
+opentelemetry = "1.68.0"
+
+# Math, statistics, graph, NLP & ML libraries (Part 33, ADR-0036, ADR-0092)
+commons-statistics = "1.3"
+commons-numbers = "1.3"
+hipparchus = "5.0"
+jgrapht = "1.5.3"
+opennlp = "3.0.0"
+corenlp = "4.6.0"
+onnxruntime = "1.32.0"
+tribuo = "4.3.2"
+xgboost4j = "3.4.0"
+smile = "7.3.0"
+tablesaw = "0.44.4"
+
+[plugins]
+spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
+errorprone = { id = "net.ltgt.errorprone", version.ref = "errorprone-plugin" }
+nullaway = { id = "net.ltgt.nullaway", version.ref = "nullaway-plugin" }
+spotbugs = { id = "com.github.spotbugs", version.ref = "spotbugs-plugin" }
+pitest = { id = "info.solidsoft.pitest", version.ref = "pitest-plugin" }
+spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
+
+[libraries]
+# Spring Boot & Spring Modulith
+spring-modulith-bom = { module = "org.springframework.modulith:spring-modulith-bom", version.ref = "spring-modulith" }
+spring-modulith-starter-core = { module = "org.springframework.modulith:spring-modulith-starter-core" }
+spring-modulith-starter-test = { module = "org.springframework.modulith:spring-modulith-starter-test" }
+spring-boot-starter = { module = "org.springframework.boot:spring-boot-starter" }
+spring-boot-starter-test = { module = "org.springframework.boot:spring-boot-starter-test" }
+
+# Static analysis & null safety
+errorprone-core = { module = "com.google.errorprone:error_prone_core", version.ref = "errorprone-core" }
+nullaway = { module = "com.uber.nullaway:nullaway", version.ref = "nullaway" }
+jspecify = { module = "org.jspecify:jspecify", version.ref = "jspecify" }
+findsecbugs = { module = "com.h3xstream.findsecbugs:findsecbugs-plugin", version.ref = "findsecbugs" }
+
+# Architecture, property, snapshot & container testing
+archunit-junit5 = { module = "com.tngtech.archunit:archunit-junit5", version.ref = "archunit" }
+jqwik = { module = "net.jqwik:jqwik", version.ref = "jqwik" }
+approvaltests = { module = "com.approvaltests:approvaltests", version.ref = "approvaltests" }
+testcontainers-bom = { module = "org.testcontainers:testcontainers-bom", version.ref = "testcontainers" }
+wiremock-standalone = { module = "org.wiremock:wiremock-standalone", version.ref = "wiremock" }
+
+# Data, workflow, feature flags & telemetry
+jooq = { module = "org.jooq:jooq", version.ref = "jooq" }
+flyway-core = { module = "org.flywaydb:flyway-core", version.ref = "flyway" }
+postgresql = { module = "org.postgresql:postgresql", version.ref = "postgresql" }
+kafka-clients = { module = "org.apache.kafka:kafka-clients", version.ref = "kafka" }
+temporal-sdk = { module = "io.temporal:temporal-sdk", version.ref = "temporal" }
+openfeature-sdk = { module = "dev.openfeature:sdk", version.ref = "openfeature" }
+micrometer-core = { module = "io.micrometer:micrometer-core", version.ref = "micrometer" }
+opentelemetry-api = { module = "io.opentelemetry:opentelemetry-api", version.ref = "opentelemetry" }
+
+# Math, statistics, graph, NLP & ML
+commons-statistics-distribution = { module = "org.apache.commons:commons-statistics-distribution", version.ref = "commons-statistics" }
+commons-numbers-core = { module = "org.apache.commons:commons-numbers-core", version.ref = "commons-numbers" }
+hipparchus-core = { module = "org.hipparchus:hipparchus-core", version.ref = "hipparchus" }
+jgrapht-core = { module = "org.jgrapht:jgrapht-core", version.ref = "jgrapht" }
+opennlp-tools = { module = "org.apache.opennlp:opennlp-tools", version.ref = "opennlp" }
+stanford-corenlp = { module = "edu.stanford.nlp:stanford-corenlp", version.ref = "corenlp" }
+onnxruntime = { module = "com.microsoft.onnxruntime:onnxruntime", version.ref = "onnxruntime" }
+tribuo-core = { module = "org.tribuo:tribuo-core", version.ref = "tribuo" }
+xgboost4j = { module = "ml.dmlc:xgboost4j_2.12", version.ref = "xgboost4j" }
+smile-core = { module = "com.github.haifengl:smile-core", version.ref = "smile" }
+tablesaw-core = { module = "tech.tablesaw:tablesaw-core", version.ref = "tablesaw" }
