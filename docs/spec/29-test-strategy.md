@@ -274,7 +274,22 @@ Priority, budget, and resume rules (ADR-0080, ADR-0100, ADR-0104):
   fallback if `spot.cost.hard_cutoff_eur` (part 4) hits, sharding promoted
   suites into `<= 300s` per-target/per-module blocks sequentially inside Tier
   3's 45-minute Dell fallback window so throttled runs never deadlock
-  `BLOCK_BUDGET_EXCEEDED`.
+  `BLOCK_BUDGET_EXCEEDED`. Note that `<= 3m` / `<= 5m`
+  (`gates.block.target_seconds` and `gates.block.hard_cap_seconds` in part 15)
+  applies strictly to **test execution** (including heavy tests), never to
+  mandatory core reviews (`code` through `adversarial`), domain reviews,
+  coding, or documentation, which run under liveness-only monitoring
+  (`process.reviews_watchdog_seconds` and `process.subagent_watchdog_seconds`,
+  part 17).
+* **Persistent Spot VM cache layout (`meanders-spot-bench`, `ADR-0105`):**
+  The single persistent `80 GB` `pd-balanced` disk on `meanders-spot-bench`
+  retains warm caches at `/var/cache/meanders/{gradle,pitest,stryker,npm,
+  composer,playwright,infer}` plus `/var/lib/docker` pre-pulled container image
+  layers for Testcontainers (`PostgreSQL 19`, `OpenSearch`, `Kafka`, `Valkey`),
+  paired with the 32-vCPU multi-core × multi-threaded defaults above so all
+  heavy suites finish `< 5m` (`<= 3m` target). Ephemeral `--auto-delete`
+  shards (`meanders-spot-shard-2..N`) hydrate via warm repo/tarball caches
+  before test execution and delete on `EXIT` trap.
 * **Dell single-heavy-test lock (`/srv/data/meanders/locks/dell-heavy-test.lock`, `ADR-0105`):**
   Parallel subagents run code/doc edits and reviews simultaneously, while any
   `<= 3m` local test or build suite running on Dell (`./gradlew`, `vitest`,
@@ -285,7 +300,25 @@ Priority, budget, and resume rules (ADR-0080, ADR-0100, ADR-0104):
   `flock /srv/data/meanders/locks/dell-heavy-test.lock` (using an inherited
   lock FD or `MEANDERS_DELL_HEAVY_LOCK_HELD=1` re-entrancy guard in wrappers
   and stopping Gradle daemons after runs) so parallel coding/doc/review
-  subagents never run overlapping heavy test processes or OOM the Dell.
+  subagents never run overlapping heavy test processes or OOM the Dell. These
+  parallel review and worker subagents operate with zero 5-minute completion
+  timeout, monitored only by liveness-only watchdogs
+  (`process.reviews_watchdog_seconds` and `process.subagent_watchdog_seconds`,
+  part 17).
+* **Dell-Lock non-blocking overflow (`flock -n` -> Spot VM, `REQ-29-024`):**
+  Tiny checks (`< 30s`, for example `bash -n`, `markdownlint`, small script
+  unit tests) stay on Dell and bypass `dell-heavy-test.lock`. Medium suites
+  (`30s–180s`, for example Gradle `check`, single-module `PITest`, scoped
+  `mutate-hooks.sh`, Meta Infer, `vitest`) check the inherited lock FD /
+  `MEANDERS_DELL_HEAVY_LOCK_HELD=1` re-entrancy guard **before** `flock -n` (so
+  inner tools stay on Dell). Dell-only tasks (`B1-19`, `B4-27`, Runbooks,
+  `ADR-0019` secrets) are exempt and wait on blocking `flock`. Otherwise,
+  `flock -n` runs on Dell (`€0`) if free or overflows immediately onto
+  `meanders-spot-bench` / `--auto-delete` `meanders-spot-shard-2..N`
+  (`tools/ci/run-spot-gate.sh`, never stopping an active primary run) when busy
+  below `spot.cost.hard_cutoff_eur` (part 4), falling back to blocking `flock`
+  only at cutoff. Heavy suites (`> 180s` on Dell) always go straight to Spot
+  without touching Dell's queue.
 * **Daily four-sink reporting (`BLOCK_BUDGET_EXCEEDED` and failures):** Any
   shard crossing `180s` (`gates.block.target_seconds`, part 15) emits a warning
   and auto-split signal; any shard crossing `300s`
@@ -345,15 +378,18 @@ Priority, budget, and resume rules (ADR-0080, ADR-0100, ADR-0104):
    record or verified review receipt; expect task DoD check to fail
    (REQ-29-005).
 10. Execute a horizontal parallel Spot VM fleet (`N = 1..6` simultaneous
-    32-vCPU VMs at `<= 2–3` modules/VM, 1 persistent disk plus `--auto-delete`
-    ephemeral shard VMs, `--max-run-duration=10m`, zero sequential waves) or
-    Dell block that runs `190s` (emits `gates.block.target_seconds` warning and
-    auto-split signal, passes) vs. `> 300s` (fails with
-    `BLOCK_BUDGET_EXCEEDED` at `gates.block.hard_cap_seconds`, stops/deletes all
-    fleet Spot VMs, and writes to live `aegis` / pre-`B4` spool
-    `defects.jsonl`, deduplicated `[P0]` GitHub issue, and `ADR-0100`
-    `status.json`), plus simulate `spot.cost.hard_cutoff_eur` tripping automatic
-    Dell fallback (REQ-29-021, REQ-29-022, REQ-29-024).
+    32-vCPU VMs at `<= 2–3` modules/VM, 1 persistent `80 GB` warm-cache disk
+    holding `/var/cache/meanders/{gradle,pitest,stryker,npm,composer,playwright,
+    infer}` plus `/var/lib/docker` Testcontainers layers, `--auto-delete`
+    ephemeral shard VMs hydrated via warm repo/tarball caches,
+    `--max-run-duration=10m`, zero sequential waves) or Dell block that runs
+    `190s` (emits `gates.block.target_seconds` warning and auto-split signal,
+    passes) vs. `> 300s` (fails with `BLOCK_BUDGET_EXCEEDED` at
+    `gates.block.hard_cap_seconds`, stops/deletes all fleet Spot VMs, and writes
+    to live `aegis` / pre-`B4` spool `defects.jsonl`, deduplicated `[P0]`
+    GitHub issue, and `ADR-0100` `status.json`), plus simulate
+    `spot.cost.hard_cutoff_eur` tripping automatic Dell fallback (REQ-29-021,
+    REQ-29-022, REQ-29-024).
 11. Run `tasks.check` and `check-infer-racerd.sh` with Guava
     `EqualsTester`/`NullPointerTester`, AssertJ `3.27.7`, Chaos Monkey `4.0.0`
     (`chaosTest`), and Meta Infer `v1.3.0` (`Pulse` + `RacerD`); expect 100
@@ -380,7 +416,15 @@ Priority, budget, and resume rules (ADR-0080, ADR-0100, ADR-0104):
     `Testcontainers`) serialize cleanly via
     `flock /srv/data/meanders/locks/dell-heavy-test.lock` with re-entrancy
     guard and stop Gradle daemons after runs without blocking concurrent
-    coding/doc/review subagents (REQ-29-024).
+    coding/doc/review subagents (which run with zero 5-minute completion
+    deadline under `process.reviews_watchdog_seconds`, part 17), and verify
+    that a second medium `30s–180s` suite finding `dell-heavy-test.lock` held
+    via `flock -n` overflows immediately to `meanders-spot-shard-2..N` when
+    below `spot.cost.hard_cutoff_eur` (part 4) without stopping an active
+    `meanders-spot-bench`, inner tools with `MEANDERS_DELL_HEAVY_LOCK_HELD=1`
+    checked before `flock -n` stay on Dell, Dell-only tasks wait on blocking
+    `flock`, `< 30s` tiny checks bypass the lock, and `> 180s` heavy suites
+    bypass Dell's queue (REQ-29-024).
 
 ## Edge cases
 
@@ -397,14 +441,19 @@ Priority, budget, and resume rules (ADR-0080, ADR-0100, ADR-0104):
   four-sink failure reporting opens an Aegis/spool entry plus deduplicated `[P0]`
   issue, and `ADR-0100` `status.json` blocks all commits, pushes, and releases
   until fixed and re-run green or explicitly overridden by the owner.
-* Parallel subagents invoke local Dell builds or tests simultaneously, or
-  `spot.cost.hard_cutoff_eur` (part 4) forces offline Dell fallback:
-  `flock /srv/data/meanders/locks/dell-heavy-test.lock` (with inherited FD /
-  `MEANDERS_DELL_HEAVY_LOCK_HELD=1` re-entrancy guard in wrappers) serializes
-  the test processes, shards promoted heavy suites into `<= 300s` per-target
-  blocks inside Tier 3's 45-minute fallback window, caps Dell `stryker
-  --concurrency 2` on fallback, and stops Gradle daemons after each run while
-  parallel coding, doc, and review subagents continue without OOMing the Dell.
+* Parallel subagents invoke local `30s–180s` suites simultaneously, or
+  `spot.cost.hard_cutoff_eur` (part 4) forces offline Dell fallback: inner
+  tools check `MEANDERS_DELL_HEAVY_LOCK_HELD=1` / inherited FD **before**
+  `flock -n` so they stay on Dell without spurious Spot overflow; `< 30s` tiny
+  checks bypass the lock; Dell-only tasks (`B1-19`, `B4-27`, Runbooks,
+  `ADR-0019` secrets) and cutoff fallback wait on blocking `flock`; otherwise,
+  busy medium suites overflow immediately via `flock -n` onto
+  `meanders-spot-bench` or ephemeral `meanders-spot-shard-2..N` (never stopping
+  an active primary run). Cutoff fallback shards promoted heavy suites into
+  `<= 300s` per-target blocks inside Tier 3's 45-minute window, caps Dell
+  `stryker --concurrency 2`, and stops Gradle daemons after each run while
+  parallel coding, doc, and review subagents continue with zero 5-minute
+  completion timeout under `process.reviews_watchdog_seconds` (part 17).
 
 ## Module contract
 

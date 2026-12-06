@@ -50,11 +50,14 @@ ADRs in `docs/adr/`, which supersede `docs/handoff-brief.md` where they differ.
    Scout`, `2. Implementation / Candidate Worker`, `3. Test / Mutation /
    JIT-Tests Specialist`, `4. Core & Domain Review Panel`, `5. Independent
    Adversarial Reviewer` with distinct session ID, plus extra parallel workers
-   on multi-module sprints), use `<= 5 min` (`300s`,
+   on multi-module sprints), run the mandatory **Reviews & Subagent Watchdog**
+   (`<= 5 min` / `300s`, `process.reviews_watchdog_seconds` and
    `process.subagent_watchdog_seconds`, never `15m`/`900s`) **strictly as a
-   non-destructive liveness check ("re-arm if healthy"; zero timeout on
-   agent thinking, coding, writing docs, or reviewing)**, verify `>= 5`
-   distinct session IDs across `author_session` and review verdicts in
+   non-destructive liveness poll across all active review and worker subagents
+   (re-arm if healthy, nudge via `send_message` or respawn only if stuck,
+   stalled, or errored so no review or subagent ever hangs; zero timeout on
+   mandatory core reviews, domain reviews, coding, thinking, or docs)**, verify
+   `>= 5` distinct session IDs across `author_session` and review verdicts in
    `review-receipt.sh` (`GATE_VERSION` `0.10.0+`, `process.min_subagents_per_task`,
    `ADR-0105`), never let two subagents edit the same file concurrently
    (`ADR-0104`, `ADR-0105`), and keep code/doc edits and reviews parallel while
@@ -79,14 +82,20 @@ ADRs in `docs/adr/`, which supersede `docs/handoff-brief.md` where they differ.
    `defects.jsonl`), a redacted deduplicated `[P0]` GitHub issue, and
    `status.json`. Heavy Spot VM suites run concurrently across a horizontal
    parallel fleet (`N = 1..6` simultaneous 32-vCPU Spot VMs, `<= 2–3` modules
-   per shard, `<= 3m`/`180s` warn/auto-split test/CI execution target
+   per shard, `<= 3m`/`180s` warn/auto-split test-execution target
    `gates.block.target_seconds` and `<= 5m`/`300s` hard `BLOCK_BUDGET_EXCEEDED`
-   test/CI cap `gates.block.hard_cap_seconds` for test/CI placement with zero
-   sequential waves, `5-min` liveness-only agent watchdogs and 4-layer Spot VM
-   auto-shutdown timers with `5m` idle and `--max-run-duration=10m`, and
-   `<= €50/mo` GCP cost guard with `€35` warn / `€45` local cutoff -> Dell
-   fallback, 1 persistent `80 GB` disk plus ephemeral `--auto-delete` shards;
-   `ADR-0105`). **Automatic `> 3 min` (`180s`) Dell-to-Spot test-type
+   test-execution cap `gates.block.hard_cap_seconds` applying **ONLY to test
+   execution (including heavy tests) and NEVER to mandatory core reviews, domain
+   reviews, coding, or docs**, zero sequential waves, `5-min` liveness-only
+   **Reviews & Subagent Watchdogs** (`process.reviews_watchdog_seconds` and
+   `process.subagent_watchdog_seconds`) plus 4-layer Spot VM auto-shutdown
+   timers with `5m` idle and `--max-run-duration=10m`, `<= €50/mo` GCP cost
+   guard with `€35` warn / `€45` local cutoff -> Dell fallback, and 1 persistent
+   `80 GB` disk on `meanders-spot-bench`
+   (`/var/cache/meanders/{gradle,pitest,stryker,npm,composer,playwright,infer}`
+   plus `/var/lib/docker` Testcontainers layers for `PG19`, `OpenSearch`,
+   `Kafka`, `Valkey`) paired with `--auto-delete` ephemeral shards hydrated via
+   warm repo/tarball caches; `ADR-0105`). **Automatic `> 3 min` (`180s`) Dell-to-Spot test-type
    promotion:** any test type that fails to finish in `<= 3 min` (`180s`) on
    the Dell host (`StrykerJS` (observed at `> 5m 49s` locally), multi-module
    or full-backend `PITest`, full `mutate-hooks.sh`, `Infection` PHP mutation,
@@ -113,8 +122,19 @@ ADRs in `docs/adr/`, which supersede `docs/handoff-brief.md` where they differ.
    `flock /srv/data/meanders/locks/dell-heavy-test.lock` (with inherited FD /
    `MEANDERS_DELL_HEAVY_LOCK_HELD=1` re-entrancy guard in wrappers and stopping
    Gradle daemons after runs) so parallel subagents never run overlapping heavy
-   test processes or OOM the Dell host. Never ignore, retry until green, or
-   bypass a gate.
+   test processes or OOM the Dell host. **Dell-Lock Non-Blocking Overflow
+   (`flock -n` -> Spot VM):** tiny checks (`< 30s`, for example `bash -n`,
+   `markdownlint`, small script tests) stay on Dell and bypass
+   `dell-heavy-test.lock`; medium suites (`30s–180s`, for example Gradle
+   `check`, single-module `PITest`, scoped `mutate-hooks.sh`, Meta Infer,
+   `vitest`) check `MEANDERS_DELL_HEAVY_LOCK_HELD=1` / inherited FD **before**
+   `flock -n` (Dell-only `B1-19`/`B4-27`/Runbooks/`ADR-0019` tasks wait on
+   blocking `flock`), running on Dell (`€0`) if free or overflowing immediately
+   onto `meanders-spot-bench` / `--auto-delete` `meanders-spot-shard-2..N`
+   (`tools/ci/run-spot-gate.sh`, never stopping an active primary run) if busy
+   below `spot.cost.hard_cutoff_eur` (blocking `flock` only at cutoff); heavy
+   suites (`> 180s` on Dell) go straight to Spot without touching Dell's queue.
+   Never ignore, retry until green, or bypass a gate.
 10. Everything passes at 100 percent: every unit, integration, E2E, smoke,
     contract, fuzzing, property-based test, code coverage, static-analysis,
     accessibility, and readiness gate, except mutation testing, which passes at

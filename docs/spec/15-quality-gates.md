@@ -55,7 +55,7 @@ choice (ADR-0011).
 | Tier | When | Target | Scope |
 |---|---|---|---|
 | 1 Commit | Every commit | Under 60 seconds | Changed files |
-| 2 Push | Every push | `<= 3m` target (`gates.block.target_seconds`, default `180` seconds warning/auto-split); `<= 5m` hard cap (`gates.block.hard_cap_seconds`, default `300` seconds `BLOCK_BUDGET_EXCEEDED`, ADR-0104, ADR-0105) | Whole repository (changed module on Dell or Spot fleet) |
+| 2 Push | Every push | `<= 3m` test-execution target (`gates.block.target_seconds`, default `180` seconds warning/auto-split); `<= 5m` hard cap (`gates.block.hard_cap_seconds`, default `300` seconds `BLOCK_BUDGET_EXCEEDED`, ADR-0104, ADR-0105; tests only, never reviews/coding/docs) | Whole repository (changed module on Dell or Spot fleet) |
 | 3 Trunk | After every push to `main` | `<= 3m` target (`gates.block.target_seconds`), `<= 5m` hard cap (`gates.block.hard_cap_seconds`) per concurrent Spot fleet shard (`<= 2–3` modules/VM); up to 45 minutes Dell fallback (ADR-0104, ADR-0105) | Clean-room rerun on the Spot fleet / CI runner |
 | 4 Release | Before tagging and publishing | Hours allowed | Everything, on a scratch copy |
 
@@ -230,7 +230,11 @@ result that the row reads (item 38).
   suite finishes within the universal `<= 3m` target (`gates.block.target_seconds`, default `180` seconds warning
   and auto-split trigger) and `<= 5m` hard ceiling
   (`gates.block.hard_cap_seconds`, default `300` seconds
-  `BLOCK_BUDGET_EXCEEDED` failure) across both Dell and Spot VM shards. Monthly
+  `BLOCK_BUDGET_EXCEEDED` failure) across both Dell and Spot VM test runs
+  (strictly governing **test execution**, never mandatory core reviews, domain
+  reviews, coding, or documentation, which run under liveness-only watchdogs
+  `process.reviews_watchdog_seconds` and `process.subagent_watchdog_seconds`,
+  part 17). Monthly
   Spot spend stays guarded under `spot.cost.soft_warn_eur`,
   `spot.cost.hard_cutoff_eur` (automatic Dell fallback), and
   `spot.cost.monthly_cap_eur` (part 4) with the Spot max-run timer
@@ -252,17 +256,22 @@ result that the row reads (item 38).
   into `<= 300s` per-target/per-module blocks sequentially inside Tier 3's
   45-minute Dell fallback window so throttled fallback runs do not deadlock
   `BLOCK_BUDGET_EXCEEDED`).
-* **Dell single-heavy-test lock (`/srv/data/meanders/locks/dell-heavy-test.lock`, `ADR-0105`):**
-  Parallel subagents run code/doc edits and reviews simultaneously, while any
-  `<= 3m` local test or build gate running on Dell (`./gradlew`, `vitest`,
-  scoped `mutate-hooks.sh`, `run-all.sh`, `infer`, `dagger`) and any promoted
-  suite running on Dell strictly under `spot.cost.hard_cutoff_eur` offline
-  fallback (`stryker --concurrency 2`, `Testcontainers`, full
-  `mutate-hooks.sh`, multi-module `PITest`) MUST acquire
-  `flock /srv/data/meanders/locks/dell-heavy-test.lock` (using an inherited
-  lock FD or `MEANDERS_DELL_HEAVY_LOCK_HELD=1` re-entrancy guard in wrappers
-  and stopping Gradle daemons after runs) so parallel coding, doc, and review
-  subagents never run overlapping heavy test processes or OOM the Dell.
+* **Dell single-heavy-test lock and `flock -n` Spot overflow (`/srv/data/meanders/locks/dell-heavy-test.lock`, `ADR-0105`):**
+  Parallel subagents run code/doc edits and reviews simultaneously with zero
+  5-minute completion timeout. Tiny `< 30s` checks (`bash -n`, `markdownlint`,
+  small script tests) stay on Dell and bypass the lock. Medium `30s–180s`
+  local gates (`./gradlew`, `vitest`, scoped `mutate-hooks.sh`, `run-all.sh`,
+  `infer`, `dagger`) check the inherited lock FD /
+  `MEANDERS_DELL_HEAVY_LOCK_HELD=1` re-entrancy guard **before** `flock -n`:
+  Dell-only tasks (`B1-19`, `B4-27`, Runbooks, `ADR-0019` secrets) and
+  `spot.cost.hard_cutoff_eur` offline-fallback suites (`stryker --concurrency
+  2`, `Testcontainers`, full `mutate-hooks.sh`, multi-module `PITest`) wait on
+  blocking `flock`, while non-exempt medium suites run on Dell if free or
+  overflow immediately onto `meanders-spot-bench` / `--auto-delete`
+  `meanders-spot-shard-2..N` (`tools/ci/run-spot-gate.sh`, never stopping an
+  active primary run) when busy below `spot.cost.hard_cutoff_eur` (part 4),
+  stopping Gradle daemons after Dell runs. Heavy `> 180s` gates go straight to
+  Spot without touching Dell's queue.
 * **Extended verification gates (ADR-0096, Gaps 208–219 / #112–#123):**
   * **PHP version parity:** Composer `config.platform.php` targets live
     `{FORUM_ROOT}` minimum PHP alongside local PHP 8.5+ gates; shared

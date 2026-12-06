@@ -222,11 +222,18 @@ Every agent across Gemini (`AGENTS.md`), Claude Code (`CLAUDE.md`), and Codex
 example: `1. Spec & Architecture Scout`, `2. Implementation / Candidate Worker`,
 `3. Test / Mutation / JIT-Tests Specialist`, `4. Core & Domain Review Panel`,
 `5. Independent Adversarial Reviewer` with a distinct session ID, plus extra
-parallel workers on multi-module sprints), and use universal `<= 5m`
-maximum subagent watchdogs (`process.subagent_watchdog_seconds`, default `300`
-seconds) strictly as non-destructive liveness checks ("re-arm if healthy," with
-zero timeout on agent thinking, coding, writing docs, or reviewing). Two
-subagents must never edit the same file concurrently. From
+parallel workers on multi-module sprints), and run the mandatory **Reviews &
+Subagent Watchdog** using universal `<= 5m` liveness polling
+(`process.reviews_watchdog_seconds`, default `300` seconds, range `60` to `300`,
+and `process.subagent_watchdog_seconds`, default `300` seconds, range `60` to
+`300`). Every orchestrator actively polls all active review and worker subagents
+every `<= 5m` to check whether they finished or are still making live progress,
+re-arming cleanly if healthy and nudging via `send_message` or respawning only if
+stuck, stalled, or errored so no review or subagent ever hangs. The `<= 3m` /
+`<= 5m` test budget (`gates.block.*`, part 15) applies **only** to test
+execution (including heavy tests), never to mandatory core reviews, domain
+reviews, coding, or documentation. Two subagents must never edit the same file
+concurrently. From
 `GATE_VERSION` `0.10.0` onward (hook enforcement landing under
 `Owner-Approval: ADR-0105` per R11), `tools/hooks/review-receipt.sh`
 hard-enforces the `>= 5` subagent floor by requiring at least `5` distinct

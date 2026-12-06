@@ -452,7 +452,7 @@ mandatory guardrails:
 
 | Host | Permanent workload placement (`v1` build and `v2`–`v4` development; `<= 3m` target / `<= 5m` cap) |
 |---|---|
-| **Dell host (always local, `<= 3m` target / `<= 5m` cap)** | Tier 1 pre-commit/docs/readiness (`~3`–`10s`), cached `clean check` (`~0.6s`), Meta Infer `Pulse` + `RacerD` (`~25s`), review receipts, `vitest`, scoped `mutate-hooks.sh` (`<= 3m`), and `<= 3m` single changed-module `check + chaosTest + scoped PITest` (`~40`–`120s`, `pitestThreads`/`testForks` capped at `16` on `< 32 GiB` hosts); all local suites serialize under `flock /srv/data/meanders/locks/dell-heavy-test.lock` (with re-entrancy guard and Gradle daemons stopped after runs) |
+| **Dell host (always local, `<= 3m` target / `<= 5m` cap)** | Tier 1 pre-commit/docs/readiness (`~3`–`10s`), cached `clean check` (`~0.6s`), tiny `< 30s` checks (bypassing `dell-heavy-test.lock`), Meta Infer `Pulse` + `RacerD` (`~25s`), review receipts, `vitest`, scoped `mutate-hooks.sh` (`<= 3m`), and `<= 3m` single changed-module `check + chaosTest + scoped PITest` (`~40`–`120s`, `pitestThreads`/`testForks` capped at `16` on `< 32 GiB` hosts); medium `30s–180s` local suites check `MEANDERS_DELL_HEAVY_LOCK_HELD=1` / inherited FD before `flock -n` on `/srv/data/meanders/locks/dell-heavy-test.lock` and overflow immediately to Spot if busy below `spot.cost.hard_cutoff_eur` (Gradle daemons stopped after runs) |
 | **Dell host (offline fallback only when `spot.cost.hard_cutoff_eur` triggers)** | Offline fallback for promoted heavy suites (`stryker --concurrency 2`, `Testcontainers`, full `mutate-hooks.sh`, multi-module `PITest`, `Infection`, `Playwright`, `Jazzer`, `Gatling`) sharded into `<= 300s` per-target/per-module blocks and serialized under `flock /srv/data/meanders/locks/dell-heavy-test.lock` inside Tier 3's 45-minute fallback window so parallel coding, doc, and review subagents never OOM the Dell |
 | **Dell-only (never cloud)** | Hardware and cgroup memory-budget proofs (`B1-19`, `B4-27`), Runbooks 1–12 backup and UPS drills, and any task touching encrypted real-site secrets (`ADR-0019`) |
 | **Horizontal 32-vCPU Spot VM fleet (`europe-west2`, `N = 1..6` `N2`/`C2D`/`E2` VMs, `<= 2–3` modules/VM, `~60–110s` per shard)** | Permanent home for every test type that fails to finish in `<= 3m` on Dell (`StrykerJS` (observed locally at `> 5m 49s`), multi-module or full-backend `PITest`, full `mutate-hooks.sh`, `Infection` PHP mutation, `Testcontainers`, `Playwright`, `Jazzer`, `Gatling`), plus daily heavy CI, parallel sprint verification, concurrent `S1`–`S6` shard groups with zero sequential waves (`testForks = 4` × `junitThreads = 8` = `32` concurrent threads, `pitestThreads = 32`, StrykerJS `--concurrency 24`, `mutate-hooks.sh --jobs 32`, Vitest `--maxWorkers=32`, Infection `--threads=32`, Playwright `--workers=16`), and post-v1 runs while live Meanders occupies `resources.cap_gb`, syncing redacted `status.json`, Aegis/spool defects, `[P0]` issue links, and clean-room diffs back to the Dell |
@@ -478,11 +478,15 @@ mandatory guardrails:
 2. **80% disk-usage cache pruner (`meanders-disk-guard`):** Automatically prunes
    Docker/BuildKit images and build cache, temp dirs, and Gradle caches before
    builds and every 5 minutes whenever `/` hits `>= 80%`.
-3. **Single persistent warm-cache disk + 7-day Gradle cache retention:** Only 1
-   persistent `80 GB` disk (`meanders-spot-bench`) stays `TERMINATED` at €0/hr
-   compute between runs to retain the pinned toolchain and 7-day-pruned Gradle
-   caches (`Cleanup.DEFAULT`); extra shard VMs `meanders-spot-shard-2..N` carry
-   zero persistent disk overhead via `--auto-delete` ephemeral boot disks.
+3. **Single persistent warm-cache disk + cache layout (`ADR-0105`):** Only 1
+   persistent `80 GB` `pd-balanced` disk (`meanders-spot-bench`) stays
+   `TERMINATED` at €0/hr compute between runs to retain the pinned toolchain,
+   7-day-pruned build/test caches under
+   `/var/cache/meanders/{gradle,pitest,stryker,npm,composer,playwright,infer}`,
+   and pre-pulled `/var/lib/docker` Testcontainers image layers (`PostgreSQL 19`,
+   `OpenSearch`, `Kafka`, `Valkey`). Extra shard VMs
+   `meanders-spot-shard-2..N` carry zero persistent disk overhead via
+   `--auto-delete` ephemeral boot disks hydrated from warm repo/tarball caches.
 4. **Zero-wave test/CI target and hard cap, daily Aegis/spool/`[P0]` reporting, and zero secrets (`ADR-0019`, `ADR-0100`, `ADR-0104`, `ADR-0105`):**
    Every shard executes concurrently (`<= 2–3` backend modules per VM,
    `spot.shard.max_modules_per_vm` default `3`, targeting `~60–110s` per shard)
@@ -524,18 +528,22 @@ mandatory guardrails:
    promoted suites into `<= 300s` per-target/per-module blocks sequentially
    inside Tier 3's 45-minute Dell fallback window so throttled fallback runs
    never deadlock `BLOCK_BUDGET_EXCEEDED`).
-7. **Dell single-heavy-test lock (`/srv/data/meanders/locks/dell-heavy-test.lock`, `ADR-0105`):**
-   Parallel subagents run code/doc edits and reviews simultaneously, while any
-   `<= 3m` local test or build suite running on Dell (`./gradlew`, `vitest`,
-   scoped `mutate-hooks.sh`, `run-all.sh`, `infer`, `dagger`) and any promoted
-   suite running on Dell strictly under `spot.cost.hard_cutoff_eur` offline
-   fallback (`stryker --concurrency 2`, `Testcontainers`, full
-   `mutate-hooks.sh`, multi-module `PITest`) MUST acquire
-   `flock /srv/data/meanders/locks/dell-heavy-test.lock` (using an inherited
-   lock FD or `MEANDERS_DELL_HEAVY_LOCK_HELD=1` re-entrancy guard in wrappers
-   so outer orchestrators do not self-deadlock on inner tools, and stopping
-   Gradle daemons after runs) so parallel coding, documentation, and review
-   subagents never run overlapping heavy test processes or OOM the Dell.
+7. **Dell single-heavy-test lock and `flock -n` Spot overflow (`/srv/data/meanders/locks/dell-heavy-test.lock`, `ADR-0105`):**
+   Parallel subagents run code/doc edits and reviews simultaneously with zero
+   5-minute completion timeout (monitored via `process.reviews_watchdog_seconds`
+   and `process.subagent_watchdog_seconds`, part 17). Tiny `< 30s` checks
+   (`bash -n`, `markdownlint`, small script tests) stay on Dell and bypass the
+   lock. Medium `30s–180s` suites (`./gradlew`, `vitest`, scoped
+   `mutate-hooks.sh`, `run-all.sh`, `infer`, `dagger`) check the inherited lock
+   FD / `MEANDERS_DELL_HEAVY_LOCK_HELD=1` re-entrancy guard **before** `flock
+   -n`: Dell-only tasks (`B1-19`, `B4-27`, Runbooks, `ADR-0019` secrets) and
+   `spot.cost.hard_cutoff_eur` offline-fallback suites (`stryker --concurrency
+   2`, `Testcontainers`, full `mutate-hooks.sh`, multi-module `PITest`) wait on
+   blocking `flock`, while non-exempt medium suites run on Dell if free or
+   overflow immediately onto `meanders-spot-bench` / `--auto-delete`
+   `meanders-spot-shard-2..N` (`tools/ci/run-spot-gate.sh`, never stopping an
+   active primary run) when busy below `spot.cost.hard_cutoff_eur`, stopping
+   Gradle daemons after Dell runs. Heavy `> 180s` suites go straight to Spot.
 
 ### Updates and rollback (gaps 37 and 39)
 

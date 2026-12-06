@@ -240,6 +240,7 @@ R14 (implemented in `tools/hooks/readiness/rules-r14.sh`, ADR-0086, `REQ-23-090`
 | `process.ownership_expiry_days` | 17 | 7 | 1 to 30 | days | Owner | No | proposed |
 | `process.min_subagents_per_task` | 17 | 5 | 5 to 10 | subagents | Owner (ADR) | No | approved (ADR-0105) |
 | `process.subagent_watchdog_seconds` | 17 | 300 | 60 to 300 | seconds | Owner (ADR) | No | approved (ADR-0105) |
+| `process.reviews_watchdog_seconds` | 17 | 300 | 60 to 300 | seconds | Owner (ADR) | No | approved (ADR-0105) |
 | `knowledge.temporal.decay_half_life_days` | 21 | 90 | 14 to 365 | days | Owner | No | proposed |
 | `search_model.mcts.max_rollouts` | 21 | 500 | 50 to 5000 | rollouts | Owner | No | proposed |
 | `search_model.synthetic.retire_after_real_days` | 21 | 90 | 30 to 365 | days | Owner | No | proposed |
@@ -406,7 +407,7 @@ Cross-field invariants validated at startup:
 | Quality gate tiers, anti-cheating rules, block time budgets (`gates.block.*`), and mutation score bar | 15 | 4, 16, 17, 23, 24, 27, 29, 33 |
 | Readiness rules R1 to R14, Aegis lifecycle, and weekend run window | 23 | 15, 17, 27, 29, 34 |
 | Readiness rule R13 and the foresight evidence record | 24 | 23, 29 |
-| Trunk rules, mandatory reviews, subagent floor and watchdogs (`process.*`), documentation standard, and ownership expiry | 17 | 15, 20, 23, 27, 33 |
+| Trunk rules, mandatory reviews, subagent floor, and watchdogs (`process.*`) plus documentation standard and ownership expiry | 17 | 15, 20, 23, 27, 29, 33 |
 | Ledger planning rules and thresholds (`ledger.*`) and the Search Console lag window | 9 | 5, 7, 8, 11, 27 |
 | Retry classes, retry budget, derivation key, fencing token, and scheduler class shares | 22 | 3, 14, 25, 26, 28 |
 | Degradation ladder thresholds, checkpoint retention and hysteresis, `logs.retention_days`, `traces.sampling_rate_pct`, PostgreSQL session timeouts, host CPU thermal threshold, and Aegis lessons cache | 14 | 3, 4, 15, 22, 23, 30, 31, 34 |
@@ -504,7 +505,7 @@ Exemptions for R14:
     `checkpoint.retention_days`, expect the latest `checkpoint.retention_min_runs`
     of them to be kept and the rest to be eligible for deletion
     (REQ-27-009).
-17. Load and validate the 15 ADR-0105 settings (`spot.*`, `gates.block.*`,
+17. Load and validate the 16 ADR-0105 settings (`spot.*`, `gates.block.*`,
     `process.*`, and `search_model.link_adaptation.*`) together with their
     cross-field ordering invariants (`spot.cost.soft_warn_eur <
     spot.cost.hard_cutoff_eur < spot.cost.monthly_cap_eur`,

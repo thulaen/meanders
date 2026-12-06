@@ -72,7 +72,18 @@ All canonical settings introduced below are registered in
 
 ### 1. Universal `<= 3 min` (`180s`) Target & `<= 5 min` (`300s`) Hard Cap (Zero Serial Waves)
 
-* Tighten the **test and CI execution placement** target/warning and auto-split trigger from `240s` to **`180s` (`3 min`, `gates.block.target_seconds`)** while keeping the hard `BLOCK_BUDGET_EXCEEDED` failure ceiling at **`300s` (`5 min`, `gates.block.hard_cap_seconds`)** across both the Dell host and the horizontal parallel `N = 1..6` `32-vCPU` Spot VM fleet (with **zero serial waves**). This budget governs test and CI execution runs and workload placement (sizing/routing test suites onto Dell vs. horizontal Spot VM shards so the *test runs themselves* finish within `<= 3 min` target / `<= 5 min` hard limit), **never** agent thinking, coding, writing specifications, or reviewing.
+* Tighten the **test and CI execution placement** target/warning and auto-split
+  trigger from `240s` to **`180s` (`3 min`, `gates.block.target_seconds`)** while
+  keeping the hard `BLOCK_BUDGET_EXCEEDED` failure ceiling at **`300s` (`5 min`,
+  `gates.block.hard_cap_seconds`)** across both the Dell host and the horizontal
+  parallel `N = 1..6` `32-vCPU` Spot VM fleet (with **zero serial waves**). This
+  budget governs **test execution** (including heavy tests) and CI suite
+  placement so test runs finish in `<= 3 min` target (`< 5 min` hard cap) via
+  persistent warm Spot caches paired with multi-core × multi-threaded
+  execution, **never** mandatory core reviews (`code`, `performance`,
+  `architecture`, `security`, `tdd`, `observability`, `qa`, `docs`,
+  `maintainability`, `jit-tests`, `adversarial`), domain reviews, agent
+  thinking, coding, or writing documentation.
 * Size every `32-vCPU` Spot VM `PITest` and integration shard to **`<= 2–3`
   backend modules per VM** (`~60–110s` typical wall-clock per shard), instead of
   `4`–`6` modules per VM.
@@ -123,15 +134,46 @@ All canonical settings introduced below are registered in
   so outer orchestrators like `dagger` or `run-all.sh` do not self-deadlock on
   inner tools, and stopping Gradle daemons after runs) so parallel subagents
   never run overlapping heavy test processes or OOM the Dell host.
+* **Dell-Lock Non-Blocking Overflow (`flock -n` -> Spot VM):**
+  * **Tiny checks (`< 30s`, for example `bash -n`, `markdownlint`, small script
+    unit tests):** stay on Dell and bypass `dell-heavy-test.lock` (booting a
+    stopped Spot VM + SSH is slower than running locally).
+  * **Medium suites (`30s–180s`, for example Gradle `check`, single-module
+    `PITest`, scoped `mutate-hooks.sh`, Meta Infer, `vitest`):** check
+    `MEANDERS_DELL_HEAVY_LOCK_HELD=1` / inherited FD **before** `flock -n` (so
+    nested inner tools stay on Dell). Dell-only tasks (`B1-19`, `B4-27`,
+    Runbooks 1–12, `ADR-0019` secret tasks) are exempt from overflow and wait on
+    blocking `flock`. Otherwise acquire `dell-heavy-test.lock` with `flock -n`:
+    run on Dell (`€0`) if free; if busy below `spot.cost.hard_cutoff_eur`,
+    **overflow immediately** onto the horizontal `32-vCPU` Spot fleet
+    (`tools/ci/run-spot-gate.sh`, routing concurrent overflows to `--auto-delete`
+    `meanders-spot-shard-2..N` when `meanders-spot-bench` is busy so `EXIT`
+    traps never stop an active primary run) instead of queueing on Dell, falling
+    back to blocking `flock` only at `spot.cost.hard_cutoff_eur`.
+  * **Heavy suites (`> 180s` on Dell: `StrykerJS`, multi-module/full `PITest`,
+    full `mutate-hooks.sh`, `Infection`, `Testcontainers`, `Playwright`,
+    `Jazzer`, `Gatling`):** always go straight to the Spot VM fleet without
+    touching Dell's queue.
 
 ### 2. Hard `<= €50 / month` GCP Cost Cap
 
 * Retain **only one** persistent `80 GB` `pd-balanced` warm-cache disk for the
-  primary Spot VM (`TERMINATED` at `€0/hr` compute when idle).
+  primary Spot VM (`meanders-spot-bench`, `TERMINATED` at `€0/hr` compute when
+  idle) carrying the **Persistent Spot VM Cache Layout**:
+  * `/var/cache/meanders/gradle`, `/var/cache/meanders/pitest`,
+    `/var/cache/meanders/stryker`, `/var/cache/meanders/npm`,
+    `/var/cache/meanders/composer`, `/var/cache/meanders/playwright`, and
+    `/var/cache/meanders/infer` for warm build, mutation, browser, and static
+    analysis caches.
+  * `/var/lib/docker` holding pre-pulled container image layers for
+    Testcontainers (`PostgreSQL 19`, `OpenSearch`, `Kafka`, `Valkey`), paired
+    with Section 1's multi-core × multi-threaded defaults so even all heavy
+    suites finish `< 5 min` (`<= 3m` target).
 * Spawn all extra horizontal shard VMs (`meanders-spot-shard-2..N`) with
-  `--auto-delete` ephemeral boot disks that are **destroyed immediately** on
-  the `EXIT` trap via `gcloud compute instances delete --quiet`, leaving zero
-  orphan disks or external IP charges.
+  `--auto-delete` ephemeral boot disks hydrated via warm repo/tarball caches
+  from the primary cache/bucket or clean-room `git archive` snapshots and
+  **destroyed immediately** on the `EXIT` trap via `gcloud compute instances
+  delete --quiet`, leaving zero orphan disks or external IP charges.
 * Maintain a local append-safe spend ledger at
   `/srv/data/meanders/logs/gcp-spend-YYYY-MM.json` guarded by `flock`:
   * **Soft warning (`spot.cost.soft_warn_eur`):** **`€35/mo`**: logs a
@@ -148,16 +190,26 @@ All canonical settings introduced below are registered in
 
 ### 3. Universal `5-Minute` (`300s`) Watchdog & Auto-Shutdown Timers
 
-* **No timeout on agent thinking, coding, writing docs, or reviewing:** Agents
-  take whatever time they need to engineer 100% quality code, specifications,
-  and reviews. Any **`<= 5 min` (`300s`, `process.subagent_watchdog_seconds`)**
-  orchestrator watchdog across Gemini (Antigravity), Claude Code, and Codex is
-  **strictly a non-destructive liveness check ("re-arm if healthy")**, never a
-  deadline forcing agents to rush or abort healthy coding, documentation, or
-  review work; `15m` (`900s`) watchdogs remain forbidden.
-* The **`<= 3 min` / `<= 5 min` (`300s`)** timing limits apply strictly to **test
-  and CI execution placement** (Section 1) and **Spot VM idle shutdown**
-  (below), not to agent reasoning or authoring.
+* **No timeout on reviews, coding, thinking, or docs (`process.reviews_watchdog_seconds`):**
+  The `<= 3 min` / `<= 5 min` (`300s`) test-budget rule applies **ONLY to test
+  execution** (including heavy tests) and Spot VM idle shutdown, **NEVER** to
+  mandatory core reviews (`code`, `performance`, `architecture`, `security`,
+  `tdd`, `observability`, `qa`, `docs`, `maintainability`, `jit-tests`,
+  `adversarial`), domain reviews, coding, or documentation. Agents take whatever
+  time they need to engineer 100% quality code, specifications, and reviews.
+* **Universal `<= 5 min` (`300s`) Reviews & Subagent Watchdogs:** Register
+  **`process.reviews_watchdog_seconds`** (`300s` default, range `60..300`)
+  alongside `process.subagent_watchdog_seconds` (`300s` default, range
+  `60..300`) across Gemini (Antigravity), Claude Code, and Codex as a
+  **strictly non-destructive `<= 5 min` liveness poll** monitoring all active
+  review and worker subagents:
+  * Every `<= 5 min`, the orchestrator checks whether each active review or
+    worker subagent has finished or is still making live progress.
+  * If healthy and progressing, re-arm the watchdog cleanly with zero forced
+    completion deadline or abort.
+  * Nudge via `send_message` or respawn **only** if a subagent is stuck,
+    stalled, or errored so no review or worker subagent ever hangs indefinitely.
+  * `15m` (`900s`) watchdogs remain forbidden.
 * Standardize all four Spot VM auto-shutdown layers (amending `ADR-0102` and
   `ADR-0104`):
   * **Layer 1 (`EXIT` trap):** Immediate `gcloud compute instances stop` on
