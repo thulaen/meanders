@@ -35,7 +35,7 @@ inactivity with no commit or GitHub Issue update.
 |---|---|---|---|---|---|---|
 | `kernel` | 0 Kernel | B1 | unclaimed | 2026-12-03 | 2026-12-06 | active (B1-03 core + B1-04 error/result + B1-05 snapshots complete) |
 | `security` | 1 Foundation | B1 | unclaimed | 2026-12-03 | 2026-12-06 | active (B1-06 complete: secrets, envelope, Ed25519, auth/TOTP, recovery, first-boot, WebAuthn) |
-| `observability` | 1 Foundation | B1 | unclaimed | 2026-12-03 | 2026-12-06 | active (B1-07a IncidentKey and module scaffold complete) |
+| `observability` | 1 Foundation | B1 | unclaimed | 2026-12-03 | 2026-12-06 | active (B1-07a IncidentKey + B1-07b Redactor & fuzz target complete) |
 | `settings` | 1 Foundation | B1 | unclaimed | 2026-12-03 | 2026-12-03 | ready |
 | `storage` | 1 Foundation | B1 | unclaimed | 2026-12-03 | 2026-12-03 | ready |
 | `jobs` | 1 Foundation | B1 | unclaimed | 2026-12-03 | 2026-12-03 | ready |
