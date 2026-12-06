@@ -23,6 +23,12 @@ export const CI_DEFAULTS = {
   heavyStateContainer: "/run/meanders/heavy-status.json",
   repoDir: "/workspace", homeDir: "/run/meanders/home",
   tmpDir: "/run/meanders/tmp",
+  javaHome: "/srv/data/meanders/tools/corretto-25",
+  gradleCache: "/srv/data/meanders/cache/gradle",
+  correttoUrl: "https://corretto.aws/downloads/resources/25.0.5.1.2/" +
+    "amazon-corretto-25.0.5.1.2-linux-x64.tar.gz",
+  correttoSha256:
+    "8d2be3f035dbdb7f7475e2f7009b7dc20683bfc351ad41064218c8de596c9644",
   image: "node:24-trixie-slim@sha256:" +
     "83079001d4ca6bf276035aa1c7b819b9542fc87a858a4fdc52ccc014bbf92143",
 } as const;

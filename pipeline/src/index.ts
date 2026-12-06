@@ -13,7 +13,8 @@
 // REQ: REQ-33-001
 
 import {
-  dag, Container, Directory, File, ReturnType, Secret, object, func,
+  dag, CacheSharingMode, Container, Directory, File, ReturnType, Secret,
+  object, func,
 } from "@dagger.io/dagger";
 import {
   CI_DEFAULTS, assertTier3Passed, buildHeavyGatePlan, buildHookTestsPlan,
@@ -55,10 +56,31 @@ function withTier1Tools(
   return ctr.withFile(inst, source.file("tools/host/setup-tier1-tools.sh"))
     .withExec(["sh", "-eu", "-c", tCmd]);
 }
+function withCorretto25(ctr: Container, user: string): Container {
+  const { javaHome: jh, gradleCache: gc, correttoUrl: url,
+    correttoSha256: sha, tmpDir: tmp } = CI_DEFAULTS;
+  const tgz = "/srv/data/meanders/tmp/corretto25.tgz";
+  const cmd = [
+    `mkdir -p ${jh} ${gc} /srv/data/meanders/tmp`,
+    `curl -fsSL --retry 3 --connect-timeout 15 --max-time 300 ` +
+      `--proto '=https' --tlsv1.2 -o ${tgz} ${url}`,
+    `printf '%s  %s\\n' ${sha} ${tgz} | sha256sum -c -`,
+    `tar -xzf ${tgz} -C ${jh} --strip-components=1`,
+    `rm -f ${tgz} && chmod -R a+rX ${jh} && chown -R ${user} ${gc}`,
+  ].join(" && ");
+  return ctr.withExec(["sh", "-eu", "-c", cmd])
+    .withMountedCache(gc, dag.cacheVolume(`meanders-gradle-${user}`),
+      { owner: user, sharing: CacheSharingMode.Locked })
+    .withEnvVariable("JAVA_HOME", jh)
+    .withEnvVariable("GRADLE_USER_HOME", gc)
+    .withEnvVariable("GRADLE_OPTS",
+      `-Djava.io.tmpdir=${tmp} -Dorg.gradle.daemon=false`);
+}
 function baseContainer(
   source: Directory, user: string, withTier1 = false, writable = false,
+  withJava = false,
 ): Container {
-  const { homeDir: home, tmpDir: tmp, repoDir, image } = CI_DEFAULTS;
+  const { homeDir: home, tmpDir: tmp, repoDir, image, javaHome } = CI_DEFAULTS;
   const apt = "apt-get update -qq && apt-get install -y -qq " +
     "--no-install-recommends bash git jq gawk curl ca-certificates unzip " +
     "procps openssh-client";
@@ -71,11 +93,13 @@ function baseContainer(
   ].join(" && ");
   let ctr = dag.container().from(image).withExec(["sh", "-eu", "-c", setup]);
   if (withTier1) ctr = withTier1Tools(ctr, source, home, user, writable);
+  if (withJava) ctr = withCorretto25(ctr, user);
+  const path = (withJava ? `${javaHome}/bin:` : "") +
+    "/srv/data/meanders/tools/node_modules/.bin:" +
+    "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
   const withSrc = writable
     ? ctr.withDirectory(repoDir, source, { owner: user })
-      .withEnvVariable("PATH",
-        "/srv/data/meanders/tools/node_modules/.bin:" +
-        "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin")
+      .withEnvVariable("PATH", path)
       .withEnvVariable("PNPM_STORE_DIR", "/srv/data/meanders/cache/pnpm/store")
       .withEnvVariable("npm_config_cache", "/srv/data/meanders/cache/npm")
     : ctr.withMountedDirectory(repoDir, source, { readOnly: true });
@@ -159,9 +183,11 @@ async function qualityCtx(
   source: Directory, user: string, commitSha: string,
 ) {
   const sha = validateCommitSha(commitSha);
-  let base = baseContainer(source, user, true, true);
-  const paths = await listChangedPaths(base, sha, "ACMD");
+  const paths = await listChangedPaths(baseContainer(source, user),
+    sha, "ACMD");
   const mods = classifyChangedModules(paths);
+  const hasJava = mods.javaMain.length > 0 || mods.javaAegis.length > 0;
+  let base = baseContainer(source, user, true, true, hasJava);
   for (const [on, d] of [[mods.hasPipe, "pipeline"],
     [mods.hasFront, "frontend"]] as const) {
     if (on) base = base.withExec(

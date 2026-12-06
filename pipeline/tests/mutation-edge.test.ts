@@ -7,6 +7,7 @@
 // REQ: REQ-33-001
 
 import { expect, test } from "vitest";
+import { classifyCoverageTargets } from "../src/coverage.js";
 import {
   classifyChangedModules, classifyMutationTargets, evaluateMutationScore,
   parseInfectionReport, parseJsonObj, parsePitestReport,
@@ -161,4 +162,19 @@ test("pgbackrest-ssh-filter.sh aliases cleanly to backup-layout suite", () => {
     ["shell:tools/host/tests/mutate-backup-layout.sh",
       ["bash", "tools/host/tests/mutate-backup-layout.sh"]],
   ]);
+});
+
+test("tools/fixtures scripts map to synthetic-corpus test and mutation", () => {
+  expect(resolveShellStem("tools/fixtures/verify-synthetic-corpus.sh"))
+    .toBe("synthetic-corpus");
+  const files = [
+    "tools/fixtures/verify-synthetic-corpus.sh",
+    "tools/fixtures/tests/test-synthetic-corpus.sh",
+  ];
+  expect(classifyCoverageTargets(files).map((t) => [t.moduleKey, t.plan.args]))
+    .toEqual([["shell:tools/fixtures/tests/test-synthetic-corpus.sh",
+      ["bash", "tools/fixtures/tests/test-synthetic-corpus.sh"]]]);
+  expect(classifyMutationTargets(files).map((t) => [t.moduleKey, t.plan.args]))
+    .toEqual([["shell:tools/fixtures/tests/mutate-synthetic-corpus.sh",
+      ["bash", "tools/fixtures/tests/mutate-synthetic-corpus.sh"]]]);
 });

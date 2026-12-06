@@ -29,10 +29,32 @@ const state = {
   nextResults: new Map<string, { code: number; out: string; err: string }>(),
   mountedDirs: [] as Array<{ path: string; readOnly?: boolean }>,
   copiedDirs: [] as Array<{ path: string; owner?: string }>,
+  mountedCaches: [] as Array<{
+    path: string; key: string; owner?: string; sharing?: string;
+  }>,
+  events: [] as string[],
   reportFiles: new Map<string, string | Error>(),
   addedFiles: [] as Array<{ path: string; permissions?: number }>,
   dirFileLookups: [] as string[],
   fromImage: "",
+};
+
+const fakeReportFile = (p: string) => ({
+  async contents() {
+    const v = state.reportFiles.get(p);
+    if (v instanceof Error) throw v;
+    if (v === undefined) throw "missing file";
+    return v;
+  },
+});
+
+const recCache = (
+  p: string, cache: { key: string }, o?: { owner?: string; sharing?: string },
+) => {
+  state.mountedCaches.push({
+    path: p, key: cache.key, owner: o?.owner, sharing: o?.sharing,
+  });
+  state.events.push(`cache:${p}`);
 };
 
 function makeFakeContainer(
@@ -52,16 +74,14 @@ function makeFakeContainer(
       state.mountedDirs.push({ path: p, readOnly: o?.readOnly }); return next();
     },
     withDirectory(p: string, _d: Directory, o?: { owner?: string }) {
-      state.copiedDirs.push({ path: p, owner: o?.owner }); return next();
+      state.copiedDirs.push({ path: p, owner: o?.owner });
+      state.events.push(`dir:${p}`); return next();
     },
-    file(p: string) {
-      return { async contents() {
-        const v = state.reportFiles.get(p);
-        if (v instanceof Error) throw v;
-        if (v === undefined) throw "missing file";
-        return v;
-      } };
+    withMountedCache(p: string, ca: { key: string },
+      o?: { owner?: string; sharing?: string }) {
+      recCache(p, ca, o); return next();
     },
+    file: fakeReportFile,
     withWorkdir(w: string) { return next({ ...env }, user, w); },
     withEnvVariable(k: string, v: string) { return next({ ...env, [k]: v }); },
     withUser(u: string) { return next({ ...env }, u); },
@@ -77,7 +97,11 @@ function makeFakeContainer(
 }
 
 vi.mock("@dagger.io/dagger", () => ({
-  dag: { container: () => makeFakeContainer() },
+  dag: {
+    container: () => makeFakeContainer(),
+    cacheVolume: (key: string) => ({ key }),
+  },
+  CacheSharingMode: { Locked: "LOCKED" },
   ReturnType: { Any: "ANY" },
   object: () => (t: unknown) => t,
   func: () => () => undefined,
@@ -96,6 +120,8 @@ beforeEach(() => {
   state.nextResults.clear();
   state.mountedDirs = [];
   state.copiedDirs = [];
+  state.mountedCaches = [];
+  state.events = [];
   state.reportFiles.clear();
   state.addedFiles = [];
   state.dirFileLookups = [];
@@ -239,12 +265,13 @@ test("tier3Readiness runs full suite with B4 and blocklist", async () => {
     "FAIL review-receipt (exit=1): bad receipt");
 });
 
+const ACMD_CMD = "git diff-tree --root -m --first-parent --no-commit-id " +
+  "--name-only -r --diff-filter=ACMD -z HEAD";
+
 test("checkCoverage, checkMutation, tier3Quality run in writable ctr",
   async () => {
     const p = new MeandersPipeline();
-    const listCmd = "git diff-tree --root -m --first-parent --no-commit-id " +
-      "--name-only -r --diff-filter=ACMD -z HEAD";
-    state.nextResults.set(listCmd, {
+    state.nextResults.set(ACMD_CMD, {
       code: 0, out: "pipeline/src/mutation.ts\0tools/hooks/check-staged.sh\0",
       err: "" });
     state.nextResults.set("bash tools/hooks/tests/mutate-hooks.sh --target " +
@@ -258,17 +285,32 @@ test("checkCoverage, checkMutation, tier3Quality run in writable ctr",
     expect(await p.checkCoverage(fakeDir)).toBe("PASS coverage (2 targets)");
     expect(state.copiedDirs[0]).toEqual(
       { path: "/workspace", owner: "meanders-ci" });
-    expect(state.execs[1]!.args[3]).toContain("pnpm@10.34.9");
+    expect(state.mountedCaches).toEqual([]);
+    expect(state.execs.some((e) => e.args[3]?.includes("pnpm@10.34.9")))
+      .toBe(true);
+    expect(state.execs.some((e) => e.args[3]?.includes("corretto")))
+      .toBe(false);
     expect(state.execs.some((e) => e.args.join(" ") ===
       "pnpm --dir pipeline install --frozen-lockfile")).toBe(true);
     const covRun = state.execs.find((e) => e.args[3] === "test")!;
     expect([covRun.env["MEANDERS_CI"], covRun.env["PNPM_STORE_DIR"]]).toEqual(
       ["1", "/srv/data/meanders/cache/pnpm/store"]);
+    expect(covRun.env["JAVA_HOME"]).toBeUndefined();
+    expect(covRun.env["PATH"]).toBe(
+      "/srv/data/meanders/tools/node_modules/.bin:" +
+        "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin");
     expect(await p.checkMutation(fakeDir)).toBe(
       "PASS mutation (2 targets, min=90%)");
     const c = new MeandersPipeline("ci_runner");
     expect(await c.tier3Quality(fakeDir, "HEAD", 95, 1800)).toContain(
       "STATUS=PASS\nCOMMIT=HEAD\nSERVICE_USER=ci_runner\n");
+  });
+
+test("quality gates reject invalid budget/minScore and missing reports",
+  async () => {
+    const p = new MeandersPipeline();
+    state.nextResults.set(ACMD_CMD, {
+      code: 0, out: "pipeline/src/mutation.ts\0", err: "" });
     await expect(p.checkCoverage(fakeDir, "HEAD", 0)).rejects.toThrow("budget");
     await expect(p.checkMutation(fakeDir, "HEAD", 80)).rejects.toThrow("min");
     await expect(p.tier3Quality(fakeDir, "HEAD", 80)).rejects.toThrow("min");
@@ -276,4 +318,66 @@ test("checkCoverage, checkMutation, tier3Quality run in writable ctr",
     await expect(p.checkMutation(fakeDir)).rejects.toThrow("missing mutation");
     state.reportFiles.delete("pipeline/reports/coverage/coverage-summary.json");
     await expect(p.checkCoverage(fakeDir)).rejects.toThrow("missing coverage");
+  });
+
+test("Java backend targets install SHA-256 Corretto 25 before source copy",
+  async () => {
+    const p = new MeandersPipeline();
+    const jacoco = "<report><counter type='LINE' missed='0' covered='5'/>" +
+      "<counter type='BRANCH' missed='0' covered='2'/></report>";
+    state.nextResults.set(ACMD_CMD, {
+      code: 0, out: "backend/src/main/java/org/meanders/A.java\0", err: "" });
+    state.reportFiles.set(
+      "backend/build/reports/jacoco/test/jacocoTestReport.xml", jacoco);
+    state.reportFiles.set(
+      "backend/build/reports/pitest/mutations.xml",
+      "Generated 10 mutations Killed 10");
+    expect(await p.tier3Quality(fakeDir)).toContain("PASS mut:java:backend");
+    const jInst = state.execs.find((e) => e.args[3]?.includes("corretto25"))!;
+    expect(jInst.args.slice(0, 3)).toEqual(["sh", "-eu", "-c"]);
+    expect(jInst.args[3]).toBe(
+      "mkdir -p /srv/data/meanders/tools/corretto-25" +
+        " /srv/data/meanders/cache/gradle /srv/data/meanders/tmp" +
+        " && curl -fsSL --retry 3 --connect-timeout 15 --max-time 300" +
+        " --proto '=https' --tlsv1.2 -o /srv/data/meanders/tmp/corretto25.tgz" +
+        " https://corretto.aws/downloads/resources/25.0.5.1.2/" +
+        "amazon-corretto-25.0.5.1.2-linux-x64.tar.gz" +
+        " && printf '%s  %s\\n' 8d2be3f035dbdb7f7475e2f7009b7dc20683bfc351ad" +
+        "41064218c8de596c9644 /srv/data/meanders/tmp/corretto25.tgz" +
+        " | sha256sum -c -" +
+        " && tar -xzf /srv/data/meanders/tmp/corretto25.tgz" +
+        " -C /srv/data/meanders/tools/corretto-25 --strip-components=1" +
+        " && rm -f /srv/data/meanders/tmp/corretto25.tgz" +
+        " && chmod -R a+rX /srv/data/meanders/tools/corretto-25" +
+        " && chown -R meanders-ci /srv/data/meanders/cache/gradle");
+    expect(state.events).toEqual([
+      "cache:/srv/data/meanders/cache/gradle", "dir:/workspace"]);
+  });
+
+test("Java env vars and Aegis Java target mount locked Gradle cache",
+  async () => {
+    const p = new MeandersPipeline();
+    const jacoco = "<report><counter type='LINE' missed='0' covered='5'/>" +
+      "<counter type='BRANCH' missed='0' covered='2'/></report>";
+    state.nextResults.set(ACMD_CMD, {
+      code: 0, err: "",
+      out: "backend/aegis/src/main/java/org/meanders/aegis/A.java\0" });
+    state.reportFiles.set(
+      "backend/aegis/build/reports/jacoco/test/jacocoTestReport.xml", jacoco);
+    expect(await p.checkCoverage(fakeDir)).toBe("PASS coverage (1 targets)");
+    expect(state.mountedCaches).toEqual([{
+      path: "/srv/data/meanders/cache/gradle",
+      key: "meanders-gradle-meanders-ci", owner: "meanders-ci",
+      sharing: "LOCKED",
+    }]);
+    const gRun = state.execs.find((e) => e.args[0] === "./gradlew")!;
+    expect(gRun.env["JAVA_HOME"]).toBe("/srv/data/meanders/tools/corretto-25");
+    expect(gRun.env["GRADLE_USER_HOME"]).toBe(
+      "/srv/data/meanders/cache/gradle");
+    expect(gRun.env["GRADLE_OPTS"]).toBe(
+      "-Djava.io.tmpdir=/run/meanders/tmp -Dorg.gradle.daemon=false");
+    expect(gRun.env["PATH"]).toBe(
+      "/srv/data/meanders/tools/corretto-25/bin:" +
+        "/srv/data/meanders/tools/node_modules/.bin:" +
+        "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin");
   });

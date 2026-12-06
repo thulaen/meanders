@@ -98,8 +98,9 @@ function classifyWebPath(p: string, a: ModAcc): boolean {
 function classifyShellPath(p: string, a: ModAcc): void {
   if (p.startsWith("tools/hooks/") && p.endsWith(".sh")) a.hk.add(p);
   else {
-    const m = /^tools\/(host|registrar|egress-proxy|ctl|spikes)\/.*\.sh$/
-      .exec(p);
+    const re =
+      /^tools\/(host|registrar|egress-proxy|ctl|spikes|fixtures)\/.*\.sh$/;
+    const m = re.exec(p);
     if (m?.[1]) a.sh.add(`${m[1]}/${resolveShellStem(p)}`);
   }
 }
