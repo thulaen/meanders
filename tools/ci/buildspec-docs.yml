@@ -1,0 +1,97 @@
+# AWS CodeBuild Lambda docs-only buildspec (BUILD_LAMBDA_10GB, ADR-0107).
+# REQ: REQ-04-080
+# REQ: REQ-04-081
+# REQ: REQ-29-025
+version: 0.2
+
+env:
+  shell: bash
+  variables:
+    LC_ALL: C.UTF-8
+
+phases:
+  pre_build:
+    commands:
+      - |
+        set -euo pipefail
+        SRC="${CODEBUILD_SRC_DIR:-$(pwd)}"
+        export TMPDIR="${SRC}/.meanders-tmp"
+        mkdir -p "${TMPDIR}" "${SRC}/.meanders-reports"
+        date +%s > "${SRC}/.meanders-reports/start-epoch"
+
+  build:
+    commands:
+      - |
+        set +e
+        SRC="${CODEBUILD_SRC_DIR:-$(pwd)}"
+        RDIR="${SRC}/.meanders-reports"
+        export TMPDIR="${SRC}/.meanders-tmp"
+        PREV="${CODEBUILD_WEBHOOK_PREV_COMMIT:-}"
+        BASE=""
+        if [ -n "$PREV" ] && [[ ! "$PREV" =~ ^0+$ ]] \
+          && git -C "$SRC" cat-file -e "${PREV}^{commit}" 2>/dev/null; then
+          BASE="$PREV"
+        elif git -C "$SRC" rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+          BASE="HEAD~1"
+        fi
+        if [ -n "$BASE" ]; then
+          CH=$(git -C "$SRC" diff --name-only --diff-filter=ACMR \
+            "${BASE}..HEAD")
+        else
+          CH=$(git -C "$SRC" ls-files)
+        fi
+        MD=$(printf '%s\n' "$CH" | grep -E '\.md$' | grep -v '^reference/' \
+          | awk 'NF' || true)
+        FAILS=()
+        run_c() { local n=$1; shift; "$@" || FAILS+=("$n"); }
+        if printf '%s\n' "$CH" | grep -Eq '\.[pP][yY][wW]?$'; then
+          FAILS+=("forbidden_py_file")
+        fi
+        if [ -n "$BASE" ]; then
+          P_OS='(CACHE|TMPDIR|GRADLE_USER_HOME|COMPOSER_HOME|npm_config_cache)'
+          P_OS="${P_OS}[A-Z_]*=[\"']?(/tmp|/var|/home|/root|~)"
+          if git -C "$SRC" diff -U0 "${BASE}..HEAD" | grep -E '^\+' \
+            | grep -Ev '^\+\+\+' | grep -Eq "$P_OS"; then
+            FAILS+=("no_os_paths")
+          fi
+        fi
+        run_c readiness_all bash "${SRC}/tools/hooks/check-readiness.sh" --all
+        run_c readiness_ci \
+          bash "${SRC}/tools/hooks/check-readiness.sh" --ci --commit HEAD
+        if [ -n "$MD" ]; then
+          mapfile -t MDF <<< "$MD"
+          TR="${MEANDERS_TOOLS_ROOT:-/opt/meanders}/tier1"
+          run_in() { local n=$1; shift; (cd "$SRC" && "$@") || FAILS+=("$n"); }
+          run_in markdownlint markdownlint-cli2 \
+            --config "${TR}/markdownlint/config.json" "${MDF[@]}"
+          run_in vale vale --config "${TR}/vale/vale.ini" "${MDF[@]}"
+          run_in lychee lychee --offline --timeout 5 --max-retries 1 \
+            --no-progress "${MDF[@]}"
+        fi
+        if [ -n "$BASE" ]; then
+          run_c gitleaks gitleaks git --no-banner --redact \
+            --log-opts="${BASE}..HEAD"
+        else
+          run_c gitleaks gitleaks detect --no-git --no-banner --redact
+        fi
+        printf '%s\n' "${FAILS[@]}" | awk 'NF' > "${RDIR}/docs-failures.txt"
+
+  post_build:
+    commands:
+      - |
+        set -euo pipefail
+        SRC="${CODEBUILD_SRC_DIR:-$(pwd)}"
+        RDIR="${SRC}/.meanders-reports"
+        START=$(cat "${RDIR}/start-epoch" 2>/dev/null || date +%s)
+        ELAPSED=$(( $(date +%s) - START ))
+        FL=$(jq -R . "${RDIR}/docs-failures.txt" | jq -s '.')
+        ST="PASS"; EC="OK"
+        if [ "$(printf '%s' "$FL" | jq length)" -gt 0 ]; then
+          ST="FAIL"; EC="CODEBUILD_GATE_FAILED"
+        fi
+        jq -n --arg st "$ST" --arg ec "$EC" --argjson el "$ELAPSED" \
+          --argjson fl "$FL" \
+          '{status:$st,error_code:$ec,elapsed_seconds:$el,failures:$fl}' \
+          > "${RDIR}/docs-summary.json"
+        cat "${RDIR}/docs-summary.json"
+        [ "$ST" = "PASS" ]

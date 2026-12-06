@@ -1,0 +1,134 @@
+# Pre-baked AWS CodeBuild toolchain image for eu-west-1 ECR (ADR-0107).
+# Zero Python; downloaded binaries SHA-256 verified, images digest-pinned.
+# REQ: REQ-04-080
+# REQ: REQ-04-081
+FROM php:8.5-cli-trixie@sha256:e33c9c494e41d56e18c4e9609b98dbdeac68682916cd7d2917582492a6e15618 AS php85
+
+FROM node:24-trixie-slim@sha256:83079001d4ca6bf276035aa1c7b819b9542fc87a858a4fdc52ccc014bbf92143
+
+SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
+
+ARG JDK_VER=25.0.5.1.2
+ARG JDK_SHA=8d2be3f035dbdb7f7475e2f7009b7dc20683bfc351ad41064218c8de596c9644
+ARG PNPM_VER=10.34.9
+ARG PNPM_SHA=3ec79240658f0ee4e8977f21ee2c598c7a8b8d06b86dc564f2ec6cb099fd8ac2
+ARG INFER_VER=1.3.0
+ARG INFER_SHA=02be62ba931cb43e2d42bbf7abf4bd9a410cf8464cce5453934e25c90a825850
+ARG S5CMD_VER=2.3.0
+ARG S5CMD_SHA=de0fdbfa3aceae55e069ba81a0fc17b2026567637603734a387b2fca06c299b4
+ARG ECRH_VER=0.13.0
+ARG ECRH_SHA=4278f07192fe63b5432dec9d0e3326b2bc11296c8954b7afec1eb1a9b198e015
+ARG CMP_VER=2.11.3
+ARG CMP_SHA=04f8b003da4e3a2459056591fbfebd02b4dc3e5adeb158616b90cf55a65113ec
+ARG INF_VER=0.35.15
+ARG INF_SHA=3332e52a23bacbd8dccb1311d148d7ff588e41dd59ca1a53d0a251e22812ee18
+ARG VALE_VER=3.29.0
+ARG VALE_SHA=00356ae1bacd1160aa415664f3ed0d34ce9ef5319c61d31123a97366ea1a2f64
+ARG GST_VER=0.7.2
+ARG GST_SHA=c1f61ae1c4cee3f2c2ffb2912fbbdff48a02c0e47e114dfd6435b15438171d97
+ARG LYC_VER=0.24.2
+ARG LYC_SHA=1f4e0ef7f6554a6ed33dd7ac144fb2e1bbed98598e7af973042fc5cd43951c9a
+ARG GLK_VER=8.30.1
+ARG GLK_SHA=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+ARG LFH_VER=2.2.4
+ARG LFH_SHA=77fd1a6b843dba7e6c609d53c9e38b61501045bf0a5244895a95b65dceb255ee
+ARG MDL_VER=0.24.2
+ARG PW_VER=1.65.2
+
+ENV LC_ALL=C.UTF-8 \
+    DEBIAN_FRONTEND=noninteractive \
+    COMPOSER_ALLOW_SUPERUSER=1 \
+    DOCKER_CONFIG=/opt/meanders/docker \
+    JAVA_HOME=/opt/meanders/corretto-25 \
+    INFER_HOME=/opt/meanders/infer \
+    PLAYWRIGHT_BROWSERS_PATH=/opt/meanders/playwright \
+    MEANDERS_TOOLS_ROOT=/opt/meanders \
+    MEANDERS_TIER1_BIN=/opt/meanders/bin
+ENV PATH="${MEANDERS_TIER1_BIN}:${JAVA_HOME}/bin:${INFER_HOME}/bin:${PATH}"
+
+COPY --from=php85 /usr/local/bin/php /usr/local/bin/phpdbg /usr/local/bin/
+COPY --from=php85 /usr/local/etc/php /usr/local/etc/php
+COPY --from=php85 /usr/local/lib/php /usr/local/lib/php
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ca-certificates curl git jq gawk unzip xz-utils procps docker.io \
+      libffi8 libzstd1 debianutils \
+      libargon2-1 libcurl4t64 libedit2 libonig5 libsodium23 libsqlite3-0 \
+      libxml2 libnss3 libnspr4 libatk1.0-0t64 libatk-bridge2.0-0t64 \
+      libcups2t64 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 \
+      libxfixes3 libxrandr2 libgbm1 libasound2t64 libpango-1.0-0 libcairo2 \
+      libatspi2.0-0t64 fonts-liberation && \
+    rm -rf /var/lib/apt/lists/* && \
+    ! command -v python3 >/dev/null 2>&1 && ! command -v python >/dev/null 2>&1
+
+RUN mkdir -p /opt/meanders/bin /opt/meanders/corretto-25 /opt/meanders/infer \
+      /opt/meanders/docker /opt/meanders/playwright \
+      /opt/meanders/tier1/vale/styles /opt/meanders/tier1/markdownlint \
+      /run/meanders/dl && \
+    printf '{"credHelpers":{"public.ecr.aws":"ecr-login"}}\n' \
+      > /opt/meanders/docker/config.json && \
+    dl() { curl -fsSL --retry 3 --proto '=https' --tlsv1.2 -o "$1" "$2" \
+      && printf '%s  %s\n' "$3" "$1" | sha256sum -c -; } && \
+    GH="https://github.com" && D=/run/meanders/dl && B=/opt/meanders/bin && \
+    U="https://corretto.aws/downloads/resources/${JDK_VER}" && \
+    dl "$D/jdk.tgz" "${U}/amazon-corretto-${JDK_VER}-linux-x64.tar.gz" \
+      "${JDK_SHA}" && \
+    tar -xzf "$D/jdk.tgz" --strip-components=1 -C /opt/meanders/corretto-25 && \
+    U="${GH}/pnpm/pnpm/releases/download/v${PNPM_VER}/pnpm-linux-x64" && \
+    dl "$D/pnpm" "$U" "${PNPM_SHA}" && install -m 0755 "$D/pnpm" "$B/pnpm" && \
+    U="${GH}/facebook/infer/releases/download/v${INFER_VER}" && \
+    dl "$D/inf.txz" "${U}/infer-linux-x86_64-v${INFER_VER}.tar.xz" \
+      "${INFER_SHA}" && \
+    tar -xJf "$D/inf.txz" --strip-components=1 -C /opt/meanders/infer && \
+    U="${GH}/peak/s5cmd/releases/download/v${S5CMD_VER}" && \
+    dl "$D/s5.tgz" "${U}/s5cmd_${S5CMD_VER}_Linux-64bit.tar.gz" \
+      "${S5CMD_SHA}" && \
+    tar -xzf "$D/s5.tgz" -C "$B" s5cmd && chmod 0755 "$B/s5cmd" && \
+    U="https://amazon-ecr-credential-helper-releases.s3.us-east-2" && \
+    U="${U}.amazonaws.com/${ECRH_VER}/linux-amd64" && \
+    dl "$D/ecrh" "${U}/docker-credential-ecr-login" "${ECRH_SHA}" && \
+    install -m 0755 "$D/ecrh" "$B/docker-credential-ecr-login" && \
+    dl "$D/cmp" "https://getcomposer.org/download/${CMP_VER}/composer.phar" \
+      "${CMP_SHA}" && install -m 0755 "$D/cmp" "$B/composer" && \
+    U="${GH}/infection/infection/releases/download/${INF_VER}" && \
+    dl "$D/inf.phar" "${U}/infection.phar" "${INF_SHA}" && \
+    install -m 0755 "$D/inf.phar" "$B/infection" && \
+    U="${GH}/vale-cli/vale/releases/download/v${VALE_VER}" && \
+    dl "$D/vale.tgz" "${U}/vale_${VALE_VER}_Linux_64-bit.tar.gz" \
+      "${VALE_SHA}" && tar -xzf "$D/vale.tgz" -C "$B" vale && \
+    chmod 0755 "$B/vale" && \
+    U="${GH}/vale-cli/Google/releases/download/v${GST_VER}/Google.zip" && \
+    dl "$D/g.zip" "$U" "${GST_SHA}" && \
+    unzip -q "$D/g.zip" -d /opt/meanders/tier1/vale/styles && \
+    printf 'StylesPath = %s\nMinAlertLevel = error\n\n[*.md]\n%s\n' \
+      /opt/meanders/tier1/vale/styles 'BasedOnStyles = Google' \
+      > /opt/meanders/tier1/vale/vale.ini && \
+    U="${GH}/lycheeverse/lychee/releases/download/lychee-v${LYC_VER}" && \
+    dl "$D/lyc.tgz" "${U}/lychee-x86_64-unknown-linux-gnu.tar.gz" \
+      "${LYC_SHA}" && tar -xzf "$D/lyc.tgz" --strip-components=1 -C "$B" \
+      lychee-x86_64-unknown-linux-gnu/lychee && chmod 0755 "$B/lychee" && \
+    U="${GH}/gitleaks/gitleaks/releases/download/v${GLK_VER}" && \
+    dl "$D/glk.tgz" "${U}/gitleaks_${GLK_VER}_linux_x64.tar.gz" \
+      "${GLK_SHA}" && tar -xzf "$D/glk.tgz" -C "$B" gitleaks && \
+    chmod 0755 "$B/gitleaks" && \
+    U="${GH}/evilmartians/lefthook/releases/download/v${LFH_VER}" && \
+    dl "$D/lfh" "${U}/lefthook_${LFH_VER}_Linux_x86_64" "${LFH_SHA}" && \
+    install -m 0755 "$D/lfh" "$B/lefthook" && \
+    npm --prefix /opt/meanders/npm install --no-audit --no-fund \
+      --ignore-scripts --cache /run/meanders/npm \
+      "markdownlint-cli2@${MDL_VER}" "playwright-core@${PW_VER}" && \
+    ln -sfn /opt/meanders/npm/node_modules/.bin/markdownlint-cli2 \
+      "$B/markdownlint-cli2" && \
+    /opt/meanders/npm/node_modules/.bin/playwright-core install chromium && \
+    printf '%s%s\n' '{"config":{"default":true,"MD013":false,"MD033":false,' \
+      '"MD038":false,"MD041":false,"MD060":false}}' \
+      > /opt/meanders/tier1/markdownlint/config.json && \
+    rm -rf /run/meanders/dl /run/meanders/npm && \
+    ! command -v python3 >/dev/null 2>&1 && \
+    ! command -v python >/dev/null 2>&1 && \
+    java -version && node --version && pnpm --version && php --version && \
+    phpdbg --version && composer --version && infection --version && \
+    infer --version && s5cmd version && docker --version && \
+    docker-credential-ecr-login -v && vale --version && lychee --version && \
+    gitleaks version && lefthook version && markdownlint-cli2 --version && \
+    find /opt/meanders/playwright -name chrome -type f | grep -q chrome
