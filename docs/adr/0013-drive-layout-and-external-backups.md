@@ -1,6 +1,6 @@
 # ADR-0013: Drive layout and external backups
 
-Status: Accepted
+Status: Accepted (amended in part by ADR-0034 for `{BACKUP_HOST}` and by ADR-0101 for initial local Dell-only backup mode)
 Date: 2026-12-01
 Decided by: Owner (thulaen)
 

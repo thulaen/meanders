@@ -1,6 +1,6 @@
-# Open questions
+# Open questions register
 
-Status: Approved by the owner on 2026-12-04 (ADR-0029, ADR-0090, ADR-0091–ADR-0099)
+Status: Approved by the owner on 2026-12-04 (ADR-0029, ADR-0090, ADR-0091–ADR-0099; amended by ADR-0101 on 2026-12-05)
 Part: 18 of the Meanders specification
 Related: [handoff brief](../handoff-brief.md), [ADR index](../adr/README.md),
 [specification index](README.md), [part 19](19-gap-traceability.md)
@@ -76,7 +76,7 @@ the recommendation is what the agents do. Rows Y, Z, AA, AC and AG changed later
 | V | Certificate authority | 13 | Private |
 | W | Multi-factor method | 13 | Authenticator codes, hardware key later |
 | X | Recovery objectives | 14 | 15 minutes and 4 hours |
-| Y | The backup target | 14, ADR-0013, ADR-0034 | Resolved by ADR-0034: the second machine `{BACKUP_HOST}`, no network-attached storage |
+| Y | The backup target | 14, ADR-0013, ADR-0034, ADR-0101 | Resolved by ADR-0034 (`{BACKUP_HOST}`, no network-attached storage); amended in part by ADR-0101 for initial local Dell-only mode (`{DATA_ROOT}/backups/pgbackrest`) while keeping `{BACKUP_HOST}` SSH mode configurable |
 | Z | Java vendor build | 16, ADR-0035 | Resolved by ADR-0035: Amazon Corretto 25 |
 | AA | Keyless or key signing | 16, ADR-0035 | Resolved by ADR-0035: the pipeline signs with a key in the encrypted settings |
 | AB | Function length limit | 15 | 40 lines |
@@ -117,8 +117,11 @@ ADR-0090 (2026-12-03) and retained here as history:
 ### Status after ADR-0029 to ADR-0099
 
 All rows A to AI above were accepted by ADR-0029. The backup target (row Y) is
-resolved: the second machine, `{BACKUP_HOST}`, holds backups, the cold tier and a git
-mirror (ADR-0034, no network-attached storage). The rows for the Java vendor
+resolved by ADR-0034 (`{BACKUP_HOST}` for off-host backups, cold tier, and git
+mirror; no network-attached storage) and amended in part by ADR-0101 so initial
+Release 1 deployments default to local Dell-only mode
+(`{DATA_ROOT}/backups/pgbackrest`) while keeping `{BACKUP_HOST}` SSH mode
+configurable. The rows for the Java vendor
 (Z), the signing method (AA) and the L16 sibling-link question are resolved by
 ADR-0035. ADR-0036 amends ADR-0025 (13 GB, the math library split and Java 25
 preview). ADR-0037 to ADR-0040 add the 28 review skills, `ganitevolve`, the
@@ -130,7 +133,7 @@ all 70 families installed under `docs/methods/` after ADR-0095 expanded
 1k/8k chunking (ADR-0092), 24/7 Grafana LGTM inside `resources.cap_gb` plus
 the Agent Diagnostic MCP Toolkit (ADR-0093), maximum autonomy with
 clean-session prompt-injection barrier and Async Approval Inbox (ADR-0094),
-the 10th core review (`maintainability-review`, 29 review skills / 30 skill
+the tenth core review (`maintainability-review`, 29 review skills / 30 skill
 directories, `GATE_VERSION` `0.7.0`, and `mutate-hooks.sh` installed under
 `Owner-Approval: ADR-0095`), and all 136 Release 1 hardening gaps (`Gaps
 97–232`, ADR-0096; `Gaps 233–261`, ADR-0097). The performance-review skill

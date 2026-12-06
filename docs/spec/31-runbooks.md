@@ -1,6 +1,6 @@
 # Runbooks
 
-Status: Approved by the owner on 2026-12-03 (ADR-0023, ADR-0075, ADR-0088, ADR-0093, ADR-0096)
+Status: Approved by the owner on 2026-12-03 (ADR-0023, ADR-0075, ADR-0088, ADR-0093, ADR-0096; amended by ADR-0101 on 2026-12-05)
 Part: 31 of the Meanders specification
 Related: [part 4](04-infrastructure.md), [part 10](10-xenforo-add-on.md),
 [part 13](13-security-and-privacy.md),
@@ -16,7 +16,8 @@ Related: [part 4](04-infrastructure.md), [part 10](10-xenforo-add-on.md),
 [ADR-0034](../adr/0034-dell-cap-observability-and-backup-host-role.md),
 [ADR-0074](../adr/0074-single-source-of-truth-for-specification.md),
 [ADR-0075](../adr/0075-single-compose-project-and-queue-scope-rules.md),
-[ADR-0088](../adr/0088-modular-monolith-topology-outbox-and-repo-layout.md)
+[ADR-0088](../adr/0088-modular-monolith-topology-outbox-and-repo-layout.md),
+[ADR-0101](../adr/0101-local-dell-only-backup-mode.md)
 
 ## Purpose
 
@@ -67,10 +68,12 @@ rules live in part 32.
 ## 3. Update with rollback
 
 1. **Pre-update backup:** Trigger an on-demand pgBackRest incremental backup to
-   `{BACKUP_HOST}` and confirm `DONE` state (part 26). Record the current
-   pinned image digests.
-2. **Apply update:** Pull the new signed images (part 16; offline tarballs on
-   `{BACKUP_HOST}` serve as fallback per Gap 177 / #81). If the pinned
+   the configured repository (local `{DATA_ROOT}/backups/pgbackrest` per
+   `ADR-0101`, or `{BACKUP_HOST}` in `remote` mode) and confirm `DONE` state
+   (part 26). Record the current pinned image digests.
+2. **Apply update:** Pull the new signed images (part 16; offline tarballs in
+   `{DATA_ROOT}/offline-cache/images` and on `{BACKUP_HOST}` when attached serve
+   as fallback per Gap 177 / #81 and ADR-0101). If the pinned
    `temporal` server image upgrades, run `temporal-sql-tool` against `temporal`
    and `temporal_visibility` after the pre-update backup and before starting the
    new container (Gap 159 / #63). Run
@@ -91,8 +94,9 @@ rules live in part 32.
 1. **Stop writers:** Run Runbook 2 (Stop the stack) so no process writes to
    PostgreSQL or OpenSearch.
 2. **Restore PostgreSQL:** Run `pgbackrest --stanza=meanders restore` from
-   `{BACKUP_HOST}` (or target point-in-time recovery timestamp) into
-   `{DATA_ROOT}/postgres`.
+   the configured repository (local `{DATA_ROOT}/backups/pgbackrest` per
+   `ADR-0101`, or `{BACKUP_HOST}` in `remote` mode, or target point-in-time
+   recovery timestamp) into `{DATA_ROOT}/postgres`.
 3. **Start and reconcile:** Start `postgres` first and verify `SELECT 1` and
    checksums. If restoring onto a replacement drive or new host (including
    dead-source-PC recovery for Runbook 11), run the one-shot audited
@@ -118,7 +122,9 @@ rules live in part 32.
 1. **Provision scratch target:** Run on a scratch directory or scratch machine
    with no access to `{FORUM_ROOT}` or live credentials.
 2. **Execute restore:** Run Runbook 4 against the latest verified backup from
-   `{BACKUP_HOST}` using anonymized or read-only verification settings.
+   the configured repository (local `{DATA_ROOT}/backups/pgbackrest` per
+   `ADR-0101`, or `{BACKUP_HOST}` in `remote` mode) using anonymized or
+   read-only verification settings.
 3. **Verify:** Measure elapsed time against the RTO target (part 14), run
    integrity queries (`COUNT`, latest watermark, `audit_log` continuity), and
    confirm RPO matches the last WAL archive.
@@ -129,17 +135,26 @@ rules live in part 32.
 
 1. **Assess:** Run `df -h {DATA_ROOT}` and `du -sh {DATA_ROOT}/*` to identify
    the largest consumer (Docker build cache, old Testcontainers images, JFR
-   dumps, `loki` logs, `tempo` traces, or WAL archive backlog).
+   dumps, `loki` logs, `tempo` traces, `{DATA_ROOT}/backups/pgbackrest` in
+   `local` mode per `ADR-0101`, or WAL archive backlog).
 2. **Reclaim safely:**
    * Prune unused Docker images older than 7 days (`docker image prune`,
      ADR-0011), Docker BuildKit cache (`docker builder prune --keep-storage`),
      Dagger BuildKit snapshots, and label-scoped Testcontainers volumes
      (Gap 254 / ADR-0097).
    * Verify the local `{DATA_ROOT}/wal-spool` stayed within
-     `postgres.wal.max_local_gb` (part 4), confirm `backup` SSH WAL shipping to
-     `{BACKUP_HOST}` is succeeding, and if the archive circuit breaker ever
-     dropped unarchived WAL segments, run an immediate forced full pgBackRest
-     backup before resetting the breaker (Gap 147, Gap 240 / ADR-0097).
+     `postgres.wal.max_local_gb` (part 4), confirm `backup` WAL archiving to
+     the configured repository (`local` `{DATA_ROOT}/backups/pgbackrest` per
+     `ADR-0101`, or `remote` `{BACKUP_HOST}` over SSH) is succeeding, and if the
+     archive circuit breaker ever dropped unarchived WAL segments, run an
+     immediate forced full pgBackRest backup before resetting the breaker
+     (Gap 147, Gap 240 / ADR-0097).
+   * In `local` mode (`ADR-0101`), inspect `{DATA_ROOT}/backups/pgbackrest` and
+     reclaim backups older than the configured `repo1-retention-full` count via
+     an explicit owner-authorized privileged host invocation
+     (`sudo -u postgres pgbackrest --config={DATA_ROOT}/config/pgbackrest/pgbackrest.conf --stanza=meanders expire`);
+     never allow the application or coding agents to expire backups
+     automatically (`expire-auto=n`).
    * Verify log, trace, and metric retention janitors (`logs.retention_days`,
      `logs.retention_size_gb`, `traces.retention_days`,
      `traces.retention_size_gb`, `metrics.retention_days`,
@@ -253,7 +268,9 @@ rules live in part 32.
      alias match the pre-move snapshot, and verify golden regression parity
      within the cross-CPU SIMD epsilon (`<= 1e-4` cosine delta, rank-order
      stability, part 32, Gap 141 / #45).
-   * Confirm `{BACKUP_HOST}` SSH connectivity and run one verification backup.
+   * Confirm backup target reachability (`local` `{DATA_ROOT}/backups/pgbackrest`
+     per `ADR-0101`, or `{BACKUP_HOST}` SSH connectivity in `remote` mode) and
+     run one verification backup.
    * Only after verification passes, retire or archive the source PC copy.
 
 ## 12. Bulk URL-structure migration & annual cold-OS bootstrap (Gaps 229, 232 / #133, #136)
@@ -303,9 +320,16 @@ rules live in part 32.
 
 ## Edge cases
 
-* Source PC dies before Runbook 2 can run during a move: follow Runbook 4
-  (Restore from `{BACKUP_HOST}`) on the target PC — including its step 3
-  new-host drive-UUID re-bind — instead of copying a dirty `{DATA_ROOT}`.
+* Source PC dies before Runbook 2 can run during a move: in `remote` mode,
+  follow Runbook 4 (Restore from `{BACKUP_HOST}`) on the target PC—including
+  its step 3 new-host drive-UUID re-bind—instead of copying a dirty
+  `{DATA_ROOT}`. In `local` mode (`ADR-0101`), restore on the target PC from
+  the periodic offline `age`-encrypted third copy (or, if only the motherboard
+  or OS drive failed and the second SSD is intact, mount the surviving second
+  SSD read-only on the target PC and restore from
+  `{DATA_ROOT}/backups/pgbackrest` with step 3 drive-UUID re-bind); total
+  second-SSD loss without an offline third copy is unrecoverable in `local`
+  mode.
 * Writer services start on a moved or replacement drive before running the
   Runbook 11 step 4 drive-UUID re-bind: part 4's drive-identity check fails
   closed, blocks writes, and raises a critical incident until re-bound.

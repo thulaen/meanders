@@ -1,6 +1,6 @@
 # Reliability and operations
 
-Status: Approved by the owner on 2026-12-03 (ADR-0044, ADR-0055, ADR-0087, ADR-0093, ADR-0096)
+Status: Approved by the owner on 2026-12-03 (ADR-0044, ADR-0055, ADR-0087, ADR-0093, ADR-0096; amended by ADR-0101 on 2026-12-05)
 Part: 14 of the Meanders specification
 Related: [part 4](04-infrastructure.md), [part 12](12-dashboard-and-design-system.md),
 [part 13](13-security-and-privacy.md),
@@ -13,6 +13,7 @@ Related: [part 4](04-infrastructure.md), [part 12](12-dashboard-and-design-syste
 [ADR-0011](../adr/0011-testcontainers-and-seven-day-pruning.md),
 [ADR-0013](../adr/0013-drive-layout-and-external-backups.md),
 [ADR-0023](../adr/0023-docker-compose-deployment.md),
+[ADR-0101](../adr/0101-local-dell-only-backup-mode.md),
 [handoff brief](../handoff-brief.md)
 
 ## Context
@@ -59,9 +60,11 @@ reliability work restores it, and the dashboard says so.
 ### Backups (gaps 50, 87)
 
 * **PostgreSQL.** pgBackRest with a full backup weekly, differential daily and
-  continuous write-ahead log archiving, encrypted, to the external target
-  (ADR-0013), which is the second machine `{BACKUP_HOST}` reached over SSH, with
-  the acceptance test of part 4 (ADR-0034). Point-in-time recovery is supported.
+  continuous write-ahead log archiving, encrypted, to the configured backup
+  target: local `{DATA_ROOT}/backups/pgbackrest` on the Dell during initial
+  deployment (`ADR-0101`), or the second machine `{BACKUP_HOST}` reached over
+  SSH in `remote` mode (`ADR-0013`, `ADR-0034`), with the acceptance test of
+  part 4. Point-in-time recovery is supported.
 * **OpenSearch.** Snapshots to the target. Text and metadata can be rebuilt from
   PostgreSQL, but vectors cannot be rebuilt cheaply (ADR-0009), so vector
   snapshots run daily.
@@ -212,12 +215,15 @@ The Dell is always on and runs heavy suites, so the host has its own checks:
   privacy deletion tombstones across PostgreSQL, OpenSearch, and Parquet
   (Gap 178 / #82), and runs the `bridge <-> add-on` placed-link reconciliation
   handshake against live `{FORUM_ROOT}` to resolve any post-restore split-brain.
-* **Second machine & dead-man's switch (Gap 220 / #124):** `{BACKUP_HOST}`
-  holds append-only backups, pinned offline container image tarballs and
-  Sigstore trust roots (Gap 177 / #81), the cold tier, and a git mirror. Its
-  free space, SSH reachability, and last backup age are monitored, and
-  `{BACKUP_HOST}` plus the add-on ACP banner provide an external private
-  dead-man's switch if the Dell goes silent for over 24 hours.
+* **Second machine & dead-man's switch (Gap 220 / #124, ADR-0101):** When
+  `{BACKUP_HOST}` is attached (`remote` mode), it holds append-only backups,
+  mirrored offline container image tarballs and Sigstore trust roots (Gap 177 /
+  #81), the cold tier, and a git mirror, and its free space, SSH reachability,
+  and last backup age are monitored. In initial Dell-only `local` mode
+  (`ADR-0101`), pinned offline image tarballs and Sigstore trust roots live
+  locally under `{DATA_ROOT}/offline-cache/{images,sigstore-tuf,manifests}`,
+  and the add-on ACP banner (plus `{BACKUP_HOST}` once attached) provides an
+  external private dead-man's switch if the Dell goes silent for over 24 hours.
 
 ### Red trunk notice (ADR-0016)
 
@@ -293,8 +299,8 @@ If a dedicated bridge is built later, it follows part 16 for signing. The
   by **kernel memory PSI** (`meanders.cgroup.psi.some_avg10{resource="memory"}`)
   combined with **non-reclaimable utilization relative to the active state's
   available headroom** (`reliability.degradation.thresholds_pct`, default
-  `[75, 82, 88, 93]`, ADR-0087) — never raw percent of `resources.cap_gb`, so
-  proven healthy day and heavy-window states stay at `L0_FULL` — and stepping
+  `[75, 82, 88, 93]`, ADR-0087)—never raw percent of `resources.cap_gb`, so
+  proven healthy day and heavy-window states stay at `L0_FULL`—and stepping
   back down only after the 10-minute hysteresis window
   (`checkpoint.hysteresis_minutes`, ADR-0044).
 * The active ladder step, triggering metric, and reason are shown in the
@@ -304,7 +310,10 @@ If a dedicated bridge is built later, it follows part 16 for signing. The
 
 * **High availability with two hosts.** Too much for one owner.
 * **Hosted monitoring.** Breaks the home-network rule for telemetry.
-* **Backups to the same drive.** Rejected by ADR-0013.
+* **Backups to the same drive.** Rejected as the permanent target by ADR-0013;
+  permitted temporarily for initial Dell-only deployment in `local` mode under
+  `ADR-0101` with `0750` isolation, `expire-auto=n`, and an explicit dashboard
+  reminder until `{BACKUP_HOST}` or offline encrypted third copies are attached.
 
 ## Cross-cutting concerns
 

@@ -82,7 +82,7 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0073 | Accept the method catalog recommendations |
 | 0074 | Single source of truth for the specification |
 | 0075 | One Compose project, no on-demand agents, and queue scope rules |
-| 0076 | One balanced profile, the 0.6B reranker only, and the app heap rule |
+| 0076 | One balanced profile, the `0.6B` reranker only, and the app heap rule |
 | 0077 | Evolution and compatibility policy |
 | 0078 | Balanced profile states and the L12.9 model |
 | 0079 | Staged weekend suites on the Dell |
@@ -107,6 +107,7 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0098 | 90 percent mutation testing pass bar while keeping 100 percent on all other quality gates |
 | 0099 | Atomic 400k-token self-contained build task decomposition for Stages B0.5 to B5 |
 | 0100 | Global zero-exception commit, push, and release blocking on heavy-run failures and flagged findings (GATE_VERSION 0.9.0) |
+| 0101 | Local Dell-only backup target mode with optional `{BACKUP_HOST}` SSH expansion |
 
 ## Where these decisions supersede the brief
 
@@ -134,7 +135,7 @@ ADR-0019, ADR-0074, and ADR-0076). Where an ADR changes it, the ADR wins.
 | "SonarQube self-hosted is out" and the quality gate tools | ADR-0034 (SpotBugs, PMD and CodeQL replace it) |
 | Rule: no code until the owner approves the specification (AGENTS.md rule 1, ADR-0015 exception) | ADR-0031 (stricter, no exceptions) |
 | Release gate and quality thresholds below 100 percent (part 15) | ADR-0032 |
-| Backups on an external network share or NAS (ADR-0013) | ADR-0034 (the second machine, `{BACKUP_HOST}`) |
+| Backups on an external network share or NAS (ADR-0013) | ADR-0034 (the second machine, `{BACKUP_HOST}`); amended in part by ADR-0101 (local Dell-only default for initial deployment, `{BACKUP_HOST}` SSH mode kept configurable) |
 | Java vendor and signing choices left open in ADR-0027 | ADR-0035 (Amazon Corretto 25; the pipeline signs with a key in the encrypted settings) |
 | Repository public with no licence | ADR-0019, ADR-0020 (GPL-3.0-or-later) |
 | ADR-0018 (licence question, competitor tracking) | ADR-0019 amends it |
@@ -154,7 +155,7 @@ ADR-0019, ADR-0074, and ADR-0076). Where an ADR changes it, the ADR wins.
 | "Scale-out" and "Future GPU worker" (workers register with the Dell) | ADR-0023 (a worker may be a container, and it still registers with the primary host) |
 | Technology table: "Start-up and RAM" (AOT cache, native images) | ADR-0023 (not changed in principle; shipped inside the image) |
 | BM25 lexical scoring in OpenSearch hybrid search, L1, and L7 | ADR-0052 (replaced by ONNX Learned Sparse + Dense + exact/phrase filters via RRF) |
-| Restated budgets/settings across parts; 4B reranker; "Ultra" tuning preset; overnight Compose profile | ADR-0074, ADR-0075, ADR-0076, ADR-0078 |
+| Restated budgets/settings across parts; `4B` reranker; "Ultra" tuning preset; overnight Compose profile | ADR-0074, ADR-0075, ADR-0076, ADR-0078 |
 | Weekend reduced-product mode (8.0 GB / 5.0 GB) | ADR-0079, ADR-0080 (staged weekend suites S1–S6 <= 2.4 GB) |
 | Framework/tool versions pinned only at build time | ADR-0081 (locked stack versions in Part 33) |
 | Method traceability as 45 summary rows in Part 7 | ADR-0082 (45 per-family files in `docs/traceability/methods/`) |
@@ -167,7 +168,7 @@ ADR-0019, ADR-0074, and ADR-0076). Where an ADR changes it, the ADR wins.
 | 1k vs 8k `llm-embed` contradiction; no Stanford CoreNLP | ADR-0092 (full GPLv3 Stanford CoreNLP in `Heavy-JVM`; two-speed 1k daytime / 8k `Heavy-Native-AI` chunking) |
 | OpenSearch log storage without Tempo/Loki; minimal agent MCP telemetry | ADR-0093 (full Grafana LGTM with 24/7 `loki` + `tempo` inside exact `13.00 GB` proof + Agent Diagnostic MCP Toolkit) |
 | Dashboard approval on restarts/re-embeds/model delete; 15-min approval expiry | ADR-0094 (Maximum Autonomy self-healing & tuning, clean-session prompt-injection barrier, Async Approval Inbox) |
-| 9 core reviews (`GATE_VERSION` 0.6.0); 45-family `FAM_RE`; unbudgeted TS/PHP & missing shell mutation harness | ADR-0095 (10th core review `maintainability-review`, `GATE_VERSION` `0.7.0`, 70-family `FAM_RE`, `StrykerJS`/`Infection` budgets + shell mutation harness) |
+| 9 core reviews (`GATE_VERSION` 0.6.0); 45-family `FAM_RE`; unbudgeted TS/PHP & missing shell mutation harness | ADR-0095 (tenth core review `maintainability-review`, `GATE_VERSION` `0.7.0`, 70-family `FAM_RE`, `StrykerJS`/`Infection` budgets + shell mutation harness) |
 | 96-gap register (`Part 19`) | ADR-0096 (232-gap register), ADR-0097 (261-gap register closing 29 pre-coding blockers and real-world gaps; `GATE_VERSION` `0.8.0`) |
 | 100 percent mutation testing score bar (`ADR-0032`, `ADR-0038`, `ADR-0049`, `ADR-0070`, `ADR-0086`, `ADR-0095`) | ADR-0098 (90 percent mutation bar across all 4 languages and `GanitEvolve`; 100 percent retained on all other tests, coverage, fuzzing, PBT, integration, and E2E gates) |
 | Coarse stage-only build plan (`ADR-0089`, `Part 33`) | ADR-0099 (atomic `<= 400k`-token self-contained task catalog in `docs/build-plan/` for Stages `B0.5` to `B5`) |

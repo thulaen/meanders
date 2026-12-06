@@ -1,6 +1,6 @@
 # ADR-0034: Dell memory cap, observability stack and the role of the second machine
 
-Status: Accepted (reduced product mode of part 23 superseded in part by ADR-0079; the always-on total of item 6 is now owned by part 34; LGTM observability amended by ADR-0093)
+Status: Accepted (reduced product mode of part 23 superseded in part by ADR-0079; the always-on total of item 6 is now owned by part 34; LGTM observability amended by ADR-0093; item 5 amended in part by ADR-0101 for initial local Dell-only backup mode)
 Date: 2026-12-02
 Decided by: Owner (thulaen). The numbers were drafted by an agent and are
 verified by the memory tests of part 15.

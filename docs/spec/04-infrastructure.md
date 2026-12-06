@@ -1,6 +1,6 @@
 # Infrastructure
 
-Status: Approved by the owner on 2026-12-03 (ADR-0026, ADR-0093, ADR-0096)
+Status: Approved by the owner on 2026-12-03 (ADR-0026, ADR-0093, ADR-0096; amended by ADR-0101 on 2026-12-05)
 Part: 4 of the Meanders specification
 Related: [part 3](03-architecture.md), [part 14](14-reliability-and-operations.md),
 [part 22](22-operations-and-reliability.md),
@@ -9,6 +9,7 @@ Related: [part 3](03-architecture.md), [part 14](14-reliability-and-operations.m
 [ADR-0022](../adr/0022-java-se-25-lts.md),
 [ADR-0023](../adr/0023-docker-compose-deployment.md),
 [ADR-0026](../adr/0026-infrastructure-decisions.md),
+[ADR-0101](../adr/0101-local-dell-only-backup-mode.md),
 [handoff brief](../handoff-brief.md)
 
 ## Context
@@ -52,7 +53,7 @@ decisions in ADR-0026.
 | `kafka` | Pinned official image, KRaft, one node | yes |
 | `temporal` | Pinned official image | yes |
 | `llm-embed` | llama.cpp server, embedding model | yes |
-| `llm-rerank` | llama.cpp server, 0.6B reranker | yes |
+| `llm-rerank` | llama.cpp server, `0.6B` reranker | yes |
 | `onnx` | ONNX Runtime service for GLiNER and classifiers | yes |
 | `opa` | Pinned official Open Policy Agent image | yes |
 | `worker` | Same image as `app` with the worker role | yes |
@@ -119,20 +120,23 @@ Gap 249 / ADR-0097); dedicated `tempo` traces keep `traces.retention_days`
 
 ### Data engine, Linux host, and network hardening (ADR-0096, ADR-0097)
 
-* **PostgreSQL local WAL spool, `backup` SSH shipper, and archive circuit
-  breaker (Gap 147 / #51, Gap 240 / ADR-0097):** Because `postgres` stays
-  strictly on `internal: true` with zero outbound route, `archive_command`
+* **PostgreSQL local WAL spool, `backup` archiver/shipper, and archive circuit
+  breaker (Gap 147 / #51, Gap 240 / ADR-0097, ADR-0101):** Because `postgres`
+  stays strictly on `internal: true` with zero outbound route, `archive_command`
   writes WAL segments strictly to a shared local `{DATA_ROOT}/wal-spool` volume
   capped at `postgres.wal.max_local_gb` (default 8 GB), and the `backup`
-  container ships spooled segments to `{BACKUP_HOST}` over SSH every 1 to 2
-  minutes. Crossing the cap trips the archive circuit breaker, pauses
-  non-critical batch writes, and fires a P1 alert; if unarchived WAL segments
-  are ever discarded to preserve `{DATA_ROOT}` headroom above
-  `storage.free_hard_pct`, `operations` marks the PITR chain broken and triggers
-  an automatic forced full backup as soon as `{BACKUP_HOST}` returns. PostgreSQL
-  initializes with `data_checksums = on` (Gap 152 / #56), `PGDATA` uses `0750`
-  group read permissions so `backup` (`cap_drop: [ALL]`) reads cleanly without
-  `EACCES`, and `pgBackRest` verifies page checksums during weekly backups.
+  container archives spooled segments every 1 to 2 minutes to the configured
+  repository (`{DATA_ROOT}/backups/pgbackrest` in initial Dell-only `local`
+  mode per `ADR-0101`, or `{BACKUP_HOST}` over SSH in `remote` mode). Crossing
+  the cap trips the archive circuit breaker, pauses non-critical batch writes,
+  and fires a P1 alert; if unarchived WAL segments are ever discarded to
+  preserve `{DATA_ROOT}` headroom above `storage.free_hard_pct`, `operations`
+  marks the PITR chain broken and triggers an automatic forced full backup as
+  soon as the configured backup repository and `{DATA_ROOT}` headroom recover.
+  PostgreSQL initializes with `data_checksums = on` (Gap 152 / #56), `PGDATA`
+  uses `0750` group read permissions so `backup` (`cap_drop: [ALL]`) reads
+  cleanly without `EACCES`, and `pgBackRest` verifies page checksums during
+  weekly backups.
 * **OpenSearch single-node green health, Faiss circuit breaker, & watermark
   alignment (Gaps 154–155, Gap 251 / ADR-0097):** All single-node index
   templates set `number_of_replicas: 0`, `dynamic: strict`, and
@@ -148,7 +152,8 @@ Gap 249 / ADR-0097); dedicated `tempo` traces keep `traces.retention_days`
   `opensearch.watermark.flood_stage_pct` (default 97 percent), with automatic
   `read_only_allow_delete` recovery in Runbook 6. Disk capacity budgets 3x
   OpenSearch vector index size (live + blue/green + local `fs` snapshot staging
-  before `backup` archives to `{BACKUP_HOST}`, Gap 240).
+  before `backup` archives to `{DATA_ROOT}/backups/pgbackrest` in `local` mode
+  per `ADR-0101` or `{BACKUP_HOST}` in `remote` mode, Gap 240).
 * **Kafka 4.x KRaft retention and power-loss fsync (Gap 156 / #60):** Kafka
   enforces `kafka.log.retention_hours` (default 168 hours, covering a long
   weekend while `aegis` is stopped) and `kafka.log.retention_bytes_gb` (default
@@ -203,12 +208,24 @@ Gap 249 / ADR-0097); dedicated `tempo` traces keep `traces.retention_days`
     certificates with Spring Boot `SslBundle` hot reload, and Windows
     `mcp-remote` clients trust the private root CA via `NODE_EXTRA_CA_CERTS`
     (Gap 185, Gap 253).
-  * `{BACKUP_HOST}` restricts the Dell's SSH key via forced-command `pgbackrest`
-    server filtering with `expire-auto=n` (never literal `chattr +a`, which
-    would block atomic `backup.info` updates; `{BACKUP_HOST}` performs retention
-    pruning locally so a Dell-side error cannot wipe remote history, Gap 240),
-    and supports periodic `age`-encrypted off-site / rotated offline 3rd copies
-    (3-2-1 rule) preserving 16+ month historical Search Console data.
+  * Under `ADR-0101`, initial Release 1 deployments default to local Dell-only
+    backup mode writing encrypted `pgBackRest` archives to
+    `{DATA_ROOT}/backups/pgbackrest` (`0750` restricted backup group ownership)
+    via `{DATA_ROOT}/config/pgbackrest/pgbackrest.conf` with `expire-auto=n`,
+    `repo1-retention-full-type=count`, and `repo1-retention-full=4` (never
+    literal `chattr +a`, which would block atomic `backup.info` updates; old
+    local backups are pruned only via owner-authorized privileged host
+    execution of `pgbackrest expire` per Runbook 6) and provisioning
+    `{DATA_ROOT}/offline-cache/{images,sigstore-tuf,manifests}` (`0750`, Gaps
+    174, 177, 240). When `{BACKUP_HOST}` is attached (`remote` mode),
+    `{BACKUP_HOST}` restricts the Dell's isolated Ed25519 SSH key
+    (`{DATA_ROOT}/backups/ssh/`, `0700`/`0600`) via a forced-command wrapper
+    inspecting `$SSH_ORIGINAL_COMMAND` (allowing `pgbackrest` remote protocol
+    commands while rejecting `expire` and `stanza-delete`) with `expire-auto=n`
+    (`{BACKUP_HOST}` performs retention pruning locally so a Dell-side error
+    cannot wipe remote history, Gap 240), and supports periodic `age`-encrypted
+    off-site / rotated offline third copies (3-2-1 rule) preserving 16+ month
+    historical Search Console data.
 * **Apache AGE vs PostgreSQL CVE decoupling (Gap 224 / #128):** A custom image
   rebuild pipeline builds Apache AGE against each pinned PostgreSQL 19 minor
   security release; if AGE lags an urgent PostgreSQL CVE fix, the verified
@@ -254,7 +271,8 @@ the host and the page cache.
 | Kafka logs | Second SSD | Large |
 | Models | Second SSD | Large |
 | Build caches, package stores, runner workspace, temp | Second SSD | ADR-0013 |
-| Backups, cold-tier history and the git mirror | The second machine, `{BACKUP_HOST}` (ADR-0013, ADR-0034) | Never on the data drive |
+| Backups, cold-tier history and the git mirror | The second machine, `{BACKUP_HOST}` (ADR-0013, ADR-0034), or local `{DATA_ROOT}/backups/pgbackrest` on the Dell for initial deployment (ADR-0101) | Off-host when `{BACKUP_HOST}` is online; isolated `0750` repo with `expire-auto=n` in local mode |
+| Offline image and Sigstore root cache | Second SSD (`{DATA_ROOT}/offline-cache/{images,sigstore-tuf,manifests}`) | Offline recovery (Gaps 174, 177, 240) |
 | Encrypted settings and keys | Second SSD, plus an offline copy kept by the owner | Recovery |
 
 Docker's data root is set to a folder on the second SSD in the daemon
@@ -294,24 +312,32 @@ stays unencrypted and the encrypted backups and settings file remain the
 protection. The question whether to encrypt the second SSD is closed (part 18, row G).
 The dashboard records which case applies.
 
-**Free-space alerts and backup separation (gap 28).** The storage module
-refuses a backup target whose filesystem UUID equals the data drive's. The
-backup-target interface has an acceptance test that writes, reads back and
-verifies a sample before a target is accepted (ADR-0013).
+**Free-space alerts and backup separation (gap 28).** In `remote` mode, the
+storage module refuses a backup target whose filesystem UUID equals the data
+drive's. In owner-approved Dell-only `local` mode (`ADR-0101`), the storage
+module accepts `{DATA_ROOT}/backups/pgbackrest` on the data drive while
+displaying a dashboard reminder that off-host redundancy is not yet active. In
+both modes, the backup-target interface has an acceptance test that writes,
+reads back and verifies a sample before a target is accepted (ADR-0013).
 
 ### Backups and where they run
 
 Backups run in a separate `backup` container that is not part of the data path.
 It runs pgBackRest for Postgres with point-in-time recovery (part 14) and
 archives OpenSearch snapshots, Kafka offsets that matter, the settings and the
-registry. It reaches `{BACKUP_HOST}` over SSH, mounts `{DATA_ROOT}/wal-spool`
-read-write (to prune shipped WAL segments), and mounts `PGDATA` (with `0750`
-group read permissions) and OpenSearch data volumes read-only.
+registry. It targets either `{DATA_ROOT}/backups/pgbackrest` in initial Dell-only `local`
+mode (`ADR-0101`) or `{BACKUP_HOST}` over SSH in `remote` mode, mounts
+`{DATA_ROOT}/wal-spool` read-write (to prune archived WAL segments), and mounts
+`PGDATA` (with `0750` group read permissions) and OpenSearch data volumes
+read-only.
 The `archive_command` writes WAL segments to the shared local
 `{DATA_ROOT}/wal-spool` volume inside `postgres`'s `internal: true` network, and
-the `backup` container ships spooled segments and scheduled backups to
-`{BACKUP_HOST}` over SSH (Gap 240 / ADR-0097). The local archive spool step is
-the only backup step in the data path.
+the `backup` container archives spooled segments and scheduled backups to the
+configured repository (`local` `{DATA_ROOT}/backups/pgbackrest` or `remote`
+`{BACKUP_HOST}` over SSH) using `expire-auto=n` in
+`{DATA_ROOT}/config/pgbackrest/pgbackrest.conf` (Gap 240 / ADR-0097 /
+ADR-0101). The local archive spool step is the only backup step in the data
+path.
 It is a job-like container: the scheduler admits it with a memory estimate of
 0.5 GB, and it is not part of the always-on total.
 OpenSearch can be rebuilt from Postgres except for vectors, so vector
