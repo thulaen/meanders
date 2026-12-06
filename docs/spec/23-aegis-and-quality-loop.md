@@ -183,8 +183,9 @@ case, run by the `readiness-tests` hook and in Tier 2):
     `review-receipt.sh` maps `pipeline/*` to `container-deploy` and verifies
     genuine reverts on pipeline `Revert "` commits; `common.sh` includes
     `pipeline/*` in R7 code paths, `.kts` (`//`) in R8 markers, and honors
-    `MEANDERS_AMEND=1` alongside `READINESS_AMEND=1`; `lefthook.yml` runs the
-    full `tools/hooks/tests/run-all.sh` and scopes `Thread.sleep` checks to
+    `MEANDERS_AMEND=1` alongside `READINESS_AMEND=1`; `lefthook.yml` covers the
+    full `tools/hooks/tests/run-all.sh` suite via its disjoint `non-readiness`
+    and `readiness` entries (REQ-23-101) and scopes `Thread.sleep` checks to
     test files and `@SuppressWarnings` checks to unapproved suppressions;
     `GATE_VERSION` adds `0.6.0`.
 22. Tenth core review (`maintainability-review`), 70-family `FAM_RE`,
@@ -297,9 +298,13 @@ case, run by the `readiness-tests` hook and in Tier 2):
 1. `lefthook.yml`: a `readiness-staged` command in `pre-commit` running
    `tools/hooks/check-readiness.sh --staged`, a `readiness-message` command
    in `commit-msg` running `tools/hooks/check-readiness.sh --message {1}`,
-   the full hook test suite (`bash tools/hooks/tests/run-all.sh`) whenever hook
-   files change (ADR-0086, replacing the narrower `run-all.sh readiness` and
-   single-script `test-block-hook.sh` invocations), and narrowed anti-cheating
+   the hook test suite split with zero overlap between `hook-tests`
+   (`bash tools/hooks/tests/run-all.sh non-readiness`) and `readiness-tests`
+   (`tools/hooks/tests/run-all.sh readiness`) whenever hook files change
+   (ADR-0086 full-suite coverage preserved; disjoint parallel split per
+   REQ-23-101 under `Owner-Approval: ADR-0107`; plain
+   `bash tools/hooks/tests/run-all.sh` runs every script in parallel), and
+   narrowed anti-cheating
    checks (`Thread.sleep` scoped to test files; `@SuppressWarnings` scoped to
    unapproved suppressions; ADR-0069, ADR-0086).
 2. `tools/hooks/check-push.sh`: run `--commit <sha>` for each outgoing commit
@@ -385,7 +390,7 @@ case, run by the `readiness-tests` hook and in Tier 2):
 * The R9 test path `src/test/*` matches from the repository root. The other test patterns match below the root.
 * The comparison of an ADR with its commit history for R11 (Tier 3) is not implemented yet. The check of the `Owner-Approval:` trailer is.
 * R12 is literal: `default : 5` (a colon after the word) reads the value `:`, because the value is the next token of the allowed characters after the spaces; the value is the next token after `default`, so prose such as "default is 5" reads as the value `is`. The tree has no conflict under this reading, and prose should not use `default` next to a backticked setting.
-* `hook-tests` in `lefthook.yml` runs the full `bash tools/hooks/tests/run-all.sh` suite (covering blocking hook, readiness R1–R14, review receipts, push SHA-256, `check-staged.sh`, and `check-commit-msg.sh`) whenever hook files change (ADR-0086).
+* `hook-tests` (`bash tools/hooks/tests/run-all.sh non-readiness`) and `readiness-tests` (`tools/hooks/tests/run-all.sh readiness`) in `lefthook.yml` execute as disjoint halves with zero duplicate execution whenever hook files change (each parallelizing its own subset internally via `run-all.sh` within the host worker cap), together covering the entire hook test suite (blocking hook, readiness R1–R14, review receipts, push SHA-256, `check-staged.sh`, `check-commit-msg.sh`, heavy gate, privacy encoding, isolation, and parallel runner; ADR-0086, REQ-23-101). Plain `bash tools/hooks/tests/run-all.sh` still runs every script in parallel.
 * `--staged` runs R1 to R6 only. R12 and R14 run in `--all`. R13 runs in `--message` and `--commit`.
 * `--all` reads the index, like `--staged`. `check-push.sh` runs it once per push, so the pre-push check judges the index of the repository where the push runs, not the pushed commits. The commits themselves are judged by `--commit`. This limit stays; Tier 3 on the pushed commits is the backstop.
 * A commit is a revert only when its subject starts with `Revert "` and its message has a line `This reverts commit <sha>`. A `Revert "` subject without that line fails R7 with its own message and is then judged as an ordinary commit. The line on any other subject is ordinary text: the commit is judged as an ordinary commit with its own `Spec:` trailer, and R8 to R10 apply. The revert exemption from R8 to R10 also needs a genuine revert: every changed path of the commit is among the paths touched by the reverted commit, and every path touched by the reverted commit has, in the commit, the same content as in the parent of the reverted commit (a deleted path is absent). A commit that adds another file, or restores only some of the paths, is judged as an ordinary commit and carries its own `Spec:` trailer.
@@ -749,6 +754,132 @@ Edge cases:
 * `TMPDIR` unset or a symlink: case 8 and case 7.
 * A fixture that fails midway still leaves the guard values comparable: case 9.
 * Detached `HEAD` in the worktree: the guard records `HEAD` only.
+
+### Parallel hook test runner and disjoint lefthook split (ADR-0107)
+
+In plain words: running all hook test scripts one after another took about six
+minutes, and `lefthook.yml` ran the readiness scripts twice on every hook
+commit (once inside `hook-tests` and again inside `readiness-tests`). Running
+the test scripts in parallel and splitting the two Lefthook entries into
+disjoint halves cuts commit-time hook testing to roughly 20–30 seconds without
+dropping a single test or weakening `REQ-23-070`.
+
+* **Parallel execution and worker cap (`REQ-23-101`).**
+  `tools/hooks/tests/run-all.sh` runs matching test scripts concurrently using a
+  pure-bash bounded worker pool (zero Python, zero `xargs` portability quirks).
+  Concurrency is controlled by `--jobs N` (or `--jobs=N`) on the command line
+  (if repeated, the last `--jobs` value wins), falling back to
+  `MEANDERS_HOOK_TEST_JOBS` when non-empty, and otherwise computing a
+  host-sized count: `min(nproc, 8)` on hosts with at most `32 GiB` of RAM (such
+  as the Dell host, or if `/proc/meminfo` is unreadable, with `cpus=1` fallback
+  if `nproc` is unavailable) and `nproc` on high-memory hosts above `32 GiB`
+  (such as AWS CodeBuild `BUILD_GENERAL1_2XLARGE`). Passing `--jobs 1` forces
+  serial execution for debugging. `run-all.sh` reads `MEANDERS_HOOK_TEST_JOBS`
+  before sourcing `clean-env.sh`, so `clean-env.sh` still clears every
+  inherited `MEANDERS_*` variable except `MEANDERS_DELL_HEAVY_LOCK_HELD` before
+  any child suite starts (`REQ-23-100`). Only the selected concurrency source
+  (explicit `--jobs` when given, otherwise non-empty `MEANDERS_HOOK_TEST_JOBS`)
+  is validated against `^[1-9][0-9]*$`; any invalid value, empty `--jobs=`,
+  missing `--jobs` argument, unknown flag, duplicate filter, or unknown filter
+  exits `2` with a usage message on standard error.
+* **Filter modes (`REQ-23-101`).** `run-all.sh` supports three filter modes:
+  omitted / empty (all `test-*.sh` scripts), `readiness` (only
+  `test-readiness*.sh`, preserving `REQ-23-070`), and `non-readiness` (all
+  `test-*.sh` scripts excluding `test-readiness*.sh`). The `readiness` and
+  `non-readiness` sets are strictly disjoint and their union equals the full
+  `test-*.sh` set. Options and filter may appear in either order.
+* **Full Defect-Capture Mode and deterministic output (`REQ-23-101`).** Every
+  matching script executes to completion (never aborting on the first failure).
+  Each worker writes its combined output and exit code to isolated per-script
+  files inside a private temporary directory created via `mktemp -d` under
+  `${TMPDIR:-$(te_default_tmp)}` from `clean-env.sh` (never hardcoded `/tmp`,
+  exiting `2` fail-closed if directory creation fails), removed automatically
+  on `EXIT`; `INT`/`TERM` traps terminate active child workers, remove the
+  temporary directory, and exit `130`/`143`. After all workers finish,
+  `run-all.sh` prints results in locale-stable `LC_ALL=C` sorted script-name
+  order (without overriding `LC_ALL` for child suites that require UTF-8),
+  preserving the exact line format (`ok    <name>: <last>` or
+  `FAIL  <name> (exit <rc>)` plus up to 20 matching `FAIL`/`MISMATCH` lines and
+  six-space indented `<last>`), followed by
+  `run-all: <total> scripts, <failed> failed`, exiting `0` only when `<failed>`
+  is `0` and `<total>` is greater than `0` (exiting `1` on any test failure or
+  when zero scripts match).
+* **Disjoint `lefthook.yml` split (`REQ-23-101`).** `lefthook.yml` keeps both
+  `hook-tests` (`bash tools/hooks/tests/run-all.sh non-readiness`) and
+  `readiness-tests` (`tools/hooks/tests/run-all.sh readiness`) on glob
+  `{.claude/hooks/*,tools/hooks/**}` as disjoint halves with zero overlap
+  (keeping `pre-commit` commands serial so `heavy-gate` runs first and total
+  Dell concurrency stays within `min(nproc, 8)`, while each half parallelizes
+  its own subset via `run-all.sh`). This preserves `REQ-23-070`, and plain
+  `bash tools/hooks/tests/run-all.sh` runs every hook test script in parallel.
+* **Tier 1 and R11 compliance.** `run-all.sh` and its test script remain pure
+  bash (`<= 400` lines, `<= 80` characters per line, `<= 40` lines per
+  function, zero Python, no private details per ADR-0019) and land under
+  `Owner-Approval: ADR-0107`.
+
+Test cases below are numbered inside this section ("parallel runner test case
+N"). Given/When/Then:
+
+1. Given a directory with both `test-readiness*.sh` and non-readiness
+   `test-*.sh` scripts, when `run-all.sh` runs with no filter, then all scripts
+   run in parallel, output lines appear in deterministic `LC_ALL=C` sorted
+   script-name order, the summary prints `run-all: N scripts, 0 failed`, and
+   exit status is `0`.
+2. Given the same directory, when `run-all.sh readiness` and
+   `run-all.sh non-readiness` each run, then `readiness` runs only
+   `test-readiness*.sh`, `non-readiness` runs only non-readiness `test-*.sh`,
+   the two sets have zero overlap, and their union equals all `test-*.sh`
+   scripts.
+3. Given mock scripts that record active-worker marker files during a brief
+   delay, when `run-all.sh --jobs 1` runs versus `run-all.sh --jobs 4`, then
+   both produce identical sorted summaries and exit `0`, `--jobs 1` never
+   exceeds peak concurrency `1`, `--jobs 4` stays within peak concurrency `4`
+   while running multiple scripts simultaneously, and
+   `MEANDERS_HOOK_TEST_JOBS=2` caps concurrency at `2` while remaining unset
+   inside child suites (`REQ-23-100`).
+4. Given mock scripts where one script fails with `FAIL` lines while remaining
+   scripts pass, when `run-all.sh` runs in Full Defect-Capture Mode, then every
+   remaining script still runs to completion, output lists all scripts in sorted
+   order including the failing script's `FAIL` lines and exit code, the summary
+   reports `N scripts, 1 failed`, and `run-all.sh` exits `1`.
+5. Given invalid arguments (`--jobs 0`, `--jobs -1`, `--jobs abc`, `--jobs 00`,
+   `--jobs=`, missing `--jobs` value, `MEANDERS_HOOK_TEST_JOBS=0`, unknown
+   flag, unknown filter, or duplicate filter), when `run-all.sh` runs, then it
+   prints a usage error to stderr and exits `2`.
+6. Given the real `lefthook.yml`, when inspected, then `hook-tests` invokes
+   `bash tools/hooks/tests/run-all.sh non-readiness`, `readiness-tests` invokes
+   `tools/hooks/tests/run-all.sh readiness`, both target
+   `{.claude/hooks/*,tools/hooks/**}`, and `lefthook validate` passes.
+7. Given a directory with zero matching scripts for the selected filter, when
+   `run-all.sh` runs, then it prints `run-all: no test scripts found` to stderr
+   and exits `1`.
+8. Given caller-exported `MEANDERS_CI=1`, `MEANDERS_DELL_HEAVY_LOCK_HELD=1`,
+   and `GIT_DIR=/nonexistent`, when `run-all.sh` runs in parallel mode, then
+   every worker inherits the `clean-env.sh` isolated environment (`MEANDERS_CI`
+   and `GIT_DIR` unset, `MEANDERS_DELL_HEAVY_LOCK_HELD=1` preserved).
+
+Edge cases:
+
+* `--jobs N` greater than the count of matching scripts runs only the matching
+  scripts without stalling or leaking background processes.
+* Explicit `--jobs N` overrides `MEANDERS_HOOK_TEST_JOBS` (even when the
+  environment variable is invalid); repeated `--jobs` flags use the last value;
+  empty `MEANDERS_HOOK_TEST_JOBS=""` falls back to the host-sized default,
+  while non-empty invalid values exit `2`.
+* Both `--jobs N` and `--jobs=N` work before or after the filter argument.
+* Temporary per-run output directories live under `${TMPDIR:-$(te_default_tmp)}`
+  via `mktemp -d` (exiting `2` fail-closed on creation failure) and are deleted
+  on `EXIT`; `INT`/`TERM` traps terminate running workers, clean up, and exit
+  `130`/`143`.
+* Missing `nproc` or unreadable `/proc/meminfo` falls back safely to `cpus=1`
+  and the conservative `<= 32 GiB` worker cap.
+* Scripts emitting `MISMATCH` lines, multi-line output, or empty output never
+  interleave with sibling workers' output, and script ordering stays identical
+  across locales (`LC_ALL=C` sorting without overriding child `LC_ALL`).
+* Existing readiness suites (`test-readiness-smoke.sh`,
+  `test-readiness-integration.sh`, `test-readiness-e2e.sh`) and isolation
+  suites (`test-env-isolation.sh`) continue to pass (`REQ-23-070`,
+  `REQ-23-097`, `REQ-23-100`).
 
 ### Aegis components
 
