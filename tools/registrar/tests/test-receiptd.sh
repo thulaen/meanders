@@ -45,12 +45,14 @@ assert_out() {
 }
 send_pipe() {
   local st=$1 req=$2
-  printf '%s\n' "$req" | MEANDERS_REGISTRAR_DIR="$st" \
+  printf '%s\n' "$req" | MEANDERS_DATA_ROOT="$WORK" \
+    MEANDERS_REGISTRAR_DIR="$st" \
     MEANDERS_PEERCRED_REQUIRED=0 bash "$SUT" --handle-request
 }
 start_daemon() {
   local st=$1 sock=$2 uids=$3 i=0
-  MEANDERS_REGISTRAR_DIR="$st" MEANDERS_SOCKET_PATH="$sock" \
+  MEANDERS_DATA_ROOT="$WORK" \
+    MEANDERS_REGISTRAR_DIR="$st" MEANDERS_SOCKET_PATH="$sock" \
     MEANDERS_ALLOW_UIDS="$uids" MEANDERS_CLIENT_USER="" \
     bash "$SUT" --serve >/dev/null 2>&1 &
   DAEMON_PID=$!
@@ -163,9 +165,9 @@ test_append_only_and_schema() {
 }
 
 test_tamper_and_symlinks() {
+  local -x MEANDERS_DATA_ROOT="$WORK"
   local st="${WORK}/store3" linkst="${WORK}/linkstore"
-  mkdir -p "$st"; chmod 0750 "$st"
-  ln -s "$st" "$linkst"
+  mkdir -p "$st"; chmod 0750 "$st"; ln -s "$st" "$linkst"
   assert_out "symlink store rejected" 1 "store unavailable" \
     send_pipe "$linkst" "INIT ${K1} auth-1"
   ln -s /etc/passwd "${st}/${K1}.receipt"
@@ -207,14 +209,17 @@ test_serve_and_peercred() {
   local st="${WORK}/store4" sock="${WORK}/run/receiptd.sock"
   mkdir -p "$st"; chmod 0755 "$st"
   assert_fail "serve rejects world-readable store" \
-    env MEANDERS_REGISTRAR_DIR="$st" MEANDERS_SOCKET_PATH="$sock" \
+    env MEANDERS_DATA_ROOT="$WORK" \
+    MEANDERS_REGISTRAR_DIR="$st" MEANDERS_SOCKET_PATH="$sock" \
     bash "$SUT" --serve --dry-run
   chmod 0750 "$st"
   assert_out "serve dry-run ok" 0 "mode=0660" \
-    env MEANDERS_REGISTRAR_DIR="$st" MEANDERS_SOCKET_PATH="$sock" \
+    env MEANDERS_DATA_ROOT="$WORK" \
+    MEANDERS_REGISTRAR_DIR="$st" MEANDERS_SOCKET_PATH="$sock" \
     bash "$SUT" --serve --dry-run
   assert_out "pipe peercred required fails closed" 1 "peercred unavailable" \
-    bash -c "printf 'PING\n' | MEANDERS_REGISTRAR_DIR='${st}' \
+    bash -c "printf 'PING\n' | MEANDERS_DATA_ROOT='${WORK}' \
+    MEANDERS_REGISTRAR_DIR='${st}' \
       MEANDERS_PEERCRED_REQUIRED=1 bash '${SUT}' --handle-request"
   assert_fail "client missing socket" \
     env MEANDERS_SOCKET_PATH="${WORK}/run/missing.sock" \
@@ -299,13 +304,32 @@ test_install_verify_and_perms() {
   chmod 0750 "$st"
 }
 
-test_config_guards
-test_protocol_validation
-test_append_only_and_schema
-test_tamper_and_symlinks
-test_serve_and_peercred
-test_root_serve_flow
-test_live_socket_flow
-test_install_verify_and_perms
+test_dagger_style_tmp_root() {
+  local t out
+  # Rule 5: data stays on BASE_TMP; /proc/self/root makes the path text
+  # fall outside /srv/data like the Dagger /run/meanders/tmp root.
+  t=$(mktemp -d "${BASE_TMP}/rcptd-dg.XXXXXX"); mkdir -p "${t}/run/meanders/tmp"
+  t="/proc/self/root${t}"
+  if out=$(RCPTD_NESTED=1 TMPDIR="${t}/run/meanders/tmp" \
+    bash "${HERE}/test-receiptd.sh" 2>&1); then
+    ok "store under /run/meanders-style TMPDIR"
+  else bad "dagger-style TMPDIR run: ${out}"; fi
+  rm -rf "$t"
+}
+
+if [ -n "${RCPTD_NESTED:-}" ]; then
+  test_protocol_validation
+  test_append_only_and_schema
+else
+  test_config_guards
+  test_protocol_validation
+  test_append_only_and_schema
+  test_tamper_and_symlinks
+  test_serve_and_peercred
+  test_root_serve_flow
+  test_live_socket_flow
+  test_install_verify_and_perms
+  test_dagger_style_tmp_root
+fi
 printf 'test-receiptd: %d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]
