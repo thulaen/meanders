@@ -34,7 +34,7 @@ inactivity with no commit or GitHub Issue update.
 | Module | Layer | Build stage | Owner | Since | Last activity | Status |
 |---|---|---|---|---|---|---|
 | `kernel` | 0 Kernel | B1 | unclaimed | 2026-12-03 | 2026-12-06 | active (B1-03 core + B1-04 error/result + B1-05 snapshots complete) |
-| `security` | 1 Foundation | B1 | unclaimed | 2026-12-03 | 2026-12-06 | active (B1-06a..d secrets, envelope, Ed25519, password+TOTP complete) |
+| `security` | 1 Foundation | B1 | unclaimed | 2026-12-03 | 2026-12-06 | active (B1-06a..e secrets, envelope, Ed25519, auth+TOTP, recovery+first-boot complete) |
 | `observability` | 1 Foundation | B1 | unclaimed | 2026-12-03 | 2026-12-03 | ready |
 | `settings` | 1 Foundation | B1 | unclaimed | 2026-12-03 | 2026-12-03 | ready |
 | `storage` | 1 Foundation | B1 | unclaimed | 2026-12-03 | 2026-12-03 | ready |
