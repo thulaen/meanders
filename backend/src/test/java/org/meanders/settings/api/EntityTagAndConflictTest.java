@@ -43,9 +43,10 @@ class EntityTagAndConflictTest {
         assertThat(weak.weakMatches(EntityTag.strong(5L))).isFalse();
 
         for (String bad : new String[] {
-                "", "v4", "\"\"", "\"v\"", "\"v0\"", "\"v-1\"",
-                "w/\"v4\"", "\"v99999999999999999999999\"", "\"v1a\"",
-                "\"v1", "v1\"", "W/"}) {
+                "", "v4", "\"\"", "\"v\"", "\"v0\"", "\"v-1\"", "\"+1\"",
+                "\"v+1\"", "\"v:1\"", "\"v1\u0661\"", "w/\"v4\"",
+                "\"v99999999999999999999999\"", "\"v1a\"",
+                "\"12", "v1\"", "W/"}) {
             assertThat(EntityTag.parse(bad)).isEmpty();
         }
         assertThatThrownBy(() -> EntityTag.strong(0L))
@@ -90,6 +91,9 @@ class EntityTagAndConflictTest {
         assertThat(err.summary()).contains("expected v1, actual v2");
         assertThat(err.metadata().get("etag")).contains("\"v2\"");
 
+        var zeroExp = new VersionConflict(
+                SITE, 0L, 1L, EntityTag.strong(1L), List.of());
+        assertThat(zeroExp.expectedVersion()).isZero();
         assertThatThrownBy(() -> new SettingDiff(
                 " ", null, null, null, false))
                 .isInstanceOf(IllegalArgumentException.class);
@@ -112,10 +116,16 @@ class EntityTagAndConflictTest {
         assertThat(snap.version()).isEqualTo(1L);
         assertThatThrownBy(() -> new SettingsSnapshot(
                 SITE, 0L, EntityTag.strong(1L), ok, now))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("etag must match version");
+        assertThatThrownBy(() -> new SettingsSnapshot(
+                SITE, 1L, EntityTag.weak(1L), ok, now))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("etag must match version");
         assertThatThrownBy(() -> new SettingsSnapshot(
                 SITE, 1L, EntityTag.strong(2L), ok, now))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("etag must match version");
     }
 
     @Property

@@ -57,9 +57,6 @@ public record EntityTag(long version, boolean weak) {
     }
 
     private static Optional<Long> parsePositiveVersion(String digits) {
-        if (digits.isEmpty()) {
-            return Optional.empty();
-        }
         for (int i = 0; i < digits.length(); i++) {
             char c = digits.charAt(i);
             if (c < '0' || c > '9') {
@@ -115,9 +112,6 @@ public record EntityTag(long version, boolean weak) {
             return Optional.empty();
         }
         String trimmed = header.trim();
-        if (trimmed.isEmpty()) {
-            return Optional.empty();
-        }
         if ("*".equals(trimmed)) {
             return Optional.of(IfMatch.Wildcard.INSTANCE);
         }
