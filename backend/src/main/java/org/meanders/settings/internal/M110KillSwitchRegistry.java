@@ -24,7 +24,7 @@ public final class M110KillSwitchRegistry {
 
     public boolean isKilled(String flagKey) {
         Objects.requireNonNull(flagKey, "flagKey");
-        return Boolean.TRUE.equals(killed.get(flagKey));
+        return killed.getOrDefault(flagKey, Boolean.FALSE);
     }
 
     public Result<Boolean> setKillSwitch(

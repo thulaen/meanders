@@ -7,6 +7,12 @@
 // REQ: REQ-25-001
 // REQ: REQ-25-004
 // REQ: REQ-33-002
+// REQ: REQ-15-122
+// REQ: REQ-15-123
+// REQ: REQ-15-124
+// REQ: REQ-29-021
+// REQ: REQ-29-023
+// REQ: REQ-33-007
 import com.github.spotbugs.snom.Confidence
 import com.github.spotbugs.snom.Effort
 import com.github.spotbugs.snom.SpotBugsTask
@@ -36,10 +42,8 @@ val tmpDir = System.getenv("TMPDIR")
     ?: "/srv/data/meanders/tmp"
 val jqwikDbPath = layout.buildDirectory.file("jqwik-database")
     .get().asFile.absolutePath
-val previewArgs = listOf(
-    "--enable-preview",
-    "--add-modules=jdk.incubator.vector",
-)
+val previewArgs =
+    listOf("--enable-preview", "--add-modules=jdk.incubator.vector")
 val runtimeJvmArgs = previewArgs + listOf(
     "-Djava.io.tmpdir=$tmpDir",
     "-Djqwik.database=$jqwikDbPath",
@@ -61,23 +65,53 @@ fun cgroupLimitBytes(): Long? {
     return raw.toLongOrNull()
 }
 
-fun defaultConcurrencyCap(): Int {
-    val lim = cgroupLimitBytes()
-    val constrained = System.getenv("MEANDERS_CI") == "1" ||
-        (lim != null && lim < 4L * 1024 * 1024 * 1024)
-    val cap = if (constrained) {
-        if (lim != null && lim < 2L * 1024 * 1024 * 1024) 1 else 2
-    } else {
-        16
+fun hostMemoryBytes(): Long? {
+    val f = file("/proc/meminfo")
+    if (!f.isFile) return null
+    val line = runCatching {
+        f.useLines { s ->
+            s.firstOrNull { it.trimStart().startsWith("MemTotal:") }
+        }
+    }.getOrNull() ?: return null
+    val m = Regex("""^\s*MemTotal:\s*(\d+)\s*([a-zA-Z]*)""").find(line)
+        ?: return null
+    val raw = m.groupValues[1].toLongOrNull() ?: return null
+    return when (m.groupValues[2].lowercase()) {
+        "kb" -> raw * 1024L
+        "mb" -> raw * 1024L * 1024L
+        "gb" -> raw * 1024L * 1024L * 1024L
+        else -> raw
     }
+}
+
+val cgroupLim = cgroupLimitBytes()
+val isSpotHighMem = (hostMemoryBytes() ?: 0L) >= 32L * 1024 * 1024 * 1024
+
+fun defaultConcurrencyCap(): Int {
+    val constrained = System.getenv("MEANDERS_CI") == "1" ||
+        (cgroupLim != null && cgroupLim < 4L * 1024 * 1024 * 1024)
+    val cap = if (constrained) {
+        if (cgroupLim != null && cgroupLim < 2L * 1024 * 1024 * 1024) 1 else 2
+    } else if (isSpotHighMem) 32 else 16
     return Runtime.getRuntime().availableProcessors().coerceAtMost(cap)
 }
 
-fun resolveBoundedIntProp(propName: String, maxVal: Int): Int =
-    (findProperty(propName) as String?)
-        ?.toIntOrNull()
+fun resolveBoundedIntProp(
+    propName: String,
+    maxVal: Int,
+    defaultMax: Int = maxVal,
+): Int =
+    findProperty(propName)?.toString()?.trim()?.toIntOrNull()
         ?.coerceIn(1, maxVal)
-        ?: defaultConcurrencyCap().coerceAtMost(maxVal)
+        ?: defaultConcurrencyCap().coerceAtMost(defaultMax)
+
+fun defaultJunitThreads(): Int = when {
+    System.getenv("MEANDERS_CI") == "1" ||
+        (cgroupLim != null && cgroupLim < 2L * 1024 * 1024 * 1024) -> 1
+    cgroupLim != null && cgroupLim < 4L * 1024 * 1024 * 1024 -> 2
+    isSpotHighMem -> 8
+    else -> 4
+}
 
 fun resolveHeapProp(propName: String, fallback: String): String {
     val raw = (findProperty(propName) as String?)?.trim() ?: return fallback
@@ -86,8 +120,15 @@ fun resolveHeapProp(propName: String, fallback: String): String {
 
 val targetPkgs = parsePackages("targetPackage")
 val targetTestPkgs = parsePackages("targetTests").ifEmpty { targetPkgs }
-val pitestThreads = resolveBoundedIntProp("pitestThreads", 16)
-val pitestMaxHeap = resolveHeapProp("pitestMaxHeap", "256m")
+val pitestThreads = resolveBoundedIntProp("pitestThreads", 32)
+val junitThreads = findProperty("junitThreads")?.toString()?.trim()
+    ?.toIntOrNull()?.coerceIn(1, 16)
+    ?: defaultJunitThreads()
+val lowMemCgroup = cgroupLim?.let { it < 2L * 1024 * 1024 * 1024 } ?: false
+val pitestMaxHeap = resolveHeapProp(
+    "pitestMaxHeap",
+    if (lowMemCgroup) "384m" else "512m",
+)
 val testMaxHeap = resolveHeapProp("testMaxHeap", "384m")
 
 java {
@@ -106,6 +147,7 @@ dependencies {
     implementation(libs.micrometer.core)
     implementation(libs.opentelemetry.api)
     implementation(libs.openfeature.sdk)
+    implementation(libs.guava)
     compileOnly(
         "com.github.spotbugs:spotbugs-annotations:" +
             libs.versions.spotbugs.asProvider().get(),
@@ -124,6 +166,11 @@ dependencies {
     testImplementation(libs.spring.modulith.starter.test)
     testImplementation(libs.archunit.junit5)
     testImplementation(libs.jqwik)
+    testImplementation(libs.guava.testlib)
+    testImplementation(libs.assertj.core)
+    testImplementation(libs.chaos.monkey.spring.boot)
+    testImplementation(libs.spring.boot.starter.webmvc)
+    testImplementation(libs.spring.boot.starter.restclient)
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
@@ -147,12 +194,19 @@ tasks.withType<JavaCompile>().configureEach {
 
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
-    maxParallelForks = resolveBoundedIntProp("testForks", 16)
+    maxParallelForks = resolveBoundedIntProp("testForks", 32, 16)
     maxHeapSize = testMaxHeap
     jvmArgs(runtimeJvmArgs)
-    systemProperty("java.io.tmpdir", tmpDir)
-    systemProperty("jqwik.database", jqwikDbPath)
-    finalizedBy(tasks.jacocoTestReport)
+    val p = "junit.jupiter.execution.parallel"
+    mapOf(
+        "java.io.tmpdir" to tmpDir,
+        "jqwik.database" to jqwikDbPath,
+        "$p.enabled" to "true",
+        "$p.mode.default" to "concurrent",
+        "$p.mode.classes.default" to "concurrent",
+        "$p.config.strategy" to "fixed",
+        "$p.config.fixed.parallelism" to junitThreads.toString(),
+    ).forEach { (k, v) -> systemProperty(k, v) }
 }
 
 tasks.withType<JavaExec>().configureEach {
@@ -179,9 +233,7 @@ tasks.withType<SpotBugsTask>().configureEach {
     reports.create("html") { required.set(true) }
 }
 
-jacoco {
-    toolVersion = libs.versions.jacoco.get()
-}
+jacoco { toolVersion = libs.versions.jacoco.get() }
 
 fun scopedClasses(): FileCollection {
     val out = sourceSets.main.get().output
@@ -221,6 +273,7 @@ tasks.jacocoTestCoverageVerification {
 pitest {
     pitestVersion.set(libs.versions.pitest.asProvider())
     junit5PluginVersion.set(libs.versions.pitest.junit5.get())
+    excludedGroups.set(setOf("chaos"))
     targetClasses.set(
         if (targetPkgs.isEmpty()) setOf("org.meanders.*")
         else targetPkgs.map { "$it.*" }.toSet(),
@@ -272,10 +325,13 @@ val verifyVersionLocks = tasks.register("verifyVersionLocks") {
                 }
             }
         }
-        check(versions["java"] == "25") { "java must be 25" }
-        check(versions["spring-boot"] == "4.2.0") {
-            "spring-boot must be 4.2.0"
-        }
+        mapOf(
+            "java" to "25",
+            "spring-boot" to "4.2.0",
+            "guava" to "33.8.0-jre",
+            "assertj" to "3.27.7",
+            "chaos-monkey" to "4.0.0",
+        ).forEach { (k, v) -> check(versions[k] == v) { "$k must be $v" } }
         check(versions["spring-modulith"]?.startsWith("2.") == true) {
             "spring-modulith must be 2.x"
         }
@@ -303,10 +359,37 @@ val fuzzTest = tasks.register<Test>("fuzzTest") {
     classpath = fuzz.runtimeClasspath
 }
 
+tasks.test {
+    useJUnitPlatform {
+        excludeTags("chaos")
+    }
+    finalizedBy(tasks.jacocoTestReport)
+}
+
+val chaosTest = tasks.register<Test>("chaosTest") {
+    description = "Runs @Tag(\"chaos\") Chaos Monkey resilience tests."
+    group = "verification"
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    maxParallelForks = 1
+    useJUnitPlatform {
+        includeTags("chaos")
+    }
+    systemProperty("spring.profiles.active", "chaos-monkey")
+    systemProperty("junit.jupiter.execution.parallel.enabled", "false")
+    shouldRunAfter(tasks.test)
+}
+
+tasks.register("printInferCompileClasspath") {
+    group = "verification"
+    description = "Prints resolved main compileClasspath for Meta Infer."
+    doLast {
+        val cp = configurations.compileClasspath.get().asPath
+        println("INFER_CLASSPATH=$cp")
+    }
+}
+
 tasks.check {
-    dependsOn(
-        tasks.jacocoTestCoverageVerification,
-        verifyVersionLocks,
-        fuzzTest,
-    )
+    dependsOn(tasks.jacocoTestCoverageVerification, verifyVersionLocks,
+        fuzzTest, chaosTest)
 }

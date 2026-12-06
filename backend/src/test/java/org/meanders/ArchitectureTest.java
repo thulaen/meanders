@@ -1,8 +1,10 @@
 // REQ: REQ-15-010
 // REQ: REQ-15-116
 // REQ: REQ-15-117
+// REQ: REQ-15-122
 // REQ: REQ-25-001
 // REQ: REQ-25-004
+// REQ: REQ-29-023
 package org.meanders;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
@@ -205,5 +207,16 @@ class ArchitectureTest {
                                 + ".mockito.MockitoBean")
                 .allowEmptyShould(true)
                 .check(TEST_CLASSES);
+    }
+
+    @Test
+    void mainCodeNeverDependsOnChaosMonkeyLibrary() {
+        noClasses()
+                .should().dependOnClassesThat()
+                .resideInAnyPackage(
+                        "de.codecentric.chaos..",
+                        "de.codecentric.spring.boot.chaos..")
+                .allowEmptyShould(true)
+                .check(MAIN_CLASSES);
     }
 }

@@ -1,4 +1,5 @@
 // REQ: REQ-14-028
+// REQ: REQ-15-124
 // REQ: REQ-30-005
 package org.meanders.observability.internal;
 
@@ -22,6 +23,7 @@ import jdk.jfr.consumer.RecordingFile;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.*;
 import org.meanders.kernel.error.DomainError;
 import org.meanders.kernel.error.ErrorCode;
 import org.meanders.kernel.error.FailureClass;
@@ -29,7 +31,8 @@ import org.meanders.kernel.error.Result;
 import org.meanders.observability.api.IncidentKey;
 import org.meanders.observability.api.JfrRingBufferRecorder.Config;
 import org.meanders.observability.internal.JdkJfrRingBufferRecorder.DumpEntry;
-
+@Execution(ExecutionMode.SAME_THREAD)
+@ResourceLock(Resources.SYSTEM_PROPERTIES)
 class JdkJfrRingBufferRecorderTest {
 
     private static final Clock FIXED_CLOCK = Clock.fixed(
@@ -251,8 +254,8 @@ class JdkJfrRingBufferRecorderTest {
                     .isInstanceOf(DomainError.Internal.class);
             assertThat(findRecording("meanders-app-err")).isEmpty();
         }
-        try (JdkJfrRingBufferRecorder ext =
-                     new JdkJfrRingBufferRecorder(cfg, FIXED_CLOCK)) {
+        try (JdkJfrRingBufferRecorder ext = new JdkJfrRingBufferRecorder(
+                cfg, FIXED_CLOCK)) {
             assertThat(ext.start()).isEqualTo(Result.ok(true));
             findRecording("meanders-app-err").orElseThrow().close();
             assertThat(ext.isRunning()).isFalse();
@@ -287,10 +290,9 @@ class JdkJfrRingBufferRecorderTest {
     }
 
     private static void bad(Runnable fn) {
-        assertThatThrownBy(fn::run)
-                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(fn::run).isInstanceOf(
+                IllegalArgumentException.class);
     }
-
     private static Optional<Recording> findRecording(String name) {
         return FlightRecorder.getFlightRecorder().getRecordings().stream()
                 .filter(r -> name.equals(r.getName())).findFirst();

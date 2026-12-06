@@ -5,7 +5,10 @@
 # REQ: REQ-15-116
 # REQ: REQ-15-117
 # REQ: REQ-15-118
+# REQ: REQ-15-122
+# REQ: REQ-29-023
 # REQ: REQ-33-002
+# REQ: REQ-33-007
 
 [versions]
 # Core runtime & Spring (Part 33, ADR-0081)
@@ -25,6 +28,11 @@ spotbugs = "4.10.5"
 findsecbugs = "1.14.0"
 pmd = "7.30.0"
 spotless = "8.12.0"
+
+# Contract, assertion & chaos testing (ADR-0104)
+guava = "33.8.0-jre"
+assertj = "3.27.7"
+chaos-monkey = "4.0.0"
 
 # Coverage, mutation, architecture & property testing (ADR-0049, ADR-0098)
 jacoco = "0.8.16"
@@ -75,12 +83,20 @@ spring-modulith-starter-core = { module = "org.springframework.modulith:spring-m
 spring-modulith-starter-test = { module = "org.springframework.modulith:spring-modulith-starter-test" }
 spring-boot-starter = { module = "org.springframework.boot:spring-boot-starter" }
 spring-boot-starter-test = { module = "org.springframework.boot:spring-boot-starter-test" }
+spring-boot-starter-webmvc = { module = "org.springframework.boot:spring-boot-starter-webmvc" }
+spring-boot-starter-restclient = { module = "org.springframework.boot:spring-boot-starter-restclient" }
 
 # Static analysis & null safety
 errorprone-core = { module = "com.google.errorprone:error_prone_core", version.ref = "errorprone-core" }
 nullaway = { module = "com.uber.nullaway:nullaway", version.ref = "nullaway" }
 jspecify = { module = "org.jspecify:jspecify", version.ref = "jspecify" }
 findsecbugs = { module = "com.h3xstream.findsecbugs:findsecbugs-plugin", version.ref = "findsecbugs" }
+
+# Core utilities & contract, assertion & chaos testing (ADR-0104)
+guava = { module = "com.google.guava:guava", version.ref = "guava" }
+guava-testlib = { module = "com.google.guava:guava-testlib", version.ref = "guava" }
+assertj-core = { module = "org.assertj:assertj-core", version.ref = "assertj" }
+chaos-monkey-spring-boot = { module = "de.codecentric:chaos-monkey-spring-boot", version.ref = "chaos-monkey" }
 
 # Architecture, property, snapshot & container testing
 archunit-junit5 = { module = "com.tngtech.archunit:archunit-junit5", version.ref = "archunit" }

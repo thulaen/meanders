@@ -2,6 +2,7 @@
 // REQ: REQ-15-113
 // REQ: REQ-15-116
 // REQ: REQ-15-118
+// REQ: REQ-15-124
 // REQ: REQ-25-001
 // REQ: REQ-25-004
 // REQ: REQ-33-002
@@ -14,9 +15,15 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
+import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.api.parallel.Resources;
 import org.springframework.context.support.GenericApplicationContext;
 
 /** Verifies root entry point, Corretto 25 runtime, tmpdir, and stack locks. */
+@Execution(ExecutionMode.SAME_THREAD)
+@ResourceLock(Resources.SYSTEM_PROPERTIES)
 class MeandersApplicationTest {
 
     @Test
