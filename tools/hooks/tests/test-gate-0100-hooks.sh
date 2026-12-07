@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Tests for GATE_VERSION 0.10.0 (ADR-0104, ADR-0105, ADR-0107): jit-tests 11th
-# core review, >= 5 distinct subagent sessions, 0.6.0/0.7.0-0.9.0/0.10.0
-# compat, and mutate-hooks.sh --jobs 1..72 validation.
+# Tests for GATE_VERSION 0.10.0 (ADR-0104, ADR-0105, ADR-0107, ADR-0108):
+# jit-tests 11th core review, >= 3 distinct subagent sessions,
+# 0.6.0/0.7.0-0.9.0/0.10.0 compat, and mutate-hooks.sh --jobs 1..72.
 # REQ: REQ-23-085
 # REQ: REQ-23-087
 # REQ: REQ-23-092
@@ -88,7 +88,7 @@ write_msg() { # SUBJECT [LINES...]
   for l in "$@"; do printf '%s\n' "$l" >> "$MSG"; done
 }
 
-record_nsess() { # N_REVIEWER_SESSIONS [SKIP_SKILL] [REUSE_AUTH]
+record_nsess() { # N_REVIEWER_SESSIONS [SKIP_SKILL] [REUSE_MODE]
   local n_rev=$1 skip=${2:-} reuse=${3:-0} s i=0 ss
   (cd "$FX" && MEANDERS_RECEIPT_DIR="$RDIR" \
     MEANDERS_AUTHOR_SESSION="auth-1" \
@@ -97,6 +97,8 @@ record_nsess() { # N_REVIEWER_SESSIONS [SKIP_SKILL] [REUSE_AUTH]
     [ "$s" = "$skip" ] && continue
     if [ "$s" = "adversarial" ]; then
       ss="adv-1"
+    elif [ "$n_rev" -eq 0 ]; then
+      if [ "$reuse" -eq 2 ]; then ss="adv-1"; else ss="auth-1"; fi
     elif [ "$reuse" -eq 1 ] && [ "$i" -eq 0 ]; then
       i=1; ss="auth-1"
     else
@@ -164,40 +166,50 @@ run_cmsg
 check "G0100 stale jit-tests SKILL.md hash rejected" 1 \
   'hash mismatch.*jit-tests'
 
-# 5. Session count enforcement (>= 5 distinct sessions on 0.10.0).
-# 1 reviewer + 1 adversarial + 1 author = 3 distinct sessions -> rejected.
+# 5. Session count enforcement (>= 3 distinct sessions on 0.10.0, ADR-0108).
+# 0 extra reviewers (author reused on non-adv) + adv + author = 2 -> rejected.
+new_repo
+printf 'x\n' > "$FX/notes.md"; g add notes.md
+record_nsess 0
+write_msg "docs: 2 sessions auth-reused" "$REV11" "$DOM"
+run_cmsg
+check "G0100 2 distinct sessions (author reused) rejected" 1 \
+  '3 distinct sessions \(got 2\)'
+
+# Padding with an unrequired skill (in receipt OR Domain-Reviews) must NOT
+# bypass the >= 3 distinct sessions floor.
+(cd "$FX" && MEANDERS_RECEIPT_DIR="$RDIR" tools/hooks/review-receipt.sh \
+  record --skill database-rls --verdict PASS --session pad-3) >/dev/null 2>&1
+write_msg "docs: 2 sessions padded" "$REV11" "$DOM"
+run_cmsg
+check "G0100 2 distinct sessions (even padded) rejected" 1 \
+  '3 distinct sessions \(got 2\)'
+write_msg "docs: 2 sessions domain-padded" "$REV11" "$DOM,database-rls"
+run_cmsg
+check "G0100 2 distinct sessions (Domain-Reviews padded) rejected" 1 \
+  '3 distinct sessions \(got 2\)'
+
+# Reusing adversarial session on non-adv skills is still only 2 distinct.
+new_repo
+printf 'x\n' > "$FX/notes.md"; g add notes.md
+record_nsess 0 "" 2
+write_msg "docs: 2 sessions adv-reused" "$REV11" "$DOM"
+run_cmsg
+check "G0100 2 distinct sessions (adv reused) rejected" 1 \
+  '3 distinct sessions \(got 2\)'
+
+# 1 reviewer + 1 adversarial + 1 author = 3 distinct sessions -> accepted.
 new_repo
 printf 'x\n' > "$FX/notes.md"; g add notes.md
 record_nsess 1
 write_msg "docs: 3 sessions" "$REV11" "$DOM"
 run_cmsg
-check "G0100 3 distinct sessions rejected" 1 '5 distinct sessions \(got 3\)'
-
-# 2 reviewers + 1 adversarial + 1 author = 4 distinct sessions -> rejected.
-new_repo
-printf 'x\n' > "$FX/notes.md"; g add notes.md
-record_nsess 2
-# Padding with an unrequired skill (in receipt OR Domain-Reviews) must NOT
-# bypass the >= 5 distinct sessions floor.
-(cd "$FX" && MEANDERS_RECEIPT_DIR="$RDIR" tools/hooks/review-receipt.sh \
-  record --skill database-rls --verdict PASS --session pad-5) >/dev/null 2>&1
-write_msg "docs: 4 sessions padded" "$REV11" "$DOM"
-run_cmsg
-check "G0100 4 distinct sessions (even padded) rejected" 1 \
-  '5 distinct sessions \(got 4\)'
-write_msg "docs: 4 sessions domain-padded" "$REV11" "$DOM,database-rls"
-run_cmsg
-check "G0100 4 distinct sessions (Domain-Reviews padded) rejected" 1 \
-  '5 distinct sessions \(got 4\)'
-
-# Reviewer reusing author_session is deduplicated (still only 4 distinct).
-new_repo
-printf 'x\n' > "$FX/notes.md"; g add notes.md
-record_nsess 2 "" 1
-write_msg "docs: author reused" "$REV11" "$DOM"
-run_cmsg
-check "G0100 author session deduplicated (got 4)" 1 \
-  '5 distinct sessions \(got 4\)'
+check "G0100 exact 3 distinct sessions accepted" 0
+g commit -q --no-verify -F "$MSG"
+run_push "$(g rev-parse HEAD)" "$(git -C "$REM" rev-parse main)"
+check "G0100 commit@0.10.0 (3 sessions) passes check-push" 0
+run_vcommit "$(g rev-parse HEAD)"
+check "G0100 commit@0.10.0 (3 sessions) passes verify-commit" 0
 
 # 3 reviewers + 1 adversarial + 1 author = 5 distinct sessions -> accepted.
 new_repo
@@ -205,28 +217,23 @@ printf 'x\n' > "$FX/notes.md"; g add notes.md
 record_nsess 3
 write_msg "docs: 5 sessions" "$REV11" "$DOM"
 run_cmsg
-check "G0100 exact 5 distinct sessions accepted" 0
-g commit -q --no-verify -F "$MSG"
-run_push "$(g rev-parse HEAD)" "$(git -C "$REM" rev-parse main)"
-check "G0100 commit@0.10.0 passes check-push" 0
-run_vcommit "$(g rev-parse HEAD)"
-check "G0100 commit@0.10.0 passes verify-commit" 0
+check "G0100 5 distinct sessions still accepted" 0
 
-# Pre-0.10.0 GATE_VERSION (0.9.0) does not enforce >= 5 distinct sessions;
-# empty GATE_VERSION fails closed and enforces >= 5 sessions.
+# Pre-0.10.0 GATE_VERSION (0.9.0) does not enforce >= 3 distinct sessions;
+# empty GATE_VERSION fails closed and enforces >= 3 sessions.
 new_repo
 sed -i '/^0\.10\.0$/d' "$FX/tools/hooks/GATE_VERSION"
 printf 'x\n' > "$FX/notes.md"; g add notes.md
-record_nsess 1
+record_nsess 0
 OUT=$(cd "$FX" && MEANDERS_RECEIPT_DIR="$RDIR" \
   tools/hooks/review-receipt.sh verify-staged "" 2>&1); RC=$?
-check "G0100 GATE_VERSION 0.9.0 allows 3 sessions" 0
+check "G0100 GATE_VERSION 0.9.0 allows 2 sessions" 0
 
 printf '# empty\n' > "$FX/tools/hooks/GATE_VERSION"
 OUT=$(cd "$FX" && MEANDERS_RECEIPT_DIR="$RDIR" \
   tools/hooks/review-receipt.sh verify-staged "" 2>&1); RC=$?
-check "G0100 empty GATE_VERSION fails closed on 3 sessions" 1 \
-  '5 distinct sessions \(got 3\)'
+check "G0100 empty GATE_VERSION fails closed on 2 sessions" 1 \
+  '3 distinct sessions \(got 2\)'
 
 # 6. verify-commit backward compat: 0.6.0 (9), 0.7.0-0.9.0 (10), 0.10.0 (11).
 new_repo

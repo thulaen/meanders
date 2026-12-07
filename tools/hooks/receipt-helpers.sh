@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Shared receipt helpers for review-receipt.sh (ADR-0085, ADR-0104, ADR-0105).
+# Shared receipt helpers for review-receipt.sh (ADR-0085, ADR-0104, ADR-0108).
 # REQ: REQ-23-084
 # REQ: REQ-23-085
 # REQ: REQ-23-086
@@ -76,6 +76,6 @@ check_min_sessions() { # GVER AUTH REQ_SKILLS
     [ -z "$s" ] && continue
     [ -n "${ssess[$s]:-}" ] && usess["${ssess[$s]}"]=1
   done <<< "$req"
-  [ "${#usess[@]}" -ge 5 ] \
-    || die "receipt requires >= 5 distinct sessions (got ${#usess[@]})"
+  [ "${#usess[@]}" -ge 3 ] \
+    || die "receipt requires >= 3 distinct sessions (got ${#usess[@]})"
 }

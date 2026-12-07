@@ -337,7 +337,7 @@ mut M45 tools/hooks/review-receipt.sh \
   test-gate-0100-hooks.sh
 
 mut M46 tools/hooks/receipt-helpers.sh \
-  's/-ge 5/-ge 4/' \
+  's/-ge 3/-ge 2/' \
   test-gate-0100-hooks.sh
 
 mut M47 tools/hooks/receipt-helpers.sh \
