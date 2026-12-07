@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://meanders.local/schemas/outbox.publication.v1.json",
+  "title": "outbox.publication.v1",
+  "description": "Relayed outbox publication (Part 25, REQ-25-010). Attempts is an internal retry counter and is never relayed.",
+  "type": "object",
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "site_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "aggregate_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "event_type": {
+      "type": "string",
+      "minLength": 1
+    },
+    "schema_version": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "payload": {
+      "type": "object",
+      "description": "Parsed form of OutboxPublication.payloadJson"
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "event_id",
+    "site_id",
+    "aggregate_id",
+    "event_type",
+    "schema_version",
+    "payload",
+    "occurred_at"
+  ],
+  "additionalProperties": false
+}

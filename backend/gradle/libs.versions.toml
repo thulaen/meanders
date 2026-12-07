@@ -104,11 +104,14 @@ archunit-junit5 = { module = "com.tngtech.archunit:archunit-junit5", version.ref
 jqwik = { module = "net.jqwik:jqwik", version.ref = "jqwik" }
 approvaltests = { module = "com.approvaltests:approvaltests", version.ref = "approvaltests" }
 testcontainers-bom = { module = "org.testcontainers:testcontainers-bom", version.ref = "testcontainers" }
+testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql", version.ref = "testcontainers" }
+testcontainers-junit-jupiter = { module = "org.testcontainers:testcontainers-junit-jupiter", version.ref = "testcontainers" }
 wiremock-standalone = { module = "org.wiremock:wiremock-standalone", version.ref = "wiremock" }
 
 # Data, workflow, feature flags & telemetry
 jooq = { module = "org.jooq:jooq", version.ref = "jooq" }
 flyway-core = { module = "org.flywaydb:flyway-core", version.ref = "flyway" }
+flyway-database-postgresql = { module = "org.flywaydb:flyway-database-postgresql", version.ref = "flyway" }
 postgresql = { module = "org.postgresql:postgresql", version.ref = "postgresql" }
 kafka-clients = { module = "org.apache.kafka:kafka-clients", version.ref = "kafka" }
 temporal-sdk = { module = "io.temporal:temporal-sdk", version.ref = "temporal" }
