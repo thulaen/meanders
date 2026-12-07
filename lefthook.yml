@@ -5,9 +5,12 @@
 # REQ: REQ-15-019
 # REQ: REQ-15-074
 # REQ: REQ-15-112
+# REQ: REQ-17-068
+# REQ: REQ-20-029
 # REQ: REQ-23-070
 # REQ: REQ-23-091
 # REQ: REQ-23-094
+# REQ: REQ-23-095
 # REQ: REQ-23-101
 # Stage B0.5 (ADR-0099): built-in checks + ADR-0042/0069/0085/0086/0100
 # + Tier 1 Vale, markdownlint-cli2, lychee, gitleaks, function-length,
@@ -72,3 +75,7 @@ pre-push:
     gate-trailers:
       use_stdin: true
       run: tools/hooks/check-push.sh
+post-commit:
+  commands:
+    auto-sync:
+      run: tools/hooks/auto-sync-github.sh

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # End-to-end tests: real git, real lefthook hooks, a local bare remote.
+# REQ: REQ-17-068
 # REQ: REQ-23-063
 # REQ: REQ-23-065
 # REQ: REQ-23-068
@@ -16,6 +17,7 @@ if [ ! -x "$RT_BIN/lefthook" ]; then
   exit 1
 fi
 export PATH="$RT_BIN:$PATH"
+export MEANDERS_AUTO_SYNC=0
 
 REV="Reviews: code,performance,architecture,security,tdd"
 REV="${REV},observability,qa,docs,maintainability,jit-tests,adversarial"
@@ -34,6 +36,7 @@ e2e_fx() { # [pipe]: real hooks and a bare remote; pipe adds an author
   [ "${1:-}" = pipe ] && pipe_author
   mkdir -p "$FX/.claude" "$RT_WORK/rcpt$RT_N"
   cp -R "$RT_ROOT/.claude/skills" "$FX/.claude/skills"
+  cp "$RT_ROOT/tools/hooks/auto-sync-github.sh" "$FX/tools/hooks/"
   RDIR="$RT_WORK/rcpt$RT_N"
   REMOTE=$RT_WORK/remote$RT_N.git
   git init -q --bare -b main "$REMOTE"
@@ -89,6 +92,7 @@ truth "e1 lefthook install succeeded" test "$LRC" -eq 0
 truth "e1 pre-commit hook exists" test -x "$FX/.git/hooks/pre-commit"
 truth "e1 commit-msg hook exists" test -x "$FX/.git/hooks/commit-msg"
 truth "e1 pre-push hook exists" test -x "$FX/.git/hooks/pre-push"
+truth "e1 post-commit hook exists" test -x "$FX/.git/hooks/post-commit"
 
 # A docs-only commit passes.
 e2e_fx; before=$(g rev-parse HEAD); docs_change; hm "docs: add a note" "$DOM"
