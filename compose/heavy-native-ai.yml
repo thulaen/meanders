@@ -1,0 +1,12 @@
+# REQ: REQ-34-017
+# Heavy-Native-AI worker override: the worker restarts with a
+# 3.7g limit for pure-native llama.cpp streaming (<= 2.90 GB
+# pure-native RSS with 256 MB Z3 headroom, 8,192-token late
+# chunking per ADR-0092). HEAVY_MODE selects the profile
+# (ADR-0087).
+
+services:
+  worker:
+    mem_limit: 3.7g
+    environment:
+      HEAVY_MODE: heavy-native-ai

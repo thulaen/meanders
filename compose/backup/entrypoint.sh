@@ -9,7 +9,7 @@
 # REQ: REQ-04-075
 # REQ: REQ-04-077
 set -euo pipefail
-SECRET="${PG_PASSWORD_FILE:-/run/secrets/pg_password}"
+SECRET="${PG_PASSWORD_FILE:-/run/secrets/pg_password.txt}"
 [ -r "$SECRET" ] || {
   printf 'backup: password secret unreadable: %s\n' "$SECRET" >&2
   exit 2

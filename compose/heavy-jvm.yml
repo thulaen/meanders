@@ -1,0 +1,12 @@
+# REQ: REQ-34-017
+# Heavy-JVM worker override: the worker restarts with a 3.7g
+# limit for staged CoreNLP passes (thin 816 MB parent plus one
+# sequential child JVM at a time: Pass 1 <= 1,400 MB RSS,
+# Pass 2 <= 1,900 MB RSS, total <= 2,716 MB inside 3,788 MB).
+# HEAVY_MODE selects the in-app profile (ADR-0087, ADR-0092).
+
+services:
+  worker:
+    mem_limit: 3.7g
+    environment:
+      HEAVY_MODE: heavy-jvm

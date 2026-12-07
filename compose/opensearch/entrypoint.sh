@@ -8,5 +8,5 @@
 # REQ: REQ-04-077
 set -eu
 export OPENSEARCH_INITIAL_ADMIN_PASSWORD="$(cat \
-  "${OPENSEARCH_PASSWORD_FILE:-/run/secrets/opensearch_password}")"
+  "${OPENSEARCH_PASSWORD_FILE:-/run/secrets/opensearch_password.txt}")"
 exec /usr/share/opensearch/opensearch-docker-entrypoint.sh "$@"

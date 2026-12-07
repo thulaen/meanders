@@ -1,0 +1,213 @@
+# REQ: REQ-04-007
+# REQ: REQ-04-009
+# REQ: REQ-34-004
+# REQ: REQ-34-017
+# REQ: REQ-34-020
+# App and AI slice: app (1.5g), worker (1.3g), llm-embed (0.8g),
+# llm-rerank (0.8g), onnx (0.6g), aegis stub (0.4g). Limit values
+# are owned by Part 34; this file only applies them. All services
+# stay on the internal-only network with zero published ports.
+# Passwords arrive via mounted secret files (see entrypoint);
+# B1-18 migrations introduce least-privilege database roles,
+# until then the datasource user is deploy-configured.
+# Startup order: app and worker join after the data services
+# are healthy; model servers boot independently and serve
+# lazily. Prometheus scrape jobs for 8080/8081 land with the
+# dashboard slice (B4), which owns observability wiring.
+
+x-hardened: &hardened
+  cap_drop: [ALL]
+  read_only: true
+  tmpfs: ["/tmp,size=64m,mode=1777"]
+  security_opt: [no-new-privileges:true]
+  networks: [meanders-internal]
+
+services:
+  app:
+    <<: *hardened
+    restart: unless-stopped
+    build:
+      context: ..
+      dockerfile: compose/app/Dockerfile
+    image: meanders-app:0.1.0
+    mem_limit: 1.5g
+    environment:
+      SERVER_PORT: "8080"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/postgres
+      SPRING_DATASOURCE_USERNAME: app
+      JAVA_OPTS: >-
+        -Xmx1024m -XX:MaxMetaspaceSize=192m -XX:MaxDirectMemorySize=128m
+        -XX:ReservedCodeCacheSize=96m -Xss1m
+    secrets:
+      - source: pg_password
+        target: pg_password.txt
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      temporal:
+        condition: service_healthy
+    volumes:
+      - type: bind
+        source: ./app/entrypoint.sh
+        target: /app-entrypoint.sh
+        read_only: true
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          curl -sf
+          localhost:8080/actuator/health/readiness
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 90s
+
+  worker:
+    <<: *hardened
+    restart: unless-stopped
+    build:
+      context: ..
+      dockerfile: compose/app/Dockerfile
+    image: meanders-app:0.1.0
+    mem_limit: 1.3g
+    environment:
+      SERVER_PORT: "8081"
+      APP_ROLE: worker
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/postgres
+      SPRING_DATASOURCE_USERNAME: app
+      JAVA_OPTS: >-
+        -Xmx640m -XX:MaxMetaspaceSize=160m -XX:MaxDirectMemorySize=96m
+        -XX:ReservedCodeCacheSize=64m -Xss1m
+    secrets:
+      - source: pg_password
+        target: pg_password.txt
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      temporal:
+        condition: service_healthy
+    volumes:
+      - type: bind
+        source: ./app/entrypoint.sh
+        target: /app-entrypoint.sh
+        read_only: true
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          curl -sf
+          localhost:8081/actuator/health/readiness
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 90s
+
+  llm-embed:
+    <<: *hardened
+    restart: unless-stopped
+    image: "ghcr.io/ggml-org/llama.cpp:server@sha256:fd349ea1be\
+      bb5b2eb1e31987260d955261d6c9f2d72bf7768d7922e76f0dcb1a"
+    mem_limit: 0.8g
+    command:
+      - --model
+      - ${LLM_EMBED_MODEL:-/models/qwen3-embed-0.6b-q8.gguf}
+      - --port
+      - "8080"
+      - --ctx-size
+      - "1024"
+    volumes:
+      - type: bind
+        source: ${MEANDERS_DATA_ROOT:-/srv/data/meanders}/models
+        target: /models
+        read_only: true
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - curl -sf localhost:8080/health
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 120s
+
+  llm-rerank:
+    <<: *hardened
+    restart: unless-stopped
+    image: "ghcr.io/ggml-org/llama.cpp:server@sha256:fd349ea1be\
+      bb5b2eb1e31987260d955261d6c9f2d72bf7768d7922e76f0dcb1a"
+    mem_limit: 0.8g
+    command:
+      - --model
+      - ${LLM_RERANK_MODEL:-/models/qwen3-rerank-0.6b-q8.gguf}
+      - --port
+      - "8080"
+      - --ctx-size
+      - "1024"
+    volumes:
+      - type: bind
+        source: ${MEANDERS_DATA_ROOT:-/srv/data/meanders}/models
+        target: /models
+        read_only: true
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - curl -sf localhost:8080/health
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 120s
+
+  onnx:
+    <<: *hardened
+    restart: unless-stopped
+    image: "mcr.microsoft.com/onnxruntime/server:v1.0.0@sha256:a23da097\
+      7bbc4aca4d3de56ad648ebde86031e61d7a3b7cbe1daaebbc7f6ad3d"
+    mem_limit: 0.6g
+    # v1.0.0 exposes no thread-pool or arena flags; the 0.6g
+    # limit is the enforced bound and B3 may move to a newer
+    # server with explicit intra-op and arena settings.
+    command:
+      - --model_path
+      - ${ONNX_MODEL_FILE:-/models/gliner/model.onnx}
+      - --http_port
+      - "8001"
+      - --address
+      - 0.0.0.0
+    volumes:
+      - type: bind
+        source: ${MEANDERS_DATA_ROOT:-/srv/data/meanders}/models
+        target: /models
+        read_only: true
+    healthcheck:
+      test: ["CMD", "/bin/bash", "-c", "</dev/tcp/localhost/8001"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  aegis:
+    <<: *hardened
+    restart: unless-stopped
+    image: "busybox:uclibc@sha256:b2e35951f72501f6a99f1bf45bcfe\
+      6d4795be08c518c2f97d0ed2fe776958a3b"
+    mem_limit: 0.4g
+    # Aegis stub: static health file only. The real aegis
+    # service (B4) replaces this image and keeps the name,
+    # limits, and network.
+    command: ["httpd", "-f", "-p", "8080", "-h", "/www"]
+    volumes:
+      - type: bind
+        source: ./aegis-stub/www
+        target: /www
+        read_only: true
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - wget -q -O /dev/null http://localhost:8080/health
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 30s

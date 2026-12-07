@@ -7,5 +7,5 @@
 # REQ: REQ-04-077
 set -eu
 export POSTGRES_PWD="$(cat \
-  "${POSTGRES_PASSWORD_FILE:-/run/secrets/pg_password}")"
+  "${POSTGRES_PASSWORD_FILE:-/run/secrets/pg_password.txt}")"
 exec /etc/temporal/entrypoint.sh "$@"
