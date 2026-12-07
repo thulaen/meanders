@@ -161,6 +161,18 @@ R14 (implemented in `tools/hooks/readiness/rules-r14.sh`, ADR-0086, `REQ-23-090`
 | `ranking.cascade.trace_retention_days` | 8 | 90 | 30 to 365 | days | Owner | No | proposed |
 | `ranking.rlaif.decay_half_life_days` | 8 | 60 | 14 to 365 | days | Owner | No | proposed |
 | `ranking.rlaif.audit_sample_rate` | 8 | 0.10 | 0.01 to 0.50 | ratio | Owner | No | proposed |
+| `ranking.offpolicy.dr_clip` | 8 | 0.10 | 0.01 to 0.50 | ratio | Owner | No | proposed |
+| `ranking.sequential.alpha` | 8 | 0.05 | 0.01 to 0.20 | ratio | Owner | No | proposed |
+| `ranking.sequential.cuped_min_samples` | 8 | 200 | 50 to 5000 | samples | Owner | No | proposed |
+| `ranking.calibration.bins` | 8 | 10 | 5 to 20 | bins | Owner | No | proposed |
+| `ranking.calibration.abstain_cost` | 8 | 0.30 | 0.05 to 0.90 | ratio | Owner | No | proposed |
+| `searchmodel.uplift.min_samples` | 21 | 200 | 50 to 5000 | samples | Owner | No | proposed |
+| `searchmodel.forecast.reconcile_method` | 21 | bottom-up | bottom-up, top-down, or optimal | method | Owner | No | proposed |
+| `searchmodel.forecast.horizon_months` | 21 | 6 | 3 to 12 | months | Owner | No | proposed |
+| `operations.slice.min_pages` | 14 | 30 | 10 to 500 | pages | Owner | No | proposed |
+| `operations.slice.drift_mmd_threshold` | 14 | 0.10 | 0.01 to 0.50 | distance | Owner | No | proposed |
+| `retrieval.distill.temperature` | 6 | 2.0 | 1.0 to 8.0 | temperature | Owner | No | proposed |
+| `retrieval.distill.student_dim` | 6 | 384 | 128 to 1024 | dimensions | Owner | No | proposed |
 | `ranking.conformal_prediction` | 8 | off | on or off | flag | Owner | No | stated (feature flag, ADR-0028) |
 | `ranking.active_learning` | 8 | off | on or off | flag | Owner | No | stated (feature flag, ADR-0028) |
 | `ranking.position_bias_ips` | 8 | off | on or off | flag | Owner | No | stated (feature flag, ADR-0028) |

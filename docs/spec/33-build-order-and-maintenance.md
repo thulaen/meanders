@@ -64,7 +64,7 @@ until `aegis` ships in Stage B4.
 Mapping to Release 1 (ADR-0091, amending ADR-0001 and ADR-0081 item 5). Build
 stages `B0` through `B5` follow the module dependencies of part 25 so all 700
 methods, the XenForo add-on, internal linking, the learned ranker, the
-autotuner, Stanford CoreNLP, 24/7 Grafana LGTM observability, and all 265 gaps
+autotuner, Stanford CoreNLP, 24/7 Grafana LGTM observability, and all 272 gaps
 ship active in Release 1 once `B1`–`B5` pass. Individual features stay behind
 OpenFeature flags (part 32) strictly while unbuilt during `B1`–`B4` development
 and graduate before Release 1 launch. Post-Release-1 evolution (`v2`, `v3`,
@@ -86,8 +86,8 @@ percent headroom for reading, coding, `GanitEvolve`, and all mandatory reviews).
 | `B2` | [B2-data-and-retrieval.md](../build-plan/B2-data-and-retrieval.md) | 27 (`B2-01`..`B2-26` + `B2-EXIT`) | `modelhub`, `xenforo`, `google`, `nlp` (CoreNLP + Qwen BPE + late chunking), `embedding`, `knowledge`, `linkgraph`, `retrieval`, `policy` (OPA/Z3/ADR-0056/ADR-0063), `searchmodel` |
 | `B3` | [B3-engines-and-decisions.md](../build-plan/B3-engines-and-decisions.md) | 104 (`B3-01`..`B3-103` + `B3-EXIT`) | `settings.yaml` extractor/codegen, engine SPIs, 70 single-family modules (`C1`–`C20`, `L1`–`L30`, `M1`–`M20`), `ranking`, `meta` (autotuner + ADR-0059 synthesis), `ledger`, `bridge`, `xenforo/` add-on |
 | `B4` | [B4-surfaces-and-aegis.md](../build-plan/B4-surfaces-and-aegis.md) | 28 (`B4-01`..`B4-27` + `B4-EXIT`) | `mcp`, `web` backend REST/SSE/OpenAPI + all 14 `frontend/` dashboard pages, isolated `backend/aegis/` service & weekend runner, 24-hour 16-service soak, Slice 7 BDD |
-| `B5` | [B5-hardening-and-release.md](../build-plan/B5-hardening-and-release.md) | 16 (`B5-01`..`B5-15` + `B5-EXIT`) | 4-language mutation audit (`>= gates.mutation.min_score`), fuzzing, load, chaos, Runbooks 1–12 drills, SBOM/signing, flag graduation & gain-rule eval, enterprise linking SLO spikes, all 7 release gates |
-| **Total** | **6 stage plans** | **211 atomic tasks** | One focused commit on `main` per task (`<= 400` non-test lines, zero hidden context) |
+| `B5` | [B5-hardening-and-release.md](../build-plan/B5-hardening-and-release.md) | 23 (`B5-01`..`B5-22` + `B5-EXIT`) | 4-language mutation audit (`>= gates.mutation.min_score`), fuzzing, load, chaos, Runbooks 1–12 drills, SBOM/signing, flag graduation & gain-rule eval, enterprise linking SLO spikes, enterprise judgement upgrades, all 7 release gates |
+| **Total** | **6 stage plans** | **218 atomic tasks** | One focused commit on `main` per task (`<= 400` non-test lines, zero hidden context) |
 
 Every atomic task card declares `Task ID`, `Stage`, `Depends On`, `Owning
 Module / Paths`, `Required Reading`, `REQ IDs`, `Deliverable`, `Verification
@@ -201,7 +201,7 @@ scheduled scan, gate run, restore drill, or waiver is overdue (part 23).
    and an overdue Aegis waiver; expect the maintenance reminder check to flag
    both to the owner in chat (REQ-33-004).
 5. Audit `docs/build-plan/` (`README.md` plus `B0.5` through `B5`) against
-   ADR-0099: verify all 211 atomic tasks (`16 + 20 + 27 + 104 + 28 + 16`),
+   ADR-0099: verify all 218 atomic tasks (`16 + 20 + 27 + 104 + 28 + 23`),
    verify every `Required Reading` path and `REQ-*` citation exists, verify
    every method family `C1`–`C20`, `L1`–`L30`, and `M1`–`M20` has its own
    dedicated atomic task in `B3`, and verify every task declares a context

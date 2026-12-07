@@ -384,6 +384,75 @@ highest rank. A reject reason code list is fixed in the add-on (part 10).
   by default), with permanent kill switch in dashboard M1.10; judge artifacts
   retained 180 days.
 
+### Enterprise judgement upgrades (Gaps 266-272)
+
+* **Gap 266 offline slate judgement (M8, `ranking`):** counterfactual slate
+  evaluation of rankers without live exposure through doubly robust and
+  self-normalized estimators; uses `ranking.offpolicy.dr_clip` (owned by
+  part 8; see part 27).
+* **Gap 267 always-valid sequential testing with CUPED (M4, `ranking`):**
+  peeking-safe promotion from SHADOW to ACTIVE with variance reduction;
+  uses `ranking.sequential.alpha` (owned by part 8; see part 27) and uses
+  `ranking.sequential.cuped_min_samples` (owned by part 8; see part 27).
+* **Gap 268 calibration with selective abstain (M9, `ranking`):**
+  Venn-Abers and isotonic calibrated chances with a cost-aware pass instead
+  of a weak guess; uses `ranking.calibration.bins` (owned by part 8; see
+  part 27) and uses `ranking.calibration.abstain_cost` (owned by part 8; see
+  part 27).
+* **Gap 269 uplift per page and topic (M2, `searchmodel`):** heterogeneous
+  treatment lift prediction that orders rescue and pacing priority; uses
+  `searchmodel.uplift.min_samples` (owned by part 21; see part 27).
+* **Gap 270 hierarchical reconciled forecasting (M12, `searchmodel`):**
+  topic forecasts that sum to the site forecast with prediction intervals;
+  uses `searchmodel.forecast.reconcile_method` (owned by part 21; see part
+  27) and uses `searchmodel.forecast.horizon_months` (owned by part 21; see
+  part 27).
+* **Gap 271 slice finder with embedding and label health (M13,
+  `operations`):** automatic weak-slice discovery with MMD drift and a label
+  noise audit that reports to an IncidentKey; uses `operations.slice.min_pages`
+  (owned by part 14; see part 27) and uses
+  `operations.slice.drift_mmd_threshold` (owned by part 14; see part 27).
+* **Gap 272 teacher to student distillation (M2, `retrieval`):** a two-tower
+  and cross-encoder teacher distills to a CPU ONNX student that ships only
+  when the gain rule passes; uses `retrieval.distill.temperature` (owned by
+  part 6; see part 27) and uses `retrieval.distill.student_dim` (owned by
+  part 6; see part 27).
+
+#### Test cases
+
+1. Given logged slate scores with propensities, when the offline judge runs,
+   then doubly robust and SNIPS estimates agree within tolerance and no live
+   exposure occurs.
+2. Given a challenger in SHADOW, when the owner peeks at interim results, then
+   the always-valid bound holds and promotion fires only after the CUPED
+   sample bar is met.
+3. Given uncalibrated ranker scores, when Venn-Abers calibration runs, then
+   predicted chances match observed rates per bin and costly weak guesses
+   pass to the owner queue.
+4. Given pages with mixed rescue need, when uplift scores rank them, then
+   high-lift pages order ahead of low-lift pages with equal base scores.
+5. Given topic forecasts and a site total, when reconciliation runs, then the
+   topic parts sum to the site forecast and every interval stays coherent.
+6. Given a weak slice with drifting embeddings, when the health monitor runs,
+   then it names the slice, reports MMD drift, and files an IncidentKey.
+7. Given a teacher and a student ranker, when distillation finishes without a
+   gain, then the student stays out of SHADOW and the teacher keeps serving.
+
+#### Edge cases
+
+* Logged propensities are clipped before weighting so tiny propensities never
+  explode an estimate.
+* Sequential peeking under repeated looks never inflates the false promotion
+  rate above the named alpha setting.
+* Empty calibration bins fall back to the global rate instead of a noisy
+  local estimate.
+* Uplift requests below the named sample bar record insufficient data and
+  change nothing.
+* Forecast reconciliation with a missing topic keeps the site total and marks
+  the gap explicitly.
+* A distilled student that regresses on the golden set is rejected even when
+  its training loss improved.
+
 ## Alternatives considered
 
 * **Champion comparison only.** A weak first champion would let quality drift

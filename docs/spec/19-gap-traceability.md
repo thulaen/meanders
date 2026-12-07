@@ -32,10 +32,11 @@ reader or automated check can verify none is missing. Two initial gaps (20 and
 Status values: **Covered** means a part specifies the gap. **Withdrawn** means
 an accepted ADR removed it. **Open** means a decision waits for the owner.
 
-The table has 265 rows: 263 Covered, 2 Withdrawn (gaps 20 and 54) and 0 Open
+The table has 272 rows: 270 Covered, 2 Withdrawn (gaps 20 and 54) and 0 Open
 (96 initial gaps, 136 Release 1 hardening gaps `97–232` from ADR-0096, and 29
 pre-coding blockers and real-world gaps `233–261` from ADR-0097, plus 4
-enterprise linking SLO gaps `262–265`).
+enterprise linking SLO gaps `262–265`, plus 7 enterprise judgement gaps
+`266–272`).
 No row carries a note, so a check can match each status exactly.
 
 Four pairs of gaps look alike because the brief lists a need and then the tool
@@ -48,7 +49,7 @@ in the same commit.
 
 | Gap | Topic | Part | How it is covered | Status |
 |---|---|---|---|---|
-| 1 | First release scope | 1 | Release 1 consolidates Phases 1–3 across B0–B5 (700 methods, 265 gaps; ADR-0091, ADR-0096, ADR-0097) | Covered |
+| 1 | First release scope | 1 | Release 1 consolidates Phases 1–3 across B0–B5 (700 methods, 272 gaps; ADR-0091, ADR-0096, ADR-0097) | Covered |
 | 2 | Real success measure | 1 | Lift of treated against control pages | Covered |
 | 3 | Labeled test set | 8 | Labels, schema, audit, interim gate (ADR-0003) | Covered |
 | 4 | Shadow mode | 8 | Shadow runs, M4.6 | Covered |
@@ -313,6 +314,13 @@ in the same commit.
 | 263 | Orphan rescue SLA (new page >=3 inlinks in 7 days) | 7, 9 | L5 need boost + daily rescue queue + SLA clock in ledger | Covered |
 | 264 | Freshness SLA recrawl+rescore for 60k threads | 5, 7 | Change-class priority queues + crawl lag + rescore lag histograms | Covered |
 | 265 | Broken-link detect+fix SLA | 7, 10 | L17 probes + fix workflow with reversible edits | Covered |
+| 266 | Offline slate judgement (doubly robust + SNIPS) | 8 | Counterfactual slate evaluation in ranking/M8 without live exposure | Covered |
+| 267 | Always-valid sequential testing + CUPED | 8 | mSPRT-style peeking + variance reduction for SHADOW->ACTIVE | Covered |
+| 268 | Calibration + selective abstain (Venn-Abers/isotonic) | 8 | Calibrated chances + cost-aware pass instead of weak guess | Covered |
+| 269 | Uplift per page/topic (heterogeneous treatment) | 21 | Causal-forest lift prediction for rescue/pacing priority | Covered |
+| 270 | Hierarchical reconciled forecasting | 21 | Topic forecasts that sum to site forecast with intervals | Covered |
+| 271 | Slice finder + embedding/label health monitor | 14 | Auto weak-slice discovery + MMD drift + noise audit to IncidentKey | Covered |
+| 272 | GPU-teacher to ONNX-student distillation (gain-gated) | 6 | Two-tower/cross-encoder teacher distills to CPU ONNX student | Covered |
 
 ### Scope added after the 96 gaps
 
@@ -347,7 +355,7 @@ observability stack), part 15 (pass bar and gates), part 17 (process) and part
 ## Cross-cutting concerns
 
 * **Testing.** A Tier 1 documentation check can parse this table and fail if a
-  gap number from 1 to 265 is missing or if a part number it names does not
+  gap number from 1 to 272 is missing or if a part number it names does not
   exist.
 * **Rollout.** The table is updated in the same commit as any part that changes
   coverage.

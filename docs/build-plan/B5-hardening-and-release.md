@@ -10,7 +10,7 @@ Exit gate: `B5-EXIT` (all 7 Release Gates of Part 16 pass at 100 percent; 4-lang
 * `B5-01`..`B5-04` (4-language mutation audit, Jazzer fuzz soak, Gatling load, chaos/fault injection) can run sequentially inside weekend/heavy windows.
 * `B5-05`..`B5-07` (Runbooks 1–12 verification, restore drill, N-1 Flyway rollback check) run next.
 * `B5-08` (flag graduation & gain-rule eval) runs after `B5-01`, `B5-03`, and `B5-07`; `B5-09` (security/SBOM/license scans on the final flag-graduated tree) follows `B5-08`; `B5-10` (Cosign signing & offline cache mirroring) runs strictly after all pre-sign gate tasks `B5-01`..`B5-09` pass (`REQ-16-018`); `B5-11` and `B5-EXIT` finalize Release 1.
-* `B5-12`..`B5-15` (enterprise linking SLO spikes, Gaps 262–265) run sequentially after `B4-EXIT` (`B5-12` -> `B5-13` -> `B5-14` -> `B5-15`) ahead of `B5-EXIT`.
+* `B5-12`..`B5-22` (enterprise linking SLO spikes, Gaps 262–265, plus enterprise judgement upgrades, Gaps 266–272) run sequentially after `B4-EXIT` (`B5-12` -> `B5-13` -> `B5-14` -> `B5-15` -> `B5-16` -> `B5-17` -> `B5-18` -> `B5-19` -> `B5-20` -> `B5-21` -> `B5-22`) ahead of `B5-EXIT`.
 
 ---
 
@@ -179,13 +179,90 @@ Exit gate: `B5-EXIT` (all 7 Release Gates of Part 16 pass at 100 percent; 4-lang
 * **Verification Commands:** `bash tools/hooks/check-readiness.sh --all && test -f docs/spikes/B5-broken-link-sla-report.md`.
 * **Est. Context Budget:** `120k` tokens (`<= 400k` cap; Mode A `GanitEvolve`).
 
+### B5-16 Prove offline slate judgement with doubly robust and SNIPS estimators (Gap 266)
+
+* **Stage:** `B5`
+* **Depends On:** `B5-15`
+* **Owning Module / Paths:** `docs/spikes/B5-offpolicy-slate-report.md`
+* **Required Reading:** `docs/spec/08-ranking-learning-evaluation.md`, `docs/methods/M8-causal-and-counterfactual-checks.md`, `docs/methods/M2-evidence.md`
+* **REQ IDs:** `REQ-08-301`
+* **Deliverable:** Spike report proving counterfactual slate estimates stay stable under clipping without live exposure.
+* **Verification Commands:** `bash tools/hooks/check-readiness.sh --all && test -f docs/spikes/B5-offpolicy-slate-report.md`.
+* **Est. Context Budget:** `120k` tokens (`<= 400k` cap; Mode A `GanitEvolve`).
+
+### B5-17 Prove always-valid sequential testing with CUPED for SHADOW to ACTIVE promotion (Gap 267)
+
+* **Stage:** `B5`
+* **Depends On:** `B5-16`
+* **Owning Module / Paths:** `docs/spikes/B5-sequential-cuped-report.md`
+* **Required Reading:** `docs/spec/08-ranking-learning-evaluation.md`, `docs/methods/M4-allocation.md`, `docs/methods/M12-time-series-and-state-space-control.md`
+* **REQ IDs:** `REQ-08-302`
+* **Deliverable:** Spike report proving peeking-safe promotion bounds hold with variance reduction.
+* **Verification Commands:** `bash tools/hooks/check-readiness.sh --all && test -f docs/spikes/B5-sequential-cuped-report.md`.
+* **Est. Context Budget:** `120k` tokens (`<= 400k` cap; Mode A `GanitEvolve`).
+
+### B5-18 Prove calibration with selective abstain (Gap 268)
+
+* **Stage:** `B5`
+* **Depends On:** `B5-17`
+* **Owning Module / Paths:** `docs/spikes/B5-calibration-abstain-report.md`
+* **Required Reading:** `docs/spec/08-ranking-learning-evaluation.md`, `docs/methods/M9-conformal-calibration.md`, `docs/methods/M2-evidence.md`
+* **REQ IDs:** `REQ-08-303`
+* **Deliverable:** Spike report proving calibrated chances with cost-aware pass on weak guesses.
+* **Verification Commands:** `bash tools/hooks/check-readiness.sh --all && test -f docs/spikes/B5-calibration-abstain-report.md`.
+* **Est. Context Budget:** `120k` tokens (`<= 400k` cap; Mode A `GanitEvolve`).
+
+### B5-19 Prove uplift per page and topic for rescue priority (Gap 269)
+
+* **Stage:** `B5`
+* **Depends On:** `B5-18`
+* **Owning Module / Paths:** `docs/spikes/B5-uplift-report.md`
+* **Required Reading:** `docs/spec/21-search-model.md`, `docs/methods/M2-evidence.md`, `docs/methods/M8-causal-and-counterfactual-checks.md`
+* **REQ IDs:** `REQ-21-301`
+* **Deliverable:** Spike report proving heterogeneous lift ordering for rescue and pacing priority.
+* **Verification Commands:** `bash tools/hooks/check-readiness.sh --all && test -f docs/spikes/B5-uplift-report.md`.
+* **Est. Context Budget:** `120k` tokens (`<= 400k` cap; Mode A `GanitEvolve`).
+
+### B5-20 Prove hierarchical reconciled forecasting (Gap 270)
+
+* **Stage:** `B5`
+* **Depends On:** `B5-19`
+* **Owning Module / Paths:** `docs/spikes/B5-forecast-reconcile-report.md`
+* **Required Reading:** `docs/spec/21-search-model.md`, `docs/methods/M12-time-series-and-state-space-control.md`, `docs/methods/M13-changepoint-and-anomaly-detection.md`
+* **REQ IDs:** `REQ-21-302`
+* **Deliverable:** Spike report proving topic forecasts sum to the site forecast with coherent intervals.
+* **Verification Commands:** `bash tools/hooks/check-readiness.sh --all && test -f docs/spikes/B5-forecast-reconcile-report.md`.
+* **Est. Context Budget:** `120k` tokens (`<= 400k` cap; Mode A `GanitEvolve`).
+
+### B5-21 Prove slice finder with embedding and label health monitor (Gap 271)
+
+* **Stage:** `B5`
+* **Depends On:** `B5-20`
+* **Owning Module / Paths:** `docs/spikes/B5-slice-finder-report.md`
+* **Required Reading:** `docs/spec/14-reliability-and-operations.md`, `docs/methods/M13-changepoint-and-anomaly-detection.md`, `docs/methods/M9-conformal-calibration.md`
+* **REQ IDs:** `REQ-14-301`
+* **Deliverable:** Spike report proving automatic weak-slice discovery with drift and noise audit.
+* **Verification Commands:** `bash tools/hooks/check-readiness.sh --all && test -f docs/spikes/B5-slice-finder-report.md`.
+* **Est. Context Budget:** `120k` tokens (`<= 400k` cap; Mode A `GanitEvolve`).
+
+### B5-22 Prove gain-gated teacher to student distillation (Gap 272)
+
+* **Stage:** `B5`
+* **Depends On:** `B5-21`
+* **Owning Module / Paths:** `docs/spikes/B5-distillation-report.md`
+* **Required Reading:** `docs/spec/06-language-and-retrieval.md`, `docs/methods/M2-evidence.md`, `docs/methods/M4-allocation.md`
+* **REQ IDs:** `REQ-06-301`
+* **Deliverable:** Spike report proving the ONNX student ships only when the gain rule passes.
+* **Verification Commands:** `bash tools/hooks/check-readiness.sh --all && test -f docs/spikes/B5-distillation-report.md`.
+* **Est. Context Budget:** `120k` tokens (`<= 400k` cap; Mode A `GanitEvolve`).
+
 ### B5-EXIT Stage B5 Exit Gate and Release 1 Launch Sign-Off
 
 * **Stage:** `B5`
-* **Depends On:** `B5-01` through `B5-15`
+* **Depends On:** `B5-01` through `B5-22`
 * **Owning Module / Paths:** `docs/spikes/B5-exit-gate-report.md`
 * **Required Reading:** `docs/spec/16-release.md`, `docs/spec/33-build-order-and-maintenance.md`
 * **REQ IDs:** `REQ-16-018`, `REQ-16-042`, `REQ-16-050`, `REQ-33-001`
-* **Deliverable:** Final Release 1 launch report certifying all 7 release gates green at 100 percent (4-language mutation `>= 90%` per ADR-0098), all 700 methods active, all 265 gaps verified, zero open P0/P1 issues, and production handoff ready for the owner.
+* **Deliverable:** Final Release 1 launch report certifying all 7 release gates green at 100 percent (4-language mutation `>= 90%` per ADR-0098), all 700 methods active, all 272 gaps verified, zero open P0/P1 issues, and production handoff ready for the owner.
 * **Verification Commands:** `bash tools/release/check-release-gates.sh`, `bash tools/hooks/check-readiness.sh --all`, `bash tools/hooks/tests/run-all.sh`.
 * **Est. Context Budget:** `100k` tokens (`<= 400k` cap).
