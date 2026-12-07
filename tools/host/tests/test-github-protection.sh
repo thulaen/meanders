@@ -325,6 +325,12 @@ mk_mocks "$WORK"
 export_good_mocks "$WORK"
 
 assert_rc "repo-dry-run" 0 bash "$SCRIPT" --dry-run
+REPO_T3="$(cd -- "${HERE}/../../.." && pwd -P)/.github/workflows/tier3-ci.yml"
+assert_rc "repo-t3-dispatch-input" 0 grep -qF 'run_quality:' "$REPO_T3"
+assert_rc "repo-t3-codebuild-gate" 0 \
+  grep -qF "vars.AWS_CODEBUILD_TRIGGER_ROLE_ARN == ''" "$REPO_T3"
+assert_rc "repo-t3-manual-gate" 0 \
+  grep -qF "inputs.run_quality == true" "$REPO_T3"
 assert_rc "mock-full-pass" 0 bash "$SCRIPT" --repo thulaen/meanders \
   --workflow "${WORK}/tier3-ci.yml" --codeowners "${WORK}/CODEOWNERS" \
   --runner-name meanders-dell --service meanders-github-runner.service

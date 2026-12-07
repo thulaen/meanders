@@ -928,7 +928,13 @@ runner serves strictly as the offline fallback when
   cleanly when `vars.AWS_CODEBUILD_TRIGGER_ROLE_ARN` is unset (`tier3-ci.yml`
   remains the Dell backstop), and both buildspecs fall back cleanly from
   missing/all-zero/unreachable `MEANDERS_PREV_SHA` to `HEAD~1` (or
-  `git ls-files` on a root commit).
+  `git ls-files` on a root commit). To prevent duplicate heavy mutation and
+  coverage suites from exhausting the Dell host's memory alongside AWS
+  CodeBuild, `.github/workflows/tier3-ci.yml` runs only lightweight
+  `tier-3-readiness` on normal pushes when `vars.AWS_CODEBUILD_TRIGGER_ROLE_ARN`
+  is set, and gates heavy `tier-3-quality` on the Dell self-hosted runner to
+  when `vars.AWS_CODEBUILD_TRIGGER_ROLE_ARN == ''` or a manual
+  `workflow_dispatch` with `inputs.run_quality == true`.
 
 ### Updates and rollback (gaps 37 and 39)
 

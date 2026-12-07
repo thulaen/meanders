@@ -322,6 +322,7 @@ chmod +x "$STUB_INF"; LK="$work/ser.lock"; : > "$LOG_F"
 hpid=$!
 wait_flag "$work/held.flag" "$hpid" || { fail=$((fail + 1)); }
 OUT=$(cd "$LR" && env -u MEANDERS_DELL_HEAVY_LOCK_HELD -u MEANDERS_CI \
+  -u CI -u GITHUB_ACTIONS -u CODEBUILD_BUILD_ID \
   MEANDERS_DELL_HEAVY_LOCK="$LK" MEANDERS_INFER_BIN="$STUB_INF" \
   "$hook" --all 2>&1); RC=$?
 wait "$hpid"; hpid=""
@@ -333,7 +334,7 @@ if grep -q -- '--no-daemon' "$LR/backend/.gw-args"; then pass=$((pass + 1))
 else fail=$((fail + 1)); printf 'FAIL: I13c missing --no-daemon\n'; fi
 
 (
-  flock -x 9
+  flock -x 9 || exit 1
   printf 'held2\n' > "$work/held2.flag"
   i=0
   while [ -d "$work" ] && [ ! -f "$work/done2.flag" ] && [ "$i" -lt 400 ]; do
@@ -342,14 +343,21 @@ else fail=$((fail + 1)); printf 'FAIL: I13c missing --no-daemon\n'; fi
 ) 9>"$LK" &
 hpid2=$!
 wait_flag "$work/held2.flag" "$hpid2" || { fail=$((fail + 1)); }
-OUT=$(cd "$LR" && env MEANDERS_DELL_HEAVY_LOCK_HELD=1 \
+OUT=$(cd "$LR" && timeout 5 env -u MEANDERS_CI -u CI -u GITHUB_ACTIONS \
+  -u CODEBUILD_BUILD_ID MEANDERS_DELL_HEAVY_LOCK_HELD=1 \
   MEANDERS_DELL_HEAVY_LOCK="$LK" MEANDERS_INFER_BIN="$STUB_INF" \
   "$hook" --all 2>&1); RC=$?
 check "I13d MEANDERS_DELL_HEAVY_LOCK_HELD=1 bypasses held lock" 0
-OUT=$(cd "$LR" && env -u MEANDERS_DELL_HEAVY_LOCK_HELD MEANDERS_CI=1 \
-  MEANDERS_DELL_HEAVY_LOCK="$LK" MEANDERS_INFER_BIN="$STUB_INF" \
-  "$hook" --all 2>&1); RC=$?
-check "I13e MEANDERS_CI=1 bypasses held lock" 0
+for kv in MEANDERS_CI=1 GITHUB_ACTIONS=true CI=true CI=1 \
+  CODEBUILD_BUILD_ID=cb-test-1; do
+  OUT=$(cd "$LR" && timeout 5 env -u MEANDERS_DELL_HEAVY_LOCK_HELD \
+    -u MEANDERS_CI -u CI -u GITHUB_ACTIONS -u CODEBUILD_BUILD_ID "$kv" \
+    MEANDERS_DELL_HEAVY_LOCK="$LK" MEANDERS_INFER_BIN="$STUB_INF" \
+    "$hook" --all 2>&1); RC=$?
+  check "I13e ${kv} bypasses held lock" 0
+done
+if kill -0 "$hpid2" 2>/dev/null; then pass=$((pass + 1))
+else fail=$((fail + 1)); printf 'FAIL: I13f lock holder exited early\n'; fi
 printf 'done\n' > "$work/done2.flag"
 wait "$hpid2"; hpid2=""
 

@@ -8,6 +8,12 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      run_quality:
+        description: 'Run heavy tier-3-quality fallback on Dell'
+        required: false
+        type: boolean
+        default: false
 permissions:
   contents: read
   issues: write
@@ -76,6 +82,10 @@ jobs:
           done
       - name: Run Tier 3 Dagger coverage and mutation gates
         id: quality
+        if: >-
+          vars.AWS_CODEBUILD_TRIGGER_ROLE_ARN == '' ||
+          (github.event_name == 'workflow_dispatch' &&
+          inputs.run_quality == true)
         shell: bash
         env:
           COMMITS: ${{ steps.guard.outputs.commits }}
