@@ -13,11 +13,10 @@ Related: [part 15](15-quality-gates.md), [part 16](16-release.md),
 [ADR-0032](../adr/0032-hundred-percent-pass-bar-and-waivers.md),
 [ADR-0049](../adr/0049-mutation-testing-gate.md),
 [ADR-0069](../adr/0069-ultra-quality-engineering-gates.md),
-[ADR-0070](../adr/0070-evidence-bound-ganitevolve-foresight-workflow.md),
+[ADR-0111](../adr/0111-openevolve-mandatory-workflow.md),
 [ADR-0074](../adr/0074-single-source-of-truth-for-specification.md),
 [ADR-0079](../adr/0079-staged-weekend-suites-on-the-dell.md),
 [ADR-0080](../adr/0080-weekend-run-window-on-demand-stages-and-priority.md),
-[ADR-0086](../adr/0086-mandatory-ganitevolve-all-coding-tasks.md),
 [ADR-0088](../adr/0088-modular-monolith-topology-outbox-and-repo-layout.md),
 [ADR-0089](../adr/0089-unified-build-stage-sequence.md),
 [ADR-0100](../adr/0100-global-heavy-run-failure-and-fault-blocking.md),
@@ -130,7 +129,7 @@ and boundary/idempotency behavior before code is accepted (ADR-0031).
 
 ### Journey 13: Aegis, quality loop, weekend suites, and backup/restore DR (Slice 7)
 
-* **Aegis defect lifecycle, lessons, waivers, and Kafka buffering:** **Given** a failing quality gate or review finding **When** posted to `aegis` **Then** duplicate events merge into one defect, an open P0/P1 blocks new work in that area until fixed or granted an expiring owner waiver (ADR-0032), and lessons feed review skills and `GanitEvolve`; while `aegis` is stopped during the heavy/weekend window, defects buffer on Kafka, `operations` evaluates alerts in process and writes the weekend report to `{DATA_ROOT}`, and `aegis` imports everything once on restart (part 23, part 30, part 34).
+* **Aegis defect lifecycle, lessons, waivers, and Kafka buffering:** **Given** a failing quality gate or review finding **When** posted to `aegis` **Then** duplicate events merge into one defect, an open P0/P1 blocks new work in that area until fixed or granted an expiring owner waiver (ADR-0032), and lessons feed review skills and `OpenEvolve`; while `aegis` is stopped during the heavy/weekend window, defects buffer on Kafka, `operations` evaluates alerts in process and writes the weekend report to `{DATA_ROOT}`, and `aegis` imports everything once on restart (part 23, part 30, part 34).
 * **Backup, PITR restore, watermark reconciliation, and quarterly drill:** **Given** a verified pgBackRest backup on `{BACKUP_HOST}` **When** Runbook 4 restores PostgreSQL to a point in time ahead of OpenSearch on a scratch target (Runbook 5) **Then** post-restore verification detects the watermark/index mismatch, blocks stale search with a banner, triggers a blue/green OpenSearch reindex, verifies RTO/RPO targets and `audit_log` continuity, and saves the drill report to Aegis (part 28, part 31).
 
 ### Journey 14: Memory degradation ladder, heavy-window modes, and v2/v3/v4 upgrades (Slice 1 & Release)
@@ -179,8 +178,8 @@ and boundary/idempotency behavior before code is accepted (ADR-0031).
     `tools/hooks/tests/mutate-hooks.sh` (mutating conditionals, exit codes,
     regex anchors, and arithmetic operators).
   * The minimum score across all four engines is governed by
-    `gates.mutation.min_score` (part 15, ADR-0098) for `GanitEvolve` (`R13`,
-    ADR-0086, ADR-0098), while every unit, integration, E2E, smoke, contract,
+    `gates.mutation.min_score` (part 15, ADR-0098) for `OpenEvolve` (`R13`,
+    ADR-0111, ADR-0098), while every unit, integration, E2E, smoke, contract,
     fuzz, property-based, and coverage gate stays strictly at 100 percent.
 * **Fuzz targets (Jazzer).** Continuous and weekend fuzzing targets every
   untrusted input boundary:
@@ -197,7 +196,7 @@ and boundary/idempotency behavior before code is accepted (ADR-0031).
 
 | Level | Required evidence before marking done |
 |---|---|
-| Task | Spec requirement ID cited (`Spec: REQ-...`), code and test annotations present (R7–R10), all Tier 1 and Tier 2 tests (`tasks.check` including Guava `EqualsTester`/`NullPointerTester`, AssertJ, `@Tag("chaos")` `chaosTest`, Meta Infer `Pulse` + `RacerD`) and coverage gates pass at 100 percent within the per-block SLA (`gates.block.hard_cap_seconds`, part 15; ADR-0032, ADR-0104, ADR-0107) with mutation meeting `gates.mutation.min_score` (part 15, ADR-0098), real `GanitEvolve: <run-id>` (Mode A Standard or Mode B Ultra, zero skips, ADR-0086) verified by R13, all mandatory core reviews (`10` in `0.7.0`–`0.9.0` per ADR-0095; `11` adding `jit-tests` in `0.10.0+` per ADR-0104) + applicable domain reviews passed (including fresh-subagent adversarial review) with verified patch-bound review receipt (ADR-0085) |
+| Task | Spec requirement ID cited (`Spec: REQ-...`), code and test annotations present (R7–R10), all Tier 1 and Tier 2 tests (`tasks.check` including Guava `EqualsTester`/`NullPointerTester`, AssertJ, `@Tag("chaos")` `chaosTest`, Meta Infer `Pulse` + `RacerD`) and coverage gates pass at 100 percent within the per-block SLA (`gates.block.hard_cap_seconds`, part 15; ADR-0032, ADR-0104, ADR-0107) with mutation meeting `gates.mutation.min_score` (part 15, ADR-0098), real `OpenEvolve: <run-id>` (Mode A Standard or Mode B Ultra, zero skips, ADR-0111) verified by R13, all mandatory core reviews (`10` in `0.7.0`–`0.9.0` per ADR-0095; `11` adding `jit-tests` in `0.10.0+` per ADR-0104) + applicable domain reviews passed (including fresh-subagent adversarial review) with verified patch-bound review receipt (ADR-0085) |
 | Vertical slice | All BDD scenarios for the slice's journeys pass against real Testcontainers/WireMock, mutation gate passes, module diagrams regenerated if topology changed (part 25), zero open P0/P1 issues in the slice |
 | Build stage | All slices in the build stage (`B0`, `B0.5`, `B1`..`B5`) complete, build stage exit gate in part 33 passes, Tier 3 weekend stages green, Aegis (or GitHub Issues through B3) lessons updated |
 | Release | All seven release gates (part 16) pass, golden regression suite passes with zero regressions (part 32), Tier 4 restore drill and load test pass, SBOM and provenance signed |
@@ -394,7 +393,7 @@ Priority, budget, and resume rules (ADR-0080, ADR-0100, ADR-0104, ADR-0105, ADR-
    weekday queues for the weekend (and `CB S6` runs concurrently within
    `gates.block.hard_cap_seconds`, part 15) (REQ-29-006, ADR-0097 / Gap 235,
    ADR-0104, ADR-0107).
-9. Attempt to mark a task done without a real `GanitEvolve: <run-id>` evidence
+9. Attempt to mark a task done without a real `OpenEvolve: <run-id>` evidence
    record or verified review receipt; expect task DoD check to fail
    (REQ-29-005).
 10. **Given** an AWS CodeBuild `BUILD_GENERAL1_2XLARGE` run (`eu-west-1`,

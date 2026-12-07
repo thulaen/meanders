@@ -10,7 +10,7 @@ Related: [part 3](03-architecture.md), [part 7](07-methods-framework.md),
 [ADR-0021](../adr/0021-library-licences-and-versions.md),
 [ADR-0025](../adr/0025-enterprise-spring-apache-and-java-additions.md),
 [ADR-0085](../adr/0085-review-receipts-and-ci-backstop.md),
-[ADR-0086](../adr/0086-mandatory-ganitevolve-all-coding-tasks.md),
+[ADR-0111](../adr/0111-openevolve-mandatory-workflow.md),
 [ADR-0089](../adr/0089-unified-build-stage-sequence.md),
 [ADR-0100](../adr/0100-global-heavy-run-failure-and-fault-blocking.md),
 [ADR-0103](../adr/0103-angular-22-m3-expressive-bbc-gel-govuk-kraken.md),
@@ -84,9 +84,9 @@ Tier 3 behavior beyond the revert:
 * **Review lines and receipts.** Tier 3 runs `tools/hooks/review-receipt.sh
   verify-commit` (ADR-0085) to verify `Review-Receipt:` and `Review-Skills:`
   against the path-to-skill matrix (ADR-0039, ADR-0085) and runs
-  `tools/hooks/check-readiness.sh --commit` (including zero-skip `GanitEvolve:`
-  and R13 Foresight evidence verification per ADR-0040, ADR-0070, ADR-0086).
-  Any code commit carrying `GanitEvolve: skipped (plumbing)`, missing a
+  `tools/hooks/check-readiness.sh --commit` (including zero-skip `OpenEvolve:`
+  and R13 Foresight evidence verification per ADR-0111).
+  Any code commit carrying `OpenEvolve: skipped (plumbing)`, missing a
   required review skill, or missing a matching `Review-Receipt:` fails Tier 3.
 * **Hook script tests.** The hook scripts `check-staged.sh`,
   `check-commit-msg.sh` and `check-push.sh` each need tests, as the blocking

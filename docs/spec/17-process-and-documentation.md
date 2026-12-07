@@ -5,9 +5,8 @@ Part: 17 of the Meanders specification
 Related: [ADR-0019](../adr/0019-license-and-site-privacy.md),
 [ADR-0029](../adr/0029-owner-approval-of-the-specification.md),
 [ADR-0039](../adr/0039-path-aware-review-hook-enforcement.md),
-[ADR-0040](../adr/0040-ganitevolve-mandatory-coding-workflow.md),
+[ADR-0111](../adr/0111-openevolve-mandatory-workflow.md),
 [ADR-0085](../adr/0085-review-receipts-and-ci-backstop.md),
-[ADR-0086](../adr/0086-mandatory-ganitevolve-all-coding-tasks.md),
 [ADR-0088](../adr/0088-modular-monolith-topology-outbox-and-repo-layout.md),
 [ADR-0095](../adr/0095-maintainability-core-review-and-multi-language-mutation-gates.md),
 [ADR-0104](../adr/0104-spot-auto-issues-jit-tests-infer-guava-assertj-chaos-sync.md),
@@ -119,7 +118,7 @@ themselves. Part 15 does.
 
 A commit message has a conventional-commit subject of 72 characters or fewer,
 a body that says why, a `Reviews:` line and a `Domain-Reviews:` line, and a
-`GanitEvolve:` line when it stages code (see
+`OpenEvolve:` line when it stages code (see
 [Mandatory reviews](#mandatory-reviews)). The hook adds the
 `Gates-Passed: commit@<version>` trailer.
 
@@ -195,12 +194,12 @@ Rules:
   and the paths of the brief and ADRs. The review doesn't use a separate
   provider or session (ADR-0016).
 
-#### Domain reviews, review receipts, and GanitEvolve (ADR-0037 to ADR-0040, ADR-0085, ADR-0086, ADR-0095)
+#### Domain reviews, review receipts, and OpenEvolve (ADR-0037, ADR-0111, ADR-0085, ADR-0095)
 
 Beyond the mandatory core reviews, `.claude/skills/` holds 19 domain review
 skills (29 review skills / 30 skill directories in `0.7.0`–`0.9.0`, expanding
 to 30 review skills / 31 skill directories including `jit-tests-review` and
-`ganitevolve` in `GATE_VERSION` `0.10.0` under ADR-0104). Agents run every
+`openevolve` in `GATE_VERSION` `0.10.0` under ADR-0104). Agents run every
 applicable skill on their own, without waiting for the owner to ask.
 
 * **`Domain-Reviews:` line.** Every commit carries a
@@ -218,14 +217,14 @@ applicable skill on their own, without waiting for the owner to ask.
   `Gates-Passed:`. When amending an unpushed commit, set `MEANDERS_AMEND=1`.
   `check-push.sh` and Tier 3 run `review-receipt.sh verify-commit` on every
   outgoing commit.
-* **`GanitEvolve:` line (zero skip, ADR-0086).** Every commit that stages
+* **`OpenEvolve:` line (zero skip, ADR-0111).** Every commit that stages
   `*.java`, `*.ts`, `*.tsx`, `*.php`, or `tools/hooks/**/*.sh` (excluding
-  `tools/hooks/tests/*`) carries `GanitEvolve: <run-id>` backed by
-  `${MEANDERS_EVIDENCE_DIR:-{DATA_ROOT}/ganitevolve}/<run-id>/evidence.json`
+  `tools/hooks/tests/*`) carries `OpenEvolve: <run-id>` backed by
+  `${MEANDERS_EVIDENCE_DIR:-{DATA_ROOT}/openevolve}/<run-id>/evidence.json`
   (part 24, readiness rule R13): Mode A (`standard`) for non-algorithmic code
   or Mode B (`ultra`) for algorithmic/performance-sensitive code.
-  `GanitEvolve: skipped (plumbing)` is permanently retired and rejected.
-  Documentation-only commits need no `GanitEvolve:` line.
+  `OpenEvolve: skipped (plumbing)` is permanently retired and rejected.
+  Documentation-only commits need no `OpenEvolve:` line.
 
 The push hook checks `Gates-Passed:` against `tools/hooks/GATE_VERSION` and
 verifies `Review-Receipt:` and `Review-Skills:`. Tier 3 and the owner's spot
@@ -455,10 +454,10 @@ agent could reasonably choose differently.
 ### Interim state of the process
 
 Today's `0.9.0` bootstrap holds 29 review skills (ten core including
-`maintainability-review`, and 19 domain) plus `ganitevolve` (30 skill
+`maintainability-review`, and 19 domain) plus `openevolve` (30 skill
 directories total), the Claude Code hook, the Lefthook hooks, 70-family
 `FAM_RE`, `tools/hooks/tests/mutate-hooks.sh`, and `check-heavy-gate.sh`
-(ADR-0015, ADR-0085, ADR-0086, ADR-0095, ADR-0097, ADR-0098, ADR-0100). Under
+(ADR-0015, ADR-0085, ADR-0111, ADR-0095, ADR-0097, ADR-0098, ADR-0100). Under
 `ADR-0104`, the immediate `Owner-Approval: ADR-0104` implementation rollout
 upgrades the bootstrap to `GATE_VERSION` `0.10.0` by adding
 `.claude/skills/jit-tests-review/SKILL.md` (eleventh core skill, 31 skill
@@ -483,9 +482,9 @@ The hooks can't stop an agent from editing the hook files, so tier 3 and the
 owner's spot checks are the backstop. No agent edits `.claude/`,
 `lefthook.yml` or `tools/hooks/` without the owner's approval. The owner
 approved five hook fixes in ADR-0016, a second set in ADR-0020, the
-`Domain-Reviews:` check in ADR-0039, the `GanitEvolve:` check in ADR-0040,
-diff-bound review receipts in ADR-0085, zero-skip `GanitEvolve` and R13/R14 in
-ADR-0086 (`0.6.0`), the tenth core review (`maintainability`), 70-family
+`Domain-Reviews:` check in ADR-0039, the `OpenEvolve:` check in ADR-0111,
+diff-bound review receipts in ADR-0085, zero-skip `OpenEvolve` and R13/R14 in
+ADR-0111 (`0.6.0`), the tenth core review (`maintainability`), 70-family
 `FAM_RE`, and `mutate-hooks.sh` in ADR-0095 (`0.7.0`), `0.8.0` hardening in
 ADR-0097/ADR-0098, `check-heavy-gate.sh` (`0.9.0`) in ADR-0100, and the eleventh
 core review (`jit-tests`), `check-infer-racerd.sh`, and `auto-sync-github.sh`

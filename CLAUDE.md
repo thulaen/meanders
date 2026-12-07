@@ -156,11 +156,11 @@ ADRs in `docs/adr/`, which supersede `docs/handoff-brief.md` where they differ.
     examples. Avoid unnecessary jargon, and explain technical terms simply
     whenever you must use them.
 
-## Mandatory reviews, review receipts, readiness, and GanitEvolve
+## Mandatory reviews, review receipts, readiness, and OpenEvolve
 
 All skills under `.claude/skills/` (`11` core reviews adding `jit-tests` in
-`GATE_VERSION` `0.10.0` + `19` domain reviews + `ganitevolve` = `31` skill
-directories; `ADR-0037`, `ADR-0038`, `ADR-0095`, `ADR-0104`) are run
+`GATE_VERSION` `0.10.0` + `19` domain reviews + `openevolve` = `31` skill
+directories; `ADR-0037`, `ADR-0111`, `ADR-0095`, `ADR-0104`) are run
 autonomously by every agent; never ask the owner to run them manually.
 
 ### 1. Reviews and diff-bound receipts (ADR-0039, ADR-0085, ADR-0095, ADR-0104, ADR-0105, ADR-0109, ADR-0110)
@@ -213,13 +213,15 @@ must satisfy readiness rules R7–R11:
   `lefthook*` requires `Owner-Approval: ADR-<NNNN>` naming an already-accepted
   owner ADR (R11).
 
-### 3. Zero-skip GanitEvolve for every coding task (ADR-0086, Part 24)
+### 3. Zero-skip OpenEvolve for every coding task (ADR-0111, Part 24)
 
-`GanitEvolve: skipped (plumbing)` is permanently retired and rejected. Every
+`OpenEvolve: skipped (plumbing)` is permanently retired and rejected. Every
 code commit (`*.java`, `*.ts`, `*.tsx`, `*.php`, and `tools/hooks/**/*.sh`
-excluding `tools/hooks/tests/*`) must run `GanitEvolve`, write
-`${MEANDERS_EVIDENCE_DIR:-/srv/data/meanders/ganitevolve}/<run-id>/evidence.json`
-matching `git write-tree`, and carry `GanitEvolve: <run-id>`:
+excluding `tools/hooks/tests/*`) must run `OpenEvolve`, write
+`${MEANDERS_EVIDENCE_DIR:-/srv/data/meanders/openevolve}/<run-id>/evidence.json`
+matching `git write-tree`, and carry `OpenEvolve: <run-id>`. ADR-0111 records
+the host-only Python 3.10+ exception; repository code, `tools/`, containers,
+and runtime services stay 100% Python-free.
 
 * **Mode A (`"mode": "standard"`):** Non-algorithmic code (`>= 2–3` candidates,
   F1–F6 and F8: 100% tests/coverage, `>= 90%` mutation score, reviews PASS,
@@ -240,7 +242,7 @@ matching `git write-tree`, and carry `GanitEvolve: <run-id>`:
 Reviews: code,performance,architecture,security,tdd,observability,qa,docs,maintainability[,jit-tests],adversarial
 Domain-Reviews: privacy-redaction,aegis-lessons[,<path-required domain skills>]
 Spec: REQ-...                   # required for code/test/hook/skill commits
-GanitEvolve: <run-id>           # required for code and hook script commits
+OpenEvolve: <run-id>           # required for code and hook script commits
 Owner-Approval: ADR-<NNNN>      # required for hook/skill/lefthook commits
 ```
 
@@ -252,8 +254,8 @@ Include `jit-tests` in `Reviews:` from `GATE_VERSION` `0.10.0` onward
 
 Before writing code in any area, read its owning specification part:
 
-* **Part 24 (`docs/spec/24-foresight-workflow.md`):** Zero-skip `GanitEvolve`
-  Mode A/B and `evidence.json` schema (R13, `ADR-0086`).
+* **Part 24 (`docs/spec/24-foresight-workflow.md`):** Zero-skip `OpenEvolve`
+  Mode A/B and `evidence.json` schema (R13, `ADR-0111`).
 * **Part 25 (`docs/spec/25-module-topology-and-drift-control.md`):** Canonical
   8-directory layout (`backend/`, `frontend/`, `xenforo/`, `pipeline/`,
   `compose/`, `contracts/`, `tools/`, `docs/`), base package `org.meanders`,

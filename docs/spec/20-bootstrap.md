@@ -6,10 +6,9 @@ Related: [part 15](15-quality-gates.md), [part 17](17-process-and-documentation.
 [ADR-0015](../adr/0015-bootstrap-skills-and-hooks-before-spec-approval.md),
 [ADR-0016](../adr/0016-part-17-process-decisions.md),
 [ADR-0039](../adr/0039-path-aware-review-hook-enforcement.md),
-[ADR-0040](../adr/0040-ganitevolve-mandatory-coding-workflow.md),
+[ADR-0111](../adr/0111-openevolve-mandatory-workflow.md),
 [ADR-0042](../adr/0042-readiness-check-and-its-hook-changes.md),
 [ADR-0085](../adr/0085-review-receipts-and-ci-backstop.md),
-[ADR-0086](../adr/0086-mandatory-ganitevolve-all-coding-tasks.md),
 [ADR-0097](../adr/0097-pre-coding-hardening-gaps-233-to-261-and-gate-080.md),
 [ADR-0098](../adr/0098-ninety-percent-mutation-bar-hundred-percent-all-other-gates.md),
 [ADR-0100](../adr/0100-global-heavy-run-failure-and-fault-blocking.md),
@@ -60,7 +59,7 @@ runner per `ADR-0107`). No project code is covered.
 | Path | Purpose |
 |---|---|
 | `AGENTS.md`, `CLAUDE.md`, `CODEX.md` | Identical operational rules for Gemini (Antigravity), Claude Code, and OpenAI Codex, including the review record format, privacy rules, Dell single-heavy-test lock, `> 3m` AWS CodeBuild promotion, and `>= 2` subagent floor with max-2 concurrency cap (`ADR-0105`, `ADR-0107`, `ADR-0108`, `ADR-0109`) |
-| `.claude/skills/<name>/SKILL.md` | The mandatory core review skills (`10` in `0.7.0`–`0.9.0` per ADR-0095; `11` adding `jit-tests-review` in `GATE_VERSION` `0.10.0` per ADR-0104; `code-review` and `qa-review` including the explicit runtime errors and crash paths checklist per ADR-0109; `tdd-review` including the explicit test fixtures checklist per ADR-0110), the 19 domain review skills (ADR-0037), and `ganitevolve` (ADR-0038): `30` skill directories in `0.7.0`–`0.9.0`, `31` in `0.10.0` |
+| `.claude/skills/<name>/SKILL.md` | The mandatory core review skills (`10` in `0.7.0`–`0.9.0` per ADR-0095; `11` adding `jit-tests-review` in `GATE_VERSION` `0.10.0` per ADR-0104; `code-review` and `qa-review` including the explicit runtime errors and crash paths checklist per ADR-0109; `tdd-review` including the explicit test fixtures checklist per ADR-0110), the 19 domain review skills (ADR-0037), and `openevolve` (ADR-0111): `30` skill directories in `0.7.0`–`0.9.0`, `31` in `0.10.0` |
 | `.claude/agents/adversarial-reviewer.md` | The subagent definition for the adversarial review. It is instructed not to edit and has no Edit or Write tool. It keeps Bash, which `git diff --cached` needs, so the control is the blocking hook and tier 3, not the tool list |
 | `.claude/settings.json` | Registers the blocking hook for Bash calls |
 | `.claude/hooks/block-unsafe-git.sh` | Blocks `--no-verify`, force and `-f` pushes, history rewrites of pushed commits, Python and WSL commands |
@@ -70,9 +69,9 @@ runner per `ADR-0107`). No project code is covered.
 | `tools/hooks/auto-sync-github.sh` | Automatic trunk fast-forward sync (`GATE_VERSION` `0.10.0`, ADR-0104): wired into `lefthook.yml` `post-commit` and `--release <tag>`, stops idle Gradle daemons and fast-forward syncs `main` + `--follow-tags` (skipping safely on `MEANDERS_AUTO_SYNC=0`, CI, active rebase/merge/cherry-pick, or non-`main` worktrees, and failing loudly on remote divergence) |
 | `tools/ci/run-codebuild-gate.sh`, `tools/ci/codebuild-prune.sh`, `tools/ci/buildspec.yml`, `tools/ci/aws-codebuild-stack.yml`, `tools/ci/Dockerfile.codebuild`, `tools/hooks/tests/mutate-codebuild-gate.sh` | Automated AWS CodeBuild (`eu-west-1`) CI/CD stack, buildspec, pre-baked toolchain Dockerfile, CLI trigger wrapper, artifact pruner, and shell mutation harness (`ADR-0107`): enforces `gates.block.target_seconds` warn/auto-split and `gates.block.hard_cap_seconds` `BLOCK_BUDGET_EXCEEDED` SLA (part 15), `codebuild.kill_timeout_minutes` AWS kill-switch, `codebuild.stall_kill_minutes` hung-test stall killer, immediate post-upload daemon shutdown, full defect-capture mode (`batch.fast-fail: false`, Gradle `--continue`, full-run mutation), `codebuild.shard.max_modules_per_build` dynamic splitting, `codebuild.cost.*` local spend ledger + AWS Budgets 95% IAM deny guard with automatic Dell fallback (part 4), `INT`/`TERM`/`EXIT` `aws codebuild stop-build`, compact artifact downloads with `codebuild.artifact_retention_days` / `codebuild.dell_artifact_cap_gb` pruning (`meanders-ci-prune.timer`), and four-sink redacted reporting (`aegis` / pre-`B4` spool / `[P0]` GitHub issue / `ADR-0100` `status.json`) |
 | `tools/hooks/check-staged.sh` | Tier 1 built-in checks on the staged change: invokes `check-heavy-gate.sh`, enforces no Python files, class line limit (`<= 300`), non-class script line limit (`<= 400`), 80-character line limit (ADR-0069), cache and temp paths off the OS drive, obvious secret patterns |
-| `tools/hooks/check-commit-msg.sh` | Invokes `check-heavy-gate.sh` first (before any pipeline `Revert`/`Merge` exemption, ADR-0100), then enforces conventional commit subject, `Reviews:` line, path-aware `Domain-Reviews:` line (ADR-0039, ADR-0085), diff-bound review receipt check and `Review-Receipt:` / `Review-Skills:` trailers (ADR-0085), zero-skip `GanitEvolve: <run-id>` for code and hook commits (ADR-0086), and `Gates-Passed` trailer |
+| `tools/hooks/check-commit-msg.sh` | Invokes `check-heavy-gate.sh` first (before any pipeline `Revert`/`Merge` exemption, ADR-0100), then enforces conventional commit subject, `Reviews:` line, path-aware `Domain-Reviews:` line (ADR-0039, ADR-0085), diff-bound review receipt check and `Review-Receipt:` / `Review-Skills:` trailers (ADR-0085), zero-skip `OpenEvolve: <run-id>` for code and hook commits (ADR-0111), and `Gates-Passed` trailer |
 | `tools/hooks/check-push.sh` | Invokes `check-heavy-gate.sh` first (ADR-0100), then checks every outgoing commit has a valid `Gates-Passed` trailer with an accepted version, passes `review-receipt.sh verify-commit`, passes `check-readiness.sh --commit`, and passes `check-readiness.sh --all` |
-| `tools/hooks/check-readiness.sh` and `tools/hooks/readiness/*` | Readiness gate rules R1–R14 (ADR-0042, ADR-0070, ADR-0074, ADR-0082, ADR-0086; part 23) |
+| `tools/hooks/check-readiness.sh` and `tools/hooks/readiness/*` | Readiness gate rules R1–R14 (ADR-0042, ADR-0074, ADR-0082, ADR-0111; part 23) |
 | `tools/hooks/review-receipt.sh` | Diff-bound review receipt helper (`key`, `required`, `init`, `record`, `verify-commit`; ADR-0085; enforcing `>= 2` distinct session IDs on `0.10.0+` under `Owner-Approval: ADR-0109`, superseding `ADR-0108`'s 3-session floor and `ADR-0105`'s 5-session floor) |
 | `tools/hooks/GATE_VERSION` | The accepted gate versions, one per line. The last line is the version that new trailers carry |
 | `tools/hooks/PIPELINE_AUTHORS` | Author emails of the pipeline account that may write genuine `Revert "` and `Merge ` subjects. Empty until the pipeline exists |
@@ -89,9 +88,9 @@ runner per `ADR-0107`). No project code is covered.
   core tokens adding `jit-tests` from `0.10.0` onward per ADR-0104), a `Domain-Reviews:` line
   that names `privacy-redaction`, `aegis-lessons` and every domain review the
   staged paths require (ADR-0039, ADR-0085, ADR-0088), a verified staged review
-  receipt (ADR-0085), and a zero-skip `GanitEvolve: <run-id>` line when the
+  receipt (ADR-0085), and a zero-skip `OpenEvolve: <run-id>` line when the
   commit stages `*.java`, `*.ts`, `*.tsx`, `*.php`, or `tools/hooks/**/*.sh`
-  (excluding `tools/hooks/tests/*`; ADR-0086). It adds `Gates-Passed: commit@<version>`,
+  (excluding `tools/hooks/tests/*`; ADR-0111). It adds `Gates-Passed: commit@<version>`,
   `Review-Receipt:`, and `Review-Skills:` trailers, and `check-readiness.sh
   --message` verifies R7–R11 and R13.
 * **Encoding-aware repo privacy scanner (Gap 193 / #97, installed in Stage B0.5):**
@@ -194,7 +193,7 @@ staged-checks script skips `reference/` for that reason.
   tier placement.
 * **Observability.** Hook failures print the reason on standard error.
 * **Rollout.** The bootstrap files, ADR-0042/ADR-0085 review-receipt hooks,
-  ADR-0086 upgrades (R13/R14, zero-skip `GanitEvolve`, 300-line class cap,
+  ADR-0111 upgrades (R13/R14, zero-skip `OpenEvolve`, 300-line class cap,
   `pipeline/*` and `.kts` triggers, full `run-all.sh` in `lefthook.yml`), and
   ADR-0095 upgrades (tenth core review `maintainability-review`, thirtieth skill
   directory, 70-family `FAM_RE`, version-aware `verify-commit`,
@@ -212,7 +211,7 @@ Open questions: none. Resolved by ADR-0029.
 
 * **Hook approvals.** Every hook change needs the owner's written approval in
   an ADR, with its tests and edge cases, as in ADR-0016, ADR-0020, ADR-0031,
-  ADR-0039 and ADR-0040.
+  ADR-0039 and ADR-0111.
 * **Pipeline account.** A dedicated automation identity goes into
   `PIPELINE_AUTHORS` when the CI runner exists (REQ-20-018). The file stays
   empty until then, so no agent can use the exemption.

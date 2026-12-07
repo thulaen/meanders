@@ -9,7 +9,7 @@ Under [ADR-0099](../adr/0099-atomic-400k-context-build-task-decomposition.md),
 every build stage after `B0` (`B0.5` through `B5`) is decomposed into small,
 self-contained atomic tasks that each complete cleanly inside a single
 **400,000-token context window** (targeting `80k to 280k` tokens so at least 30
-percent headroom remains for reading, coding, `GanitEvolve`, and all mandatory
+percent headroom remains for reading, coding, `OpenEvolve`, and all mandatory
 reviews). No task spans multiple days, and no task depends on prior chat
 history.
 
@@ -29,7 +29,7 @@ history.
 
 1. **400k-token ceiling:** Every task targets `80k to 280k` tokens and never
    exceeds `400k` tokens including reading required docs, implementing code and
-   tests, running `GanitEvolve`, and running all mandatory core (`10` in
+   tests, running `OpenEvolve`, and running all mandatory core (`10` in
    `0.7.0`–`0.9.0`; `11` adding `jit-tests` in `0.10.0+`, ADR-0104) + required domain
    reviews.
 2. **Single-commit scope:** Each task lands as one focused commit directly on
@@ -67,14 +67,14 @@ Run these exact steps for every atomic task:
 3. **Read only what is listed:** Load only the files listed under `Required
    Reading` on the task card (plus the owning module's existing public API if
    already built). Do not load unrelated spec parts or method families.
-4. **Run GanitEvolve (zero-skip, ADR-0086, ADR-0098):**
+4. **Run OpenEvolve (zero-skip, ADR-0111, ADR-0098):**
    * Use **Mode A (`standard`)** for non-algorithmic tasks (`>= 2` candidate
      implementations evaluated).
    * Use **Mode B (`ultra`)** automatically for any task touching algorithmic
      paths (`ranking`, `retrieval`, `embedding`, `nlp`, `knowledge`,
      `linkgraph`, `searchmodel`, `contentmethods`, `linkmethods`, `meta`) or
      containing `// EVOLVE-BLOCK-START`.
-   * Write `${MEANDERS_EVIDENCE_DIR:-/srv/data/meanders/ganitevolve}/<run-id>/evidence.json`
+   * Write `${MEANDERS_EVIDENCE_DIR:-/srv/data/meanders/openevolve}/<run-id>/evidence.json`
      matching `git write-tree` with `tests_passed: true`, `mutants_total`,
      `mutants_killed`, `surviving_mutants`, and `mutation_score_pct >= 90`
      (`GATE_VERSION` `0.8.0+`).
@@ -88,7 +88,7 @@ Run these exact steps for every atomic task:
    Run `adversarial-review` in a **fresh independent subagent** with a distinct
    session ID. Record all `PASS` verdicts via `tools/hooks/review-receipt.sh`.
 7. **Commit and push:** Commit directly to `main` with `Reviews:`,
-   `Domain-Reviews:`, `Spec:`, and `GanitEvolve:` trailers (plus
+   `Domain-Reviews:`, `Spec:`, and `OpenEvolve:` trailers (plus
    `Owner-Approval: ADR-NNNN` only if approved hook/skill files change), run
    `git pull --rebase && git push` (or let `auto-sync-github.sh` fast-forward
    sync `main`), and close the task issue.

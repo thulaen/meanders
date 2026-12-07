@@ -14,11 +14,9 @@ Related: [part 4](04-infrastructure.md), [part 11](11-mcp-toolkit-and-policy.md)
 [ADR-0034](../adr/0034-dell-cap-observability-and-backup-host-role.md),
 [ADR-0036](../adr/0036-amend-adr-0025-math-split-preview-and-ram-cap.md),
 [ADR-0037](../adr/0037-twenty-eight-review-skills.md),
-[ADR-0038](../adr/0038-ganitevolve-and-agent-autonomous-skills.md),
 [ADR-0039](../adr/0039-path-aware-review-hook-enforcement.md),
-[ADR-0040](../adr/0040-ganitevolve-mandatory-coding-workflow.md),
+[ADR-0111](../adr/0111-openevolve-mandatory-workflow.md),
 [ADR-0085](../adr/0085-review-receipts-and-ci-backstop.md),
-[ADR-0086](../adr/0086-mandatory-ganitevolve-all-coding-tasks.md),
 [ADR-0088](../adr/0088-modular-monolith-topology-outbox-and-repo-layout.md),
 [ADR-0089](../adr/0089-unified-build-stage-sequence.md),
 [ADR-0090](../adr/0090-close-method-setting-ownership-conflicts.md),
@@ -120,8 +118,8 @@ is also sent as an `aegis.gate.result` event once Aegis exists. Until then the s
 | R10 Code column | For each cited ID, its traceability row is staged and its Code cell, trimmed and compared in lower case, is no longer `none yet`, empty or `-` | commit |
 | R11 Hooks and skills | A staged change to `.claude/skills/*`, `tools/hooks/*`, `.claude/hooks/*`, any file whose name contains `lefthook` (any case, extension `.yml`, `.yaml`, `.toml`, `.json` or none, any depth, never under `docs/` and never Markdown: `lefthook.yml`, `lefthook-local.toml`, `lefthook.json`, `.lefthook.toml`, `.config/lefthook.json`), `.githooks/*` (and the bare directory path `.githooks`, `.claude/skills`, `.claude/hooks` or `tools/hooks`, as a gitlink or symlink), `.claude/settings.json` or `.claude/settings.local.json` (they wire hooks) has an `Owner-Approval: ADR-<NNNN>` trailer that names an existing ADR (found by the glob `docs/adr/NNNN-*.md`, which must match exactly one file; the file is read from the parent commit, so it must already exist there and the commit must not change it) with the line `Status: Accepted` and a line that starts `Decided by: Owner`. The check cannot prove who typed the ADR, so Tier 3 also compares it with the commit history of the ADR (known limit, see below) | commit |
 | R12 Conflicting defaults | A setting name in backticks followed, in the same cell or sentence, by the word `default` and a value is a default. The value is the next token made of letters, digits and `.` `_` `:` `/` `%` `-`, with a trailing `.` or `,` removed (so `default 0.5` is the value `0.5`). The same name with two different values anywhere in the spec or traceability files fails until one is fixed. Forms such as "off by default" are ignored | whole tree |
-| R13 Foresight evidence | For every non-exempt commit (after `tools/hooks/readiness/BASELINE`, skipping commits whose `Gates-Passed:` precedes `0.6.0` on `--commit`) that stages code (`*.java`, `*.ts`, `*.tsx`, `*.php`, or `tools/hooks/**/*.sh` excluding `tools/hooks/tests/*`), verifies `GanitEvolve: <run-id>` (rejecting `skipped (plumbing)` per ADR-0086) against `${MEANDERS_EVIDENCE_DIR:-{DATA_ROOT}/ganitevolve}/<run-id>/evidence.json` (part 24, ADR-0070, ADR-0097, ADR-0098): valid `run_id` (`^[A-Za-z0-9._-]{1,64}$`, no `..`), `schema_version` = `1`, `tree_hash` matching staged `git write-tree` (or `<sha>^{tree}`), `tests_passed: true`, `mutation_score_pct >= 90` with `mutants_killed * 100 >= 90 * non_equiv` and `mutants_killed + surviving_mutants == non_equiv` (historical `0.6.0`/`0.7.0` records with `surviving_mutants: 0` remain accepted), every `equivalent_mutants` entry has non-empty `reason`, `"PASS"` in `reviews` for every token in `Reviews:` and `Domain-Reviews:`, non-empty `lessons_checked`, non-empty `preflight_mutants`, Mode A (`"standard"`) requires `candidates_evaluated` (`>= 2`) and `winning_candidate`, and Mode B (`"ultra"`) is mandatory when `// EVOLVE-BLOCK-START` or any algorithmic path from part 24 is touched and enforces non-empty `research`, `evolution`, and `holdout` (`regressed: false`, `kept` in `champion\|baseline`). Fails closed (exit 2) if the local evidence directory is missing or unreadable, except in clean-room Tier 3 CI (`MEANDERS_CI=1` / `--ci`, Gap 233) where R13 validates trailer format and `skipped*` ban while CI triggers Mode B checks on algorithmic paths and recomputes tests/coverage/mutation directly | commit |
-| R14 Part 27 SSOT compliance | Enforces both checks owned by part 27 (`Readiness rule R14 specification`, ADR-0074, ADR-0086, ADR-0097 / Gap 234) across `docs/spec/*.md`, `docs/traceability/*.md`, and `docs/methods/*.md` (respecting `uses <setting> (owned by ...)` references in `docs/methods/`): (1) **No restated value:** fails when a non-owning file writes a backticked Part 27 setting followed in the same sentence or cell by a numeric literal with a unit or an explicit `default <val>`; (2) **No unowned setting:** fails when any spec file introduces a backticked setting matching `^[a-z][a-z0-9_]*\.[a-z][a-z0-9_.]*$` next to `default <val>` (R12 grammar) that is not registered in Part 27. Honors all Part 27 exemptions (fenced code blocks, Part 27 registry table, historical ADRs, `OWNER-DECISIONS.md`, non-setting tokens such as `llama.cpp` and naming patterns such as `module.feature`) | whole tree |
+| R13 Foresight evidence | For every non-exempt commit (after `tools/hooks/readiness/BASELINE`, skipping commits whose `Gates-Passed:` precedes `0.6.0` on `--commit`) that stages code (`*.java`, `*.ts`, `*.tsx`, `*.php`, or `tools/hooks/**/*.sh` excluding `tools/hooks/tests/*`), verifies `OpenEvolve: <run-id>` (rejecting `skipped (plumbing)` per ADR-0111) against `${MEANDERS_EVIDENCE_DIR:-{DATA_ROOT}/openevolve}/<run-id>/evidence.json` (part 24, ADR-0111, ADR-0097, ADR-0098): valid `run_id` (`^[A-Za-z0-9._-]{1,64}$`, no `..`), `schema_version` = `1`, `tree_hash` matching staged `git write-tree` (or `<sha>^{tree}`), `tests_passed: true`, `mutation_score_pct >= 90` with `mutants_killed * 100 >= 90 * non_equiv` and `mutants_killed + surviving_mutants == non_equiv` (historical `0.6.0`/`0.7.0` records with `surviving_mutants: 0` remain accepted), every `equivalent_mutants` entry has non-empty `reason`, `"PASS"` in `reviews` for every token in `Reviews:` and `Domain-Reviews:`, non-empty `lessons_checked`, non-empty `preflight_mutants`, Mode A (`"standard"`) requires `candidates_evaluated` (`>= 2`) and `winning_candidate`, and Mode B (`"ultra"`) is mandatory when `// EVOLVE-BLOCK-START` or any algorithmic path from part 24 is touched and enforces non-empty `research`, `evolution`, and `holdout` (`regressed: false`, `kept` in `champion\|baseline`). Fails closed (exit 2) if the local evidence directory is missing or unreadable, except in clean-room Tier 3 CI (`MEANDERS_CI=1` / `--ci`, Gap 233) where R13 validates trailer format and `skipped*` ban while CI triggers Mode B checks on algorithmic paths and recomputes tests/coverage/mutation directly | commit |
+| R14 Part 27 SSOT compliance | Enforces both checks owned by part 27 (`Readiness rule R14 specification`, ADR-0074, ADR-0111, ADR-0097 / Gap 234) across `docs/spec/*.md`, `docs/traceability/*.md`, and `docs/methods/*.md` (respecting `uses <setting> (owned by ...)` references in `docs/methods/`): (1) **No restated value:** fails when a non-owning file writes a backticked Part 27 setting followed in the same sentence or cell by a numeric literal with a unit or an explicit `default <val>`; (2) **No unowned setting:** fails when any spec file introduces a backticked setting matching `^[a-z][a-z0-9_]*\.[a-z][a-z0-9_.]*$` next to `default <val>` (R12 grammar) that is not registered in Part 27. Honors all Part 27 exemptions (fenced code blocks, Part 27 registry table, historical ADRs, `OWNER-DECISIONS.md`, non-setting tokens such as `llama.cpp` and naming patterns such as `module.feature`) | whole tree |
 
 **Test cases** (`tools/hooks/tests/test-readiness.sh`, one fixture repository per
 case, run by the `readiness-tests` hook and in Tier 2):
@@ -159,29 +157,29 @@ case, run by the `readiness-tests` hook and in Tier 2):
     families, a missing paired family file in `docs/methods/`, and a method
     heading with no non-withdrawn row each fail; a withdrawn method row keeps
     its ID and passes R2 while not satisfying method-heading coverage.
-19. R13 Foresight evidence (ADR-0070, ADR-0086, ADR-0097, ADR-0098, part 24):
+19. R13 Foresight evidence (ADR-0111, ADR-0097, ADR-0098, part 24):
     Mode A (`standard`) passes on a non-algorithmic commit with matching
     `tree_hash`, green tests, `mutation_score_pct >= 90` (`mutants_killed * 100
     >= 90 * non_equiv`), all claimed reviews `PASS`, non-empty `lessons_checked`
     and `preflight_mutants`, `>= 2` `candidates_evaluated`, and
-    `winning_candidate`; `GanitEvolve: skipped (plumbing)`, malformed `run_id`
+    `winning_candidate`; `OpenEvolve: skipped (plumbing)`, malformed `run_id`
     (`..`), missing local record, stale `tree_hash`, failing tests, mutation
     score below 90 percent (`89%`), missing review verdict, empty
     lessons/preflight, fewer than 2 candidates in Mode A, missing local evidence
     dir (exit 2), and Mode A on an algorithmic path or `// EVOLVE-BLOCK-START`
     diff each fail; valid Mode B (`ultra`) passes, and clean-room Tier 3 CI
     (`MEANDERS_CI=1`) passes trailer checks without the local evidence dir.
-20. R14 Part 27 SSOT compliance (ADR-0074, ADR-0086, part 27): a clean tree
+20. R14 Part 27 SSOT compliance (ADR-0074, ADR-0111, part 27): a clean tree
     passes; restating `(default ...)` or a numeric literal with a unit next to
     a backticked Part 27 setting in a non-owning spec or traceability file
     fails R14; introducing an unregistered backticked `a.b` setting next to
     `default <val>` in a spec file fails R14; fenced code blocks,
     `OWNER-DECISIONS.md`, Part 27's registry table, owning parts, and
     non-setting tokens (`llama.cpp`, `module.feature`) pass.
-21. Hook & skill upgrades (ADR-0086, ADR-0088): `check-staged.sh` rejects a
+21. Hook & skill upgrades (ADR-0111, ADR-0088): `check-staged.sh` rejects a
     301-line `.java`/`.ts`/`.tsx`/`.php` class while allowing a 300-line class
     and a 400-line `.sh` script; `check-commit-msg.sh` rejects
-    `GanitEvolve: skipped (plumbing)` and requires `GanitEvolve: <run-id>` on
+    `OpenEvolve: skipped (plumbing)` and requires `OpenEvolve: <run-id>` on
     `tools/hooks/**/*.sh` (excluding `tools/hooks/tests/*`);
     `review-receipt.sh` maps `pipeline/*` to `container-deploy` and verifies
     genuine reverts on pipeline `Revert "` commits; `common.sh` includes
@@ -271,7 +269,7 @@ case, run by the `readiness-tests` hook and in Tier 2):
   Gap 233); `run_id` containing `..` or `/` fails F1; mixing a
   non-algorithmic file with an algorithmic path or `// EVOLVE-BLOCK-START`
   requires Mode B (`"ultra"`); commits touching only `tools/hooks/tests/*` stay
-  under R7–R11 without requiring `GanitEvolve:`; historical commits predating
+  under R7–R11 without requiring `OpenEvolve:`; historical commits predating
   `GATE_VERSION` `0.6.0` are grandfathered on `--commit`, and historical
   `0.6.0`/`0.7.0` records carrying `surviving_mutants: 0` remain valid
   (ADR-0098).
@@ -280,7 +278,7 @@ case, run by the `readiness-tests` hook and in Tier 2):
   spec/traceability pair, and non-setting tokens (`llama.cpp`,
   `module.feature`) are exempt; prose mentioning a setting without a numeric
   value/unit or `default <val>` passes.
-* Hook-upgrade edge cases (ADR-0086, ADR-0088): `Thread.sleep` anti-cheating
+* Hook-upgrade edge cases (ADR-0111, ADR-0088): `Thread.sleep` anti-cheating
   check applies to test files only so legitimate backoff/retry helpers in
   production code are not false-positived; `@SuppressWarnings` check flags
   unapproved suppressions while allowing documented/approved forms; forged
@@ -318,7 +316,7 @@ case, run by the `readiness-tests` hook and in Tier 2):
 4. `tools/hooks/check-commit-msg.sh`: enforces ADR-0085 review receipts (`10`
    core reviews including `maintainability` in `0.7.0`–`0.9.0`, ADR-0095; `11`
    adding `jit-tests` in `0.10.0+`, ADR-0104), rejects
-   `GanitEvolve: skipped (plumbing)`, requires `GanitEvolve: <run-id>` on
+   `OpenEvolve: skipped (plumbing)`, requires `OpenEvolve: <run-id>` on
    `*.java`, `*.ts`, `*.tsx`, `*.php`, and `tools/hooks/**/*.sh` (excluding
    `tools/hooks/tests/*`), and verifies genuine reverts on pipeline `Revert "`
    commits (ADR-0086).
@@ -344,7 +342,7 @@ case, run by the `readiness-tests` hook and in Tier 2):
 7. `.claude/skills/*`: add `.claude/skills/maintainability-review/SKILL.md`
    (tenth mandatory core review covering the 14 clean-code principles plus
    readability, scalability/extendability, and easy rollback; `Owner-Approval:
-   ADR-0095`); update `ganitevolve/SKILL.md` to `{DATA_ROOT}`, 300 lines/class,
+   ADR-0095`); update `openevolve/SKILL.md` to `{DATA_ROOT}`, 300 lines/class,
    Mode A / Mode B zero-skip rules, and `>= 90` percent mutation score
    (ADR-0098); update `code-review/SKILL.md` to 300 lines/class; add the
    explicit runtime errors and crash paths checklist to both
@@ -389,7 +387,7 @@ case, run by the `readiness-tests` hook and in Tier 2):
     `MEANDERS_AUTO_SYNC=0`, CI, rebase/merge/cherry-pick, or non-`main`
     worktrees, and failing loudly on divergence).
 
-**Implementation reading (ADR-0042, amended by ADR-0086).** The implementation reads the rules like this, and a change to any item starts with a change here.
+**Implementation reading (ADR-0042, amended by ADR-0111).** The implementation reads the rules like this, and a change to any item starts with a change here.
 
 * `overlaps-reviewed.md` (in `docs/traceability/`) is a table `| First row | Second row | Reason |` with two requirement IDs, in either order, and a non-empty reason. It never excuses identical text.
 * `BASELINE`, `ignore.txt` and the pipeline-author list are read from the hook directory next to the script. The tree rules read the index.
@@ -491,8 +489,8 @@ and approves the hook edit (ADR-0031, R11).
   `*.php` file that triggers no domain skill through the ADR-0039 matrix (for
   example a `*.ts` file outside `src/`, `backend/` and `frontend/`) adds
   `spec-compliance` and `api-contract`.
-* `ganitevolve` stays outside the receipt skill set and follows zero-skip
-  ADR-0086 (Mode A Standard Evolution / Mode B Full Ultra Evolution, enforced
+* `openevolve` stays outside the receipt skill set and follows zero-skip
+  ADR-0111 (Mode A Standard Evolution / Mode B Full Ultra Evolution, enforced
   by R13).
 * Short skill names map deterministically to `.claude/skills/<dir>/SKILL.md`
   (`docs` maps to `documentation-review`; every other short name `<x>` maps to
@@ -1201,8 +1199,8 @@ or list their waivers.
 Every pre-code blocker under ADR-0031 is closed. The Java vendor, the signing
 method, the L16 sibling-link question and the rewording of "proposed" method
 records are closed (ADR-0035, ADR-0029). The edit of the performance-review
-skill from 12 GB to 13 GB is done, and the `Domain-Reviews:` and `GanitEvolve:`
-hook checks are approved and in place (ADR-0039, ADR-0040, ADR-0085, ADR-0086).
+skill from 12 GB to 13 GB is done, and the `Domain-Reviews:` and `OpenEvolve:`
+hook checks are approved and in place (ADR-0039, ADR-0085, ADR-0111).
 All 12 method-record setting ownership conflicts formerly tracked under ADR-0083
 and ADR-0084 are permanently closed by ADR-0090 (part 18, `CROSS-PART.md`), so
 zero open conflicts remain anywhere in the specification.
@@ -1226,7 +1224,7 @@ rootless sandbox with no host Docker socket mounted.
   redacted cross-session episodes (`defect_class`, `affected_paths`,
   `decision_summary`, `fix_outcome`, `lesson`, `skill_tags`) in PostgreSQL and
   OpenSearch (ADR-0052) for `aegis.episodic.retention_days` (default `365`).
-* Feeds all review skills (10 core + 19 domain in `0.7.0`–`0.9.0`; 11 core + 19 domain adding `jit-tests` in `0.10.0`, ADR-0037, ADR-0095, ADR-0104) and `GanitEvolve` (ADR-0038) via Aegis's public API (plus importing `${MEANDERS_AEGIS_SPOOL_DIR:-/srv/data/meanders/aegis-spool}/defects.jsonl` from Stages `B1`–`B3` when `aegis` boots in Stage `B4`); unredacted data never enters
+* Feeds all review skills (10 core + 19 domain in `0.7.0`–`0.9.0`; 11 core + 19 domain adding `jit-tests` in `0.10.0`, ADR-0037, ADR-0095, ADR-0104) and `OpenEvolve` (ADR-0111) via Aegis's public API (plus importing `${MEANDERS_AEGIS_SPOOL_DIR:-/srv/data/meanders/aegis-spool}/defects.jsonl` from Stages `B1`–`B3` when `aegis` boots in Stage `B4`); unredacted data never enters
   the repository (ADR-0019). Every Aegis lesson tags its owning spec part and
   library version so upgrades automatically flag affected lessons for staleness
   review (Gap 230 / #134).

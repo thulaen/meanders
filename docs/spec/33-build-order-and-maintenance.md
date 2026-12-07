@@ -77,7 +77,7 @@ Every build stage after `B0` (`B0.5` through `B5`) is decomposed into small,
 self-contained atomic tasks in [docs/build-plan/README.md](../build-plan/README.md)
 so no single task spans multiple days or exceeds a **400,000-token context
 window** (targeting `80k to 280k` tokens per fresh session, leaving at least 30
-percent headroom for reading, coding, `GanitEvolve`, and all mandatory reviews).
+percent headroom for reading, coding, `OpenEvolve`, and all mandatory reviews).
 
 | Stage | Atomic task plan | Task count | Notes |
 |---|---|---|---|

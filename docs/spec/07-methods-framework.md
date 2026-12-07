@@ -272,7 +272,7 @@ families `L21`–`L30` and `M6`–`M20` are installed and approved):
 ### Self-improving method synthesis loop (ADR-0059)
 
 * Owned by `meta` (coordinating `contentmethods` and `linkmethods`, extending
-  `GanitEvolve`, ADR-0038, ADR-0088) in the heavy window (`Heavy-Native-AI`
+  `OpenEvolve`, ADR-0111, ADR-0088) in the heavy window (`Heavy-Native-AI`
   override, chunked within `resources.heavy_job_ceiling_gb` and the
   `Heavy-Native-AI` pure-native RSS cap of part 34, ADR-0087).
 * A local Apache-2.0/MIT LLM proposes candidate methods against the part 7

@@ -267,6 +267,13 @@ R14 (implemented in `tools/hooks/readiness/rules-r14.sh`, ADR-0086, `REQ-23-090`
 | `checkpoint.hysteresis_minutes` | 14 | 10 | 10 (fixed) | minutes | Owner (ADR) | Yes | stated (part 14 gives one fixed value) |
 | `aegis.lessons_cache.ttl_minutes` | 14 | 15 | 1 to 60 | minutes | Operator | No | approved |
 | `gates.mutation.min_score` | 15 | 90 | 80 to 100 | percent | Owner (ADR) | No | approved (ADR-0098; all other tests and coverage remain 100 percent) |
+| `openevolve.standard.iterations` | 24 | 10 | 3 to 50 | iterations | Owner | No | approved (ADR-0111) |
+| `openevolve.standard.min_candidates` | 24 | 2 | 2 to 5 | candidates | Owner | No | approved (ADR-0111) |
+| `openevolve.ultra.iterations` | 24 | 100 | 10 to 1000 | iterations | Owner | No | approved (ADR-0111) |
+| `openevolve.ultra.islands` | 24 | 2 | 1 to 8 | islands | Owner | No | approved (ADR-0111) |
+| `openevolve.seed` | 24 | 42 | 0 to 2147483647 | seed | Operator | No | approved (ADR-0111) |
+| `openevolve.model.endpoint` | 24 | `local` | `local` or an allowlisted endpoint identifier | endpoint identifier | Owner (ADR) | No | approved (ADR-0111) |
+| `openevolve.timeout_minutes` | 24 | 30 | 5 to 240 | minutes | Owner | No | approved (ADR-0111) |
 | `gates.block.target_seconds` | 15 | 900 | 180 to 1200 | seconds | Owner | No | approved (ADR-0107) |
 | `gates.block.hard_cap_seconds` | 15 | 1800 | 300 to 2400 | seconds | Owner (ADR) | No | approved (ADR-0107; strictly > gates.block.target_seconds) |
 | `process.ownership_expiry_days` | 17 | 7 | 1 to 30 | days | Owner | No | proposed |
@@ -443,7 +450,7 @@ Cross-field invariants validated at startup:
 | Build stage order, stack version table, walking skeleton, and maintenance calendar | 33 | 3, 4, 15, 16, 23, 25, 34 |
 | Quality gate tiers, anti-cheating rules, block time budgets (`gates.block.*`), and mutation score bar | 15 | 4, 16, 17, 23, 24, 27, 29, 33 |
 | Readiness rules R1 to R14, Aegis lifecycle, and weekend run window | 23 | 15, 17, 27, 29, 34 |
-| Readiness rule R13 and the foresight evidence record | 24 | 23, 29 |
+| Readiness rule R13 and the foresight evidence record, and the OpenEvolve workflow settings (`openevolve.*`) | 24 | 15, 17, 23, 29 |
 | Trunk rules, mandatory reviews, subagent floor, concurrency cap, and watchdogs (`process.*`) plus documentation standard and ownership expiry | 17 | 15, 20, 23, 27, 29, 33 |
 | Ledger planning rules and thresholds (`ledger.*`) and the Search Console lag window | 9 | 5, 7, 8, 11, 27 |
 | Retry classes, retry budget, derivation key, fencing token, and scheduler class shares | 22 | 3, 14, 25, 26, 28 |

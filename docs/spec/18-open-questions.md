@@ -124,9 +124,9 @@ Release 1 deployments default to local Dell-only mode
 configurable. The rows for the Java vendor
 (Z), the signing method (AA) and the L16 sibling-link question are resolved by
 ADR-0035. ADR-0036 amends ADR-0025 (13 GB, the math library split and Java 25
-preview). ADR-0037 to ADR-0040 add the 28 review skills, `ganitevolve`, the
-`Domain-Reviews:` hook check and the `GanitEvolve:` hook check (extended by
-ADR-0085 and ADR-0086). ADR-0091 through ADR-0096 record the owner's 10-decision
+preview). ADR-0037 and ADR-0111 add the 28 review skills, `openevolve`, the
+`Domain-Reviews:` hook check and the `OpenEvolve:` hook check (extended by
+ADR-0085). ADR-0091 through ADR-0096 record the owner's 10-decision
 design interview: consolidating all 700 methods (`200 C + 300 L + 200 M`,
 all 70 families installed under `docs/methods/` after ADR-0095 expanded
 `FAM_RE`) into Release 1, staged `Heavy-JVM` Stanford CoreNLP and two-speed

@@ -44,9 +44,7 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0035 | Java vendor, release signing and sibling-link rule |
 | 0036 | Amend ADR-0025 for 13 GB cap, math library split, and Java 25 preview |
 | 0037 | Expand mandatory and domain review skills to 28 non-overlapping skills |
-| 0038 | Add GanitEvolve evolutionary coding skill and require agents to run all skills autonomously |
 | 0039 | Path-aware hard-blocking commit hook for all 28 review skills |
-| 0040 | Make GanitEvolve a mandatory step in every coding workflow |
 | 0041 | Owner confirms the proposed defaults of the closing pass |
 | 0042 | Readiness check and its hook changes |
 | 0043 | Pre-push hook handles SHA-256 object ids |
@@ -76,7 +74,6 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0067 | Ban WebAssembly (WASM) and preserve compile-time method loading |
 | 0068 | Self-healing operations loop with Temporal repair playbooks |
 | 0069 | Ultra-quality engineering gates, anti-cheating checks, compile-time null safety, and blast-radius limits |
-| 0070 | Evidence-bound GanitEvolve foresight workflow |
 | 0071 | Hardening plan for agent-written code |
 | 0072 | Part 23 readiness amendments from the build reviews |
 | 0073 | Accept the method catalog recommendations |
@@ -92,7 +89,6 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0083 | Retry, late-approval and plan-expiry setting ownership |
 | 0084 | Method record setting ownership |
 | 0085 | Review receipts bound to the staged patch, with a CI backstop |
-| 0086 | Mandatory GanitEvolve on every coding task and hook/skill enforcement updates |
 | 0087 | Heavy-window worker memory modes, 3.0 GB job cap, and degradation trigger alignment |
 | 0088 | Modular monolith topology fixes, single ownership, outbox schema, and canonical repository layout |
 | 0089 | Unified Day-1 build sequence reconciling ADR-0071, Part 33, and Part 23 |
@@ -117,6 +113,7 @@ one. An accepted ADR changes only by a new ADR that supersedes it.
 | 0108 | Three-subagent floor (`>= 3` distinct sessions) and max-3 concurrency cap (`<= 3` running subagents, batched reviews) |
 | 0109 | Explicit runtime errors and crash paths checklist (`code-review`, `qa-review`), two-subagent floor (`>= 2` distinct sessions), and max-2 concurrency cap (`<= 2` running subagents) |
 | 0110 | Explicit test fixtures checklist (hermetic, realistic and schema-aligned, deterministic, redacted) in `tdd-review` |
+| 0111 | OpenEvolve is the mandatory evolutionary coding workflow (replaces the retired in-house workflow ADRs) |
 
 ## Where these decisions supersede the brief
 
@@ -168,7 +165,7 @@ ADR-0019, ADR-0074, and ADR-0076). Where an ADR changes it, the ADR wins.
 | Weekend reduced-product mode (8.0 GB / 5.0 GB) | ADR-0079, ADR-0080 (staged weekend suites S1–S6 <= 2.4 GB) |
 | Framework/tool versions pinned only at build time | ADR-0081 (locked stack versions in Part 33) |
 | Method traceability as 45 summary rows in Part 7 | ADR-0082 (45 per-family files in `docs/traceability/methods/`) |
-| Text-only review trailers; `GanitEvolve: skipped (plumbing)` | ADR-0085 (patch-bound review receipts), ADR-0086 (mandatory GanitEvolve on every code task, zero skips) |
+| Text-only review trailers; `OpenEvolve: skipped (plumbing)` | ADR-0085 (patch-bound review receipts), ADR-0111 (mandatory OpenEvolve on every code task, zero skips) |
 | Heavy-window JVM-only worker, 3.5 GB synthesis/judge jobs, Aegis weekend self-healing, raw-% degradation ladder | ADR-0087 (Heavy-JVM + Heavy-Native-AI worker overrides, <= 3.0 GB cap, `operations` self-healing, PSI/headroom ladder) |
 | Part 25 latent cycle / per-schema outbox / split model registry / ambiguous repo folders | ADR-0088 (acyclic topology, `modelhub` registry, `observability` incidents, dedicated `outbox` schema, canonical layout) |
 | Conflicting Day-1 order (ADR-0071 vs Part 33 vs Part 23 Aegis-first) | ADR-0089 (unified `B0 -> B0.5 -> B1..B5` build stages) |
@@ -179,7 +176,7 @@ ADR-0019, ADR-0074, and ADR-0076). Where an ADR changes it, the ADR wins.
 | Dashboard approval on restarts/re-embeds/model delete; 15-min approval expiry | ADR-0094 (Maximum Autonomy self-healing & tuning, clean-session prompt-injection barrier, Async Approval Inbox) |
 | 9 core reviews (`GATE_VERSION` 0.6.0); 45-family `FAM_RE`; unbudgeted TS/PHP & missing shell mutation harness | ADR-0095 (tenth core review `maintainability-review`, `GATE_VERSION` `0.7.0`, 70-family `FAM_RE`, `StrykerJS`/`Infection` budgets + shell mutation harness) |
 | 96-gap register (`Part 19`) | ADR-0096 (232-gap register), ADR-0097 (261-gap register closing 29 pre-coding blockers and real-world gaps; `GATE_VERSION` `0.8.0`) |
-| 100 percent mutation testing score bar (`ADR-0032`, `ADR-0038`, `ADR-0049`, `ADR-0070`, `ADR-0086`, `ADR-0095`) | ADR-0098 (90 percent mutation bar across all 4 languages and `GanitEvolve`; 100 percent retained on all other tests, coverage, fuzzing, PBT, integration, and E2E gates) |
+| 100 percent mutation testing score bar (`ADR-0032`, `ADR-0049`, `ADR-0095`, `ADR-0111`) | ADR-0098 (90 percent mutation bar across all 4 languages and `OpenEvolve`; 100 percent retained on all other tests, coverage, fuzzing, PBT, integration, and E2E gates) |
 | Coarse stage-only build plan (`ADR-0089`, `Part 33`) | ADR-0099 (atomic `<= 400k`-token self-contained task catalog in `docs/build-plan/` for Stages `B0.5` to `B5`) |
 | Area-only P0/P1 commit blocking without heavy-run fault hook (`ADR-0030`, `ADR-0080`, `ADR-0085`) | ADR-0100 (global zero-exception commit, push, and release blocking on any failed heavy run or unreviewed heavy-run fault/finding via `check-heavy-gate.sh` and `GATE_VERSION` `0.9.0`) |
 | No Python anywhere (`AGENTS.md` Rule 4, `ADR-0023`) | ADR-0102 (narrow host-only exception for Google `gcloud` CLI under `/srv/data/meanders/tools/google-cloud-sdk`; repo/containers/pipelines remain 100% Python-free; permanent Dell vs. `europe-west2` Spot VM placement matrix and 4-layer auto-shutdown guardrails) |
