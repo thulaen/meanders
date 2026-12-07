@@ -57,7 +57,7 @@ inactivity with no commit or GitHub Issue update.
 | `bridge` | 5 Decision | B3 | unclaimed | 2026-12-03 | 2026-12-03 | ready |
 | `mcp` | 6 Top | B4 | unclaimed | 2026-12-03 | 2026-12-03 | ready |
 | `web` | 6 Top | B4 | unclaimed | 2026-12-03 | 2026-12-03 | ready |
-| `operations` | 6 Top | B1 | unclaimed | 2026-12-03 | 2026-12-03 | ready |
+| `operations` | 6 Top | B1 | unclaimed | 2026-12-03 | 2026-12-07 | active (B1-14 complete: weekend stage runner, BackupRun lifecycle, in-process alerts, health monitors) |
 
 ## Separate services
 
