@@ -45,16 +45,16 @@ ADRs in `docs/adr/`, which supersede `docs/handoff-brief.md` where they differ.
    (`Pulse` + `RacerD` via `check-infer-racerd.sh`), locked dependencies
    including Google Guava `33.8.0-jre` + `guava-testlib`, AssertJ `3.27.7`, and
    Chaos Monkey `4.0.0` (`chaosTest` wired into `tasks.check`; `ADR-0104`), and
-   canonical exemplar files. Every agent MUST orchestrate at least **3 distinct
-   subagents per task** (`process.min_subagents_per_task`, `ADR-0108`) with
-   non-overlapping roles (`1. Author / Implementation Worker`, `2. Core &
-   Domain Review Panel`, `3. Independent Adversarial Reviewer` with distinct
-   session ID, plus optional specialist or parallel workers), enforce the hard
-   **max 3 running subagents at a time** cap
-   (`process.max_concurrent_subagents`, counting the active orchestrator/worker
-   plus all active nested, worker, or review subagents, running mandatory review
-   panels in sequential batches of `<= 2` concurrent reviewers so zero reviews
-   are ever skipped), run the mandatory **Reviews & Subagent Watchdog**
+   canonical exemplar files. Every agent MUST orchestrate at least **2 distinct
+   subagents per task** (`process.min_subagents_per_task`, `ADR-0109`) with
+   non-overlapping roles (`1. Author / Implementation Worker` + `2. Independent
+   Review & Adversarial Reviewer` with distinct session ID, plus optional
+   sequential specialist or helper workers), enforce the hard **max 2 running
+   subagents at a time** cap (`process.max_concurrent_subagents`, counting the
+   active orchestrator/worker plus any active nested, worker, or review
+   subagent: `1` active orchestrator/worker + `<= 1` active reviewer/helper at
+   a time, running additional reviewers sequentially one at a time so zero
+   reviews are ever skipped), run the mandatory **Reviews & Subagent Watchdog**
    (`<= 5 min` / `300s`, `process.reviews_watchdog_seconds` and
    `process.subagent_watchdog_seconds`, never `15m`/`900s`) **strictly as a
    non-destructive liveness poll across all active core review subagents,
@@ -63,10 +63,11 @@ ADRs in `docs/adr/`, which supersede `docs/handoff-brief.md` where they differ.
    subagent ever hangs; zero timeout on mandatory core reviews, domain reviews,
    coding, thinking, or docs; core reviews and domain reviews are NEVER skipped
    (not even on a quota stop; wait or switch models instead))**, verify
-   `>= 3` distinct session IDs across `author_session` and path-required review
+   `>= 2` distinct session IDs across `author_session` and path-required review
    verdicts in `review-receipt.sh` (`GATE_VERSION` `0.10.0+`,
-   `process.min_subagents_per_task`, `ADR-0108`), never let two subagents edit
-   the same file concurrently (`ADR-0104`, `ADR-0105`, `ADR-0108`), and keep
+   `process.min_subagents_per_task`, `ADR-0109`), never let two subagents edit
+   the same file concurrently (`ADR-0104`, `ADR-0105`, `ADR-0108`, `ADR-0109`),
+   and keep
    code/doc edits and reviews parallel while serializing any local Dell heavy
    test or build suite under
    `flock /srv/data/meanders/locks/dell-heavy-test.lock` (Rule 9).
@@ -162,14 +163,16 @@ All skills under `.claude/skills/` (`11` core reviews adding `jit-tests` in
 directories; `ADR-0037`, `ADR-0038`, `ADR-0095`, `ADR-0104`) are run
 autonomously by every agent; never ask the owner to run them manually.
 
-### 1. Reviews and diff-bound receipts (ADR-0039, ADR-0085, ADR-0095, ADR-0104, ADR-0105)
+### 1. Reviews and diff-bound receipts (ADR-0039, ADR-0085, ADR-0095, ADR-0104, ADR-0105, ADR-0109)
 
 Before every commit to `main`, including documentation commits, run all
 mandatory core reviews (`code-review`, `performance-review`,
 `architecture-review`, `security-review`, `tdd-review`,
 `observability-review`, `qa-review`, `documentation-review`,
 `maintainability-review`, `jit-tests-review` from `GATE_VERSION` `0.10.0`, and
-`adversarial-review`) plus every path-required domain review reported by:
+`adversarial-review`; with both `code-review` and `qa-review` explicitly
+checking runtime errors and crash paths per `ADR-0109`) plus every
+path-required domain review reported by:
 
 ```bash
 bash tools/hooks/review-receipt.sh required --domain-only
@@ -177,12 +180,14 @@ bash tools/hooks/review-receipt.sh required --domain-only
 
 The adversarial review **must** run in an independent subagent that did not
 write the change (distinct session ID), and from `GATE_VERSION` `0.10.0`
-onward `tools/hooks/review-receipt.sh` enforces **`>= 3` distinct session IDs**
-(`process.min_subagents_per_task`, `ADR-0108`) across `author_session` and all
-path-required recorded review verdicts (running review panels in sequential
-batches of `<= 2` concurrent reviewers so at most `3` subagents run at once per
-`process.max_concurrent_subagents`). Record every PASS verdict into the
-diff-bound receipt on `/srv/data/meanders/review-receipts/` before committing:
+onward `tools/hooks/review-receipt.sh` enforces **`>= 2` distinct session IDs**
+(`process.min_subagents_per_task`, `ADR-0109`) across `author_session` and all
+path-required recorded review verdicts (keeping at most `2` concurrent running
+subagents total per `process.max_concurrent_subagents`: `1` active
+orchestrator/worker + `<= 1` active reviewer/helper at a time, running
+additional reviewers sequentially one at a time with zero skipping). Record
+every PASS verdict into the diff-bound receipt on
+`/srv/data/meanders/review-receipts/` before committing:
 
 ```bash
 bash tools/hooks/review-receipt.sh init --author-session "<author-session-id>"

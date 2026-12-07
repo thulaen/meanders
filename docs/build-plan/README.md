@@ -1,6 +1,6 @@
 # Meanders Atomic Build Plan (Stages B0.5 to B5)
 
-Status: Approved by the owner on 2026-12-06 (ADR-0089, ADR-0097, ADR-0098, ADR-0099, ADR-0100, ADR-0103, ADR-0104, ADR-0105, ADR-0107, ADR-0108)
+Status: Approved by the owner on 2026-12-07 (ADR-0089, ADR-0097, ADR-0098, ADR-0099, ADR-0100, ADR-0103, ADR-0104, ADR-0105, ADR-0107, ADR-0108, ADR-0109)
 Authoritative parent: [Part 33: Build order and maintenance](../spec/33-build-order-and-maintenance.md)
 
 ## Purpose
@@ -92,21 +92,24 @@ Run these exact steps for every atomic task:
    `Owner-Approval: ADR-NNNN` only if approved hook/skill files change), run
    `git pull --rebase && git push` (or let `auto-sync-github.sh` fast-forward
    sync `main`), and close the task issue.
-8. **Minimum 3 subagents per task and max-3 concurrency cap (`ADR-0104`, `ADR-0105`, `ADR-0108`):** Every agent across
+8. **Minimum 2 subagents per task and max-2 concurrency cap (`ADR-0104`, `ADR-0105`, `ADR-0108`, `ADR-0109`):** Every agent across
    Gemini (`AGENTS.md`), Claude Code (`CLAUDE.md`), and Codex (`CODEX.md`)
-   orchestrates at least **3 distinct subagents per task** with non-overlapping
-   roles (verified via `>= 3` distinct session IDs across `author_session` and
+   orchestrates at least **2 distinct subagents per task** with non-overlapping
+   roles (verified via `>= 2` distinct session IDs across `author_session` and
    recorded path-required `skill=` lines in `0.10.0+` review receipts; for
-   example: `1. Author / Implementation Worker`, `2. Core & Domain Review
-   Panel`, `3. Independent Adversarial Reviewer` with distinct session ID, plus
-   optional specialist or parallel workers), enforces a hard cap of **at most 3
-   running subagents at a time in total** (`process.max_concurrent_subagents`,
-   counting the active orchestrator/worker plus nested/review subagents, running
-   mandatory reviews in sequential batches of `<= 2` concurrent reviewers so
-   zero reviews are ever skipped), uses `<= 5m` subagent watchdogs strictly as
-   non-destructive liveness checks ("re-arm if healthy," with zero timeout on
-   agent thinking, coding, writing docs, or reviewing), and never lets two
-   subagents edit the same file concurrently.
+   example: `1. Author / Implementation Worker` + `2. Independent Review &
+   Adversarial Reviewer` whose session ID differs from `author_session`, plus
+   optional sequential specialist or helper workers), enforces a hard cap of
+   **at most 2 running subagents at a time in total**
+   (`process.max_concurrent_subagents`, counting the active orchestrator/worker
+   plus any active nested, worker, or review subagent: `1` active
+   orchestrator/worker + `<= 1` active reviewer/helper at a time, running
+   additional reviewers sequentially one at a time so zero mandatory core or
+   domain reviews are ever skipped, including the explicit runtime errors and
+   crash paths check in `code-review` and `qa-review`), uses `<= 5m` subagent
+   watchdogs strictly as non-destructive liveness checks ("re-arm if healthy,"
+   with zero timeout on agent thinking, coding, writing docs, or reviewing),
+   and never lets two subagents edit the same file concurrently.
 9. **Enforce `<= 15m` target / `<= 30m` hard SLA, `<= 3m` Dell promotion, and `<= €50/mo` AWS CodeBuild guard (`ADR-0104`, `ADR-0105`, `ADR-0107`):**
    Dell keeps only `<= 3m` local test loops (`flock -n` overflows to AWS
    CodeBuild when busy), while promoted heavy suites, code/hook/pipeline/release

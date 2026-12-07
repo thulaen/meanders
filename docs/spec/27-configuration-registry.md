@@ -1,6 +1,6 @@
 # Configuration registry specification
 
-Status: Approved by the owner on 2026-12-06 (ADR-0074, ADR-0090, ADR-0092, ADR-0093, ADR-0094, ADR-0096, ADR-0097, ADR-0098, ADR-0105, ADR-0107, ADR-0108)
+Status: Approved by the owner on 2026-12-07 (ADR-0074, ADR-0090, ADR-0092, ADR-0093, ADR-0094, ADR-0096, ADR-0097, ADR-0098, ADR-0105, ADR-0107, ADR-0108, ADR-0109)
 Part: 27 of the Meanders specification
 Related: [part 1](01-context-goals-non-goals.md),
 [part 2](02-domain-model-and-glossary.md), [part 3](03-architecture.md),
@@ -28,7 +28,8 @@ Related: [part 1](01-context-goals-non-goals.md),
 [ADR-0090](../adr/0090-close-method-setting-ownership-conflicts.md),
 [ADR-0105](../adr/0105-three-min-target-fifty-eur-cap-five-subagents-and-link-adaptation.md),
 [ADR-0107](../adr/0107-aws-codebuild-ireland-and-full-gcp-removal.md),
-[ADR-0108](../adr/0108-three-subagent-floor-and-concurrency-cap.md)
+[ADR-0108](../adr/0108-three-subagent-floor-and-concurrency-cap.md),
+[ADR-0109](../adr/0109-runtime-errors-checklist-and-two-subagent-cap.md)
 
 ## Purpose
 
@@ -241,8 +242,8 @@ R14 (implemented in `tools/hooks/readiness/rules-r14.sh`, ADR-0086, `REQ-23-090`
 | `gates.block.target_seconds` | 15 | 900 | 180 to 1200 | seconds | Owner | No | approved (ADR-0107) |
 | `gates.block.hard_cap_seconds` | 15 | 1800 | 300 to 2400 | seconds | Owner (ADR) | No | approved (ADR-0107; strictly > gates.block.target_seconds) |
 | `process.ownership_expiry_days` | 17 | 7 | 1 to 30 | days | Owner | No | proposed |
-| `process.min_subagents_per_task` | 17 | 3 | 3 to 10 | subagents | Owner (ADR) | No | approved (ADR-0108) |
-| `process.max_concurrent_subagents` | 17 | 3 | 1 to 3 | subagents | Owner (ADR) | No | approved (ADR-0108) |
+| `process.min_subagents_per_task` | 17 | 2 | 2 to 10 | subagents | Owner (ADR) | No | approved (ADR-0109) |
+| `process.max_concurrent_subagents` | 17 | 2 | 1 to 2 | subagents | Owner (ADR) | No | approved (ADR-0109) |
 | `process.subagent_watchdog_seconds` | 17 | 300 | 60 to 300 | seconds | Owner (ADR) | No | approved (ADR-0105) |
 | `process.reviews_watchdog_seconds` | 17 | 300 | 60 to 300 | seconds | Owner (ADR) | No | approved (ADR-0105) |
 | `knowledge.temporal.decay_half_life_days` | 21 | 90 | 14 to 365 | days | Owner | No | proposed |
@@ -513,7 +514,7 @@ Exemptions for R14:
     `checkpoint.retention_days`, expect the latest `checkpoint.retention_min_runs`
     of them to be kept and the rest to be eligible for deletion
     (REQ-27-009).
-17. Load and validate the 18 ADR-0105/ADR-0107/ADR-0108 settings
+17. Load and validate the 18 ADR-0105/ADR-0107/ADR-0108/ADR-0109 settings
     (`codebuild.*` (8), `gates.block.*` (2), `process.*` (4:
     `process.min_subagents_per_task`, `process.max_concurrent_subagents`,
     `process.subagent_watchdog_seconds`, `process.reviews_watchdog_seconds`),
@@ -525,8 +526,8 @@ Exemptions for R14:
     gates.block.hard_cap_seconds < codebuild.kill_timeout_minutes * 60`, and
     `search_model.link_adaptation.min_multiplier < 1.00 <
     search_model.link_adaptation.max_multiplier`), rejecting out-of-range values
-    such as `process.min_subagents_per_task` set to `2` or `11` and
-    `process.max_concurrent_subagents` set to `0` or `4`, while verifying the
+    such as `process.min_subagents_per_task` set to `1` or `11` and
+    `process.max_concurrent_subagents` set to `0` or `3`, while verifying the
     OpenFeature flag catalog remains unchanged at 21 flags (REQ-27-010).
 
 ## Edge cases

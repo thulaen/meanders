@@ -1,6 +1,6 @@
 # Quality gates
 
-Status: Approved by the owner on 2026-12-06 (ADR-0032, ADR-0049, ADR-0069, ADR-0085, ADR-0086, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0100, ADR-0103, ADR-0104, ADR-0105, ADR-0107)
+Status: Approved by the owner on 2026-12-07 (ADR-0032, ADR-0049, ADR-0069, ADR-0085, ADR-0086, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0100, ADR-0103, ADR-0104, ADR-0105, ADR-0107, ADR-0109)
 Part: 15 of the Meanders specification
 Related: [part 3](03-architecture.md), [part 7](07-methods-framework.md),
 [part 17](17-process-and-documentation.md), [part 16](16-release.md),
@@ -17,6 +17,7 @@ Related: [part 3](03-architecture.md), [part 7](07-methods-framework.md),
 [ADR-0104](../adr/0104-spot-auto-issues-jit-tests-infer-guava-assertj-chaos-sync.md),
 [ADR-0105](../adr/0105-three-min-target-fifty-eur-cap-five-subagents-and-link-adaptation.md),
 [ADR-0107](../adr/0107-aws-codebuild-ireland-and-full-gcp-removal.md),
+[ADR-0109](../adr/0109-runtime-errors-checklist-and-two-subagent-cap.md),
 [handoff brief](../handoff-brief.md)
 
 ## Context
@@ -210,7 +211,9 @@ result that the row reads (item 38).
 * **Commit message** in conventional-commit format with all mandatory core
   reviews in `Reviews:` (ten core skills in `0.7.0`–`0.9.0` per ADR-0095;
   eleven core skills adding `jit-tests` in `GATE_VERSION` `0.10.0` per
-  ADR-0104) and verified patch-bound receipt (part 17, ADR-0085).
+  ADR-0104; `code-review` and `qa-review` explicitly checking runtime errors
+  and crash paths per ADR-0109) and verified patch-bound receipt (part 17,
+  ADR-0085).
 * **Meta Infer `v1.3.0` (`Pulse` + `RacerD`) hard-blocking gate (`ADR-0104`):**
   Because Gradle 9 + Error Prone (`-Xep:NullAway:ERROR`) cannot be captured
   via `infer -- ./gradlew`, `tools/hooks/check-infer-racerd.sh` extracts

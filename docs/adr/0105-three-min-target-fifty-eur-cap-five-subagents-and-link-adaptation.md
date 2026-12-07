@@ -1,7 +1,7 @@
 # ADR-0105: <= 3-min target, €50/mo GCP cap, 5-min watchdogs, enforced >= 5 subagents, and searchmodel -> linkmethods adaptation
 
 Status: Accepted
-Superseded in part by: [ADR-0107](0107-aws-codebuild-ireland-and-full-gcp-removal.md) (GCP/Spot VM sections and global 3m/5m test SLA superseded by 15m/30m global SLA) and [ADR-0108](0108-three-subagent-floor-and-concurrency-cap.md) (`>= 5` subagent floor replaced by `>= 3` distinct subagents/sessions and `<= 3` concurrent running subagents; Dell `<= 3m` local-vs-cloud test-type promotion rule, 5-min watchdogs, Dell lock, and `searchmodel -> linkmethods` decisions remain active)
+Superseded in part by: [ADR-0107](0107-aws-codebuild-ireland-and-full-gcp-removal.md) (GCP/Spot VM sections and global 3m/5m test SLA superseded by 15m/30m global SLA), [ADR-0108](0108-three-subagent-floor-and-concurrency-cap.md), and [ADR-0109](0109-runtime-errors-checklist-and-two-subagent-cap.md) (`>= 5` subagent floor replaced by `>= 2` distinct subagents/sessions and `<= 2` concurrent running subagents; Dell `<= 3m` local-vs-cloud test-type promotion rule, 5-min watchdogs, Dell lock, and `searchmodel -> linkmethods` decisions remain active)
 Date: 2026-12-06
 Decided by: Owner (thulaen), who instructed on 2026-12-06 tightening the
 heavy-run target to `<= 3 min` (`180s`), promoting `> 3 min` Dell test types

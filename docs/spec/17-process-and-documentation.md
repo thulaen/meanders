@@ -1,6 +1,6 @@
 # Process and documentation
 
-Status: Approved by the owner on 2026-12-06 (ADR-0016, ADR-0037, ADR-0039, ADR-0085, ADR-0086, ADR-0095, ADR-0104, ADR-0105, ADR-0107, ADR-0108)
+Status: Approved by the owner on 2026-12-07 (ADR-0016, ADR-0037, ADR-0039, ADR-0085, ADR-0086, ADR-0095, ADR-0104, ADR-0105, ADR-0107, ADR-0108, ADR-0109)
 Part: 17 of the Meanders specification
 Related: [ADR-0019](../adr/0019-license-and-site-privacy.md),
 [ADR-0029](../adr/0029-owner-approval-of-the-specification.md),
@@ -14,6 +14,7 @@ Related: [ADR-0019](../adr/0019-license-and-site-privacy.md),
 [ADR-0105](../adr/0105-three-min-target-fifty-eur-cap-five-subagents-and-link-adaptation.md),
 [ADR-0107](../adr/0107-aws-codebuild-ireland-and-full-gcp-removal.md),
 [ADR-0108](../adr/0108-three-subagent-floor-and-concurrency-cap.md),
+[ADR-0109](../adr/0109-runtime-errors-checklist-and-two-subagent-cap.md),
 [ADR-0016](../adr/0016-part-17-process-decisions.md),
 [ADR-0015](../adr/0015-bootstrap-skills-and-hooks-before-spec-approval.md),
 [handoff brief](../handoff-brief.md), [AGENTS.md](../../AGENTS.md)
@@ -135,13 +136,13 @@ ADR-0095; eleven core reviews adding `jit-tests-review` in `GATE_VERSION`
 
 | Review | Skill | Token in `Reviews:` |
 |---|---|---|
-| Code | `code-review` | `code` |
+| Code (includes explicit runtime errors and crash paths checklist; ADR-0109) | `code-review` | `code` |
 | Performance | `performance-review` | `performance` |
 | Architecture | `architecture-review` | `architecture` |
 | Security | `security-review` | `security` |
 | Test-driven development | `tdd-review` | `tdd` |
 | Logging and observability | `observability-review` | `observability` |
-| Quality assurance | `qa-review` | `qa` |
+| Quality assurance (includes explicit runtime errors and crash paths checklist; ADR-0109) | `qa-review` | `qa` |
 | Documentation | `documentation-review` | `docs` |
 | Maintainability (14 clean-code principles + readability, scalability, rollback; ADR-0095) | `maintainability-review` | `maintainability` |
 | Just-in-time tests (`GATE_VERSION` `0.10.0+`, ADR-0104) | `jit-tests-review` | `jit-tests` |
@@ -172,6 +173,13 @@ Rules:
   the brief or an accepted ADR, or makes a common, plausible action fail
   (ADR-0016). Each skill carries this definition. Other findings go into the
   commit body or a follow-up task.
+* Both `code-review` and `qa-review` include an explicit **runtime errors and
+  crash paths** checklist item (`ADR-0109`) verifying unhandled exceptions or
+  uncaught runtime crashes, null or missing-field dereferences, division by
+  zero, arithmetic overflow or bad type conversions, resource leaks (unclosed
+  files, connections, locks, or temp files without cleanup traps or
+  `try-with-resources`), missing timeouts or cancellation, and fail-closed error
+  handling on every commit.
 * Every agent, including Antigravity, runs the adversarial review with its
   own subagent, which didn't write the change and receives the staged diff
   and the paths of the brief and ADRs. The review doesn't use a separate
@@ -216,41 +224,42 @@ The commit body should say what each review found when a finding mattered.
 
 ### Coordination between agents
 
-#### Mandatory minimum subagents per task and concurrency cap (`ADR-0104`, `ADR-0105`, `ADR-0108`)
+#### Mandatory minimum subagents per task and concurrency cap (`ADR-0104`, `ADR-0105`, `ADR-0108`, `ADR-0109`)
 
 Every agent across Gemini (`AGENTS.md`), Claude Code (`CLAUDE.md`), and Codex
-(`CODEX.md`) MUST orchestrate at least **3 distinct subagents per task**
-(`process.min_subagents_per_task`, default `3`, range `3 to 10`) with
-non-overlapping roles (for example: `1. Author / Implementation Worker`,
-`2. Core & Domain Review Panel`, `3. Independent Adversarial Reviewer` with a
-distinct session ID, plus optional specialist or parallel module workers on
-larger sprints), and MUST enforce the hard concurrency cap of **at most 3
+(`CODEX.md`) MUST orchestrate at least **2 distinct subagents per task**
+(`process.min_subagents_per_task`, default `2`, range `2 to 10`) with
+non-overlapping roles (for example: `1. Author / Implementation Worker` +
+`2. Independent Review & Adversarial Reviewer` whose session ID differs from
+`author_session`, plus optional sequential specialist or helper workers on
+larger sprints), and MUST enforce the hard concurrency cap of **at most 2
 running subagents at a time in total** (`process.max_concurrent_subagents`,
-default `3`, range `1 to 3`), counting the active orchestrator/worker plus all
-active nested, worker, or review subagents. While an orchestrator or worker is
-active, it runs mandatory review panels or helper subagents in sequential
-batches of at most `2` concurrent subagents (`1` active orchestrator + `<= 2`
-active subagents `<= 3`) so zero mandatory core or domain reviews are ever
-skipped. Agents also run the mandatory **Reviews & Subagent Watchdog** using
-universal `<= 5m` liveness polling (`process.reviews_watchdog_seconds`, default
-`300` seconds, range `60` to `300`, and `process.subagent_watchdog_seconds`,
-default `300` seconds, range `60` to `300`). Every orchestrator actively polls
-all active review subagents (both mandatory core review subagents and domain
-review subagents) and worker subagents every `<= 5m` to check whether they
-finished or are still making live progress, re-arming cleanly if healthy and
-nudging via `send_message` or respawning only if stuck, stalled, or errored so
-no review or subagent ever hangs. Mandatory core reviews and domain reviews are
-**never skipped** (not even on a model quota stop; wait or switch models
-instead). The global test-execution SLA (`gates.block.target_seconds` and
+default `2`, range `1 to 2`), counting the active orchestrator/worker plus any
+active nested, worker, or review subagent. While an orchestrator or worker is
+active, it runs at most `1` active reviewer or helper subagent at a time (`1`
+active orchestrator/worker + `<= 1` active reviewer/helper `<= 2`), running any
+additional reviewers sequentially one at a time so zero mandatory core or
+domain reviews are ever skipped. Agents also run the mandatory **Reviews &
+Subagent Watchdog** using universal `<= 5m` liveness polling
+(`process.reviews_watchdog_seconds`, default `300` seconds, range `60` to
+`300`, and `process.subagent_watchdog_seconds`, default `300` seconds, range
+`60` to `300`). Every orchestrator actively polls all active review subagents
+(both mandatory core review subagents and domain review subagents) and worker
+subagents every `<= 5m` to check whether they finished or are still making live
+progress, re-arming cleanly if healthy and nudging via `send_message` or
+respawning only if stuck, stalled, or errored so no review or subagent ever
+hangs. Mandatory core reviews and domain reviews are **never skipped** (not
+even on a model quota stop; wait or switch models instead). The global
+test-execution SLA (`gates.block.target_seconds` and
 `gates.block.hard_cap_seconds`, part 15) applies **only** to test execution
 (including heavy tests), never to mandatory core reviews, domain reviews,
 coding, or documentation. Two subagents must never edit the same file
 concurrently. From `GATE_VERSION` `0.10.0` onward (hook floor updated under
-`Owner-Approval: ADR-0108` per R11, superseding `ADR-0105`'s 5-session floor),
-`tools/hooks/review-receipt.sh` hard-enforces the `>= 3` subagent floor by
-requiring at least `3` distinct session IDs across `author_session` and
-recorded path-required `skill=` lines (while preserving independent
-`adversarial` session != `author_session`).
+`Owner-Approval: ADR-0109` per R11, superseding `ADR-0108`'s 3-session floor
+and `ADR-0105`'s 5-session floor), `tools/hooks/review-receipt.sh`
+hard-enforces the `>= 2` subagent floor by requiring at least `2` distinct
+session IDs across `author_session` and recorded path-required `skill=` lines
+(while preserving independent `adversarial` session != `author_session`).
 
 #### Module ownership
 
@@ -472,9 +481,11 @@ ADR-0097/ADR-0098, `check-heavy-gate.sh` (`0.9.0`) in ADR-0100, and the eleventh
 core review (`jit-tests`), `check-infer-racerd.sh`, and `auto-sync-github.sh`
 (`0.10.0`) in ADR-0104, and multi-agent parity (`AGENTS.md`, `CLAUDE.md`,
 `CODEX.md`) plus updating `tools/hooks/review-receipt.sh` to enforce at least `5`
-distinct session IDs on `0.10.0+` receipts in ADR-0105 (subsequently updated to
-at least `3` distinct session IDs with a hard max-3 concurrent subagent cap in
-ADR-0108, landing under `Owner-Approval: ADR-0108` per R11). Each approval covers its one change only.
+distinct session IDs on `0.10.0+` receipts in ADR-0105 (updated to `>= 3`
+distinct session IDs with a max-3 cap in ADR-0108, and updated in ADR-0109 to
+`>= 2` distinct session IDs, a hard max-2 concurrent subagent cap, and explicit
+runtime errors and crash paths checks in `code-review` and `qa-review`, landing
+under `Owner-Approval: ADR-0109` per R11). Each approval covers its one change only.
 
 ## Alternatives considered
 
@@ -525,6 +536,6 @@ The other decisions are:
 | Task board | GitHub Issues without pull requests. |
 | Review cost | All mandatory core reviews on every commit (ten core in `0.7.0`–`0.9.0` per ADR-0095; eleven core adding `jit-tests` in `GATE_VERSION` `0.10.0` per ADR-0104; historical `0.6.0` commits keep 9-skill compatibility), plus the domain reviews that the staged paths require (ADR-0039). |
 | Meaning of "blocking" | The definition in [Mandatory reviews](#mandatory-reviews), added to each skill. |
-| Hook fixes | Approved and applied (`0.2.0` in ADR-0016 through `0.9.0` in ADR-0100; `0.10.0` approved in ADR-0104; `review-receipt.sh` session-ID floor approved in ADR-0105 and updated to `>= 3` in ADR-0108). |
+| Hook fixes | Approved and applied (`0.2.0` in ADR-0016 through `0.9.0` in ADR-0100; `0.10.0` approved in ADR-0104; `review-receipt.sh` session-ID floor approved in ADR-0105, updated to `>= 3` in ADR-0108, and updated to `>= 2` alongside the runtime errors and crash paths checklist in `code-review`/`qa-review` in ADR-0109). |
 | Adversarial review | A subagent of the working agent, for every agent. |
 | Status source for `main` | The latest check run, read with the `gh` CLI. |

@@ -1,7 +1,7 @@
 # ADR-0104: 32-vCPU Spot standard, 5-min test blocks, auto-P0/Aegis, jit-tests, Meta Infer, test libraries, and auto-sync
 
 Status: Accepted
-Superseded in part by: [ADR-0107](0107-aws-codebuild-ireland-and-full-gcp-removal.md) (GCP/Spot VM sections and global 5-minute test SLA superseded) and [ADR-0108](0108-three-subagent-floor-and-concurrency-cap.md) (5-subagent floor replaced by `>= 3` distinct subagents and `<= 3` concurrent running subagents; non-GCP engineering, `jit-tests`, Meta Infer, test libraries, four-sink reporting, and `auto-sync-github.sh` decisions remain active)
+Superseded in part by: [ADR-0107](0107-aws-codebuild-ireland-and-full-gcp-removal.md) (GCP/Spot VM sections and global 5-minute test SLA superseded), [ADR-0108](0108-three-subagent-floor-and-concurrency-cap.md), and [ADR-0109](0109-runtime-errors-checklist-and-two-subagent-cap.md) (5-subagent floor replaced by `>= 2` distinct subagents and `<= 2` concurrent running subagents; non-GCP engineering, `jit-tests`, Meta Infer, test libraries, four-sink reporting, and `auto-sync-github.sh` decisions remain active)
 Date: 2026-12-06
 Decided by: Owner (thulaen), who explicitly instructed all engineering,
 quality-gate, and Spot VM automation decisions plus the 32-vCPU horizontal

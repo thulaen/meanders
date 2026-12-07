@@ -1,6 +1,7 @@
 # ADR-0108: Three-subagent floor and max-3 concurrency cap
 
 Status: Accepted
+Superseded by: [ADR-0109](0109-runtime-errors-checklist-and-two-subagent-cap.md) (3-subagent floor and max-3 concurrency cap replaced by `>= 2` distinct subagents/sessions and `<= 2` concurrent running subagents, plus explicit runtime errors and crash paths checklist in `code-review` and `qa-review`)
 Date: 2026-12-06
 Decided by: Owner (2026-12-06), who explicitly directed lowering the per-task
 minimum distinct subagent floor from 5 to 3 distinct subagents/sessions and
