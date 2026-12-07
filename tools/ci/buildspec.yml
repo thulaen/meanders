@@ -35,14 +35,12 @@ phases:
         export TMPDIR="${SRC}/.meanders-tmp" GRADLE_USER_HOME="${CDIR}/gradle"
         export COMPOSER_HOME="${CDIR}/composer" npm_config_cache="${CDIR}/npm"
         export PNPM_STORE_DIR="${CDIR}/pnpm" INFER_CACHE_DIR="${CDIR}/infer"
-        mkdir -p "${TMPDIR}" "${GRADLE_USER_HOME}" "${COMPOSER_HOME}" \
-          "${npm_config_cache}" "${PNPM_STORE_DIR}" "${INFER_CACHE_DIR}" \
-          "${CDIR}/pitest" "${CDIR}/stryker" "${CDIR}/docker" "${RDIR}/junit" \
-          "${RDIR}/jacoco" "${RDIR}/pitest" "${RDIR}/stryker" \
-          "${RDIR}/infer" "${RDIR}/logs" "${RDIR}/phases"
+        mkdir -p "$TMPDIR" "$GRADLE_USER_HOME" "$COMPOSER_HOME" \
+          "$npm_config_cache" "$PNPM_STORE_DIR" "$INFER_CACHE_DIR" \
+          "$CDIR"/{pitest,stryker,docker} \
+          "$RDIR"/{junit,jacoco,pitest,stryker,infer,logs,phases}
         if [ ! -d "${SRC}/.git" ]; then
-          URL="${MEANDERS_REPO_URL:-}"
-          SHA="${MEANDERS_COMMIT_SHA:-}"
+          URL="${MEANDERS_REPO_URL:-}"; SHA="${MEANDERS_COMMIT_SHA:-}"
           PSHA="${MEANDERS_PREV_SHA:-}"
           GH_RE='^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(\.git)?$'
           LOC_OK=0
@@ -126,14 +124,18 @@ phases:
                 && ln -sf /opt/meanders/bin/lefthook "$lh")
             done
           fi
+          for d in bin tier1; do
+            t="/srv/data/meanders/tools/$d"; s="/opt/meanders/$d"
+            [ ! -d "$s" ] || [ -e "$t" ] || (umask 0022; mkdir -p "${t%/*}" \
+              && ln -sfn "$s" "$t")
+          done
           id -u meanders >/dev/null 2>&1 \
             || useradd -m -d "${SRC}/.meanders-home" -s /bin/bash meanders
-          mkdir -p "${SRC}/.meanders-home"
+          mkdir -p "${SRC}/.meanders-home"; chmod a+rX "${SRC}"
           git config --file "${SRC}/.meanders-home/.gitconfig" \
             --replace-all safe.directory '*'
           chown -R meanders:meanders "${TMPDIR}" "${SRC}/.meanders-home" \
             "${RDIR}" "${RDIR}/logs"
-          chmod a+rX "${SRC}"
           chmod -R a+rX "${SRC}/tools" "${SRC}/docs" "${SRC}/.claude" \
             "${SRC}/.git" "${SRC}/.github" "${SRC}/lefthook.yml" \
             2>/dev/null || true
@@ -335,8 +337,7 @@ phases:
         ) & PIDS+=($!); printf '%s\n' "$!" >> "${RDIR}/suite-pids"; fi
         for p in "${PIDS[@]}"; do wait "$p"; done; touch "${RDIR}/build-done"
         SP=$(cat "${RDIR}/wd-sleep-pid" 2>/dev/null || true)
-        [ -n "$SP" ] && kill "$SP" 2>/dev/null || true
-        kill "$WD_PID" 2>/dev/null || true
+        kill ${SP:+"$SP"} "$WD_PID" 2>/dev/null || true
 
   post_build:
     commands:
@@ -360,8 +361,7 @@ phases:
         esac
         START=$(cat "${RDIR}/start-epoch" 2>/dev/null || date +%s)
         ELAPSED=$(( $(date +%s) - START ))
-        SPLIT=false
-        [ -f "${RDIR}/auto-split" ] && SPLIT=true
+        SPLIT=false; [ -f "${RDIR}/auto-split" ] && SPLIT=true
         [ "$ELAPSED" -gt "${BLOCK_TARGET_SECONDS:-900}" ] && SPLIT=true
         PHASES=$(jq -s '.' "${RDIR}/phases/"*.json 2>/dev/null || echo '[]')
         FAILS=$(printf '%s' "$PHASES" | jq '[.[]|select(.exit_code!=0)|.stack]')

@@ -120,6 +120,8 @@ RUN mkdir -p /opt/meanders/bin /opt/meanders/corretto-25 /opt/meanders/infer \
     ln -sfn "$B/lefthook" \
       /srv/data/meanders/tools/node_modules/.bin/lefthook && \
     ln -sfn "$B/lefthook" /opt/meanders/node_modules/.bin/lefthook && \
+    ln -sfn /opt/meanders/bin /srv/data/meanders/tools/bin && \
+    ln -sfn /opt/meanders/tier1 /srv/data/meanders/tools/tier1 && \
     (id -u meanders >/dev/null 2>&1 || useradd -m -s /bin/bash meanders) && \
     npm --prefix /opt/meanders/npm install --no-audit --no-fund \
       --ignore-scripts --cache /run/meanders/npm \

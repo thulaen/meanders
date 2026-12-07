@@ -16,16 +16,13 @@ here=$(cd "$(dirname "$0")" && pwd)
 . "$here/clean-env.sh"
 te_check_temp_root || exit 2
 root=$(cd "$here/../../.." && pwd)
-tmp=$TMPDIR
-mkdir -p "$tmp" || exit 2
+tmp=$TMPDIR; mkdir -p "$tmp" || exit 2
 work=$(mktemp -d "$tmp/cb-iac-test.XXXXXX") || exit 2
 trap 'rm -rf "$work"' EXIT
 te_set_fixture_env "$work" || exit 2
-
 CFN="$root/tools/ci/aws-codebuild-stack.yml"
 DF="$root/tools/ci/Dockerfile.codebuild"
-BS="$root/tools/ci/buildspec.yml"
-BSD="$root/tools/ci/buildspec-docs.yml"
+BS="$root/tools/ci/buildspec.yml"; BSD="$root/tools/ci/buildspec-docs.yml"
 pass=0; fail=0
 
 ok() { pass=$((pass + 1)); }
@@ -44,11 +41,8 @@ assert_lim() {
   local name=$1 file=$2 maxl=$3 skip_from=${4:-0} n long
   n=$(wc -l < "$file")
   if [ "$n" -le "$maxl" ]; then ok; else bad "$name lines $n > $maxl"; fi
-  if [ "$skip_from" -eq 1 ]; then
-    long=$(awk '!/^FROM / && length($0)>80{c++} END{print c+0}' "$file")
-  else
-    long=$(awk 'length($0)>80{c++} END{print c+0}' "$file")
-  fi
+  long=$(awk -v s="$skip_from" \
+    '(!s || !/^FROM /) && length($0)>80{c++} END{print c+0}' "$file")
   if [ "$long" -eq 0 ]; then ok
   else bad "$name has $long lines > 80 chars"; fi
 }
@@ -65,16 +59,14 @@ find_js_yaml() {
 }
 
 validate_cfn_oidc() {
-  local f=$1
+  local f=$1 p="GitHubOidcSubPrefix\}:ref:refs"
   assert_re "cfn oidc provider" "$f" "Type: AWS::IAM::OIDCProvider"
   assert_re "cfn oidc action" "$f" "Action: 'sts:AssumeRoleWithWebIdentity'"
   assert_re "cfn oidc aud" "$f" "githubusercontent\.com:aud': sts\.amazonaws"
   assert_re "cfn oidc sub param" "$f" "^  GitHubOidcSubPrefix:$"
   assert_re "cfn oidc sub cond" "$f" "^  HasCustomOidcSubPrefix:"
-  assert_re "cfn oidc sub cust main" "$f" \
-    "GitHubOidcSubPrefix\}:ref:refs/heads/main"
-  assert_re "cfn oidc sub cust tags" "$f" \
-    "GitHubOidcSubPrefix\}:ref:refs/tags/v\*"
+  assert_re "cfn oidc sub cust main" "$f" "${p}/heads/main"
+  assert_re "cfn oidc sub cust tags" "$f" "${p}/tags/v\*"
   assert_re "cfn oidc sub main" "$f" "GitHubRepoSlug\}:ref:refs/heads/main"
   assert_re "cfn oidc sub tags" "$f" "GitHubRepoSlug\}:ref:refs/tags/v\*"
 }
@@ -165,7 +157,7 @@ if (mode === 'cfn') {
 EOF
 }
 validate_dockerfile() {
-  local f=$1
+  local f=$1 td=/srv/data/meanders/tools
   assert_lim "dockerfile limits" "$f" 400 1
   assert_re "df php 8.5" "$f" "^FROM php:8\.5-cli-trixie@sha256:[0-9a-f]{64}"
   assert_re "df node 24" "$f" "^FROM node:24-trixie-slim@sha256:[0-9a-f]{64}$"
@@ -184,9 +176,10 @@ validate_dockerfile() {
   assert_re "df pw chromium" "$f" "PLAYWRIGHT_BROWSERS_PATH=/opt/meanders"
   assert_re "df lychee path" "$f" "lychee-x86_64-unknown-linux-gnu/lychee"
   assert_re "df mdl md060" "$f" '"MD060":false'
-  assert_re "df lefthook link" "$f" \
-    "/srv/data/meanders/tools/node_modules/\.bin/lefthook"
+  assert_re "df lefthook link" "$f" "${td}/node_modules/\.bin/lefthook"
   assert_re "df opt lefthook" "$f" "/opt/meanders/node_modules/\.bin/lefthook"
+  assert_re "df bin link" "$f" "ln -sfn /opt/meanders/bin ${td}/bin"
+  assert_re "df tier1 link" "$f" "ln -sfn /opt/meanders/tier1 ${td}/tier1"
   assert_re "df nonroot meanders" "$f" "useradd -m -s /bin/bash meanders"
   assert_re "df sha256sum -c" "$f" "sha256sum -c -"
 }
@@ -205,7 +198,7 @@ validate_buildspec_docs() {
   assert_re "bsd gitleaks" "$fd" "gitleaks"
 }
 validate_buildspec() {
-  local f=$1 fd=$2 os_re
+  local f=$1 fd=$2 os_re td=/srv/data/meanders/tools
   os_re='(CACHE|TMPDIR|GRADLE_USER_HOME|COMPOSER_HOME|npm_config_cache)'
   os_re="${os_re}[A-Z_]*=[\"']?(/tmp|/var|/home|/root|~)"
   assert_lim "buildspec limits" "$f" 400
@@ -231,9 +224,12 @@ validate_buildspec() {
   assert_re "bs report junit" "$f" "^  junit-reports:"
   assert_re "bs report jacoco" "$f" "^  jacoco-reports:"
   assert_re "bs cp parents" "$f" "cp --parents"
-  assert_re "bs lefthook link" "$f" \
-    "/srv/data/meanders/tools/node_modules/\.bin/lefthook"
+  assert_re "bs lefthook link" "$f" "${td}/node_modules/\.bin/lefthook"
   assert_re "bs opt lefthook" "$f" "/opt/meanders/node_modules/\.bin/lefthook"
+  assert_re "bs tools loop" "$f" 'for d in bin tier1; do'
+  assert_re "bs tools paths" "$f" "${td}/\\\$d.*s=\"/opt/meanders/\\\$d\""
+  assert_re "bs tools guard" "$f" '\[ ! -d "\$s" \] \|\| \[ -e "\$t" \] \|\|'
+  assert_re "bs tools link" "$f" 'ln -sfn "\$s" "\$t"'
   assert_re "bs nonroot meanders" "$f" "setpriv --reuid="
   assert_re "bs cb mutate" "$f" "mutate-codebuild-gate\.sh"
   assert_re "bs phpdbg inf" "$f" 'phpdbg -qrr "\$\(command -v infection\)"'
@@ -370,8 +366,14 @@ test_negative_mutants() {
   assert_validator_catches "df docker cli" validate_dockerfile "$mut"
   sed 's/ socat//' "$DF" > "$mut"
   assert_validator_catches "df socat" validate_dockerfile "$mut"
+  sed 's|/srv/data/meanders/tools/tier1|/tmp/x|' "$DF" > "$mut"
+  assert_validator_catches "df tier1 link" validate_dockerfile "$mut"
   sed 's/fast-fail: false/fast-fail: true/' "$BS" > "$mut"
   assert_validator_catches "bs fast-fail" validate_buildspec "$mut" "$BSD"
+  sed 's/for d in bin tier1/for d in bin/' "$BS" > "$mut"
+  assert_validator_catches "bs tier1 link" validate_buildspec "$mut" "$BSD"
+  sed 's/\[ -e "$t" \] || //' "$BS" > "$mut"
+  assert_validator_catches "bs tools guard" validate_buildspec "$mut" "$BSD"
   cp "$BS" "$mut"; printf 'export %s=%s/bad\n' "TMPDIR" "/tmp" >> "$mut"
   assert_validator_catches "bs os path" validate_buildspec "$mut" "$BSD"
   sed 's/check-readiness\.sh/check-staged.sh/' "$BSD" > "$mut"
@@ -393,6 +395,5 @@ if [ -f "$CFN" ] && [ -f "$DF" ] && [ -f "$BS" ] && [ -f "$BSD" ]; then
   test_negative_mutants
 fi
 [ "$pass" -gt 0 ] || bad "zero assertions executed"
-
 printf 'codebuild-iac: %d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

@@ -495,8 +495,13 @@ reads NUL-delimited `git` output via a temp-file helper (`read_nul_cmd`) under
 `${TMPDIR:-/srv/data/meanders/tmp}` (never `/tmp`, removing temp files
 immediately after `mapfile`). On `BUILD_GENERAL1_2XLARGE`, `Dockerfile.codebuild`
 and `buildspec.yml` (`pre_build`) symlink `/opt/meanders/bin/lefthook` to
-`/srv/data/meanders/tools/node_modules/.bin/lefthook` and provision a non-root
-`meanders` user so the `shell` stack (`run-all.sh`, `mutate-hooks.sh`,
+`/srv/data/meanders/tools/node_modules/.bin/lefthook`, symlink
+`/opt/meanders/bin` to `/srv/data/meanders/tools/bin` and
+`/opt/meanders/tier1` to `/srv/data/meanders/tools/tier1` (when present and
+the target path does not already exist, so `lefthook.yml` Tier-1 tool defaults
+resolve even after `clean-env.sh` clears `MEANDERS_TIER1_BIN` and
+`MEANDERS_TOOLS_ROOT` inside `test-readiness-e2e.sh`), and provision a
+non-root `meanders` user so the `shell` stack (`run-all.sh`, `mutate-hooks.sh`,
 `mutate-codebuild-gate.sh`) runs non-root (preserving `chmod 000` `EACCES`
 permission tests), while `test-codebuild-sha256-oidc.sh` runs its local
 `file://` bootstrap fixtures with `env -u CODEBUILD_BUILD_ID` (retaining the
@@ -797,8 +802,10 @@ runner serves strictly as the offline fallback when
     place via container `git 2.47+` (`--` before positional args) preserving
     warm `.meanders-cache/`; `buildspec.yml` derives `refs/tags/v*` full sweeps
     from `MEANDERS_HEAD_REF`, symlinks `/opt/meanders/bin/lefthook` to
-    `/srv/data/meanders/tools/node_modules/.bin/lefthook`, and runs the `shell`
-    stack (`run-all.sh`, `mutate-hooks.sh`, `mutate-codebuild-gate.sh`) as
+    `/srv/data/meanders/tools/node_modules/.bin/lefthook` plus
+    `/opt/meanders/bin` and `/opt/meanders/tier1` to
+    `/srv/data/meanders/tools/bin` and `/srv/data/meanders/tools/tier1`, and runs
+    the `shell` stack (`run-all.sh`, `mutate-hooks.sh`, `mutate-codebuild-gate.sh`) as
     non-root `meanders` when `uid=0`; `tools/hooks/readiness/*.sh` contains
     zero `< <(...)` process substitutions for `/dev/fd`-less `BUILD_LAMBDA_10GB`
     parity; `.github/workflows/codebuild-ci.yml` polls CodeBuild to terminal
@@ -870,15 +877,21 @@ runner serves strictly as the offline fallback when
   rejects any OIDC token whose `aud` is not `sts.amazonaws.com` or whose `sub`
   does not match the configured `:ref:refs/heads/main` or `:ref:refs/tags/v*`
   subjects.
-* **Lambda missing `/dev/fd`, `2XLARGE` root UID, `lefthook` path, and
+* **Lambda missing `/dev/fd`, `2XLARGE` root UID, Tier-1 tool paths, and
   `POST_BUILD` script-echo false stalls:** `tools/hooks/readiness/*.sh` reads
   NUL-delimited `git` output via temp files under
   `${TMPDIR:-/srv/data/meanders/tmp}` (`read_nul_cmd`, zero `< <(...)`, zero
   `/tmp`) so `check-readiness.sh` passes on `BUILD_LAMBDA_10GB`;
   `Dockerfile.codebuild` and `buildspec.yml` symlink `/opt/meanders/bin/lefthook`
-  into `/srv/data/meanders/tools/node_modules/.bin/lefthook` and execute the
-  `shell` stack as non-root `meanders` when `uid=0` so `chmod 000` `EACCES`
-  tests fail closed instead of being bypassed by `root`;
+  into `/srv/data/meanders/tools/node_modules/.bin/lefthook`, symlink
+  `/opt/meanders/bin` and `/opt/meanders/tier1` into
+  `/srv/data/meanders/tools/bin` and `/srv/data/meanders/tools/tier1` (guarded
+  by source-dir presence and non-existence of target paths so real host
+  directories are never clobbered while `test-readiness-e2e.sh` still resolves
+  Tier-1 tools after `clean-env.sh` clears `MEANDERS_TIER1_BIN` and
+  `MEANDERS_TOOLS_ROOT`), and execute the `shell` stack as non-root `meanders`
+  when `uid=0` so `chmod 000` `EACCES` tests fail closed instead of being
+  bypassed by `root`;
   `test-codebuild-sha256-oidc.sh` clears `CODEBUILD_BUILD_ID` strictly for its
   local `file://` bootstrap test cases while keeping its `CODEBUILD_BUILD_ID`
   rejection test; and `run-codebuild-gate.sh` checks stall marker files first,
