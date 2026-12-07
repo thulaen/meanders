@@ -484,12 +484,23 @@ true, or `repo:${GitHubRepoSlug}:ref:refs/heads/main` and
 `repo:${GitHubRepoSlug}:ref:refs/tags/v*` by default, zero static AWS keys in
 GitHub Secrets) and remains bound to `BudgetDenyAction`. Push-triggered runs are
 dispatched by GitHub Actions (`.github/workflows/codebuild-ci.yml`), which
-routes docs-only pushes to `BUILD_LAMBDA_10GB` and code/tag pushes to
-`BUILD_GENERAL1_2XLARGE` via `--buildspec-override` and
-`MEANDERS_COMMIT_SHA`, `MEANDERS_PREV_SHA`, and `MEANDERS_HEAD_REF`
-environment overrides, polls CodeBuild to terminal state (failing the workflow
-unless `SUCCEEDED`), and stops its active build on cancellation
-(`if: cancelled()`). On `BUILD_LAMBDA_10GB`, where `/dev/fd` is absent,
+routes docs-only pushes to `BUILD_LAMBDA_10GB` (`start-build`) and defaults
+non-docs code/tag pushes to a single `BUILD_GENERAL1_2XLARGE` container
+(`start-build`) via `--buildspec-override` and `MEANDERS_COMMIT_SHA`,
+`MEANDERS_PREV_SHA`, and `MEANDERS_HEAD_REF` environment overrides. This
+respects AWS's new-account single-concurrent-build quota and avoids redundant
+dual-container runs on normal pushes. The workflow switches to
+`start-build-batch` only when repository variable `AWS_CODEBUILD_BATCH_ENABLED`
+is explicitly `'true'` and either the diff touches more than
+`codebuild.shard.max_modules_per_build` distinct modules (`backend/<mod>`,
+`frontend`, `xenforo`, `pipeline`, `tools`, overridable via
+`AWS_CODEBUILD_MAX_MODS`) or `HEAD_REF` is a release tag (`refs/tags/v*`).
+Every non-docs dispatch cross-cancels superseded `IN_PROGRESS` builds and build
+batches on `MainProject` (while docs-only Lambda runs cancel builds only),
+polls CodeBuild to terminal state (failing unless `SUCCEEDED`), and stops its
+active build or batch on cancellation or poll failure
+(`(cancelled() || failure()) && steps.poll.outputs.done != '1'`). On
+`BUILD_LAMBDA_10GB`, where `/dev/fd` is absent,
 `tools/hooks/readiness/*.sh` avoids bash process substitutions (`< <(...)`) and
 reads NUL-delimited `git` output via a temp-file helper (`read_nul_cmd`) under
 `${TMPDIR:-/srv/data/meanders/tmp}` (never `/tmp`, removing temp files
@@ -808,8 +819,12 @@ runner serves strictly as the offline fallback when
     the `shell` stack (`run-all.sh`, `mutate-hooks.sh`, `mutate-codebuild-gate.sh`) as
     non-root `meanders` when `uid=0`; `tools/hooks/readiness/*.sh` contains
     zero `< <(...)` process substitutions for `/dev/fd`-less `BUILD_LAMBDA_10GB`
-    parity; `.github/workflows/codebuild-ci.yml` polls CodeBuild to terminal
-    status and stops its active build on cancellation; and
+    parity; `.github/workflows/codebuild-ci.yml` defaults non-docs pushes to
+    single-build `start-build` and gates `start-build-batch` behind
+    `AWS_CODEBUILD_BATCH_ENABLED=true` plus either
+    `> codebuild.shard.max_modules_per_build` touched modules or
+    `refs/tags/v*`, polls CodeBuild to terminal status, and stops its active
+    build or batch on cancellation or poll failure; and
     `run-codebuild-gate.sh` starts builds with `--buildspec-override` plus
     `MEANDERS_COMMIT_SHA`, `MEANDERS_PREV_SHA`, and `MEANDERS_HEAD_REF`
     overrides, matches `MEANDERS_HEAD_REF` in `cancel_superseded`, and uses
@@ -899,9 +914,17 @@ runner serves strictly as the offline fallback when
   falling back to `FAIL_DETAIL` (with empty phase context messages filtered via
   `select(length > 0)`) only when `build-summary.json` is absent and
   `FAIL_DETAIL` does not contain `Error while executing command:`.
-* **Cancelled GitHub Actions run, unset `AWS_CODEBUILD_TRIGGER_ROLE_ARN`, or
-  missing/all-zero `MEANDERS_PREV_SHA`:** `.github/workflows/codebuild-ci.yml`
-  stops its active CodeBuild build on cancellation (`if: cancelled()`), skips
+* **New-account single-build quota, cancelled GitHub Actions run, unset
+  `AWS_CODEBUILD_TRIGGER_ROLE_ARN`, or missing/all-zero `MEANDERS_PREV_SHA`:**
+  `.github/workflows/codebuild-ci.yml` defaults non-docs pushes to single
+  `start-build` (`AWS_CODEBUILD_BATCH_ENABLED` defaults to `'false'`) so
+  accounts with a `1`-concurrent-build quota avoid
+  `AccountLimitExceededException`, enables `start-build-batch` only when
+  `AWS_CODEBUILD_BATCH_ENABLED=true` and either touched modules exceed
+  `codebuild.shard.max_modules_per_build` (grouping `backend/` root files as
+  one module) or `refs/tags/v*` runs, stops its active CodeBuild build or batch
+  on cancellation or poll failure
+  (`(cancelled() || failure()) && steps.poll.outputs.done != '1'`), skips
   cleanly when `vars.AWS_CODEBUILD_TRIGGER_ROLE_ARN` is unset (`tier3-ci.yml`
   remains the Dell backstop), and both buildspecs fall back cleanly from
   missing/all-zero/unreachable `MEANDERS_PREV_SHA` to `HEAD~1` (or

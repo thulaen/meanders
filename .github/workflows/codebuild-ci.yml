@@ -43,6 +43,8 @@ jobs:
           HEAD_REF: ${{ github.ref }}
           MAIN_PROJ: ${{ vars.AWS_CODEBUILD_MAIN_PROJECT || 'meanders-ci' }}
           DOCS_PROJ: ${{ vars.AWS_CODEBUILD_DOCS_PROJECT || 'meanders-docs' }}
+          BATCH_ENABLED: ${{ vars.AWS_CODEBUILD_BATCH_ENABLED || 'false' }}
+          MAX_MODS: ${{ vars.AWS_CODEBUILD_MAX_MODS || '3' }}
         run: |
           set -euo pipefail
           [[ "$COMMIT_SHA" =~ ^[0-9a-f]{64}$ ]]
@@ -75,8 +77,23 @@ jobs:
             SUB="start-build"; JQF='.build.id'; IS_BATCH=0
           else
             PROJ="$MAIN_PROJ"; BS="tools/ci/buildspec.yml"
-            SUB="start-build-batch"; JQF='.buildBatch.id'; IS_BATCH=1
+            SUB="start-build"; JQF='.build.id'; IS_BATCH=0
+            [[ "$MAX_MODS" =~ ^[1-9][0-9]*$ ]] || MAX_MODS=3
+            MOD_CNT=$(printf '%s\n' "$CH" | awk -F/ '
+              $1 == "backend" {
+                m = (NF >= 3 ? $1 "/" $2 : $1); seen[m] = 1; next
+              }
+              $1 ~ /^(frontend|xenforo|pipeline|tools)$/ { seen[$1] = 1 }
+              END { n = 0; for (k in seen) n++; print n }
+            ')
+            if [ "$BATCH_ENABLED" = "true" ] && {
+              [[ "$HEAD_REF" == refs/tags/v* ]] \
+                || [ "$MOD_CNT" -gt "$MAX_MODS" ]
+            }; then
+              SUB="start-build-batch"; JQF='.buildBatch.id'; IS_BATCH=1
+            fi
           fi
+          echo "Dispatch: ${PROJ} ${SUB} (mods=${MOD_CNT:-0})"
           SHORT_REF="${HEAD_REF#refs/heads/}"
           cancel_kind() {
             local lc=$1 gc=$2 sc=$3 ak=$4 sk=$5 ids bj oid
@@ -88,8 +105,9 @@ jobs:
             bj=$(aws codebuild "$gc" --region eu-west-1 --ids "${arr[@]}" \
               --output json 2>/dev/null || true)
             [ -n "$bj" ] || return 0
-            printf '%s' "$bj" | jq -r --arg hr "$HEAD_REF" --arg sr "$SHORT_REF" \
-              --arg a "$ak" --arg s "$sk" '.[$a][]?|select(.[$s]=="IN_PROGRESS"
+            printf '%s' "$bj" | jq -r --arg hr "$HEAD_REF" \
+              --arg sr "$SHORT_REF" --arg a "$ak" --arg s "$sk" \
+              '.[$a][]?|select(.[$s]=="IN_PROGRESS"
                 and (((.environment.environmentVariables//[])
                   |map(select(.name=="MEANDERS_HEAD_REF")|.value)[0]//"") as $r
                   | ($r==$hr or $r==$sr)))|.id' 2>/dev/null \
@@ -100,7 +118,7 @@ jobs:
           }
           cancel_kind list-builds-for-project batch-get-builds stop-build \
             builds buildStatus
-          if [ "$IS_BATCH" -eq 1 ]; then
+          if [ "$IS_DOCS" -eq 0 ]; then
             cancel_kind list-build-batches-for-project batch-get-build-batches \
               stop-build-batch buildBatches buildBatchStatus
           fi

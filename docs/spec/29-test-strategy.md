@@ -463,7 +463,11 @@ Priority, budget, and resume rules (ADR-0080, ADR-0100, ADR-0104, ADR-0105, ADR-
     `--buildspec-override` + `MEANDERS_COMMIT_SHA`/`MEANDERS_PREV_SHA`/
     `MEANDERS_HEAD_REF` overrides in both `.github/workflows/codebuild-ci.yml`
     and `run-codebuild-gate.sh`, `MEANDERS_HEAD_REF`-driven `refs/tags/v*`
-    full sweeps and `cancel_superseded`, workflow polling + cancel-stop,
+    full sweeps and `cancel_superseded`, single-build `start-build` default for
+    non-docs pushes with opt-in `AWS_CODEBUILD_BATCH_ENABLED=true` gating
+    `start-build-batch` only above `codebuild.shard.max_modules_per_build`
+    (part 4) touched modules or on `refs/tags/v*` (respecting new-account
+    single-build concurrency quotas), workflow polling + cancel-stop,
     optional `GitHubOidcProviderArn`, and GitHub OIDC `CodeBuildTriggerRole`
     trust scoped strictly to `main` and `refs/tags/v*` with zero static AWS
     keys), and (f) a zero-GCP repository audit, **then** every accelerator and
@@ -510,6 +514,13 @@ Priority, budget, and resume rules (ADR-0080, ADR-0100, ADR-0104, ADR-0105, ADR-
   `CodeBuildTriggerRole` via GitHub OIDC: the buildspec in-place bootstrap and
   IAM OIDC `sub`/`aud` trust policy fail closed immediately, while a warm
   non-empty `$CODEBUILD_SRC_DIR` preserves `.meanders-cache/`.
+* A new AWS account enforces a single-concurrent-build quota:
+  `.github/workflows/codebuild-ci.yml` defaults non-docs pushes to single
+  `start-build` (`AWS_CODEBUILD_BATCH_ENABLED` defaults to `'false'`) and
+  enables `start-build-batch` only when `AWS_CODEBUILD_BATCH_ENABLED=true` and
+  either touched modules exceed `codebuild.shard.max_modules_per_build`
+  (part 4) or a `refs/tags/v*` release tag runs, avoiding
+  `AccountLimitExceededException` on normal pushes.
 * A slow non-hung CodeBuild container hits `codebuild.kill_timeout_minutes`
   (part 4): AWS kills the container hard, `run-codebuild-gate.sh` marks
   `TIMED_OUT`, writes all four sinks, and incurs zero idle billing.

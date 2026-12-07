@@ -19,11 +19,8 @@ trap 'rm -rf "$work"' EXIT
 te_set_fixture_env "$work" || exit 2
 
 CFN="$root/tools/ci/aws-codebuild-stack.yml"
-BS="$root/tools/ci/buildspec.yml"
-BSD="$root/tools/ci/buildspec-docs.yml"
-WF="$root/.github/workflows/codebuild-ci.yml"
-pass=0; fail=0
-
+BS="$root/tools/ci/buildspec.yml"; BSD="$root/tools/ci/buildspec-docs.yml"
+WF="$root/.github/workflows/codebuild-ci.yml"; pass=0; fail=0
 ok() { pass=$((pass + 1)); }
 bad() { fail=$((fail + 1)); printf 'FAIL: %s\n' "$1"; }
 
@@ -154,18 +151,17 @@ for (const k of ['MainProject', 'DocsProject']) {
 EOF
 }
 
+wf_commit() {
+  git -C "$1" add . && git -C "$1" commit -qm "$2" && git -C "$1" rev-parse HEAD
+}
+
 init_sha256_origin() {
   local ori="$work/origin"
   mkdir -p "$ori/docs" "$ori/tools/hooks/tests"
   git -C "$ori" init --object-format=sha256 -q
-  git -C "$ori" config user.email t@example.invalid
-  git -C "$ori" config user.name test
-  printf '# init\n' > "$ori/README.md"
-  git -C "$ori" add . && git -C "$ori" commit -qm c1
-  C1=$(git -C "$ori" rev-parse HEAD)
-  printf 'updated\n' > "$ori/docs/note.md"
-  git -C "$ori" add . && git -C "$ori" commit -qm c2
-  C2=$(git -C "$ori" rev-parse HEAD)
+  git -C "$ori" config user.email t@x.invalid; git -C "$ori" config user.name t
+  printf '# init\n' > "$ori/README.md"; C1=$(wf_commit "$ori" c1)
+  printf 'updated\n' > "$ori/docs/note.md"; C2=$(wf_commit "$ori" c2)
   ORI_URL="file://${ori}"
 }
 
@@ -208,57 +204,47 @@ test_bootstrap_success() {
   mkdir -p "$ws1/.meanders-cache" "$ws2" "$ws3"
   printf 'warm-cache\n' > "$ws1/.meanders-cache/kept.txt"
   if env -u CODEBUILD_BUILD_ID CODEBUILD_SRC_DIR="$ws1" \
-    MEANDERS_ALLOW_LOCAL_REPO=1 \
-    MEANDERS_REPO_URL="$ORI_URL" MEANDERS_COMMIT_SHA="$C2" \
-    MEANDERS_PREV_SHA="$C1" MEANDERS_HEAD_REF="refs/tags/v1.0.0" \
-    bash "$bs_pre" >/dev/null 2>&1 \
+    MEANDERS_ALLOW_LOCAL_REPO=1 MEANDERS_REPO_URL="$ORI_URL" \
+    MEANDERS_COMMIT_SHA="$C2" MEANDERS_PREV_SHA="$C1" \
+    MEANDERS_HEAD_REF="refs/tags/v1.0.0" bash "$bs_pre" >/dev/null 2>&1 \
     && [ "$(git -C "$ws1" rev-parse HEAD)" = "$C2" ] \
     && [ "$(cat "$ws1/.meanders-cache/kept.txt")" = "warm-cache" ] \
     && [ "$(cat "$ws1/.meanders-reports/full-sweep")" = "1" ]; then ok
   else bad "bs pre_build SHA-256 bootstrap + warm cache + tag sweep"; fi
   if env -u CODEBUILD_BUILD_ID CODEBUILD_SRC_DIR="$ws2" \
-    MEANDERS_ALLOW_LOCAL_REPO=1 \
-    MEANDERS_REPO_URL="$ORI_URL" MEANDERS_COMMIT_SHA="$C2" \
-    MEANDERS_PREV_SHA="$z64" bash "$bsd_pre" >/dev/null 2>&1 \
+    MEANDERS_ALLOW_LOCAL_REPO=1 MEANDERS_REPO_URL="$ORI_URL" \
+    MEANDERS_COMMIT_SHA="$C2" MEANDERS_PREV_SHA="$z64" \
+    bash "$bsd_pre" >/dev/null 2>&1 \
     && [ "$(git -C "$ws2" rev-parse HEAD)" = "$C2" ] \
     && [ -f "$ws2/docs/note.md" ]; then ok
   else bad "bsd pre_build SHA-256 bootstrap + 64-zero prev"; fi
   if env -u CODEBUILD_BUILD_ID CODEBUILD_SRC_DIR="$ws3" \
-    MEANDERS_ALLOW_LOCAL_REPO=1 \
-    MEANDERS_REPO_URL="$ORI_URL" MEANDERS_COMMIT_SHA="$C2" \
-    MEANDERS_PREV_SHA="$z40" bash "$bs_pre" >/dev/null 2>&1 \
+    MEANDERS_ALLOW_LOCAL_REPO=1 MEANDERS_REPO_URL="$ORI_URL" \
+    MEANDERS_COMMIT_SHA="$C2" MEANDERS_PREV_SHA="$z40" \
+    bash "$bs_pre" >/dev/null 2>&1 \
     && [ "$(git -C "$ws3" rev-parse HEAD)" = "$C2" ]; then ok
   else bad "bs pre_build accepts 40-zero GitHub null prev"; fi
 }
 
+chk_mut() {
+  local expr=$1 src=$2 fn=$3 name=$4 mut="$work/mut.yml"
+  sed "$expr" "$src" > "$mut"
+  if ! "$fn" "$mut" >/dev/null 2>&1; then ok
+  else bad "mutant survived: $name"; fi
+}
+
 test_cfn_mutants() {
-  local mut="$work/mut-cfn.yml"
-  sed 's/Type: NO_SOURCE/Type: GITHUB/' "$CFN" > "$mut"
-  if ! check_cfn_nosource_ast "$mut" >/dev/null 2>&1; then ok
-  else bad "mutant survived: NO_SOURCE -> GITHUB"; fi
-  sed 's/CombineArtifacts: true/BatchReportMode: REPORT_AGGREGATED_BATCH/' \
-    "$CFN" > "$mut"
-  if ! check_cfn_nosource_ast "$mut" >/dev/null 2>&1; then ok
-  else bad "mutant survived: BatchReportMode on NO_SOURCE"; fi
-  sed 's/sts\.amazonaws\.com/evil.example/' "$CFN" > "$mut"
-  if ! check_cfn_oidc_ast "$mut" >/dev/null 2>&1; then ok
-  else bad "mutant survived: OIDC aud"; fi
-  sed 's|refs/heads/main|refs/heads/*|' "$CFN" > "$mut"
-  if ! check_cfn_oidc_ast "$mut" >/dev/null 2>&1; then ok
-  else bad "mutant survived: OIDC sub main wildcard"; fi
-  sed 's/HasCustomOidcSubPrefix/OtherCond/g' "$CFN" > "$mut"
-  if ! check_cfn_oidc_ast "$mut" >/dev/null 2>&1; then ok
-  else bad "mutant survived: HasCustomOidcSubPrefix condition"; fi
-  sed 's/GitHubOidcSubPrefix\}:ref:refs\/tags\/v\*/GitHubOidcSubPrefix}:*/' \
-    "$CFN" > "$mut"
-  if ! check_cfn_oidc_ast "$mut" >/dev/null 2>&1; then ok
-  else bad "mutant survived: custom OIDC sub tags wildcard"; fi
-  sed '/ThumbprintList:/,+2d' "$CFN" > "$mut"
-  if ! check_cfn_oidc_ast "$mut" >/dev/null 2>&1; then ok
-  else bad "mutant survived: missing OIDC ThumbprintList"; fi
-  sed 's/exit 1/exit 0/' "$CFN" > "$mut"
-  if ! check_cfn_nosource_ast "$mut" >/dev/null 2>&1; then ok
-  else bad "mutant survived: inline buildspec fail-closed"; fi
+  local o=check_cfn_oidc_ast n=check_cfn_nosource_ast
+  chk_mut 's/Type: NO_SOURCE/Type: GITHUB/' "$CFN" "$n" "NO_SOURCE -> GITHUB"
+  chk_mut 's/CombineArtifacts: true/BatchReportMode: REPORT_AGGREGATED_BATCH/' \
+    "$CFN" "$n" "BatchReportMode on NO_SOURCE"
+  chk_mut 's/sts\.amazonaws\.com/evil.example/' "$CFN" "$o" "OIDC aud"
+  chk_mut 's|refs/heads/main|refs/heads/*|' "$CFN" "$o" "OIDC sub wildcard"
+  chk_mut 's/HasCustomOidcSubPrefix/OtherCond/g' "$CFN" "$o" "custom sub cond"
+  chk_mut 's|GitHubOidcSubPrefix}:ref:refs/tags/v\*|GitHubOidcSubPrefix}:*|' \
+    "$CFN" "$o" "custom OIDC sub tags wildcard"
+  chk_mut '/ThumbprintList:/,+2d' "$CFN" "$o" "missing OIDC ThumbprintList"
+  chk_mut 's/exit 1/exit 0/' "$CFN" "$n" "inline buildspec fail-closed"
 }
 
 check_wf_ast() {
@@ -278,10 +264,16 @@ if (!j || !/AWS_CODEBUILD_TRIGGER_ROLE_ARN/.test(j.if || '')) process.exit(1);
 const uses = (j.steps || []).map((s) => s.uses).filter(Boolean);
 if (uses.length < 2 || !uses.every((u) => /@[0-9a-f]{40}$/.test(u)))
   process.exit(1);
+const st = (j.steps || []).find((s) => s.id === 'start');
+if (!st || !/AWS_CODEBUILD_BATCH_ENABLED \|\| 'false'/.test(
+    st.env?.BATCH_ENABLED || '') ||
+    !/AWS_CODEBUILD_MAX_MODS \|\| '3'/.test(st.env?.MAX_MODS || ''))
+  process.exit(1);
 const runs = (j.steps || []).map((s) => s.run || '').join('\n');
 if (!/--buildspec-override/.test(runs) || /--source-version/.test(runs) ||
     !/MEANDERS_COMMIT_SHA/.test(runs) || !/MEANDERS_HEAD_REF/.test(runs) ||
     !/MEANDERS_PREV_SHA/.test(runs) || !/empty_n/.test(runs) ||
+    !/BATCH_ENABLED/.test(runs) || !/MOD_CNT/.test(runs) ||
     !/list-builds-for-project/.test(runs) ||
     !/list-build-batches-for-project/.test(runs)) process.exit(1);
 if (!(j.steps || []).some((s) => /cancelled\(\).*failure\(\)/.test(s.if || '')
@@ -303,6 +295,13 @@ case "${2:-}" in
   start-build*) printf '{"build":{"id":"cb:1"},"buildBatch":{"id":"cb:1"}}\n' ;;
   batch-get-builds)
     printf '{"builds":[{"id":"cb:1","buildStatus":"SUCCEEDED"}]}\n' ;;
+  list-build-batches-for-project)
+    printf '{"ids":[%s]}\n' "${MOCK_ACT_BATCH:+\"$MOCK_ACT_BATCH\"}" ;;
+  batch-get-build-batches)
+    printf '{"buildBatches":[{"id":"%s","buildBatchStatus":"IN_PROGRESS",' \
+      "${MOCK_ACT_BATCH:-}"
+    printf '"environment":{"environmentVariables":[%s]}}]}\n' \
+      '{"name":"MEANDERS_HEAD_REF","value":"refs/heads/main"}' ;;
   *) printf '{"ids":[]}\n' ;;
 esac
 EOF
@@ -320,22 +319,72 @@ EOF
   then ok; else bad "runner --branch v1.0.0 -> refs/tags/v1.0.0"; fi
 }
 
+run_wf_route() {
+  local tag=$1 base=$2 head=$3 wb=$4 wp=${5:-meanders-ci}
+  local log="$work/wf-aws.log" out="$work/wf-out.txt" ws=start-build bq=0 eb=1
+  [ "$wb" -eq 1 ] && ws=start-build-batch; [ "$wp" = meanders-docs ] && eb=0
+  : > "$log"; : > "$out"
+  if (cd "$WF_REPO" && git checkout -q "$head" && PATH="$work/rmock:$PATH" \
+    MOCK_AWSLOG="$log" MOCK_ACT_BATCH="${ACT_BATCH:-}" GITHUB_OUTPUT="$out" \
+    COMMIT_SHA="$head" BEFORE_SHA="$base" HEAD_REF="${REF:-refs/heads/main}" \
+    MAIN_PROJ=meanders-ci DOCS_PROJ=meanders-docs \
+    BATCH_ENABLED="${BEN:-false}" MAX_MODS="${MM:-3}" \
+    bash "$work/wf-start.sh" >/dev/null 2>&1) \
+    && grep -qE "^aws codebuild ${ws} " "$log" \
+    && grep -qx "is_batch=${wb}" "$out" && grep -qx "project=${wp}" "$out"; then
+    grep -qE '^aws codebuild list-build-batches-for-project ' "$log" && bq=1
+    if [ "$bq" -ne "$eb" ]; then bad "wf batch-cancel: $tag"
+    elif [ -n "${ACT_BATCH:-}" ] && ! grep -qE \
+      "^aws codebuild stop-build-batch .*--id ${ACT_BATCH}$" "$log"; then
+      bad "wf stop-batch: $tag"
+    else ok; fi
+  else bad "wf route: $tag"; fi
+}
+
+test_wf_routing() {
+  local r="$work/wf-repo" shf="$work/wf-start.sh" tag="refs/tags/v1.0.0"
+  local c0 c1 c2 c3 c4 c5; WF_REPO="$r"
+  parse_cfn_json "$WF" > "$work/wf-real.json"
+  node -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1]));
+    process.stdout.write(d.jobs.codebuild.steps.find(x=>x.id==="start").run);' \
+    "$work/wf-real.json" > "$shf"
+  mkdir -p "$r"/{docs,tools,backend/m1,backend/m2,frontend,pipeline,xenforo}
+  git -C "$r" init --object-format=sha256 -q
+  git -C "$r" config user.email t@x.invalid; git -C "$r" config user.name t
+  printf '0\n' > "$r/README.md"; c0=$(wf_commit "$r" 0)
+  printf 'd\n' > "$r/docs/a.md"; c1=$(wf_commit "$r" 1)
+  printf 't\n' > "$r/tools/a.sh"; c2=$(wf_commit "$r" 2)
+  printf 'x\n' | tee "$r/backend/m1/a" "$r/backend/m2/b" "$r/frontend/c" \
+    >/dev/null; c3=$(wf_commit "$r" 3)
+  printf 'y\n' | tee "$r/pipeline/p" "$r/xenforo/d" >/dev/null
+  c4=$(wf_commit "$r" 4)
+  printf 'b\n' | tee "$r"/backend/{a,b,c,d} >/dev/null; c5=$(wf_commit "$r" 5)
+  BEN=true run_wf_route docs "$c0" "$c1" 0 meanders-docs
+  run_wf_route 1m-off "$c1" "$c2" 0
+  BEN=true run_wf_route 3m-on "$c2" "$c3" 0
+  run_wf_route 4m-off "$c2" "$c4" 0
+  BEN=true run_wf_route 4m-on "$c2" "$c4" 1
+  REF="$tag" run_wf_route tag-off "$c1" "$c2" 0
+  REF="$tag" BEN=true run_wf_route tag-on "$c1" "$c2" 1
+  REF="$tag" run_wf_route tag-docs "$c0" "$c1" 0
+  BEN=true run_wf_route be-root "$c4" "$c5" 0
+  BEN=true MM=0 run_wf_route zero-mm "$c2" "$c3" 0
+  BEN=true MM=2 run_wf_route cust-mm "$c2" "$c3" 1
+  BEN=true MM=bad run_wf_route bad-mm3 "$c2" "$c3" 0
+  BEN=true MM=bad run_wf_route bad-mm4 "$c2" "$c4" 1
+  ACT_BATCH=b:old run_wf_route cancel-b "$c1" "$c2" 0
+}
+
 test_wf_and_mutants() {
-  if check_wf_ast "$WF"; then ok; else bad "workflow OIDC AST"; fi
-  local mut="$work/mut-wf.yml"
-  sed 's/id-token: write/id-token: read/' "$WF" > "$mut"
-  if ! check_wf_ast "$mut" >/dev/null 2>&1; then ok
-  else bad "mutant survived: wf id-token perm"; fi
-  sed 's/@7474bc4690e29a8392af63c5b98e7449536d5c3a/@v4/' "$WF" > "$mut"
-  if ! check_wf_ast "$mut" >/dev/null 2>&1; then ok
-  else bad "mutant survived: wf unpinned action"; fi
-  sed 's/cancelled() || failure()/always()/' "$WF" > "$mut"
-  if ! check_wf_ast "$mut" >/dev/null 2>&1; then ok
-  else bad "mutant survived: wf cancel-stop"; fi
-  sed 's/empty_n/spin_forever/g' "$WF" > "$mut"
-  if ! check_wf_ast "$mut" >/dev/null 2>&1; then ok
-  else bad "mutant survived: wf bounded poll"; fi
-  test_runner_ref_edges
+  local f=check_wf_ast b=BATCH_ENABLED
+  if "$f" "$WF"; then ok; else bad "workflow OIDC AST"; fi
+  chk_mut 's/id-token: write/id-token: read/' "$WF" "$f" "wf id-token perm"
+  chk_mut 's/@7474bc4690e29a8392af63c5b98e7449536d5c3a/@v4/' "$WF" "$f" "wf pin"
+  chk_mut 's/cancelled() || failure()/always()/' "$WF" "$f" "wf cancel-stop"
+  chk_mut 's/empty_n/spin_forever/g' "$WF" "$f" "wf bounded poll"
+  chk_mut "s/${b} || 'false'/${b} || 'true'/" "$WF" "$f" "wf batch default"
+  chk_mut "s/MAX_MODS || '3'/MAX_MODS || '0'/" "$WF" "$f" "wf max-mods default"
+  test_runner_ref_edges; test_wf_routing
 }
 
 if check_cfn_oidc_ast "$CFN"; then ok; else bad "cfn OIDC AST"; fi
