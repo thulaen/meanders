@@ -9,6 +9,7 @@
 # REQ: REQ-20-029
 # REQ: REQ-23-095
 # REQ: REQ-23-096
+# REQ: REQ-23-097
 # REQ: REQ-23-099
 # REQ: REQ-29-021
 # REQ: REQ-29-022
@@ -18,19 +19,26 @@ set -u
 here=$(cd "$(dirname "$0")" && pwd)
 . "$here/clean-env.sh"
 te_check_temp_root || exit 2
-root=$(cd "$here/../../.." && pwd)
-tmp=$TMPDIR
-mkdir -p "$tmp" || exit 2
-work=$(mktemp -d "$tmp/cb-gate-test.XXXXXX") || exit 2
-trap 'rm -rf "$work"' EXIT
-te_set_fixture_env "$work" || exit 2
-export TMPDIR="$work"
-export MEANDERS_DATA_ROOT="$work/default-data"
-
+root=$(cd "$here/../../.." && pwd); mkdir -p "$TMPDIR" || exit 2
+work=$(mktemp -d "$TMPDIR/cb-gate-test.XXXXXX") || exit 2
+trap 'cd /; rm -rf "$work"' EXIT; te_set_fixture_env "$work" || exit 2
+export TMPDIR="$work" MEANDERS_DATA_ROOT="$work/default-data"
+fx="$work/fx-repo"
+git init -q --object-format=sha256 -b main "$fx" || exit 2
+printf 'v1\n' > "$fx/f"
+git -C "$fx" add f && git -C "$fx" -c user.name=t -c user.email=t@e \
+  commit -qm "c1" || exit 2
+FX_PREV=$(git -C "$fx" rev-parse --verify HEAD) || exit 2
+printf 'v2\n' > "$fx/f"
+git -C "$fx" add f && git -C "$fx" -c user.name=t -c user.email=t@e \
+  commit -qm "c2" || exit 2
+FX_HEAD=$(git -C "$fx" rev-parse --verify HEAD) || exit 2
+[[ "$FX_PREV" =~ ^[0-9a-f]{64}$ ]] && [[ "$FX_HEAD" =~ ^[0-9a-f]{64}$ ]] \
+  && [ "$FX_PREV" != "$FX_HEAD" ] || exit 2
+cd "$fx" || exit 2
 runner="$root/tools/ci/run-codebuild-gate.sh"
 hgate="$root/tools/hooks/check-heavy-gate.sh"
-NOW="2026-12-06T12:00:00Z"
-pass=0; fail=0
+NOW="2026-12-06T12:00:00Z"; pass=0; fail=0
 
 check() {
   local name=$1 want=$2 pat=${3:-}
@@ -54,17 +62,19 @@ assert_grep() {
   else fail=$((fail + 1)); printf 'FAIL: %s (%s missing /%s/)\n' "$1" "$2" "$3"
   fi
 }
-
 assert_absent() {
   if grep -Eq -e "$3" "$2" 2>/dev/null; then
     fail=$((fail + 1)); printf 'FAIL: %s (%s leaked /%s/)\n' "$1" "$2" "$3"
   else pass=$((pass + 1)); fi
 }
-
 assert_eq() {
   if [ "$2" = "$3" ]; then pass=$((pass + 1))
   else fail=$((fail + 1)); printf 'FAIL: %s (got %s, want %s)\n' "$1" "$2" "$3"
   fi
+}
+assert_no_file() {
+  if [ ! -e "$2" ]; then pass=$((pass + 1))
+  else fail=$((fail + 1)); printf 'FAIL: %s (%s exists)\n' "$1" "$2"; fi
 }
 
 write_aws_mock_head() {
@@ -168,10 +178,6 @@ EOF
   chmod +x "$m/gh" "$m/curl" "$m/gradlew"
 }
 
-write_mocks() {
-  write_aws_mock_head "$1"; write_aws_mock_tail "$1"; write_gh_aux_mocks "$1"
-}
-
 setup_env() {
   local d="$work/$1"
   mkdir -p "$d/mock" "$d/spool" "$d/state" "$d/logs" "$d/gh" "$d/art" "$d/locks"
@@ -180,7 +186,8 @@ setup_env() {
   AWSLOG="$d/mock/aws.log"; GHLOG="$d/mock/gh.log"; ALOG="$d/mock/aegis.log"
   GWLOG="$d/mock/gradlew.log"; BL="$d/blocklist.txt"; STDIR="$d/mock"
   printf 'canary-forum.invalid\n' > "$BL"
-  write_mocks "$d/mock"; MOCK_DIR="$d/mock"; GH_DIR="$d/gh"
+  write_aws_mock_head "$d/mock"; write_aws_mock_tail "$d/mock"
+  write_gh_aux_mocks "$d/mock"; MOCK_DIR="$d/mock"; GH_DIR="$d/gh"
 }
 
 run_gate() {
@@ -225,25 +232,24 @@ assert_grep "C03b targeted docs project + buildspec-docs override" "$AWSLOG" \
   '--project-name cb-docs --buildspec-override file://.*buildspec-docs\.yml'
 assert_absent "C03b2 zero --source-version on NO_SOURCE" "$AWSLOG" \
   '--source-version'
-assert_grep "C03b3 passed MEANDERS_COMMIT_SHA + HEAD_REF" "$AWSLOG" \
-  'MEANDERS_COMMIT_SHA,value=[0-9a-f]{64}.*MEANDERS_HEAD_REF,value=refs/heads/'
+p_sha="MEANDERS_COMMIT_SHA,value=${FX_HEAD},type=PLAINTEXT"
+p_ref="MEANDERS_HEAD_REF,value=refs/heads/"
+assert_grep "C03b3 passed FX_HEAD + HEAD_REF" "$AWSLOG" "${p_sha}.*${p_ref}"
 assert_eq "C03c lambda billed 30s" \
   "$(jq -r '.billed_seconds_lambda' "$SPEND")" "30"
 assert_eq "C03d 2XL mins still 0" \
   "$(jq -r '.billed_minutes_2xl' "$SPEND")" "0"
-
 setup_env t2b
 run_gate --project cb-main --modules "m1,m2,m3,m4" --run-id r-batch
 check "C04a >3 modules auto-enables batch fanout" 0 'enabling --batch'
 assert_grep "C04b called start-build-batch + buildspec override" "$AWSLOG" \
   'start-build-batch .*--buildspec-override file://.*buildspec\.yml'
-assert_grep "C04b2 passed MEANDERS_PREV_SHA" "$AWSLOG" \
-  'MEANDERS_PREV_SHA,value=[0-9a-f]{64},type=PLAINTEXT'
+assert_grep "C04b2 passed FX_PREV" "$AWSLOG" \
+  "MEANDERS_PREV_SHA,value=${FX_PREV},type=PLAINTEXT"
 assert_grep "C04c called batch-get-build-batches" "$AWSLOG" \
   'batch-get-build-batches'
 assert_eq "C04d batch 2 groups * 120s = 4 billed mins" \
   "$(jq -r '.billed_minutes_2xl' "$SPEND")" "4"
-
 setup_env t2c
 MOCK_BUILD_ID="cb..escape" run_gate --project cb-main --run-id r-badid
 check "C04e malicious build id rejected" 1 'invalid build id'
@@ -265,8 +271,7 @@ assert_grep "C05d compact s3 cp filters used" "$AWSLOG" \
   's3 cp --recursive s3://test-bkt/artifacts/cb-build:1/.*--exclude \*'
 [ -f "$ART/cb-build_1/junit.xml" ] && [ -f "$ART/cb-build_1/build-meta.json" ] \
   && pass=$((pass + 1)) || { fail=$((fail + 1)); echo "FAIL C05e missing art"; }
-[ ! -e "$ART/expired-9d" ] && pass=$((pass + 1)) \
-  || { fail=$((fail + 1)); echo "FAIL C05f expired artifact not pruned"; }
+assert_no_file "C05f expired artifact not pruned" "$ART/expired-9d"
 assert_eq "C05g 95s -> 2 billed 2XL mins" \
   "$(jq -r '.billed_minutes_2xl' "$SPEND")" "2"
 OUT=$(MEANDERS_HEAVY_STATE_FILE="$STATE" MEANDERS_HEAVY_REQUIRE_STATE=1 \
@@ -335,15 +340,11 @@ setup_env t6
 jq -n '{schema_version:1,total_eur:45.00,runs:10}' > "$SPEND"
 run_gate --project cb-main --run-id r-cap
 check "C11a >=45 EUR blocks without fallback" 3 'cutoff'
-[ ! -e "$AWSLOG" ] && pass=$((pass + 1)) \
-  || { fail=$((fail + 1)); echo "FAIL C11b aws called above cutoff"; }
-
+assert_no_file "C11b aws called above cutoff" "$AWSLOG"
 run_gate --project cb-main --allow-dell-fallback --cmd "echo ok" --run-id r-fb
 check "C11c Dell fallback passes locally" 0
 assert_grep "C11d Dell fallback stops gradle daemon" "$GWLOG" 'gradlew --stop'
-[ ! -e "$AWSLOG" ] && pass=$((pass + 1)) \
-  || { fail=$((fail + 1)); echo "FAIL C11e aws called on Dell fallback"; }
-
+assert_no_file "C11e aws called on Dell fallback" "$AWSLOG"
 run_gate --project cb-main --allow-dell-fallback --cmd "exit 1" --run-id r-fbf
 check "C11f Dell fallback fail exits 1" 1
 assert_grep "C11g DELL_GATE_FAILED in spool" "$SPOOL/defects.jsonl" \
@@ -353,8 +354,7 @@ assert_grep "C11g DELL_GATE_FAILED in spool" "$SPOOL/defects.jsonl" \
 setup_env t7
 run_gate --project cb-main --dell-or-codebuild --cmd "echo local" --run-id r-d1
 check "C12a free Dell lock runs on Dell" 0
-[ ! -e "$AWSLOG" ] && pass=$((pass + 1)) \
-  || { fail=$((fail + 1)); echo "FAIL C12b aws called when lock free"; }
+assert_no_file "C12b aws called when lock free" "$AWSLOG"
 
 # Hold Dell lock externally -> busy below €45 overflows straight to CodeBuild!
 (exec 9>"$DLOCK"; flock -x 9; sleep 3) &
@@ -379,21 +379,16 @@ jq -n '{schema_version:1,total_eur:46.00,runs:10}' > "$SPEND"
 hpid=$!; sleep 0.2
 run_gate --project cb-main --dell-or-codebuild --cmd "echo waited" --run-id r-w
 check "C12g busy lock at >=45 EUR waits on Dell" 0 'waiting on Dell lock'
-[ ! -e "$AWSLOG" ] && pass=$((pass + 1)) \
-  || { fail=$((fail + 1)); echo "FAIL C12h aws called above cutoff"; }
+assert_no_file "C12h aws called above cutoff" "$AWSLOG"
 wait "$hpid" 2>/dev/null || true
-
 # --dell-only without --cmd fails closed (no fail-open PASS)
 setup_env t7c
 run_gate --project cb-main --dell-only --run-id r-nocmd
 check "C12i --dell-only without --cmd fails closed" 2 '--cmd is required'
 run_gate --project cb-main --dell-only --cmd "echo dell-only" --run-id r-do
 check "C12j --dell-only runs on Dell" 0
-[ ! -e "$AWSLOG" ] && pass=$((pass + 1)) \
-  || { fail=$((fail + 1)); echo "FAIL C12k --dell-only called aws"; }
-
-[ ! -e "$work/default-data" ] && pass=$((pass + 1)) \
-  || { fail=$((fail + 1)); echo "FAIL C13 leaked to default-data"; }
+assert_no_file "C12k --dell-only called aws" "$AWSLOG"
+assert_no_file "C13 leaked to default-data" "$work/default-data"
 
 printf 'test-codebuild-gate: %s passed, %s failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]
