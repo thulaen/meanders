@@ -165,15 +165,13 @@ rt_make_ev() { # [RUN_ID] [TREE_REF]
   mkdir -p "$EDIR/$rid"
   cat > "$EDIR/$rid/evidence.json" <<EOF
 {
-  "schema_version": 2, "run_id": "$rid", "mode": "standard",
+  "schema_version": 2, "run_id": "$rid", "mode": "ultra",
   "openevolve_version": "1.0", "seed": 42,
-  "iterations": 10, "islands": 1, "model_endpoint": "local",
+  "iterations": 10, "islands": 2, "model_endpoint": "local",
   "tree_hash": "$tree",
   "tests_passed": true,
-  "mutants_total": 10,
-  "mutants_killed": 10,
-  "surviving_mutants": 0,
-  "mutation_score_pct": 100,
+  "mutants_total": 10, "mutants_killed": 10,
+  "surviving_mutants": 0, "mutation_score_pct": 100,
   "equivalent_mutants": [],
   "reviews": {
     "code": "PASS", "performance": "PASS", "architecture": "PASS",
@@ -187,10 +185,13 @@ rt_make_ev() { # [RUN_ID] [TREE_REF]
   },
   "lessons_checked": ["gate-results-and-issues"],
   "preflight_mutants": [
-    {"edge_case": "fx", "expected_mutant": "m1", "test_ref": "t1"}
-  ],
+    {"edge_case": "fx", "expected_mutant": "m1", "test_ref": "t1"}],
   "candidates_evaluated": [{"id": "c1"}, {"id": "c2"}],
-  "winning_candidate": "c1"
+  "winning_candidate": "c1",
+  "research": [{"none_found": true, "reason": "fixture scope"}],
+  "evolution": {"islands": 2, "generations": 3, "candidates": 6,
+    "baseline": {"metric": 0.70}, "champion": {"metric": 0.75}},
+  "holdout": {"regressed": false, "kept": "champion"}
 }
 EOF
 }

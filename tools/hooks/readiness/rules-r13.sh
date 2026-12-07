@@ -1,4 +1,4 @@
-# Commit rule R13: Foresight OpenEvolve evidence check (part 24, ADR-0111).
+# Commit rule R13: Foresight OpenEvolve evidence (part 24, ADR-0111, ADR-0112).
 # REQ: REQ-23-089
 # REQ: REQ-23-093
 # Sourced by check-readiness.sh after rules-commit.sh.
@@ -13,7 +13,7 @@ r13_is_ge_path() { # PATH: code paths requiring OpenEvolve
   return 1
 }
 
-r13_is_algo_path() { # PATH: directory segments triggering Mode B (ultra)
+r13_is_algo_path() { # PATH: segments kept as intent flags (ADR-0112)
   local p="/${1,,}"
   case "$p" in
     */ranking/*|*/retrieval/*|*/embedding/*|*/nlp/*|*/knowledge/*)
@@ -47,7 +47,7 @@ r13_legacy_mut() { # On --commit, allow 0.6.0/0.7.0 surviving_mutants-only
   return 1
 }
 
-r13_needs_ultra() { # returns 0 if any changed code path or diff triggers B
+r13_needs_ultra() { # 1 if a changed path or diff carries intent flags
   local i p diff_out
   local -a ev_paths=()
   for i in "${!CH_P[@]}"; do
@@ -90,8 +90,8 @@ r13_check_identity() { # EFILE RUNID: schema, run id, mode, new fields
     # Current schema is 2; pre-0.8.0 records use the --commit path below.
     elif .schema_version != 2 then fail("schema_version must be 2")
     elif .run_id != $rid then fail("run_id does not match trailer")
-    elif (.mode != "standard" and .mode != "ultra") then
-      fail("mode must be standard or ultra")
+    elif .mode != "ultra" then
+      fail("mode must be ultra")
     elif (.openevolve_version | type != "string") or
          (.openevolve_version | length == 0) then
       fail("openevolve_version must be a non-empty string")
@@ -211,7 +211,7 @@ r13_check_reviews() { # EFILE REVS_CSV: F5 reviews object and PASS verdicts
   fi
 }
 
-r13_check_common() { # EFILE ULTRA: lessons, preflight, ultra gate, Mode A
+r13_check_common() { # EFILE ULTRA: lessons, preflight, ultra-only gate
   local ef=$1 ultra=$2 err
   err=$(jq -r --arg ultra "$ultra" '
     if (.lessons_checked | type != "array") or
@@ -222,13 +222,14 @@ r13_check_common() { # EFILE ULTRA: lessons, preflight, ultra gate, Mode A
       "preflight_mutants must be non-empty"
     elif ($ultra == "1" and .mode != "ultra") then
       "Mode B (ultra) is required for algorithmic target"
-    # Minimum 2 per openevolve.standard.min_candidates (part 27).
-    elif (.mode == "standard") and (
-      (.candidates_evaluated | type != "array") or
+    elif .mode != "ultra" then
+      "Standard mode is retired (ADR-0112); ultra is required"
+    # Minimum 2 per openevolve.standard.min_candidates (deprecated, ADR-0112).
+    elif (.candidates_evaluated | type != "array") or
       ((.candidates_evaluated | length) < 2) or
       (.winning_candidate | type != "string") or
-      ((.winning_candidate | length) < 1)) then
-      "Mode A requires >= 2 candidates_evaluated and winning_candidate"
+      ((.winning_candidate | length) < 1) then
+      "Mode B requires >= 2 candidates_evaluated and winning_candidate"
     else "" end
   ' "$ef" 2>/dev/null) || {
     viol R13 message 1 "evidence.json failed mode validation"

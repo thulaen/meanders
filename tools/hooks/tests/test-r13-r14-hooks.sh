@@ -62,9 +62,9 @@ setup_java() {
 }
 
 # --- R13: Foresight OpenEvolve evidence (REQ-23-089) ---
-setup_java; mk_ev run-ok standard
+setup_java; mk_ev run-ok ultra
 msg "feat(b): q" "$REV" "$DOM" "Spec: REQ-01-002" "OpenEvolve: run-ok"
-tm "r13 valid Mode A passes" 0
+tm "r13 valid Ultra record passes" 0
 
 setup_java
 msg "feat(b): q" "$REV" "$DOM" "Spec: REQ-01-002" \
@@ -79,49 +79,49 @@ setup_java
 msg "feat(b): q" "$REV" "$DOM" "Spec: REQ-01-002" "OpenEvolve: no-file"
 tm "r13 missing evidence.json rejected" 1 'R13 .*missing evidence'
 
-setup_java; mk_ev run-dir standard
+setup_java; mk_ev run-dir ultra
 msg "feat(b): q" "$REV" "$DOM" "Spec: REQ-01-002" "OpenEvolve: run-dir"
 OUT=$(cd "$FX" && MEANDERS_EVIDENCE_DIR="$RT_WORK/no-such-ev" \
   "$FX/$RT_SCRIPT" --message "$MSG" 2>&1); RC=$?
 expect "r13 missing evidence dir exits 2 fail closed" 2 'E0 .*evidence dir'
 
-setup_java; mk_ev run-stale standard
+setup_java; mk_ev run-stale ultra
 printf '// extra\n' >> "$FX/src/Beta.java"; g add src/Beta.java
 msg "feat(b): q" "$REV" "$DOM" "Spec: REQ-01-002" "OpenEvolve: run-stale"
 tm "r13 stale tree_hash rejected" 1 'R13 .*tree_hash'
 
-setup_java; mk_ev run-tf standard '.tests_passed = false'
+setup_java; mk_ev run-tf ultra '.tests_passed = false'
 msg "feat(b): q" "$REV" "$DOM" "Spec: REQ-01-002" "OpenEvolve: run-tf"
 tm "r13 tests_passed false rejected" 1 'R13 .*tests_passed'
 
-setup_java; mk_ev run-mut standard '.surviving_mutants = 1'
+setup_java; mk_ev run-mut ultra '.surviving_mutants = 1'
 msg "feat(b): q" "$REV" "$DOM" "Spec: REQ-01-002" "OpenEvolve: run-mut"
 tm "r13 surviving mutant rejected" 1 'R13 .*surviving_mutants'
 
-setup_java; mk_ev run-eqbad standard '.equivalent_mutants = [{"reason":""}]'
+setup_java; mk_ev run-eqbad ultra '.equivalent_mutants = [{"reason":""}]'
 msg "feat(b): q" "$REV" "$DOM" "Spec: REQ-01-002" "OpenEvolve: run-eqbad"
 tm "r13 empty equivalent mutant reason rejected" 1 'R13 .*equivalent'
 
-setup_java; mk_ev run-eqok standard \
+setup_java; mk_ev run-eqok ultra \
   '.mutants_total = 11 | .equivalent_mutants = [{"id":"m1","reason":"dead"}]'
 msg "feat(b): q" "$REV" "$DOM" "Spec: REQ-01-002" "OpenEvolve: run-eqok"
 tm "r13 documented equivalent mutant accepted" 0
 
-setup_java; mk_ev run-rev standard 'del(.reviews.security)'
+setup_java; mk_ev run-rev ultra 'del(.reviews.security)'
 msg "feat(b): q" "$REV" "$DOM" "Spec: REQ-01-002" "OpenEvolve: run-rev"
 tm "r13 missing claimed review PASS rejected" 1 'R13 .*claimed review'
 
-setup_java; mk_ev run-les standard '.lessons_checked = []'
+setup_java; mk_ev run-les ultra '.lessons_checked = []'
 msg "feat(b): q" "$REV" "$DOM" "Spec: REQ-01-002" "OpenEvolve: run-les"
 tm "r13 empty lessons_checked rejected" 1 'R13 .*lessons_checked'
 
-setup_java; mk_ev run-pre standard '.preflight_mutants = []'
+setup_java; mk_ev run-pre ultra '.preflight_mutants = []'
 msg "feat(b): q" "$REV" "$DOM" "Spec: REQ-01-002" "OpenEvolve: run-pre"
 tm "r13 empty preflight_mutants rejected" 1 'R13 .*preflight_mutants'
 
-setup_java; mk_ev run-1c standard '.candidates_evaluated = [{"id":"c1"}]'
+setup_java; mk_ev run-1c ultra '.candidates_evaluated = [{"id":"c1"}]'
 msg "feat(b): q" "$REV" "$DOM" "Spec: REQ-01-002" "OpenEvolve: run-1c"
-tm "r13 Mode A fewer than 2 candidates rejected" 1 'R13 .*Mode A'
+tm "r13 Ultra fewer than 2 candidates rejected" 1 'R13 .*Mode B'
 
 # Tier-1-safe: hook minimum matches the Part 27 registry default.
 reg_min=$(sed -n 's/.*min_candidates` | 24 | \([0-9]*\) |.*/\1/p' \
@@ -143,13 +143,14 @@ while IFS='|' read -r rid mode jqx marker want match tail; do
   [ -n "$match" ] && re="R13 .*$match" || re=
   tm "r13 $tail" "$want" "$re"
 done <<'EOF'
-s2|standard|.|.|0||schema_version 2 accepted
-s1|standard|.schema_version = 1|.|1|schema_version|schema_version 1 refused
-nep|standard|del(.model_endpoint)|.|1|endpoint|missing model_endpoint refused
-evb|standard|.|// EVOLVE|1|Mode B|EVOLVE-BLOCK-START with Mode A rejected
-evb|ultra|.|// EVOLVE|0||EVOLVE-BLOCK-START with Mode B accepted
-ebb|standard|.|EVOLVE|1|Mode B|bare EVOLVE-BLOCK-START with Mode A rejected
-ebb|ultra|.|EVOLVE|0||bare EVOLVE-BLOCK-START with Mode B accepted
+s2|ultra|.|.|0||schema_version 2 accepted
+std|standard|.|.|1|ultra|Standard mode retired and refused
+s1|ultra|.schema_version = 1|.|1|schema_version|schema_version 1 refused
+nep|ultra|del(.model_endpoint)|.|1|endpoint|missing model_endpoint refused
+evb|standard|.|// EVOLVE|1|ultra|EVOLVE-BLOCK-START with Standard refused
+evb|ultra|.|// EVOLVE|0||EVOLVE-BLOCK-START with Ultra accepted
+ebb|standard|.|EVOLVE|1|ultra|bare EVOLVE-BLOCK-START with Standard refused
+ebb|ultra|.|EVOLVE|0||bare EVOLVE-BLOCK-START with Ultra accepted
 EOF
 
 # Mode B (ultra) triggers: algorithmic path and EVOLVE-BLOCK-START.
@@ -159,9 +160,9 @@ put src/test/ScorerTest.java // REQ-01-002
 row_code REQ-01-002 backend/ranking/Scorer.java
 mk_ev run-algo standard
 msg "feat(r): s" "$REV" "$DOM" "Spec: REQ-01-002" "OpenEvolve: run-algo"
-tm "r13 algorithmic path with Mode A rejected" 1 'R13 .*Mode B'
+tm "r13 algorithmic path with Standard refused" 1 'R13 .*ultra'
 mk_ev run-algo ultra
-tm "r13 algorithmic path with Mode B accepted" 0
+tm "r13 algorithmic path with Ultra accepted" 0
 mk_ev run-algo ultra '.holdout.kept = "baseline"'
 tm "r13 Mode B keeping baseline accepted" 0
 mk_ev run-algo ultra '.holdout.regressed = true'
@@ -169,23 +170,23 @@ tm "r13 Mode B holdout regression rejected" 1 'R13 .*holdout'
 mk_ev run-algo ultra '.research = []'
 tm "r13 Mode B empty research rejected" 1 'R13 .*research'
 
-# Regression: EVOLVE-BLOCK-START in docs or non-algo names stay Mode A;
+# Regression: EVOLVE-BLOCK-START in docs or non-algo names stay Ultra;
 # does NOT trigger Mode B; directory segment backend/meta/ DOES.
 setup_java
 printf 'Mentions // EVOLVE-BLOCK-START in docs.\n' >> "$FX/docs/note.md"
 g add docs/note.md
-mk_ev run-doc-evb standard
+mk_ev run-doc-evb ultra
 msg "feat(b): doc" "$REV" "$DOM" "Spec: REQ-01-002" "OpenEvolve: run-doc-evb"
-tm "r13 EVOLVE-BLOCK-START in docs stays Mode A" 0
+tm "r13 EVOLVE-BLOCK-START in docs stays Ultra" 0
 
 new_fx
 put backend/storage/BackupMetadata.java // REQ-01-002
 put frontend/AcknowledgeButton.tsx // REQ-01-002
 put src/test/BackupMetaTest.java // REQ-01-002
 row_code REQ-01-002 backend/storage/BackupMetadata.java
-mk_ev run-seg-ok standard
+mk_ev run-seg-ok ultra
 msg "feat(s): m" "$REV" "$DOM" "Spec: REQ-01-002" "OpenEvolve: run-seg-ok"
-tm "r13 BackupMetadata and AcknowledgeButton stay Mode A" 0
+tm "r13 BackupMetadata and AcknowledgeButton stay Ultra" 0
 
 new_fx
 put backend/meta/MetaEngine.java // REQ-01-002
@@ -193,13 +194,13 @@ put src/test/MetaEngineTest.java // REQ-01-002
 row_code REQ-01-002 backend/meta/MetaEngine.java
 mk_ev run-meta-dir standard
 msg "feat(m): e" "$REV" "$DOM" "Spec: REQ-01-002" "OpenEvolve: run-meta-dir"
-tm "r13 backend/meta/ directory requires Mode B" 1 'R13 .*Mode B'
+tm "r13 backend/meta/ directory commit with Standard refused" 1 'R13 .*ultra'
 
 setup_java
 msg "feat(b): dot" "$REV" "$DOM" "Spec: REQ-01-002" "OpenEvolve: ."
 tm "r13 single-dot run id rejected" 1 'R13 .*malformed'
 
-setup_java; mk_ev run-dup standard
+setup_java; mk_ev run-dup ultra
 msg "feat(b): dup" "$REV" "$DOM" "Spec: REQ-01-002" \
   "OpenEvolve: run-dup" "OpenEvolve: run-dup"
 tm "r13 duplicate OpenEvolve trailer rejected" 1 'R13 .*more than one'

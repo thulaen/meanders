@@ -228,9 +228,9 @@ mk_ev90() { # RUNID EXTRA_JQ
   mkdir -p "$EDIR/$rid"
   cat <<EOF | jq "$jqx" > "$EDIR/$rid/evidence.json"
 {
-  "schema_version": 2, "run_id": "$rid", "mode": "standard",
+  "schema_version": 2, "run_id": "$rid", "mode": "ultra",
   "openevolve_version": "1.0", "seed": 42,
-  "iterations": 10, "islands": 1, "model_endpoint": "local",
+  "iterations": 100, "islands": 2, "model_endpoint": "local",
   "tree_hash": "$tree",
   "tests_passed": true,
   "mutants_total": 20,
@@ -250,7 +250,13 @@ mk_ev90() { # RUNID EXTRA_JQ
     {"edge_case": "e1", "expected_mutant": "m1", "test_ref": "t1"}
   ],
   "candidates_evaluated": [{"id": "c1"}, {"id": "c2"}],
-  "winning_candidate": "c1"
+  "winning_candidate": "c1",
+  "research": [{"source": "doi-1", "clean_room_note": "independent"}],
+  "evolution": {
+    "islands": 2, "generations": 5, "candidates": 12,
+    "baseline": {"metric": 0.70}, "champion": {"metric": 0.75}
+  },
+  "holdout": {"regressed": false, "kept": "champion"}
 }
 EOF
 }
