@@ -62,7 +62,7 @@ make_rcpt() { # [amend]
 hm() { msg "$1" "$REV" "${@:2}"; }
 ec() { # commit the staged change through the real hooks
   make_rcpt
-  if grep -q '^GanitEvolve: fx-run$' "$MSG" 2>/dev/null; then
+  if grep -q '^OpenEvolve: fx-run$' "$MSG" 2>/dev/null; then
     rt_make_ev fx-run
   fi
   OUT=$(cd "$FX" && MEANDERS_RECEIPT_DIR="$RDIR" \
@@ -133,16 +133,16 @@ ec; expect "e6 open question is blocked at pre-commit" 1 'readiness: R3 '
 e2e_fx; before=$(g rev-parse HEAD)
 put tools/hooks/x.sh '#' REQ-01-001
 row_code REQ-01-001 "src/Alpha.java, tools/hooks/x.sh"
-hm "chore(hooks): add x" "Spec: REQ-01-001" "GanitEvolve: fx-run" "$DOMH"
+hm "chore(hooks): add x" "Spec: REQ-01-001" "OpenEvolve: fx-run" "$DOMH"
 ec; expect "e7 hook edit without approval fails" 1 'readiness: R11 '
 truth "e7 no commit was made" head_is "$before"
-hm "chore(hooks): add x" "Spec: REQ-01-001" "GanitEvolve: fx-run" \
+hm "chore(hooks): add x" "Spec: REQ-01-001" "OpenEvolve: fx-run" \
   "Owner-Approval: ADR-0002" "$DOMH"
 ec; expect "e7 proposed adr fails" 1 'readiness: R11 '
-hm "chore(hooks): add x" "Spec: REQ-01-001" "GanitEvolve: fx-run" \
+hm "chore(hooks): add x" "Spec: REQ-01-001" "OpenEvolve: fx-run" \
   "Owner-Approval: ADR-0003" "$DOMH"
 ec; expect "e7 agent-decided adr fails" 1 'readiness: R11 '
-hm "chore(hooks): add x" "Spec: REQ-01-001" "GanitEvolve: fx-run" \
+hm "chore(hooks): add x" "Spec: REQ-01-001" "OpenEvolve: fx-run" \
   "Owner-Approval: ADR-0001" "$DOMH"
 ec; expect "e7 accepted owner adr passes" 0
 truth "e7 the commit exists" test "$(g rev-list --count HEAD)" -eq 2

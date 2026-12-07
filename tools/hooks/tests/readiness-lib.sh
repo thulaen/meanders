@@ -165,9 +165,9 @@ rt_make_ev() { # [RUN_ID] [TREE_REF]
   mkdir -p "$EDIR/$rid"
   cat > "$EDIR/$rid/evidence.json" <<EOF
 {
-  "schema_version": 1,
-  "run_id": "$rid",
-  "mode": "standard",
+  "schema_version": 2, "run_id": "$rid", "mode": "standard",
+  "openevolve_version": "1.0", "seed": 42,
+  "iterations": 10, "islands": 1, "model_endpoint": "local",
   "tree_hash": "$tree",
   "tests_passed": true,
   "mutants_total": 10,
@@ -227,11 +227,11 @@ ready() {
   local ed=${EDIR:-$RT_WORK/ev0}
   mkdir -p "$ed"
   if [ "${1:-}" = "--message" ] && [ -r "${2:-}" ] \
-    && tr -d '\r' < "$2" | grep -q '^GanitEvolve: fx-run$' 2>/dev/null; then
+    && tr -d '\r' < "$2" | grep -q '^OpenEvolve: fx-run$' 2>/dev/null; then
     EDIR=$ed; rt_make_ev fx-run
   elif [ "${1:-}" = "--commit" ] && [ -n "${2:-}" ] \
     && g show -s --format=%B "$2" 2>/dev/null | tr -d '\r' \
-      | grep -q '^GanitEvolve: fx-run$' 2>/dev/null; then
+      | grep -q '^OpenEvolve: fx-run$' 2>/dev/null; then
     EDIR=$ed; rt_make_ev fx-run "$2"
   fi
   OUT=$(cd "$FX" && MEANDERS_EVIDENCE_DIR="$ed" \
@@ -281,7 +281,7 @@ good() {
   put src/Beta.java // REQ-01-002
   put src/test/BetaTest.java // REQ-01-002
   row_code REQ-01-002 src/Beta.java
-  msg "feat(beta): add queue" "Spec: REQ-01-002" "GanitEvolve: fx-run"
+  msg "feat(beta): add queue" "Spec: REQ-01-002" "OpenEvolve: fx-run"
 }
 pipe_author() { # make ci@pipeline.fixture a pipeline author (committed)
   printf 'ci@pipeline.fixture\n' >> "$FX/tools/hooks/PIPELINE_AUTHORS"
@@ -295,7 +295,7 @@ readya() {
   local ed=${EDIR:-$RT_WORK/ev0}
   mkdir -p "$ed"
   if [ "${1:-}" = "--message" ] && [ -r "${2:-}" ] \
-    && tr -d '\r' < "$2" | grep -q '^GanitEvolve: fx-run$' 2>/dev/null; then
+    && tr -d '\r' < "$2" | grep -q '^OpenEvolve: fx-run$' 2>/dev/null; then
     EDIR=$ed; rt_make_ev fx-run
   fi
   OUT=$(cd "$FX" && READINESS_AMEND=1 MEANDERS_EVIDENCE_DIR="$ed" \

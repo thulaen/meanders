@@ -79,7 +79,7 @@ for st in "Approved by the owner on 2026-01-01" "Draft for owner review"; do
   cell appendix REQ-A-001 6 src/Beta.java 2>/dev/null \
     || sed -i 's/none yet/src\/Beta.java/' \
       "$FX/docs/traceability/appendix-a-patents.md"
-  g add -A docs; msg "feat(x): y" "Spec: REQ-A-001" "GanitEvolve: fx-run"
+  g add -A docs; msg "feat(x): y" "Spec: REQ-A-001" "OpenEvolve: fx-run"
   case $st in
     Approved*) tm "m1 R6 an appendix ID in an approved part passes" 0 ;;
     *) tm "m1 R6 an appendix ID in a draft part fails" 1 'R6 .*not Approved' ;;

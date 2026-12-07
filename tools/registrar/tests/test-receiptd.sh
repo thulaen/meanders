@@ -140,7 +140,7 @@ test_append_only_and_schema() {
   if grep -qxF "author_session=auth-1" "$f"; then ok "INIT preserved"
   else bad "INIT header overwritten"; fi
   assert_out "RECORD invalid skill" 1 "invalid skill" \
-    send_pipe "$st" "RECORD ${K1} ganitevolve ${SHA1} PASS s1"
+    send_pipe "$st" "RECORD ${K1} openevolve ${SHA1} PASS s1"
   assert_out "RECORD invalid sha" 1 "invalid sha256" \
     send_pipe "$st" "RECORD ${K1} code deadbeef PASS s1"
   assert_out "RECORD invalid verdict" 1 "invalid verdict" \

@@ -103,7 +103,7 @@ sed -i 's/none yet/Guard.java/' \
   "$FX/docs/traceability/methods/M1-guardrails.md"
 g add src/main/java/Guard.java src/test/java/GuardTest.java \
   docs/traceability/methods/M1-guardrails.md
-msg "feat(meta): add guard" "Spec: REQ-M1-001" "GanitEvolve: fx-run"
+msg "feat(meta): add guard" "Spec: REQ-M1-001" "OpenEvolve: fx-run"
 tm "ADR-0082 citing approved method ID passes R7-R10" 0
 
 sed -i 's/^Status: Approved.*/Status: Draft for owner review/' \

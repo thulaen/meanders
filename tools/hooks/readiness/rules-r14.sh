@@ -1,4 +1,4 @@
-# Tree rule R14: Part 27 SSOT compliance (ADR-0074, ADR-0086, part 27).
+# Tree rule R14: Part 27 SSOT compliance (ADR-0074, ADR-0111, part 27).
 # REQ: REQ-23-090
 # REQ: REQ-23-093
 # Sourced by check-readiness.sh after rules-tree.sh.

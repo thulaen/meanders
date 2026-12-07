@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Tests for R13 (Foresight evidence), R14 (Part 27 SSOT), and ADR-0086/0088
-# hook upgrades (300-line classes, zero-skip GanitEvolve, pipeline/*, .kts,
+# Tests for R13 (Foresight evidence), R14 (Part 27 SSOT), and ADR-0111/0088
+# hook upgrades (300-line classes, zero-skip OpenEvolve, pipeline/*, .kts,
 # MEANDERS_AMEND, genuine_revert, and narrowed anti-cheating checks).
-# REQ: REQ-23-089
-# REQ: REQ-23-090
+# REQ: REQ-23-089 # REQ: REQ-24-001 # REQ: REQ-24-002
+# REQ: REQ-23-090 # REQ: REQ-24-008 # REQ: REQ-24-014
 # REQ: REQ-23-091
 # REQ: REQ-23-092
 set -u
@@ -20,7 +20,9 @@ mk_ev() { # RUNID MODE EXTRA_JQ
   mkdir -p "$EDIR/$rid"
   cat <<EOF | jq "$jqx" > "$EDIR/$rid/evidence.json"
 {
-  "schema_version": 1, "run_id": "$rid", "mode": "$mode",
+  "schema_version": 2, "run_id": "$rid", "mode": "$mode",
+  "openevolve_version": "1.0", "seed": 42,
+  "iterations": 10, "islands": 1, "model_endpoint": "local",
   "tree_hash": "$tree", "tests_passed": true,
   "mutants_total": 10, "mutants_killed": 10,
   "surviving_mutants": 0, "mutation_score_pct": 100,
@@ -59,67 +61,96 @@ setup_java() {
   row_code REQ-01-002 src/Beta.java
 }
 
-# --- R13: Foresight GanitEvolve evidence (REQ-23-089) ---
+# --- R13: Foresight OpenEvolve evidence (REQ-23-089) ---
 setup_java; mk_ev run-ok standard
-msg "feat(b): q" "$REV" "$DOM" "Spec: REQ-01-002" "GanitEvolve: run-ok"
+msg "feat(b): q" "$REV" "$DOM" "Spec: REQ-01-002" "OpenEvolve: run-ok"
 tm "r13 valid Mode A passes" 0
 
 setup_java
 msg "feat(b): q" "$REV" "$DOM" "Spec: REQ-01-002" \
-  "GanitEvolve: skipped (plumbing)"
+  "OpenEvolve: skipped (plumbing)"
 tm "r13 skipped (plumbing) rejected" 1 'R13 .*forbidden'
 
 setup_java
-msg "feat(b): q" "$REV" "$DOM" "Spec: REQ-01-002" "GanitEvolve: ../evil"
+msg "feat(b): q" "$REV" "$DOM" "Spec: REQ-01-002" "OpenEvolve: ../evil"
 tm "r13 malformed run id rejected" 1 'R13 .*malformed'
 
 setup_java
-msg "feat(b): q" "$REV" "$DOM" "Spec: REQ-01-002" "GanitEvolve: no-file"
+msg "feat(b): q" "$REV" "$DOM" "Spec: REQ-01-002" "OpenEvolve: no-file"
 tm "r13 missing evidence.json rejected" 1 'R13 .*missing evidence'
 
 setup_java; mk_ev run-dir standard
-msg "feat(b): q" "$REV" "$DOM" "Spec: REQ-01-002" "GanitEvolve: run-dir"
+msg "feat(b): q" "$REV" "$DOM" "Spec: REQ-01-002" "OpenEvolve: run-dir"
 OUT=$(cd "$FX" && MEANDERS_EVIDENCE_DIR="$RT_WORK/no-such-ev" \
   "$FX/$RT_SCRIPT" --message "$MSG" 2>&1); RC=$?
 expect "r13 missing evidence dir exits 2 fail closed" 2 'E0 .*evidence dir'
 
 setup_java; mk_ev run-stale standard
 printf '// extra\n' >> "$FX/src/Beta.java"; g add src/Beta.java
-msg "feat(b): q" "$REV" "$DOM" "Spec: REQ-01-002" "GanitEvolve: run-stale"
+msg "feat(b): q" "$REV" "$DOM" "Spec: REQ-01-002" "OpenEvolve: run-stale"
 tm "r13 stale tree_hash rejected" 1 'R13 .*tree_hash'
 
 setup_java; mk_ev run-tf standard '.tests_passed = false'
-msg "feat(b): q" "$REV" "$DOM" "Spec: REQ-01-002" "GanitEvolve: run-tf"
+msg "feat(b): q" "$REV" "$DOM" "Spec: REQ-01-002" "OpenEvolve: run-tf"
 tm "r13 tests_passed false rejected" 1 'R13 .*tests_passed'
 
 setup_java; mk_ev run-mut standard '.surviving_mutants = 1'
-msg "feat(b): q" "$REV" "$DOM" "Spec: REQ-01-002" "GanitEvolve: run-mut"
+msg "feat(b): q" "$REV" "$DOM" "Spec: REQ-01-002" "OpenEvolve: run-mut"
 tm "r13 surviving mutant rejected" 1 'R13 .*surviving_mutants'
 
 setup_java; mk_ev run-eqbad standard '.equivalent_mutants = [{"reason":""}]'
-msg "feat(b): q" "$REV" "$DOM" "Spec: REQ-01-002" "GanitEvolve: run-eqbad"
+msg "feat(b): q" "$REV" "$DOM" "Spec: REQ-01-002" "OpenEvolve: run-eqbad"
 tm "r13 empty equivalent mutant reason rejected" 1 'R13 .*equivalent'
 
 setup_java; mk_ev run-eqok standard \
   '.mutants_total = 11 | .equivalent_mutants = [{"id":"m1","reason":"dead"}]'
-msg "feat(b): q" "$REV" "$DOM" "Spec: REQ-01-002" "GanitEvolve: run-eqok"
+msg "feat(b): q" "$REV" "$DOM" "Spec: REQ-01-002" "OpenEvolve: run-eqok"
 tm "r13 documented equivalent mutant accepted" 0
 
 setup_java; mk_ev run-rev standard 'del(.reviews.security)'
-msg "feat(b): q" "$REV" "$DOM" "Spec: REQ-01-002" "GanitEvolve: run-rev"
+msg "feat(b): q" "$REV" "$DOM" "Spec: REQ-01-002" "OpenEvolve: run-rev"
 tm "r13 missing claimed review PASS rejected" 1 'R13 .*claimed review'
 
 setup_java; mk_ev run-les standard '.lessons_checked = []'
-msg "feat(b): q" "$REV" "$DOM" "Spec: REQ-01-002" "GanitEvolve: run-les"
+msg "feat(b): q" "$REV" "$DOM" "Spec: REQ-01-002" "OpenEvolve: run-les"
 tm "r13 empty lessons_checked rejected" 1 'R13 .*lessons_checked'
 
 setup_java; mk_ev run-pre standard '.preflight_mutants = []'
-msg "feat(b): q" "$REV" "$DOM" "Spec: REQ-01-002" "GanitEvolve: run-pre"
+msg "feat(b): q" "$REV" "$DOM" "Spec: REQ-01-002" "OpenEvolve: run-pre"
 tm "r13 empty preflight_mutants rejected" 1 'R13 .*preflight_mutants'
 
 setup_java; mk_ev run-1c standard '.candidates_evaluated = [{"id":"c1"}]'
-msg "feat(b): q" "$REV" "$DOM" "Spec: REQ-01-002" "GanitEvolve: run-1c"
+msg "feat(b): q" "$REV" "$DOM" "Spec: REQ-01-002" "OpenEvolve: run-1c"
 tm "r13 Mode A fewer than 2 candidates rejected" 1 'R13 .*Mode A'
+
+# Tier-1-safe: hook minimum matches the Part 27 registry default.
+reg_min=$(sed -n 's/.*min_candidates` | 24 | \([0-9]*\) |.*/\1/p' \
+  "$RT_ROOT/docs/spec/27-configuration-registry.md" | head -1)
+hook_min=$(grep -o 'candidates_evaluated | length) < [0-9]*' \
+  "$RT_ROOT/tools/hooks/readiness/rules-r13.sh" | grep -o '[0-9]*$')
+truth "r13 hook minimum matches part 27 registry default" \
+  bash -c '[ "$1" = 2 ] && [ "$1" = "$2" ]' _ "$reg_min" "$hook_min"
+
+# Rows: rid|mode|jqx|marker|want|match|tail; marker gains "-BLOCK-START".
+while IFS='|' read -r rid mode jqx marker want match tail; do
+  setup_java
+  if [ "$marker" != . ]; then
+    printf '%s-BLOCK-START\n' "$marker" >> "$FX/src/Beta.java"
+    g add src/Beta.java
+  fi
+  mk_ev "$rid" "$mode" "$jqx"
+  msg "feat(b): q" "$REV" "$DOM" "Spec: REQ-01-002" "OpenEvolve: $rid"
+  [ -n "$match" ] && re="R13 .*$match" || re=
+  tm "r13 $tail" "$want" "$re"
+done <<'EOF'
+s2|standard|.|.|0||schema_version 2 accepted
+s1|standard|.schema_version = 1|.|1|schema_version|schema_version 1 refused
+nep|standard|del(.model_endpoint)|.|1|endpoint|missing model_endpoint refused
+evb|standard|.|// EVOLVE|1|Mode B|EVOLVE-BLOCK-START with Mode A rejected
+evb|ultra|.|// EVOLVE|0||EVOLVE-BLOCK-START with Mode B accepted
+ebb|standard|.|EVOLVE|1|Mode B|bare EVOLVE-BLOCK-START with Mode A rejected
+ebb|ultra|.|EVOLVE|0||bare EVOLVE-BLOCK-START with Mode B accepted
+EOF
 
 # Mode B (ultra) triggers: algorithmic path and EVOLVE-BLOCK-START.
 new_fx
@@ -127,7 +158,7 @@ put backend/ranking/Scorer.java // REQ-01-002
 put src/test/ScorerTest.java // REQ-01-002
 row_code REQ-01-002 backend/ranking/Scorer.java
 mk_ev run-algo standard
-msg "feat(r): s" "$REV" "$DOM" "Spec: REQ-01-002" "GanitEvolve: run-algo"
+msg "feat(r): s" "$REV" "$DOM" "Spec: REQ-01-002" "OpenEvolve: run-algo"
 tm "r13 algorithmic path with Mode A rejected" 1 'R13 .*Mode B'
 mk_ev run-algo ultra
 tm "r13 algorithmic path with Mode B accepted" 0
@@ -138,21 +169,13 @@ tm "r13 Mode B holdout regression rejected" 1 'R13 .*holdout'
 mk_ev run-algo ultra '.research = []'
 tm "r13 Mode B empty research rejected" 1 'R13 .*research'
 
-setup_java
-printf '// EVOLVE-BLOCK-START\n' >> "$FX/src/Beta.java"; g add src/Beta.java
-mk_ev run-evb standard
-msg "feat(b): e" "$REV" "$DOM" "Spec: REQ-01-002" "GanitEvolve: run-evb"
-tm "r13 EVOLVE-BLOCK-START with Mode A rejected" 1 'R13 .*Mode B'
-mk_ev run-evb ultra
-tm "r13 EVOLVE-BLOCK-START with Mode B accepted" 0
-
 # Regression: EVOLVE-BLOCK-START in docs or non-algo names stay Mode A;
 # does NOT trigger Mode B; directory segment backend/meta/ DOES.
 setup_java
 printf 'Mentions // EVOLVE-BLOCK-START in docs.\n' >> "$FX/docs/note.md"
 g add docs/note.md
 mk_ev run-doc-evb standard
-msg "feat(b): doc" "$REV" "$DOM" "Spec: REQ-01-002" "GanitEvolve: run-doc-evb"
+msg "feat(b): doc" "$REV" "$DOM" "Spec: REQ-01-002" "OpenEvolve: run-doc-evb"
 tm "r13 EVOLVE-BLOCK-START in docs stays Mode A" 0
 
 new_fx
@@ -161,7 +184,7 @@ put frontend/AcknowledgeButton.tsx // REQ-01-002
 put src/test/BackupMetaTest.java // REQ-01-002
 row_code REQ-01-002 backend/storage/BackupMetadata.java
 mk_ev run-seg-ok standard
-msg "feat(s): m" "$REV" "$DOM" "Spec: REQ-01-002" "GanitEvolve: run-seg-ok"
+msg "feat(s): m" "$REV" "$DOM" "Spec: REQ-01-002" "OpenEvolve: run-seg-ok"
 tm "r13 BackupMetadata and AcknowledgeButton stay Mode A" 0
 
 new_fx
@@ -169,24 +192,24 @@ put backend/meta/MetaEngine.java // REQ-01-002
 put src/test/MetaEngineTest.java // REQ-01-002
 row_code REQ-01-002 backend/meta/MetaEngine.java
 mk_ev run-meta-dir standard
-msg "feat(m): e" "$REV" "$DOM" "Spec: REQ-01-002" "GanitEvolve: run-meta-dir"
+msg "feat(m): e" "$REV" "$DOM" "Spec: REQ-01-002" "OpenEvolve: run-meta-dir"
 tm "r13 backend/meta/ directory requires Mode B" 1 'R13 .*Mode B'
 
 setup_java
-msg "feat(b): dot" "$REV" "$DOM" "Spec: REQ-01-002" "GanitEvolve: ."
+msg "feat(b): dot" "$REV" "$DOM" "Spec: REQ-01-002" "OpenEvolve: ."
 tm "r13 single-dot run id rejected" 1 'R13 .*malformed'
 
 setup_java; mk_ev run-dup standard
 msg "feat(b): dup" "$REV" "$DOM" "Spec: REQ-01-002" \
-  "GanitEvolve: run-dup" "GanitEvolve: run-dup"
-tm "r13 duplicate GanitEvolve trailer rejected" 1 'R13 .*more than one'
+  "OpenEvolve: run-dup" "OpenEvolve: run-dup"
+tm "r13 duplicate OpenEvolve trailer rejected" 1 'R13 .*more than one'
 
-# Hook script requires GanitEvolve, while tools/hooks/tests/* does not.
+# Hook script requires OpenEvolve, while tools/hooks/tests/* does not.
 new_fx
 put tools/hooks/tests/t1.sh '#' REQ-01-001
 row_code REQ-01-001 "src/Alpha.java, tools/hooks/tests/t1.sh"
 msg "test(h): t1" "$REV" "$DOM" "Spec: REQ-01-001" "Owner-Approval: ADR-0001"
-tm "r13 tools/hooks/tests/* exempt from GanitEvolve" 0
+tm "r13 tools/hooks/tests/* exempt from OpenEvolve" 0
 
 # Pre-0.6.0 commit grandfathered on --commit.
 setup_java
@@ -356,10 +379,10 @@ OUT=$(cd "$FX" && MEANDERS_RECEIPT_DIR="$RDIR" \
   tools/hooks/check-commit-msg.sh "$MSG" 2>&1); RC=$?
 expect "h6 missing domain review rejected" 1 'Domain-Reviews missing'
 setup_java; rt_make_rcpt
-msg "feat(b): s" "$REV" "$DOM" "Spec: REQ-01-002" "GanitEvolve: skipped"
+msg "feat(b): s" "$REV" "$DOM" "Spec: REQ-01-002" "OpenEvolve: skipped"
 OUT=$(cd "$FX" && MEANDERS_RECEIPT_DIR="$RDIR" \
   tools/hooks/check-commit-msg.sh "$MSG" 2>&1); RC=$?
-expect "h6 single-word GanitEvolve skipped rejected" 1 'forbidden'
+expect "h6 single-word OpenEvolve skipped rejected" 1 'forbidden'
 ( . "$FX/tools/hooks/readiness/common.sh"
   printf '%s' "REQ-L30-001" | grep -Eq "^${ID_RE}\$" ) && RC=0 || RC=1
 expect "h6 FAM_RE accepts L30" 0

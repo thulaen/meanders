@@ -60,26 +60,26 @@ while IFS= read -r -d '' f; do
 done < <(git diff --cached --name-only -z --no-renames "$base" 2>/dev/null \
   || true)
 if [ "$need_ge" -eq 1 ]; then
-  gn=$(tr -d '\r' < "$msg_file" | grep -c '^GanitEvolve:' || true)
+  gn=$(tr -d '\r' < "$msg_file" | grep -c '^OpenEvolve:' || true)
   if [ "$gn" -gt 1 ]; then
-    echo "commit-msg: more than one 'GanitEvolve:' line." >&2
+    echo "commit-msg: more than one 'OpenEvolve:' line." >&2
     exit 1
   fi
   gline=$(tr -d '\r' < "$msg_file" \
-    | sed -n 's/^GanitEvolve:[[:space:]]*//p' | head -1 \
+    | sed -n 's/^OpenEvolve:[[:space:]]*//p' | head -1 \
     | sed 's/[[:space:]]*$//')
   if [ -z "$gline" ]; then
-    echo "commit-msg: missing 'GanitEvolve: <run-id>' (ADR-0086)." >&2
+    echo "commit-msg: missing 'OpenEvolve: <run-id>' (ADR-0111)." >&2
     exit 1
   fi
   case "${gline,,}" in
     skipped*)
-      echo "commit-msg: 'GanitEvolve: skipped (plumbing)' is forbidden." >&2
+      echo "commit-msg: 'OpenEvolve: skipped (plumbing)' is forbidden." >&2
       exit 1 ;;
   esac
   if ! printf '%s' "$gline" | grep -qE '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' \
     || [[ "$gline" == *..* ]]; then
-    echo "commit-msg: malformed GanitEvolve run id: $gline" >&2
+    echo "commit-msg: malformed OpenEvolve run id: $gline" >&2
     exit 1
   fi
 fi
