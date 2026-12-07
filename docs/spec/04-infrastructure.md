@@ -468,24 +468,49 @@ fail-closed, and bootstraps in place inside `$CODEBUILD_SRC_DIR`
 and `.meanders-reports/` directories are preserved on warm-cache runs.
 CloudFormation supports an optional `GitHubOidcProviderArn` parameter
 (creating `AWS::IAM::OIDCProvider` only when unset and reusing an existing
-account provider ARN when provided to avoid `EntityAlreadyExists`), while
-`CodeBuildTriggerRole` retains account-root `sts:AssumeRole` for Dell
-alongside GitHub OIDC `sts:AssumeRoleWithWebIdentity`
-(`token.actions.githubusercontent.com`, `StringEquals` on
-`aud = sts.amazonaws.com` and `StringLike` on `sub` matching
-`repo:<owner>/<repo>:ref:refs/heads/main` and
-`repo:<owner>/<repo>:ref:refs/tags/v*`, zero static AWS keys in GitHub
-Secrets) and remains bound to `BudgetDenyAction`. Push-triggered runs are
+account provider ARN when provided to avoid `EntityAlreadyExists`) and an
+optional `GitHubOidcSubPrefix` parameter (`Default: ''`, `AllowedPattern`
+accepting empty or `repo:<owner>[@<id>]/<repo>[@<id>]`, condition
+`HasCustomOidcSubPrefix`) so repositories with GitHub's
+`use_immutable_subject: true` (emitting `repo:<owner>@<owner-id>/<repo>@<repo-id>`)
+configure immutable OIDC subjects at deploy time without hardcoding numeric
+GitHub IDs in the repository. `CodeBuildTriggerRole` retains account-root
+`sts:AssumeRole` for Dell alongside GitHub OIDC
+`sts:AssumeRoleWithWebIdentity` (`token.actions.githubusercontent.com`,
+`StringEquals` on `aud = sts.amazonaws.com` and `StringLike` on `sub` matching
+`${GitHubOidcSubPrefix}:ref:refs/heads/main` and
+`${GitHubOidcSubPrefix}:ref:refs/tags/v*` when `HasCustomOidcSubPrefix` is
+true, or `repo:${GitHubRepoSlug}:ref:refs/heads/main` and
+`repo:${GitHubRepoSlug}:ref:refs/tags/v*` by default, zero static AWS keys in
+GitHub Secrets) and remains bound to `BudgetDenyAction`. Push-triggered runs are
 dispatched by GitHub Actions (`.github/workflows/codebuild-ci.yml`), which
 routes docs-only pushes to `BUILD_LAMBDA_10GB` and code/tag pushes to
 `BUILD_GENERAL1_2XLARGE` via `--buildspec-override` and
 `MEANDERS_COMMIT_SHA`, `MEANDERS_PREV_SHA`, and `MEANDERS_HEAD_REF`
 environment overrides, polls CodeBuild to terminal state (failing the workflow
 unless `SUCCEEDED`), and stops its active build on cancellation
-(`if: cancelled()`). Both `buildspec.yml` (Accelerator 2 `refs/tags/v*`
-zero-cache sweep) and `run-codebuild-gate.sh` (Accelerator 5
+(`if: cancelled()`). On `BUILD_LAMBDA_10GB`, where `/dev/fd` is absent,
+`tools/hooks/readiness/*.sh` avoids bash process substitutions (`< <(...)`) and
+reads NUL-delimited `git` output via a temp-file helper (`read_nul_cmd`) under
+`${TMPDIR:-/srv/data/meanders/tmp}` (never `/tmp`, removing temp files
+immediately after `mapfile`). On `BUILD_GENERAL1_2XLARGE`, `Dockerfile.codebuild`
+and `buildspec.yml` (`pre_build`) symlink `/opt/meanders/bin/lefthook` to
+`/srv/data/meanders/tools/node_modules/.bin/lefthook` and provision a non-root
+`meanders` user so the `shell` stack (`run-all.sh`, `mutate-hooks.sh`,
+`mutate-codebuild-gate.sh`) runs non-root (preserving `chmod 000` `EACCES`
+permission tests), while `test-codebuild-sha256-oidc.sh` runs its local
+`file://` bootstrap fixtures with `env -u CODEBUILD_BUILD_ID` (retaining the
+explicit cloud-env negative test). Both `buildspec.yml` (Accelerator 2
+`refs/tags/v*` zero-cache sweep) and `run-codebuild-gate.sh` (Accelerator 5
 `cancel_superseded` matching `MEANDERS_HEAD_REF` in build environment
-variables, falling back to `.sourceVersion`) use `MEANDERS_HEAD_REF`. The Dell
+variables, falling back to `.sourceVersion`) use `MEANDERS_HEAD_REF`. When
+evaluating build failures, `run-codebuild-gate.sh` (`download_and_prune`) marks
+`STALL_TIMEOUT` only when a stall artifact (`stall-killed`, `stall-dump.txt`,
+`stall.log`) exists, or else authoritatively from `build-summary.json`
+(`.error_code == "STALL_TIMEOUT"`, never grepping raw `POST_BUILD` phase error
+echoes when `build-summary.json` is present), or else from `FAIL_DETAIL`
+(filtering empty phase context messages via `select(length > 0)`) only when
+`FAIL_DETAIL` does not contain `Error while executing command:`. The Dell
 host invokes `tools/ci/run-codebuild-gate.sh` directly using
 `--buildspec-override` (local `tools/ci/buildspec.yml` or
 `tools/ci/buildspec-docs.yml`) plus `--environment-variables-override` for
@@ -757,24 +782,33 @@ runner serves strictly as the offline fallback when
     `Source.BuildSpec` (omitting `Location`, `ReportBuildStatus`,
     `GitCloneDepth`, `Auth`, and `Triggers`) and expose `MEANDERS_REPO_URL`;
     `aws-codebuild-stack.yml` supports optional `GitHubOidcProviderArn`
-    (creating `AWS::IAM::OIDCProvider` only when empty) and
-    `CodeBuildTriggerRole` keeps account-root `sts:AssumeRole` for Dell
-    alongside `sts:AssumeRoleWithWebIdentity` from
-    `token.actions.githubusercontent.com` conditioned strictly on
-    `aud = sts.amazonaws.com` and `sub` matching
-    `repo:<owner>/<repo>:ref:refs/heads/main` and
-    `repo:<owner>/<repo>:ref:refs/tags/v*` (zero static AWS keys, bound to
-    `BudgetDenyAction`); both buildspecs reject invalid `MEANDERS_REPO_URL` or
-    invalid/non-64-hex `MEANDERS_COMMIT_SHA`/`MEANDERS_PREV_SHA` fail-closed
-    and bootstrap in place via container `git 2.47+` (`--` before positional
-    args) preserving warm `.meanders-cache/`; `buildspec.yml` derives
-    `refs/tags/v*` full sweeps from `MEANDERS_HEAD_REF`;
-    `.github/workflows/codebuild-ci.yml` polls CodeBuild to terminal status and
-    stops its active build on cancellation; and `run-codebuild-gate.sh` starts
-    builds with `--buildspec-override` plus `MEANDERS_COMMIT_SHA`,
-    `MEANDERS_PREV_SHA`, and `MEANDERS_HEAD_REF` overrides while matching
-    `MEANDERS_HEAD_REF` in `cancel_superseded` (`REQ-04-079`, `REQ-04-080`,
-    `REQ-04-081`).
+    (creating `AWS::IAM::OIDCProvider` only when empty) and optional
+    `GitHubOidcSubPrefix` (condition `HasCustomOidcSubPrefix`, `AllowedPattern`
+    accepting empty or `repo:<owner>[@<id>]/<repo>[@<id>]` for GitHub
+    `use_immutable_subject: true`), and `CodeBuildTriggerRole` keeps
+    account-root `sts:AssumeRole` for Dell alongside
+    `sts:AssumeRoleWithWebIdentity` from `token.actions.githubusercontent.com`
+    conditioned strictly on `aud = sts.amazonaws.com` and `sub` matching
+    `${GitHubOidcSubPrefix}:ref:refs/heads/main` and `refs/tags/v*` (or
+    `repo:${GitHubRepoSlug}:ref:refs/heads/main` and `refs/tags/v*` when
+    unset; zero static AWS keys, bound to `BudgetDenyAction`); both buildspecs
+    reject invalid `MEANDERS_REPO_URL` or invalid/non-64-hex
+    `MEANDERS_COMMIT_SHA`/`MEANDERS_PREV_SHA` fail-closed and bootstrap in
+    place via container `git 2.47+` (`--` before positional args) preserving
+    warm `.meanders-cache/`; `buildspec.yml` derives `refs/tags/v*` full sweeps
+    from `MEANDERS_HEAD_REF`, symlinks `/opt/meanders/bin/lefthook` to
+    `/srv/data/meanders/tools/node_modules/.bin/lefthook`, and runs the `shell`
+    stack (`run-all.sh`, `mutate-hooks.sh`, `mutate-codebuild-gate.sh`) as
+    non-root `meanders` when `uid=0`; `tools/hooks/readiness/*.sh` contains
+    zero `< <(...)` process substitutions for `/dev/fd`-less `BUILD_LAMBDA_10GB`
+    parity; `.github/workflows/codebuild-ci.yml` polls CodeBuild to terminal
+    status and stops its active build on cancellation; and
+    `run-codebuild-gate.sh` starts builds with `--buildspec-override` plus
+    `MEANDERS_COMMIT_SHA`, `MEANDERS_PREV_SHA`, and `MEANDERS_HEAD_REF`
+    overrides, matches `MEANDERS_HEAD_REF` in `cancel_superseded`, and uses
+    stall files or `build-summary.json` authoritatively so `POST_BUILD` phase
+    script echoes never cause false `STALL_TIMEOUT` verdicts (`REQ-04-079`,
+    `REQ-04-080`, `REQ-04-081`).
 
 #### CodeBuild edge cases
 
@@ -827,12 +861,31 @@ runner serves strictly as the offline fallback when
   starts, so both buildspecs bootstrap in place (`git init
   --object-format=sha256` + `git remote add` + `git fetch` + `git checkout
   --force --detach`) instead of `git clone` into a non-empty directory.
-* **Account already has GitHub IAM OIDC provider or untrusted OIDC token:**
-  Passing `GitHubOidcProviderArn` reuses an existing account OIDC provider
-  without `EntityAlreadyExists`, while `CodeBuildTriggerRole` rejects any OIDC
-  token whose `aud` is not `sts.amazonaws.com` or whose `sub` does not match
-  `repo:<owner>/<repo>:ref:refs/heads/main` or
-  `repo:<owner>/<repo>:ref:refs/tags/v*`.
+* **Account already has GitHub IAM OIDC provider, immutable OIDC subjects, or
+  untrusted OIDC token:** Passing `GitHubOidcProviderArn` reuses an existing
+  account OIDC provider without `EntityAlreadyExists`, passing
+  `GitHubOidcSubPrefix` (validated by `AllowedPattern` with zero hardcoded
+  numeric IDs in the repo) supports GitHub `use_immutable_subject: true`
+  (`repo:<owner>@<owner-id>/<repo>@<repo-id>`), and `CodeBuildTriggerRole`
+  rejects any OIDC token whose `aud` is not `sts.amazonaws.com` or whose `sub`
+  does not match the configured `:ref:refs/heads/main` or `:ref:refs/tags/v*`
+  subjects.
+* **Lambda missing `/dev/fd`, `2XLARGE` root UID, `lefthook` path, and
+  `POST_BUILD` script-echo false stalls:** `tools/hooks/readiness/*.sh` reads
+  NUL-delimited `git` output via temp files under
+  `${TMPDIR:-/srv/data/meanders/tmp}` (`read_nul_cmd`, zero `< <(...)`, zero
+  `/tmp`) so `check-readiness.sh` passes on `BUILD_LAMBDA_10GB`;
+  `Dockerfile.codebuild` and `buildspec.yml` symlink `/opt/meanders/bin/lefthook`
+  into `/srv/data/meanders/tools/node_modules/.bin/lefthook` and execute the
+  `shell` stack as non-root `meanders` when `uid=0` so `chmod 000` `EACCES`
+  tests fail closed instead of being bypassed by `root`;
+  `test-codebuild-sha256-oidc.sh` clears `CODEBUILD_BUILD_ID` strictly for its
+  local `file://` bootstrap test cases while keeping its `CODEBUILD_BUILD_ID`
+  rejection test; and `run-codebuild-gate.sh` checks stall marker files first,
+  then `build-summary.json` `.error_code == "STALL_TIMEOUT"` authoritatively,
+  falling back to `FAIL_DETAIL` (with empty phase context messages filtered via
+  `select(length > 0)`) only when `build-summary.json` is absent and
+  `FAIL_DETAIL` does not contain `Error while executing command:`.
 * **Cancelled GitHub Actions run, unset `AWS_CODEBUILD_TRIGGER_ROLE_ARN`, or
   missing/all-zero `MEANDERS_PREV_SHA`:** `.github/workflows/codebuild-ci.yml`
   stops its active CodeBuild build on cancellation (`if: cancelled()`), skips
