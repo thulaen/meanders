@@ -1,6 +1,6 @@
 # Process and documentation
 
-Status: Approved by the owner on 2026-12-07 (ADR-0016, ADR-0037, ADR-0039, ADR-0085, ADR-0086, ADR-0095, ADR-0104, ADR-0105, ADR-0107, ADR-0108, ADR-0109)
+Status: Approved by the owner on 2026-12-07 (ADR-0016, ADR-0037, ADR-0039, ADR-0085, ADR-0086, ADR-0095, ADR-0104, ADR-0105, ADR-0107, ADR-0108, ADR-0109, ADR-0110)
 Part: 17 of the Meanders specification
 Related: [ADR-0019](../adr/0019-license-and-site-privacy.md),
 [ADR-0029](../adr/0029-owner-approval-of-the-specification.md),
@@ -15,6 +15,7 @@ Related: [ADR-0019](../adr/0019-license-and-site-privacy.md),
 [ADR-0107](../adr/0107-aws-codebuild-ireland-and-full-gcp-removal.md),
 [ADR-0108](../adr/0108-three-subagent-floor-and-concurrency-cap.md),
 [ADR-0109](../adr/0109-runtime-errors-checklist-and-two-subagent-cap.md),
+[ADR-0110](../adr/0110-fixture-hygiene-checklist-in-tdd-review.md),
 [ADR-0016](../adr/0016-part-17-process-decisions.md),
 [ADR-0015](../adr/0015-bootstrap-skills-and-hooks-before-spec-approval.md),
 [handoff brief](../handoff-brief.md), [AGENTS.md](../../AGENTS.md)
@@ -140,7 +141,7 @@ ADR-0095; eleven core reviews adding `jit-tests-review` in `GATE_VERSION`
 | Performance | `performance-review` | `performance` |
 | Architecture | `architecture-review` | `architecture` |
 | Security | `security-review` | `security` |
-| Test-driven development | `tdd-review` | `tdd` |
+| Test-driven development (includes explicit test fixtures checklist; ADR-0110) | `tdd-review` | `tdd` |
 | Logging and observability | `observability-review` | `observability` |
 | Quality assurance (includes explicit runtime errors and crash paths checklist; ADR-0109) | `qa-review` | `qa` |
 | Documentation | `documentation-review` | `docs` |
@@ -180,6 +181,15 @@ Rules:
   files, connections, locks, or temp files without cleanup traps or
   `try-with-resources`), missing timeouts or cancellation, and fail-closed error
   handling on every commit.
+* `tdd-review` includes an explicit **test fixtures** checklist item
+  (`ADR-0110`) verifying that fixtures are hermetic (self-contained, independent
+  of host repository state, live `.git`, or outside files, with temporary
+  fixtures under `/srv/data` or allowed CI temp roots per `ADR-0106` and cleanup
+  on exit), realistic and schema-aligned (matching real schemas and contracts
+  rather than stale or drifting fake payloads, never mocking PostgreSQL, Flyway,
+  or OpenSearch per `ADR-0069`), deterministic (injected fixed clocks and
+  explicit seeds, never wall-clock `now()` or unseeded randomness), and redacted
+  (zero owner site names, identifying details, or real secrets per `ADR-0019`).
 * Every agent, including Antigravity, runs the adversarial review with its
   own subagent, which didn't write the change and receives the staged diff
   and the paths of the brief and ADRs. The review doesn't use a separate
@@ -485,7 +495,9 @@ distinct session IDs on `0.10.0+` receipts in ADR-0105 (updated to `>= 3`
 distinct session IDs with a max-3 cap in ADR-0108, and updated in ADR-0109 to
 `>= 2` distinct session IDs, a hard max-2 concurrent subagent cap, and explicit
 runtime errors and crash paths checks in `code-review` and `qa-review`, landing
-under `Owner-Approval: ADR-0109` per R11). Each approval covers its one change only.
+under `Owner-Approval: ADR-0109` per R11, and adding the explicit test fixtures
+checklist in `tdd-review` in ADR-0110, landing under `Owner-Approval: ADR-0110`
+per R11). Each approval covers its one change only.
 
 ## Alternatives considered
 
@@ -536,6 +548,6 @@ The other decisions are:
 | Task board | GitHub Issues without pull requests. |
 | Review cost | All mandatory core reviews on every commit (ten core in `0.7.0`–`0.9.0` per ADR-0095; eleven core adding `jit-tests` in `GATE_VERSION` `0.10.0` per ADR-0104; historical `0.6.0` commits keep 9-skill compatibility), plus the domain reviews that the staged paths require (ADR-0039). |
 | Meaning of "blocking" | The definition in [Mandatory reviews](#mandatory-reviews), added to each skill. |
-| Hook fixes | Approved and applied (`0.2.0` in ADR-0016 through `0.9.0` in ADR-0100; `0.10.0` approved in ADR-0104; `review-receipt.sh` session-ID floor approved in ADR-0105, updated to `>= 3` in ADR-0108, and updated to `>= 2` alongside the runtime errors and crash paths checklist in `code-review`/`qa-review` in ADR-0109). |
+| Hook fixes | Approved and applied (`0.2.0` in ADR-0016 through `0.9.0` in ADR-0100; `0.10.0` approved in ADR-0104; `review-receipt.sh` session-ID floor approved in ADR-0105, updated to `>= 3` in ADR-0108, and updated to `>= 2` alongside the runtime errors and crash paths checklist in `code-review`/`qa-review` in ADR-0109; explicit test fixtures checklist in `tdd-review` approved in ADR-0110). |
 | Adversarial review | A subagent of the working agent, for every agent. |
 | Status source for `main` | The latest check run, read with the `gh` CLI. |

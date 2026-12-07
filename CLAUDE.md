@@ -163,7 +163,7 @@ All skills under `.claude/skills/` (`11` core reviews adding `jit-tests` in
 directories; `ADR-0037`, `ADR-0038`, `ADR-0095`, `ADR-0104`) are run
 autonomously by every agent; never ask the owner to run them manually.
 
-### 1. Reviews and diff-bound receipts (ADR-0039, ADR-0085, ADR-0095, ADR-0104, ADR-0105, ADR-0109)
+### 1. Reviews and diff-bound receipts (ADR-0039, ADR-0085, ADR-0095, ADR-0104, ADR-0105, ADR-0109, ADR-0110)
 
 Before every commit to `main`, including documentation commits, run all
 mandatory core reviews (`code-review`, `performance-review`,
@@ -171,7 +171,9 @@ mandatory core reviews (`code-review`, `performance-review`,
 `observability-review`, `qa-review`, `documentation-review`,
 `maintainability-review`, `jit-tests-review` from `GATE_VERSION` `0.10.0`, and
 `adversarial-review`; with both `code-review` and `qa-review` explicitly
-checking runtime errors and crash paths per `ADR-0109`) plus every
+checking runtime errors and crash paths per `ADR-0109`, and `tdd-review`
+explicitly checking hermetic, realistic and schema-aligned, deterministic, and
+redacted test fixtures per `ADR-0110`) plus every
 path-required domain review reported by:
 
 ```bash

@@ -1,6 +1,6 @@
 # Aegis and the quality loop
 
-Status: Approved by the owner on 2026-12-07 (ADR-0042, ADR-0072, ADR-0085, ADR-0086, ADR-0091, ADR-0094, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0100, ADR-0104, ADR-0105, ADR-0106, ADR-0107, ADR-0108, ADR-0109)
+Status: Approved by the owner on 2026-12-07 (ADR-0042, ADR-0072, ADR-0085, ADR-0086, ADR-0091, ADR-0094, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0100, ADR-0104, ADR-0105, ADR-0106, ADR-0107, ADR-0108, ADR-0109, ADR-0110)
 Part: 23 of the Meanders specification
 Related: [part 4](04-infrastructure.md), [part 11](11-mcp-toolkit-and-policy.md),
 [part 14](14-reliability-and-operations.md), [part 15](15-quality-gates.md),
@@ -29,7 +29,8 @@ Related: [part 4](04-infrastructure.md), [part 11](11-mcp-toolkit-and-policy.md)
 [ADR-0105](../adr/0105-three-min-target-fifty-eur-cap-five-subagents-and-link-adaptation.md),
 [ADR-0107](../adr/0107-aws-codebuild-ireland-and-full-gcp-removal.md),
 [ADR-0108](../adr/0108-three-subagent-floor-and-concurrency-cap.md),
-[ADR-0109](../adr/0109-runtime-errors-checklist-and-two-subagent-cap.md)
+[ADR-0109](../adr/0109-runtime-errors-checklist-and-two-subagent-cap.md),
+[ADR-0110](../adr/0110-fixture-hygiene-checklist-in-tdd-review.md)
 
 ## Context
 
@@ -348,7 +349,10 @@ case, run by the `readiness-tests` hook and in Tier 2):
    (ADR-0098); update `code-review/SKILL.md` to 300 lines/class; add the
    explicit runtime errors and crash paths checklist to both
    `code-review/SKILL.md` and `qa-review/SKILL.md` (`Owner-Approval:
-   ADR-0109`); add ADR-0085 receipt recording guidance across review skills.
+   ADR-0109`); add the explicit test fixtures checklist (hermetic, realistic
+   and schema-aligned, deterministic, redacted) to `tdd-review/SKILL.md`
+   (`Owner-Approval: ADR-0110`); add ADR-0085 receipt recording guidance across
+   review skills.
 8. `tools/hooks/tests/mutate-hooks.sh`: deterministic shell mutation harness
    enforcing `>= 90` percent integer kill ratio (`killed * 100 >= 90 * total`,
    matching `gates.mutation.min_score` in part 15) across `tools/hooks/**/*.sh`

@@ -169,7 +169,7 @@ under `ADR-0104`, plus `ganitevolve` in ADR-0038) are run autonomously by
 **every agent** (Claude Code, Antigravity, and others); never ask the owner to
 run them manually.
 
-### 1. Reviews and diff-bound receipts (ADR-0039, ADR-0085, ADR-0095, ADR-0104, ADR-0109)
+### 1. Reviews and diff-bound receipts (ADR-0039, ADR-0085, ADR-0095, ADR-0104, ADR-0109, ADR-0110)
 
 Before every commit to `main`, including documentation commits, run all
 mandatory core reviews in `.claude/skills/` (`code-review`,
@@ -178,7 +178,9 @@ mandatory core reviews in `.claude/skills/` (`code-review`,
 `maintainability-review`, plus `jit-tests-review` once `GATE_VERSION` `0.10.0`
 is active under `Owner-Approval: ADR-0104`, and `adversarial-review`; with both
 `code-review` and `qa-review` explicitly checking runtime errors and crash
-paths per `ADR-0109`) plus every path-required domain review reported by:
+paths per `ADR-0109`, and `tdd-review` explicitly checking hermetic, realistic
+and schema-aligned, deterministic, and redacted test fixtures per `ADR-0110`)
+plus every path-required domain review reported by:
 
 ```bash
 bash tools/hooks/review-receipt.sh required --domain-only

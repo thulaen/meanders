@@ -106,7 +106,8 @@ Run these exact steps for every atomic task:
    orchestrator/worker + `<= 1` active reviewer/helper at a time, running
    additional reviewers sequentially one at a time so zero mandatory core or
    domain reviews are ever skipped, including the explicit runtime errors and
-   crash paths check in `code-review` and `qa-review`), uses `<= 5m` subagent
+   crash paths check in `code-review` and `qa-review` (`ADR-0109`) and the
+   explicit test fixtures check in `tdd-review` (`ADR-0110`)), uses `<= 5m` subagent
    watchdogs strictly as non-destructive liveness checks ("re-arm if healthy,"
    with zero timeout on agent thinking, coding, writing docs, or reviewing),
    and never lets two subagents edit the same file concurrently.

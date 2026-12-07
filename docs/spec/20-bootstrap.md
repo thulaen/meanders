@@ -1,6 +1,6 @@
 # Bootstrap: review skills and hooks
 
-Status: Approved by the owner on 2026-12-07 (ADR-0015, ADR-0039, ADR-0042, ADR-0085, ADR-0086, ADR-0095, ADR-0097, ADR-0098, ADR-0100, ADR-0104, ADR-0105, ADR-0107, ADR-0108, ADR-0109)
+Status: Approved by the owner on 2026-12-07 (ADR-0015, ADR-0039, ADR-0042, ADR-0085, ADR-0086, ADR-0095, ADR-0097, ADR-0098, ADR-0100, ADR-0104, ADR-0105, ADR-0107, ADR-0108, ADR-0109, ADR-0110)
 Part: 20 of the Meanders specification
 Related: [part 15](15-quality-gates.md), [part 17](17-process-and-documentation.md),
 [ADR-0015](../adr/0015-bootstrap-skills-and-hooks-before-spec-approval.md),
@@ -18,6 +18,7 @@ Related: [part 15](15-quality-gates.md), [part 17](17-process-and-documentation.
 [ADR-0107](../adr/0107-aws-codebuild-ireland-and-full-gcp-removal.md),
 [ADR-0108](../adr/0108-three-subagent-floor-and-concurrency-cap.md),
 [ADR-0109](../adr/0109-runtime-errors-checklist-and-two-subagent-cap.md),
+[ADR-0110](../adr/0110-fixture-hygiene-checklist-in-tdd-review.md),
 [handoff brief](../handoff-brief.md)
 
 ## Context
@@ -59,7 +60,7 @@ runner per `ADR-0107`). No project code is covered.
 | Path | Purpose |
 |---|---|
 | `AGENTS.md`, `CLAUDE.md`, `CODEX.md` | Identical operational rules for Gemini (Antigravity), Claude Code, and OpenAI Codex, including the review record format, privacy rules, Dell single-heavy-test lock, `> 3m` AWS CodeBuild promotion, and `>= 2` subagent floor with max-2 concurrency cap (`ADR-0105`, `ADR-0107`, `ADR-0108`, `ADR-0109`) |
-| `.claude/skills/<name>/SKILL.md` | The mandatory core review skills (`10` in `0.7.0`–`0.9.0` per ADR-0095; `11` adding `jit-tests-review` in `GATE_VERSION` `0.10.0` per ADR-0104; `code-review` and `qa-review` including the explicit runtime errors and crash paths checklist per ADR-0109), the 19 domain review skills (ADR-0037), and `ganitevolve` (ADR-0038): `30` skill directories in `0.7.0`–`0.9.0`, `31` in `0.10.0` |
+| `.claude/skills/<name>/SKILL.md` | The mandatory core review skills (`10` in `0.7.0`–`0.9.0` per ADR-0095; `11` adding `jit-tests-review` in `GATE_VERSION` `0.10.0` per ADR-0104; `code-review` and `qa-review` including the explicit runtime errors and crash paths checklist per ADR-0109; `tdd-review` including the explicit test fixtures checklist per ADR-0110), the 19 domain review skills (ADR-0037), and `ganitevolve` (ADR-0038): `30` skill directories in `0.7.0`–`0.9.0`, `31` in `0.10.0` |
 | `.claude/agents/adversarial-reviewer.md` | The subagent definition for the adversarial review. It is instructed not to edit and has no Edit or Write tool. It keeps Bash, which `git diff --cached` needs, so the control is the blocking hook and tier 3, not the tool list |
 | `.claude/settings.json` | Registers the blocking hook for Bash calls |
 | `.claude/hooks/block-unsafe-git.sh` | Blocks `--no-verify`, force and `-f` pushes, history rewrites of pushed commits, Python and WSL commands |
@@ -124,7 +125,16 @@ paths checklist item (`ADR-0109`) covering unhandled exceptions or uncaught
 crashes, null or missing-field dereferences, division by zero, arithmetic
 overflow or bad type conversions, resource leaks (unclosed files, connections,
 locks, or temp files without cleanup traps or `try-with-resources`), missing
-timeouts or cancellation, and fail-closed error handling. A review that did not
+timeouts or cancellation, and fail-closed error handling. `tdd-review`
+includes an explicit test fixtures checklist item (`ADR-0110`) covering
+hermetic fixtures (self-contained, independent of host repository state, live
+`.git`, or outside files, with temp fixtures under `/srv/data` or allowed CI
+temp roots per `ADR-0106` and cleanup on exit), realistic and schema-aligned
+fixtures (matching real schemas and contracts, never mocking PostgreSQL,
+Flyway, or OpenSearch), deterministic fixtures (injected fixed clocks and
+explicit seeds, never wall-clock `now()` or unseeded randomness), and redacted
+fixtures (zero owner site names, identifying details, or real secrets per
+`ADR-0019`). A review that did not
 read the whole diff must not report PASS. The adversarial review runs in a
 subagent that did not write the change and receives the staged diff and the
 paths of the brief and the ADRs.
