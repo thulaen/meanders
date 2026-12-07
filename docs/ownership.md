@@ -37,7 +37,7 @@ inactivity with no commit or GitHub Issue update.
 | `security` | 1 Foundation | B1 | unclaimed | 2026-12-03 | 2026-12-06 | active (B1-06 complete: secrets, envelope, Ed25519, auth/TOTP, recovery, first-boot, WebAuthn) |
 | `observability` | 1 Foundation | B1 | unclaimed | 2026-12-03 | 2026-12-06 | active (B1-07 complete: IncidentKey, Redactor, fuzz, ProblemDetail, JSON/MDC, OTLP, Push SPI, JFR, audit_log) |
 | `settings` | 1 Foundation | B1 | unclaimed | 2026-12-06 | 2026-12-06 | active (B1-08 complete: Part 27 registry, validator, CAS store, ETag/If-Match, authority/restart/audit, 21 OpenFeature flags + M1.10 switches) |
-| `storage` | 1 Foundation | B1 | unclaimed | 2026-12-03 | 2026-12-03 | ready |
+| `storage` | 1 Foundation | B1 | unclaimed | 2026-12-03 | 2026-12-07 | active (B1-09 complete: per-module schemas/roles, 30-conn budget, RLS, V1..V5 Flyway chain) |
 | `jobs` | 1 Foundation | B1 | unclaimed | 2026-12-03 | 2026-12-03 | ready |
 | `modelhub` | 1 Foundation | B2 | unclaimed | 2026-12-03 | 2026-12-03 | ready |
 | `xenforo` | 2 Data | B2 | unclaimed | 2026-12-03 | 2026-12-03 | ready |

@@ -148,6 +148,11 @@ dependencies {
     implementation(libs.opentelemetry.api)
     implementation(libs.openfeature.sdk)
     implementation(libs.guava)
+    // REQ: REQ-04-069 (B1-09 storage core: jOOQ, Flyway, pgjdbc, Hikari)
+    implementation(libs.jooq)
+    implementation(libs.flyway.core)
+    implementation(libs.postgresql)
+    implementation(libs.spring.boot.starter.jdbc)
     compileOnly(
         "com.github.spotbugs:spotbugs-annotations:" +
             libs.versions.spotbugs.asProvider().get(),
