@@ -16,8 +16,8 @@ read_changes() {
   local -a raw=()
   local n i
   CH_ST=(); CH_P=()
-  mapfile -d '' -t raw < <(git diff --name-status -z --no-renames "$@" \
-    2>/dev/null && printf '%s\0' "$END_MARK")
+  read_nul_cmd raw 0 git diff --name-status -z --no-renames "$@" \
+    || die2 "cannot read the diff"
   n=${#raw[@]}
   { [ "$n" -ge 1 ] && [ "${raw[n-1]}" = "$END_MARK" ]; } \
     || die2 "cannot read the diff"
@@ -115,8 +115,8 @@ genuine_revert() {
   local par="${1}^1" n i p t a b in
   local -a raw=() T=()
   git rev-parse -q --verify "$par" >/dev/null 2>&1 || par=$EMPTY_TREE
-  mapfile -d '' -t raw < <(git diff --name-only -z --no-renames \
-    "$par" "$1" 2>/dev/null && printf '%s\0' "$END_MARK")
+  read_nul_cmd raw 0 git diff --name-only -z --no-renames "$par" "$1" \
+    || die2 "cannot read the reverted commit" "$1"
   n=${#raw[@]}
   { [ "$n" -ge 1 ] && [ "${raw[n-1]}" = "$END_MARK" ]; } \
     || die2 "cannot read the reverted commit" "$1"
@@ -187,7 +187,7 @@ trailer_ids() {
 # (genuine_revert); only then do the IDs come from that commit, and when it
 # has no Spec trailer the revert's own single trailer is used.
 cited_ids() {
-  local ids i reverted rsha body subject
+  local ids="" i reverted="" rsha body subject
   CITED=""; REVERT=0
   subject=$(printf '%s\n' "$MSG" | sed -n 1p)
   rsha=$(printf '%s\n' "$MSG" \
@@ -201,13 +201,11 @@ cited_ids() {
         reverted=$(git rev-parse -q --verify "${rsha}^{commit}" \
           2>/dev/null) || reverted=""
         if [ -z "$reverted" ]; then
-          viol R7 message 1 "the reverted commit cannot be found"
-          return 0
+          viol R7 message 1 "the reverted commit cannot be found"; return 0
         fi
         genuine_revert "$reverted" && REVERT=1
       fi ;;
   esac
-  ids=""
   if [ "$REVERT" -eq 1 ]; then
     body=$(git show -s --format=%B "$reverted" | tr -d '\r')
     ids=$(trailer_ids "$body")
@@ -216,8 +214,7 @@ cited_ids() {
     SPEC_N=$(printf "%s\n" "$MSG" | grep -c "^Spec:" || true)
     ids=$(trailer_ids "$MSG")
     if [ "$SPEC_N" -eq 0 ] || [ -z "$ids" ]; then
-      viol R7 message 1 "no Spec trailer with IDs for a code change"
-      return 0
+      viol R7 message 1 "no Spec trailer with IDs for a code change"; return 0
     fi
     if [ "$SPEC_N" -gt 1 ]; then
       viol R7 message 1 "more than one Spec trailer"; return 0
@@ -226,9 +223,7 @@ cited_ids() {
   for i in $ids; do
     if printf '%s\n' "$i" | grep -qE "^${ID_RE}\$"; then
       case " $CITED " in *" $i "*) ;; *) CITED="${CITED:+$CITED }$i" ;; esac
-    else
-      viol R7 message 1 "malformed ID in the Spec trailer"
-    fi
+    else viol R7 message 1 "malformed ID in the Spec trailer"; fi
   done
 }
 

@@ -61,13 +61,11 @@ grep_paths() {
   declare -n _gp_out=$1
   local id=$2 where=$3 n i p
   local -a raw=()
-  mapfile -d '' -t raw < <(
-    if [ "$where" = --cached ]; then
-      git grep --cached -z -l -F -e "REQ: $id" 2>/dev/null
-    else
-      git grep -z -l -F -e "REQ: $id" "$where" 2>/dev/null
-    fi
-    [ $? -le 1 ] && printf '%s\0' "$END_MARK")
+  if [ "$where" = --cached ]; then
+    read_nul_cmd raw 1 git grep --cached -z -l -F -e "REQ: $id" || return 2
+  else
+    read_nul_cmd raw 1 git grep -z -l -F -e "REQ: $id" "$where" || return 2
+  fi
   n=${#raw[@]}
   { [ "$n" -ge 1 ] && [ "${raw[n-1]}" = "$END_MARK" ]; } || return 2
   for ((i = 0; i < n - 1; i++)); do
@@ -116,16 +114,15 @@ rule_code_column() { # R10
 }
 
 rule_approval() { # R11
-  local n val num adr body f cnt
+  local n val num adr="" body f cnt=0
   local -a all=()
   n=$(printf '%s\n' "$MSG" | grep -c '^Owner-Approval:' || true)
   if [ "$n" -eq 0 ]; then
     viol R11 message 1 "hook or skill change has no Owner-Approval trailer"
     return 0
   fi
-  if [ "$n" -gt 1 ]; then
-    viol R11 message 1 "more than one Owner-Approval trailer"; return 0
-  fi
+  [ "$n" -le 1 ] || { viol R11 message 1 \
+    "more than one Owner-Approval trailer"; return 0; }
   val=$(printf '%s\n' "$MSG" | sed -n 's/^Owner-Approval:[[:space:]]*//p' \
     | head -1 | tr -d '[:space:]')
   if ! printf '%s\n' "$val" | grep -qE '^ADR-[0-9]{4}$'; then
@@ -134,18 +131,14 @@ rule_approval() { # R11
   fi
   num=${val#ADR-}
   list_into all docs/adr || die2 "cannot list" docs/adr
-  adr=""; cnt=0
   for f in "${all[@]}"; do
-    if [[ $f =~ ^docs/adr/${num}-[^/]*\.md$ ]]; then
-      adr=$f; cnt=$((cnt + 1))
-    fi
+    [[ $f =~ ^docs/adr/${num}-[^/]*\.md$ ]] && { adr=$f; cnt=$((cnt + 1)); }
   done
   if [ "$cnt" -eq 0 ]; then
     viol R11 message 1 "$val not found (docs/adr/${num}-*.md)"; return 0
   fi
   if [ "$cnt" -gt 1 ]; then
-    viol R11 message 1 "$val matches more than one file in docs/adr"
-    return 0
+    viol R11 message 1 "$val matches more than one file in docs/adr"; return 0
   fi
   body=$(old_show "$adr") || {
     viol R11 "$adr" 1 "$val is not in the parent commit"; return 0; }

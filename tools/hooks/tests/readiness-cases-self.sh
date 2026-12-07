@@ -117,7 +117,14 @@ for f in $mine; do
   sec='BEGIN [A-Z ]*PRIVATE KEY|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{30}'
   OUT=$(grep -nE "$sec" "$f"); RC=0
   refute "c17 $(basename "$f") has no secret" '.'
+  OUT=$(grep -nE '<\(|>\(' "$f"); RC=0
+  refute "c17 $(basename "$f") has no process substitution" '.'
 done
+# Fail closed when read_nul_cmd cannot create temp dir under TMPDIR.
+new_fx; mkdir -p "$RT_WORK/no-tmp"; chmod 000 "$RT_WORK/no-tmp"
+OUT=$(cd "$FX" && TMPDIR="$RT_WORK/no-tmp/sub" "$FX/$RT_SCRIPT" --all 2>&1)
+RC=$?; chmod 700 "$RT_WORK/no-tmp"
+expect "c17 unwritable TMPDIR fails closed" 2 'E0 '
 new_fx
 mkdir -p "$FX/tools/hooks/tests"
 cp $mine "$FX/tools/hooks/" 2>/dev/null

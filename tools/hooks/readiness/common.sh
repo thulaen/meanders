@@ -46,6 +46,25 @@ old_show() { # PATH: content of a file in the parent tree
   git show "${OLDREF}:$1" 2>/dev/null | tr -d '\r'
   return "${PIPESTATUS[0]}"
 }
+# read_nul_cmd ARRAY MAX_OK CMD [ARGS...]: run CMD writing NUL-separated output
+# to a temp file under ${TMPDIR:-/srv/data/meanders/tmp} (avoids /dev/fd on
+# AWS Lambda). Appends END_MARK when exit status <= MAX_OK, then reads ARRAY.
+read_nul_cmd() {
+  declare -n _rnc_out=$1
+  local max_ok=$2 td tf rc=0
+  shift 2
+  _rnc_out=()
+  td=${TMPDIR:-/srv/data/meanders/tmp}
+  mkdir -p "$td" 2>/dev/null || return 1
+  tf=$(mktemp "${td}/readiness.XXXXXX" 2>/dev/null) || return 1
+  "$@" > "$tf" 2>/dev/null || rc=$?
+  if [ "$rc" -le "$max_ok" ]; then
+    printf '%s\0' "$END_MARK" >> "$tf" || { rm -f "$tf"; return 1; }
+  fi
+  mapfile -d '' -t _rnc_out < "$tf" || { rm -f "$tf"; return 1; }
+  rm -f "$tf"
+  return 0
+}
 # list_into ARRAY DIR: every file below DIR in the checked tree, read
 # NUL-separated so that no name is quoted or split. Returns 1 on a git error.
 list_into() {
@@ -53,11 +72,10 @@ list_into() {
   local -a raw=()
   local n
   if [ "$SRC" = index ]; then
-    mapfile -d '' -t raw < <(git ls-files -z --cached -- "$2" 2>/dev/null \
-      && printf '%s\0' "$END_MARK")
+    read_nul_cmd raw 0 git ls-files -z --cached -- "$2" || return 1
   else
-    mapfile -d '' -t raw < <(git ls-tree -r -z --name-only "$SHA" -- "$2" \
-      2>/dev/null && printf '%s\0' "$END_MARK")
+    read_nul_cmd raw 0 git ls-tree -r -z --name-only "$SHA" -- "$2" \
+      || return 1
   fi
   n=${#raw[@]}
   { [ "$n" -ge 1 ] && [ "${raw[n-1]}" = "$END_MARK" ]; } || return 1

@@ -87,12 +87,21 @@ timed "--message on the real tree" 10000 --message "$RT_WORK/msg.txt"
 expect "--message on the real tree" 0
 timed "--commit on the real tree" 10000 --commit HEAD
 expect "--commit on the real tree" 0
+timed "--ci --commit HEAD on the real tree" 10000 --ci --commit HEAD
+expect "--ci --commit HEAD on the real tree" 0
 
 # The real repository itself (reads its index).
 FX=$RT_ROOT
 GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0='*' \
   timed "--all in the real repository" 30000 --all
 expect "--all in the real repository" 0
+GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0='*' \
+  timed "--ci --commit HEAD in the real repository" 10000 --ci --commit HEAD
+expect "--ci --commit HEAD in the real repository" 0
+# Lambda /dev/fd parity: zero process substitutions in readiness scripts.
+OUT=$(grep -rnE '<\(|>\(' "$RT_ROOT"/tools/hooks/check-readiness.sh \
+  "$RT_ROOT"/tools/hooks/readiness/*.sh 2>/dev/null || true); RC=0
+refute "zero process substitutions in readiness scripts" '.'
 
 # Output format, and no private detail in the output.
 FX=$snap
