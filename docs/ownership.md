@@ -38,7 +38,7 @@ inactivity with no commit or GitHub Issue update.
 | `observability` | 1 Foundation | B1 | unclaimed | 2026-12-03 | 2026-12-06 | active (B1-07 complete: IncidentKey, Redactor, fuzz, ProblemDetail, JSON/MDC, OTLP, Push SPI, JFR, audit_log) |
 | `settings` | 1 Foundation | B1 | unclaimed | 2026-12-06 | 2026-12-06 | active (B1-08 complete: Part 27 registry, validator, CAS store, ETag/If-Match, authority/restart/audit, 21 OpenFeature flags + M1.10 switches) |
 | `storage` | 1 Foundation | B1 | unclaimed | 2026-12-03 | 2026-12-07 | active (B1-11 complete: Parquet/CSV/JSON cold-tier export, tombstone replay, V3 tombstones) |
-| `jobs` | 1 Foundation | B1 | unclaimed | 2026-12-03 | 2026-12-07 | active (B1-12 complete: 8-state LeaseJob, encrypted codec, fencing leases, ContinueAsNew) |
+| `jobs` | 1 Foundation | B1 | unclaimed | 2026-12-03 | 2026-12-07 | active (B1-13 complete: L0-L4 ladder, Window transition, PSI/headroom monitor) |
 | `modelhub` | 1 Foundation | B2 | unclaimed | 2026-12-03 | 2026-12-03 | ready |
 | `xenforo` | 2 Data | B2 | unclaimed | 2026-12-03 | 2026-12-03 | ready |
 | `google` | 2 Data | B2 | unclaimed | 2026-12-03 | 2026-12-03 | ready |
