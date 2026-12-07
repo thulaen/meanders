@@ -1,0 +1,223 @@
+# REQ: REQ-04-075
+# REQ: REQ-04-077
+# REQ: REQ-34-003
+# REQ: REQ-34-021
+# Data and broker slice: postgres (1.6g), opensearch (1.8g),
+# kafka (0.8g), temporal (0.5g), opa (0.15g), backup (0.5g job
+# estimate, outside the always-on total). Limit values are owned
+# by Part 34; this file only applies them. All services stay on
+# the internal-only network with zero published ports (Part 4).
+# Secrets arrive via ${MEANDERS_SECRETS_DIR} files written by
+# meanders-ctl from SOPS (B1-17 wiring); data paths default
+# under ${MEANDERS_DATA_ROOT} on the data drive (Runbook 11).
+# The data-root subdirectories must exist and be writable by
+# the service user before first boot (B1-17 provisioning).
+
+x-hardened: &hardened
+  cap_drop: [ALL]
+  read_only: true
+  tmpfs: ["/tmp,size=64m,mode=1777"]
+  security_opt: [no-new-privileges:true]
+  networks: [meanders-internal]
+
+services:
+  postgres:
+    <<: *hardened
+    build:
+      context: ./postgres
+      dockerfile: Dockerfile
+    image: meanders-postgres:19-age
+    mem_limit: 1.6g
+    command: postgres -c config_file=/etc/postgresql/postgresql.conf
+    environment:
+      POSTGRES_INITDB_ARGS: --data-checksums
+        --auth-host=scram-sha-256 --allow-group-access
+      PGDATA: /var/lib/postgresql/data
+      POSTGRES_PASSWORD_FILE: /run/secrets/pg_password
+    secrets: [pg_password]
+    tmpfs:
+      - /tmp,size=64m,mode=1777
+      - /var/run/postgresql,uid=70,gid=70,mode=2775
+    volumes:
+      - type: bind
+        source: ${MEANDERS_DATA_ROOT:-/srv/data/meanders}/postgres
+        target: /var/lib/postgresql/data
+      - type: bind
+        source: ${MEANDERS_DATA_ROOT:-/srv/data/meanders}/wal-spool
+        target: /wal-spool
+      - type: bind
+        source: ${MEANDERS_DATA_ROOT:-/srv/data/meanders}/backups
+        target: /backups
+      - type: bind
+        source: ./postgres/postgresql.conf
+        target: /etc/postgresql/postgresql.conf
+        read_only: true
+      - type: bind
+        source: ${MEANDERS_DATA_ROOT:-/srv/data/meanders}/config/pgbackrest
+        target: /etc/pgbackrest
+        read_only: true
+      - type: bind
+        source: ./postgres/conf.d/container.conf
+        target: /etc/pginc/container.conf
+        read_only: true
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  opensearch:
+    <<: *hardened
+    image: "opensearchproject/opensearch:3.2.0@sha256:23297b8d8545\
+      e129dd58c254ed08d786dc552410ba772983ad2af31048d2f04b"
+    mem_limit: 1.8g
+    entrypoint: ["/opensearch-entrypoint.sh"]
+    environment:
+      cluster.name: meanders
+      node.name: opensearch-0
+      discovery.type: single-node
+      bootstrap.memory_lock: "false"
+      OPENSEARCH_JAVA_OPTS: -Xms1024m -Xmx1024m
+    secrets: [opensearch_password]
+    volumes:
+      - type: bind
+        source: ${MEANDERS_DATA_ROOT:-/srv/data/meanders}/opensearch
+        target: /usr/share/opensearch/data
+      - type: bind
+        source: ${MEANDERS_DATA_ROOT:-/srv/data/meanders}/opensearch-logs
+        target: /usr/share/opensearch/logs
+      - type: bind
+        source: ./opensearch/opensearch.yml
+        target: /usr/share/opensearch/config/opensearch.yml
+        read_only: true
+      - type: bind
+        source: ./opensearch/entrypoint.sh
+        target: /opensearch-entrypoint.sh
+        read_only: true
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          curl -sf --user
+          admin:$(cat /run/secrets/opensearch_password)
+          localhost:9200/_cluster/health?wait_for_status=green
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  kafka:
+    <<: *hardened
+    image: "apache/kafka:4.0.0@sha256:3f7b939115cd4872e9cee93\
+      69d80bd69712fde55f9902f46d793f64848dedc75"
+    mem_limit: 0.8g
+    environment:
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: >-
+        PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_LOG_DIRS: /tmp/kraft-combined-logs
+      KAFKA_LOG_RETENTION_HOURS: "168"
+      KAFKA_LOG_RETENTION_BYTES: "4294967296"
+      KAFKA_CLUSTER_ID: yF05Vy53Om-ijCV3bQmwrA
+      KAFKA_HEAP_OPTS: -Xms384m -Xmx384m
+    volumes:
+      - type: bind
+        source: ${MEANDERS_DATA_ROOT:-/srv/data/meanders}/kafka
+        target: /tmp/kraft-combined-logs
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          /opt/kafka/bin/kafka-broker-api-versions.sh
+          --bootstrap-server localhost:9092
+      interval: 15s
+      timeout: 10s
+      retries: 12
+      start_period: 60s
+
+  temporal:
+    <<: *hardened
+    image: "temporalio/auto-setup:1.26@sha256:5606e2ff404293581\
+      e80530141ba5a24940a2f8119e15250f90857a8e4c9ccf8"
+    mem_limit: 0.5g
+    entrypoint: ["/temporal-entrypoint.sh"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB: postgres12
+      DB_PORT: "5432"
+      DBNAME: temporal
+      VISIBILITY_DBNAME: temporal_visibility
+      POSTGRES_USER: temporal
+      POSTGRES_SEEDS: postgres
+    secrets: [pg_password]
+    volumes:
+      - type: bind
+        source: ./temporal/entrypoint.sh
+        target: /temporal-entrypoint.sh
+        read_only: true
+    healthcheck:
+      test: ["CMD-SHELL", "tctl --namespace default namespace describe"]
+      interval: 15s
+      timeout: 10s
+      retries: 12
+      start_period: 90s
+
+  opa:
+    <<: *hardened
+    image: "openpolicyagent/opa:1.10.0@sha256:c0814ce7811ecef8f12\
+      97a8e55774a1d5422e5c18b996b665acbc126124fab19"
+    mem_limit: 0.15g
+    command: ["run", "--server", "--addr", "0.0.0.0:8181"]
+    # Distroless image: no shell, so no in-container healthcheck
+    # probe is possible; liveness is covered by Tier 3 (B1-19).
+
+  backup:
+    <<: *hardened
+    build:
+      context: ./backup
+      dockerfile: Dockerfile
+    image: meanders-backup:pgbackrest
+    mem_limit: 0.5g
+    restart: "no"
+    # One-shot: run explicit ops only, for example
+    # docker compose run backup stanza-create
+    # docker compose run backup backup
+    depends_on:
+      postgres:
+        condition: service_healthy
+    secrets: [pg_password]
+    volumes:
+      - type: bind
+        source: ${MEANDERS_DATA_ROOT:-/srv/data/meanders}/wal-spool
+        target: /wal-spool
+      - type: bind
+        source: ${MEANDERS_DATA_ROOT:-/srv/data/meanders}/postgres
+        target: /pgdata
+      - type: bind
+        source: ${MEANDERS_DATA_ROOT:-/srv/data/meanders}/backups
+        target: /backups
+      - type: bind
+        source: ${MEANDERS_DATA_ROOT:-/srv/data/meanders}/config/pgbackrest
+        target: /etc/pgbackrest
+        read_only: true
+      - type: bind
+        source: ./backup/conf.d/container.conf
+        target: /etc/pginc/container.conf
+        read_only: true
+
+secrets:
+  pg_password:
+    file: ${MEANDERS_SECRETS_DIR:-/srv/data/meanders/secrets}/pg_password
+  opensearch_password:
+    file: >-
+      ${MEANDERS_SECRETS_DIR:-/srv/data/meanders/secrets}/opensearch_password

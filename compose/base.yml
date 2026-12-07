@@ -1,0 +1,12 @@
+# REQ: REQ-04-077
+# REQ: REQ-34-003
+# Shared Compose base: project name plus the single
+# internal-only network. Service definitions, images, and
+# memory limits live in data.yml / lgtm.yml / app.yml.
+# Limit values are owned by Part 34 (never restated here).
+name: meanders
+
+networks:
+  meanders-internal:
+    name: meanders-internal
+    internal: true

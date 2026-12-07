@@ -1,0 +1,14 @@
+# REQ: REQ-04-075
+# REQ: REQ-34-003
+# Single-node OpenSearch: static-safe settings only. Dynamic
+# index settings (number_of_replicas 0, dynamic strict,
+# max_clause_count) ship with B2 index templates; the Faiss
+# breaker rides on OPENSEARCH_JAVA_OPTS plus the 1.8g limit.
+cluster.name: meanders
+node.name: opensearch-0
+path.data: /usr/share/opensearch/data
+path.logs: /usr/share/opensearch/logs
+network.host: 0.0.0.0
+discovery.type: single-node
+bootstrap.memory_lock: false
+action.destructive_requires_name: true
