@@ -151,16 +151,18 @@ dependencies {
     // REQ: REQ-04-069 (B1-09 storage core: jOOQ, Flyway, pgjdbc, Hikari)
     implementation(libs.jooq)
     implementation(libs.flyway.core)
-    // REQ: REQ-32-001 (Flyway 10+ ships PG support separately)
+    // Flyway 10+ ships PostgreSQL support separately.
     implementation(libs.flyway.database.postgresql)
     implementation(libs.postgresql)
     implementation(libs.spring.boot.starter.jdbc)
-    // REQ: REQ-05-058 (B1-11 cold-tier Parquet archival)
+    // REQ: REQ-32-004 (B1-12 jobs: Temporal SDK PayloadCodec + reuse policy)
+    implementation(libs.temporal.sdk)
+    // B1-11 cold-tier Parquet archival.
     implementation(libs.parquet.avro)
-    // REQ: REQ-05-058 (parquet-hadoop declares hadoop as
-    // provided; local file I/O needs it on the classpath.
-    // Pinned 3.3.0: only the local-file path is used, never
-    // HDFS — re-pin to parquet's Hadoop line if HDFS lands.)
+    // parquet-hadoop declares hadoop as provided;
+    // local file I/O needs it on the classpath.
+    // Pinned 3.3.0: only the local-file path is used;
+    // re-pin to parquet's Hadoop line if HDFS lands.
     implementation(libs.hadoop.client)
     compileOnly(
         "com.github.spotbugs:spotbugs-annotations:" +
@@ -181,7 +183,7 @@ dependencies {
     testImplementation(libs.archunit.junit5)
     testImplementation(libs.jqwik)
     testImplementation(libs.guava.testlib)
-    // REQ: REQ-05-058 (recovery proof needs throwaway Postgres)
+    // Throwaway Postgres for crash-recovery proofs.
     testImplementation(libs.testcontainers.postgresql)
     testImplementation(libs.testcontainers.junit.jupiter)
     testImplementation(libs.assertj.core)
