@@ -101,8 +101,11 @@ write_aws_mock_tail() {
   batch-get-builds)
     if [[ "$*" == *"old-main-1"* ]]; then
       printf '{"builds":[{"id":"old-main-1","buildStatus":"IN_PROGRESS",'
-      printf '"sourceVersion":"main"},{"id":"old-feat-2",'
-      printf '"buildStatus":"IN_PROGRESS","sourceVersion":"feat-x"}]}\n'
+      printf '"environment":{"environmentVariables":[{"name":'
+      printf '"MEANDERS_HEAD_REF","value":"refs/heads/main"}]}},{"id":'
+      printf '"old-feat-2","buildStatus":"IN_PROGRESS","environment":'
+      printf '{"environmentVariables":[{"name":"MEANDERS_HEAD_REF",'
+      printf '"value":"refs/heads/feat-x"}]}}]}\n'
       exit 0
     fi
     pf="$MOCK_STATE_DIR/polls"; c=0; [ -f "$pf" ] && c=$(cat "$pf")
@@ -120,7 +123,8 @@ write_aws_mock_tail() {
   batch-get-build-batches)
     if [[ "$*" == *"old-batch-1"* ]]; then
       printf '{"buildBatches":[{"id":"old-batch-1","buildBatchStatus":'
-      printf '"IN_PROGRESS","sourceVersion":"main"}]}\n'; exit 0
+      printf '"IN_PROGRESS","environment":{"environmentVariables":'
+      printf '[{"name":"MEANDERS_HEAD_REF","value":"main"}]}}]}\n'; exit 0
     fi
     jq -n --arg id "${MOCK_BUILD_ID:-cb-batch:1}" \
       --arg st "${MOCK_FINAL_STATUS:-SUCCEEDED}" \
@@ -194,10 +198,12 @@ run_gate() {
   RC=$?
 }
 
-# 1. Fail closed without project; dry-run creates zero files.
+# 1. Fail closed without project or invalid SHA; dry-run creates zero files.
 setup_env t1
 run_gate --shard S1
 check "C01 missing project fails closed" 2 'MEANDERS_CODEBUILD_PROJECT'
+run_gate --project cb-main --sha 0123456789abcdef0123456789abcdef01234567
+check "C01b 40-char SHA-1 rejected fail closed" 2 'invalid --sha'
 
 setup_env t1_dry
 rm -rf "$work/t1_dry/logs" "$work/t1_dry/art"
@@ -215,7 +221,12 @@ check "C03z docs project derived from -ci suffix" 0 'project=meanders-docs'
 MOCK_BUILD_ELAPSED=30 run_gate --project cb-main --docs-project cb-docs \
   --docs-only --run-id r-docs
 check "C03a docs-only Lambda build passes" 0
-assert_grep "C03b targeted docs project" "$AWSLOG" '--project-name cb-docs'
+assert_grep "C03b targeted docs project + buildspec-docs override" "$AWSLOG" \
+  '--project-name cb-docs --buildspec-override file://.*buildspec-docs\.yml'
+assert_absent "C03b2 zero --source-version on NO_SOURCE" "$AWSLOG" \
+  '--source-version'
+assert_grep "C03b3 passed MEANDERS_COMMIT_SHA + HEAD_REF" "$AWSLOG" \
+  'MEANDERS_COMMIT_SHA,value=[0-9a-f]{64}.*MEANDERS_HEAD_REF,value=refs/heads/'
 assert_eq "C03c lambda billed 30s" \
   "$(jq -r '.billed_seconds_lambda' "$SPEND")" "30"
 assert_eq "C03d 2XL mins still 0" \
@@ -224,7 +235,10 @@ assert_eq "C03d 2XL mins still 0" \
 setup_env t2b
 run_gate --project cb-main --modules "m1,m2,m3,m4" --run-id r-batch
 check "C04a >3 modules auto-enables batch fanout" 0 'enabling --batch'
-assert_grep "C04b called start-build-batch" "$AWSLOG" 'start-build-batch'
+assert_grep "C04b called start-build-batch + buildspec override" "$AWSLOG" \
+  'start-build-batch .*--buildspec-override file://.*buildspec\.yml'
+assert_grep "C04b2 passed MEANDERS_PREV_SHA" "$AWSLOG" \
+  'MEANDERS_PREV_SHA,value=[0-9a-f]{64},type=PLAINTEXT'
 assert_grep "C04c called batch-get-build-batches" "$AWSLOG" \
   'batch-get-build-batches'
 assert_eq "C04d batch 2 groups * 120s = 4 billed mins" \

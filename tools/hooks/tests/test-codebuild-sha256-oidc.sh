@@ -21,6 +21,7 @@ te_set_fixture_env "$work" || exit 2
 CFN="$root/tools/ci/aws-codebuild-stack.yml"
 BS="$root/tools/ci/buildspec.yml"
 BSD="$root/tools/ci/buildspec-docs.yml"
+WF="$root/.github/workflows/codebuild-ci.yml"
 pass=0; fail=0
 
 ok() { pass=$((pass + 1)); }
@@ -225,11 +226,89 @@ test_cfn_mutants() {
   else bad "mutant survived: inline buildspec fail-closed"; fi
 }
 
+check_wf_ast() {
+  local jf="$work/wf.json"
+  parse_cfn_json "$1" > "$jf" || return 1
+  [ -s "$jf" ] || return 1
+  node - "$jf" <<'EOF'
+const fs = require('node:fs');
+const d = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+if (d.permissions?.['id-token'] !== 'write' ||
+    d.permissions?.contents !== 'read') process.exit(1);
+const br = d.on?.push?.branches || [], tg = d.on?.push?.tags || [];
+if (br.length !== 1 || br[0] !== 'main' || tg.length !== 1 || tg[0] !== 'v*')
+  process.exit(1);
+const j = d.jobs?.codebuild;
+if (!j || !/AWS_CODEBUILD_TRIGGER_ROLE_ARN/.test(j.if || '')) process.exit(1);
+const uses = (j.steps || []).map((s) => s.uses).filter(Boolean);
+if (uses.length < 2 || !uses.every((u) => /@[0-9a-f]{40}$/.test(u)))
+  process.exit(1);
+const runs = (j.steps || []).map((s) => s.run || '').join('\n');
+if (!/--buildspec-override/.test(runs) || /--source-version/.test(runs) ||
+    !/MEANDERS_COMMIT_SHA/.test(runs) || !/MEANDERS_HEAD_REF/.test(runs) ||
+    !/MEANDERS_PREV_SHA/.test(runs) || !/empty_n/.test(runs) ||
+    !/list-builds-for-project/.test(runs) ||
+    !/list-build-batches-for-project/.test(runs)) process.exit(1);
+if (!(j.steps || []).some((s) => /cancelled\(\).*failure\(\)/.test(s.if || '')
+    && /poll\.outputs\.done != '1'/.test(s.if || '')
+    && /stop-build/.test(s.run || ''))) process.exit(1);
+if (/AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY|secrets\.AWS_/.test(
+    JSON.stringify(d))) process.exit(1);
+EOF
+}
+
+test_runner_ref_edges() {
+  local run="$root/tools/ci/run-codebuild-gate.sh" md="$work/rmock"
+  local log="$work/r-aws.log" sp="$work/r-sp.json" st="$work/r-st.json"
+  mkdir -p "$md" "$work/r-spool" "$work/r-art"
+  cat > "$md/aws" <<'EOF'
+#!/usr/bin/env bash
+printf 'aws %s\n' "$*" >> "$MOCK_AWSLOG"
+case "${2:-}" in
+  start-build*) printf '{"build":{"id":"cb:1"},"buildBatch":{"id":"cb:1"}}\n' ;;
+  batch-get-builds)
+    printf '{"builds":[{"id":"cb:1","buildStatus":"SUCCEEDED"}]}\n' ;;
+  *) printf '{"ids":[]}\n' ;;
+esac
+EOF
+  chmod +x "$md/aws"
+  if env MEANDERS_SPEND_FILE="$sp" MEANDERS_HEAVY_STATE_FILE="$st" \
+    "$run" --project cb --branch -q --dry-run >/dev/null 2>&1; then
+    bad "leading-dash --branch -q unexpectedly passed"
+  else ok; fi
+  if env MOCK_AWSLOG="$log" MEANDERS_SPEND_FILE="$sp" \
+    MEANDERS_HEAVY_STATE_FILE="$st" MEANDERS_AEGIS_SPOOL_DIR="$work/r-spool" \
+    MEANDERS_CI_ARTIFACTS_DIR="$work/r-art" \
+    "$run" --mock-dir "$md" --project cb --branch v1.0.0 --sha "$C2" \
+    --prev-sha "$C1" --poll-secs 0 >/dev/null 2>&1 \
+    && grep -q 'MEANDERS_HEAD_REF,value=refs/tags/v1.0.0,type=PLAINTEXT' "$log"
+  then ok; else bad "runner --branch v1.0.0 -> refs/tags/v1.0.0"; fi
+}
+
+test_wf_and_mutants() {
+  if check_wf_ast "$WF"; then ok; else bad "workflow OIDC AST"; fi
+  local mut="$work/mut-wf.yml"
+  sed 's/id-token: write/id-token: read/' "$WF" > "$mut"
+  if ! check_wf_ast "$mut" >/dev/null 2>&1; then ok
+  else bad "mutant survived: wf id-token perm"; fi
+  sed 's/@7474bc4690e29a8392af63c5b98e7449536d5c3a/@v4/' "$WF" > "$mut"
+  if ! check_wf_ast "$mut" >/dev/null 2>&1; then ok
+  else bad "mutant survived: wf unpinned action"; fi
+  sed 's/cancelled() || failure()/always()/' "$WF" > "$mut"
+  if ! check_wf_ast "$mut" >/dev/null 2>&1; then ok
+  else bad "mutant survived: wf cancel-stop"; fi
+  sed 's/empty_n/spin_forever/g' "$WF" > "$mut"
+  if ! check_wf_ast "$mut" >/dev/null 2>&1; then ok
+  else bad "mutant survived: wf bounded poll"; fi
+  test_runner_ref_edges
+}
+
 if check_cfn_oidc_ast "$CFN"; then ok; else bad "cfn OIDC AST"; fi
 if check_cfn_nosource_ast "$CFN"; then ok; else bad "cfn NO_SOURCE AST"; fi
 init_sha256_origin
 test_bootstrap_success
 test_cfn_mutants
+[ -f "$WF" ] && test_wf_and_mutants
 [ "$pass" -gt 0 ] || bad "zero assertions executed"
 printf 'codebuild-sha256-oidc: %d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

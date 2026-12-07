@@ -111,7 +111,7 @@ register_runner_muts() {
   add_mut M22 "$r" 's/"\$cnt" -gt "\$MAX_MODS"/"$cnt" -gt 99/'
   add_mut M23 "$r" 's/COMPUTE="lambda"/COMPUTE="2xlarge"/'
   add_mut M24 "$r" 's/^[[:space:]]*cancel_superseded$/  true/'
-  add_mut M25 "$r" 's/==\$br/!="NEVER_BRANCH"/g'
+  add_mut M25 "$r" 's/\$r==\$br or \$r==\$hr/$r!="NEVER_BRANCH"/g'
   add_mut M26 "$r" "s/trap 'on_signal 143' TERM/trap 'true' TERM/"
   add_mut M27 "$r" \
     's/HEAVY_LOCK_HELD:-0\}" = "1"/HEAVY_LOCK_HELD:-0}" = "9"/g'
@@ -122,6 +122,10 @@ register_runner_muts() {
   add_mut M32 "$r" 's/"\$PRUNE_BIN" --dir "\$ART_DIR"/true/g'
   add_mut M33 "$r" 's/\[ -n "\$CMD" \] \|\| die/true || die/g'
   add_mut M34 "$r" 's/\[\[ "\$bid" != \*"\.\."\* \]\]/true/'
+  add_mut M35 "$r" 's/buildspec-docs\.yml/buildspec.yml/'
+  add_mut M36 "$r" 's/\[0-9a-f\]\{64\}/[0-9a-f]{40}/g'
+  add_mut M37 "$r" 's/MEANDERS_HEAD_REF,value=/MEANDERS_DROP_REF,value=/'
+  add_mut M38 "$r" 's/MEANDERS_PREV_SHA,value=/MEANDERS_DROP_PREV,value=/'
 }
 
 run_all_muts() {

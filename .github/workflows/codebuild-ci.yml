@@ -1,0 +1,173 @@
+# AWS CodeBuild serverless CI/CD OIDC trigger (eu-west-1, NO_SOURCE, ADR-0107).
+# REQ: REQ-04-080
+# REQ: REQ-04-081
+# REQ: REQ-29-025
+name: AWS CodeBuild CI
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  workflow_dispatch:
+permissions:
+  id-token: write
+  contents: read
+concurrency:
+  group: codebuild-ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  codebuild:
+    name: AWS CodeBuild (eu-west-1)
+    if: vars.AWS_CODEBUILD_TRIGGER_ROLE_ARN != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Configure AWS credentials via GitHub OIDC
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
+        with:
+          role-to-assume: ${{ vars.AWS_CODEBUILD_TRIGGER_ROLE_ARN }}
+          aws-region: eu-west-1
+          role-session-name: gha-codebuild-${{ github.run_id }}
+      - name: Route push and start CodeBuild
+        id: start
+        shell: bash
+        env:
+          COMMIT_SHA: ${{ github.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+          HEAD_REF: ${{ github.ref }}
+          MAIN_PROJ: ${{ vars.AWS_CODEBUILD_MAIN_PROJECT || 'meanders-ci' }}
+          DOCS_PROJ: ${{ vars.AWS_CODEBUILD_DOCS_PROJECT || 'meanders-docs' }}
+        run: |
+          set -euo pipefail
+          [[ "$COMMIT_SHA" =~ ^[0-9a-f]{64}$ ]]
+          [ -z "$BEFORE_SHA" ] || [[ "$BEFORE_SHA" =~ ^(0{40}|[0-9a-f]{64})$ ]]
+          BASE=""
+          if [[ "$BEFORE_SHA" =~ ^[0-9a-f]{64}$ ]] \
+            && [[ ! "$BEFORE_SHA" =~ ^0+$ ]] \
+            && git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
+            BASE="$BEFORE_SHA"
+          elif git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+            BASE="HEAD~1"
+          fi
+          if [ -n "$BASE" ]; then
+            CH=$(git diff --name-only "${BASE}..HEAD")
+          else
+            CH=$(git ls-files)
+          fi
+          CODE_RE='^(backend|frontend|xenforo|pipeline|compose|contracts|'
+          CODE_RE="${CODE_RE}tools|\.claude|\.github)/"
+          CODE_RE="${CODE_RE}|^lefthook\.yml$|^GATE_VERSION$"
+          DOCS_RE='^(docs/.*|(AGENTS|CLAUDE|CODEX|README)\.md)$'
+          IS_DOCS=0
+          if [[ "$HEAD_REF" != refs/tags/v* ]] && [ -n "$CH" ] \
+            && ! printf '%s\n' "$CH" | grep -Eq "$CODE_RE" \
+            && ! printf '%s\n' "$CH" | grep -Evq "$DOCS_RE"; then
+            IS_DOCS=1
+          fi
+          if [ "$IS_DOCS" -eq 1 ]; then
+            PROJ="$DOCS_PROJ"; BS="tools/ci/buildspec-docs.yml"
+            SUB="start-build"; JQF='.build.id'; IS_BATCH=0
+          else
+            PROJ="$MAIN_PROJ"; BS="tools/ci/buildspec.yml"
+            SUB="start-build-batch"; JQF='.buildBatch.id'; IS_BATCH=1
+          fi
+          SHORT_REF="${HEAD_REF#refs/heads/}"
+          cancel_kind() {
+            local lc=$1 gc=$2 sc=$3 ak=$4 sk=$5 ids bj oid
+            ids=$(aws codebuild "$lc" --region eu-west-1 \
+              --project-name "$PROJ" --sort-order DESCENDING --output json \
+              2>/dev/null | jq -r '.ids[:20][]?' 2>/dev/null || true)
+            [ -n "$ids" ] || return 0
+            mapfile -t arr <<< "$ids"
+            bj=$(aws codebuild "$gc" --region eu-west-1 --ids "${arr[@]}" \
+              --output json 2>/dev/null || true)
+            [ -n "$bj" ] || return 0
+            printf '%s' "$bj" | jq -r --arg hr "$HEAD_REF" --arg sr "$SHORT_REF" \
+              --arg a "$ak" --arg s "$sk" '.[$a][]?|select(.[$s]=="IN_PROGRESS"
+                and (((.environment.environmentVariables//[])
+                  |map(select(.name=="MEANDERS_HEAD_REF")|.value)[0]//"") as $r
+                  | ($r==$hr or $r==$sr)))|.id' 2>/dev/null \
+              | while IFS= read -r oid; do
+                  [ -n "$oid" ] && aws codebuild "$sc" --region eu-west-1 \
+                    --id "$oid" >/dev/null 2>&1 || true
+                done
+          }
+          cancel_kind list-builds-for-project batch-get-builds stop-build \
+            builds buildStatus
+          if [ "$IS_BATCH" -eq 1 ]; then
+            cancel_kind list-build-batches-for-project batch-get-build-batches \
+              stop-build-batch buildBatches buildBatchStatus
+          fi
+          OV=(
+            "name=MEANDERS_COMMIT_SHA,value=${COMMIT_SHA},type=PLAINTEXT"
+            "name=MEANDERS_HEAD_REF,value=${HEAD_REF},type=PLAINTEXT"
+          )
+          [ -z "$BEFORE_SHA" ] || OV+=(
+            "name=MEANDERS_PREV_SHA,value=${BEFORE_SHA},type=PLAINTEXT"
+          )
+          BID=$(aws codebuild "$SUB" --region eu-west-1 \
+            --project-name "$PROJ" \
+            --buildspec-override "file://${PWD}/${BS}" \
+            --environment-variables-override "${OV[@]}" --output json \
+            | jq -er "$JQF")
+          printf 'build_id=%s\nis_batch=%s\nproject=%s\n' \
+            "$BID" "$IS_BATCH" "$PROJ" >> "$GITHUB_OUTPUT"
+      - name: Poll CodeBuild to terminal status
+        id: poll
+        shell: bash
+        env:
+          BUILD_ID: ${{ steps.start.outputs.build_id }}
+          IS_BATCH: ${{ steps.start.outputs.is_batch }}
+        run: |
+          set -euo pipefail
+          empty_n=0
+          while :; do
+            if [ "$IS_BATCH" = "1" ]; then
+              ST=$(aws codebuild batch-get-build-batches --region eu-west-1 \
+                --ids "$BUILD_ID" --output json 2>/dev/null \
+                | jq -r '.buildBatches[0].buildBatchStatus // ""' 2>/dev/null \
+                || true)
+            else
+              ST=$(aws codebuild batch-get-builds --region eu-west-1 \
+                --ids "$BUILD_ID" --output json 2>/dev/null \
+                | jq -r '.builds[0].buildStatus // ""' 2>/dev/null || true)
+            fi
+            echo "CodeBuild ${BUILD_ID}: ${ST:-<empty>}"
+            case "$ST" in
+              SUCCEEDED)
+                printf 'done=1\n' >> "$GITHUB_OUTPUT"; exit 0 ;;
+              FAILED|FAULT|TIMED_OUT|STOPPED)
+                printf 'done=1\n' >> "$GITHUB_OUTPUT"; exit 1 ;;
+              IN_PROGRESS)
+                empty_n=0; sleep 15 ;;
+              '')
+                empty_n=$((empty_n + 1))
+                [ "$empty_n" -lt 5 ] || { echo "Poll failed 5x" >&2; exit 1; }
+                sleep 15 ;;
+              *)
+                printf 'done=1\n' >> "$GITHUB_OUTPUT"; exit 1 ;;
+            esac
+          done
+      - name: Stop active CodeBuild on cancellation or poll abort
+        if: >-
+          (cancelled() || failure()) && steps.start.outputs.build_id != ''
+          && steps.poll.outputs.done != '1'
+        shell: bash
+        env:
+          BUILD_ID: ${{ steps.start.outputs.build_id }}
+          IS_BATCH: ${{ steps.start.outputs.is_batch }}
+        run: |
+          set -euo pipefail
+          if [ "$IS_BATCH" = "1" ]; then
+            aws codebuild stop-build-batch --region eu-west-1 \
+              --id "$BUILD_ID" >/dev/null 2>&1 || true
+          else
+            aws codebuild stop-build --region eu-west-1 \
+              --id "$BUILD_ID" >/dev/null 2>&1 || true
+          fi

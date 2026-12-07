@@ -23,17 +23,17 @@ DATA_ROOT=${MEANDERS_DATA_ROOT:-/srv/data/meanders}
 AWS_BIN=${MEANDERS_AWS_BIN:-/srv/data/meanders/tools/aws-cli/bin/aws}
 AWS_REGION=${MEANDERS_AWS_REGION:-eu-west-1}; GH_BIN=${MEANDERS_GH_BIN:-gh}
 REPO=${MEANDERS_GITHUB_REPO:-'{GITHUB_REPO}'}
-PROJECT=${MEANDERS_CODEBUILD_PROJECT:-}
+PROJECT=${MEANDERS_CODEBUILD_PROJECT:-}; BUCKET=${MEANDERS_CODEBUILD_BUCKET:-}
 DOCS_PROJECT=${MEANDERS_CODEBUILD_DOCS_PROJECT:-}
-BUCKET=${MEANDERS_CODEBUILD_BUCKET:-}
 ART_DIR=${MEANDERS_CI_ARTIFACTS_DIR:-${DATA_ROOT}/ci-artifacts}
 DELL_LOCK=${MEANDERS_DELL_HEAVY_LOCK:-${DATA_ROOT}/locks/dell-heavy-test.lock}
 WARN_SECS=${MEANDERS_CB_WARN_SECS:-900}
 HARD_SECS=${MEANDERS_CB_HARD_SECS:-1800}
 POLL_SECS=${MEANDERS_CB_POLL_SECS:-15}; MAX_MODS=${MEANDERS_CB_MAX_MODULES:-3}
-STAGE="B1"; SHARD="S1"; BRANCH="main"; MODULES=""; CMD=""; RUN_ID=""
-MOCK_DIR=""; DRY_RUN=0; ALLOW_FB=0; DOCS_ONLY=0; USE_BATCH=0
-DELL_OR_CB=0; DELL_ONLY=0; MODE="codebuild"; COMPUTE="2xlarge"
+STAGE="B1"; SHARD="S1"; BRANCH="main"; HEAD_REF=""; MODULES=""; CMD=""
+RUN_ID=""; COMMIT_SHA=${MEANDERS_COMMIT_SHA:-}; PREV_SHA=${MEANDERS_PREV_SHA:-}
+BUILDSPEC_FILE=""; MOCK_DIR=""; DRY_RUN=0; ALLOW_FB=0; DOCS_ONLY=0
+USE_BATCH=0; DELL_OR_CB=0; DELL_ONLY=0; MODE="codebuild"; COMPUTE="2xlarge"
 TARGET_PROJ=""; WORK_DIR=""; STAGING_DIR=""; ACTIVE_ID=""; ACTIVE_BATCH=0
 BUILD_DONE=1; CLEANED_UP=0; ELAPSED=0; BUILD_UNITS=1; BUILD_STATUS=""
 STALL_HIT=0; FAIL_DETAIL=""; ARTIFACT_OUT=""; DELL_LOCK_HELD_FD=0; SLEEP_PID=""
@@ -42,11 +42,11 @@ nv() { [ "$1" -ge 2 ] || die "missing value for $2"; }
 usage() {
   printf '%s\n' \
     "Usage: run-codebuild-gate.sh [--project p] [--docs-project d]" \
-    "  [--docs-only] [--batch] [--branch ref] [--modules a,b]" \
-    "  [--stage B1..B5] [--shard id] [--bucket b] [--run-id id] [--cmd c]" \
-    "  [--dell-or-codebuild] [--dell-only] [--allow-dell-fallback]" \
-    "  [--warn-secs n] [--hard-secs n] [--poll-secs n] [--repo o/r]" \
-    "  [--mock-dir d] [--dry-run]"
+    "  [--docs-only] [--batch] [--branch ref] [--sha s] [--prev-sha p]" \
+    "  [--modules a,b] [--stage B1..B5] [--shard id] [--bucket b] [--cmd c]" \
+    "  [--run-id id] [--dell-or-codebuild] [--dell-only] [--dry-run]" \
+    "  [--allow-dell-fallback] [--warn-secs n] [--hard-secs n]" \
+    "  [--poll-secs n] [--repo o/r] [--mock-dir d]"
 }
 parse_args() {
   while [ $# -gt 0 ]; do case "$1" in
@@ -55,18 +55,18 @@ parse_args() {
     --dell-or-codebuild) DELL_OR_CB=1; shift; continue ;;
     --dell-only) DELL_ONLY=1; shift; continue ;;
     --allow-dell-fallback) ALLOW_FB=1; shift; continue ;;
-    --dry-run) DRY_RUN=1; shift; continue ;;
-    -h|--help) usage; exit 0 ;;
+    --dry-run) DRY_RUN=1; shift; continue ;; -h|--help) usage; exit 0 ;;
     --project) nv $# "$1"; PROJECT=$2 ;;
     --docs-project) nv $# "$1"; DOCS_PROJECT=$2 ;;
-    --branch) nv $# "$1"; BRANCH=$2 ;; --modules) nv $# "$1"; MODULES=$2 ;;
-    --stage) nv $# "$1"; STAGE=$2 ;; --shard) nv $# "$1"; SHARD=$2 ;;
-    --bucket) nv $# "$1"; BUCKET=$2 ;; --run-id) nv $# "$1"; RUN_ID=$2 ;;
-    --cmd) nv $# "$1"; CMD=$2 ;; --warn-secs) nv $# "$1"; WARN_SECS=$2 ;;
+    --branch) nv $# "$1"; BRANCH=$2 ;; --sha) nv $# "$1"; COMMIT_SHA=$2 ;;
+    --prev-sha) nv $# "$1"; PREV_SHA=$2 ;;
+    --modules) nv $# "$1"; MODULES=$2 ;; --stage) nv $# "$1"; STAGE=$2 ;;
+    --shard) nv $# "$1"; SHARD=$2 ;; --bucket) nv $# "$1"; BUCKET=$2 ;;
+    --run-id) nv $# "$1"; RUN_ID=$2 ;; --cmd) nv $# "$1"; CMD=$2 ;;
+    --warn-secs) nv $# "$1"; WARN_SECS=$2 ;;
     --hard-secs) nv $# "$1"; HARD_SECS=$2 ;;
-    --poll-secs) nv $# "$1"; POLL_SECS=$2 ;;
-    --repo) nv $# "$1"; REPO=$2 ;; --mock-dir) nv $# "$1"; MOCK_DIR=$2 ;;
-    *) die "unknown option: $1" ;;
+    --poll-secs) nv $# "$1"; POLL_SECS=$2 ;; --repo) nv $# "$1"; REPO=$2 ;;
+    --mock-dir) nv $# "$1"; MOCK_DIR=$2 ;; *) die "unknown option: $1" ;;
   esac; shift 2; done
 }
 init_env() {
@@ -80,6 +80,12 @@ init_env() {
   [ "$WARN_SECS" -lt "$HARD_SECS" ] || die "warn-secs must be < hard-secs"
   [[ "$POLL_SECS" =~ ^(0|[1-9][0-9]*)$ ]] || die "invalid --poll-secs"
   [[ "$MAX_MODS" =~ ^[1-9][0-9]*$ ]] || die "invalid max modules"
+  [[ "$BRANCH" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]*$ ]] \
+    && [[ "$BRANCH" != *".."* ]] || die "invalid --branch"
+  [ -z "$COMMIT_SHA" ] || [[ "$COMMIT_SHA" =~ ^[0-9a-f]{64}$ ]] \
+    || die "invalid --sha"
+  [ -z "$PREV_SHA" ] || [[ "$PREV_SHA" =~ ^(0{40}|[0-9a-f]{64})$ ]] \
+    || die "invalid --prev-sha"
   if [ -n "$MOCK_DIR" ]; then
     [ -d "$MOCK_DIR" ] || die "missing --mock-dir: $MOCK_DIR"
     export PATH="${MOCK_DIR}:${PATH}"
@@ -90,10 +96,10 @@ init_env() {
     [ -n "${MEANDERS_CURL_BIN+x}" ] || [ ! -x "${MOCK_DIR}/curl" ] \
       || export MEANDERS_CURL_BIN="${MOCK_DIR}/curl"
   fi
-  export MEANDERS_GH_BIN="$GH_BIN" MEANDERS_GITHUB_REPO="$REPO"
-  export MEANDERS_CODEBUILD_BUCKET="$BUCKET"
-  if [ -z "$RUN_ID" ]; then
-    RUN_ID="${MEANDERS_RUN_ID:-cb-$(date -u +%Y%m%dT%H%M%SZ)-$$}"; fi
+  export MEANDERS_GH_BIN="$GH_BIN" MEANDERS_GITHUB_REPO="$REPO" \
+    MEANDERS_CODEBUILD_BUCKET="$BUCKET"
+  [ -n "$RUN_ID" ] \
+    || RUN_ID="${MEANDERS_RUN_ID:-cb-$(date -u +%Y%m%dT%H%M%SZ)-$$}"
   if [ "$DRY_RUN" -eq 0 ]; then
     tmp_base=${TMPDIR:-${DATA_ROOT}/tmp}
     mkdir -p "$tmp_base" || die "cannot create tmp dir: $tmp_base"
@@ -104,16 +110,20 @@ init_env() {
 }
 init_routing() {
   local cnt=0
+  case "$BRANCH" in
+    refs/*) HEAD_REF=$BRANCH ;; v[0-9]*) HEAD_REF="refs/tags/${BRANCH}" ;;
+    *) HEAD_REF="refs/heads/${BRANCH}" ;;
+  esac
   if [ "$DOCS_ONLY" -eq 1 ]; then
-    COMPUTE="lambda"
+    COMPUTE="lambda"; BUILDSPEC_FILE="${HERE}/buildspec-docs.yml"
     TARGET_PROJ=${DOCS_PROJECT:-${PROJECT:+${PROJECT%-ci}-docs}}
-  else COMPUTE="2xlarge"; TARGET_PROJ=$PROJECT; fi
+  else COMPUTE="2xlarge"; BUILDSPEC_FILE="${HERE}/buildspec.yml"
+    TARGET_PROJ=$PROJECT; fi
   if [ -n "$MODULES" ]; then
     cnt=$(printf '%s\n' "$MODULES" | tr ',' '\n' \
       | sed -E 's/^[ \t]+|[ \t]+$//g' | grep -c -v '^$' || true)
-    if [ "$cnt" -gt "$MAX_MODS" ]; then
+    if [ "$cnt" -gt "$MAX_MODS" ]; then USE_BATCH=1
       echo "WARNING: ${cnt} modules > ${MAX_MODS} max; enabling --batch" >&2
-      USE_BATCH=1
     fi
   fi
 }
@@ -123,13 +133,11 @@ cleanup_all() {
   [ -z "$SLEEP_PID" ] || kill "$SLEEP_PID" 2>/dev/null || true
   if [ "$DRY_RUN" -eq 0 ] && [ "$BUILD_DONE" -eq 0 ] \
       && [ -n "$ACTIVE_ID" ]; then
-    if [ "$ACTIVE_BATCH" -eq 1 ]; then
-      "$AWS_BIN" codebuild stop-build-batch --region "$AWS_REGION" \
-        --id "$ACTIVE_ID" >/dev/null 2>&1 || true
-    else
-      "$AWS_BIN" codebuild stop-build --region "$AWS_REGION" \
-        --id "$ACTIVE_ID" >/dev/null 2>&1 || true
-    fi; BUILD_DONE=1
+    local sc="stop-build"
+    [ "$ACTIVE_BATCH" -eq 1 ] && sc="stop-build-batch"
+    "$AWS_BIN" codebuild "$sc" --region "$AWS_REGION" --id "$ACTIVE_ID" \
+      >/dev/null 2>&1 || true
+    BUILD_DONE=1
   fi
   if [ "$DELL_LOCK_HELD_FD" -eq 1 ]; then
     flock -u 8 2>/dev/null || true; DELL_LOCK_HELD_FD=0; fi
@@ -210,54 +218,65 @@ resolve_execution_mode() {
   fi
   MODE=$("$SPEND_BIN" "${sp_args[@]}")
 }
-cancel_superseded() {
-  local lj bj old_id; local -a ids=() bids=()
-  lj=$("$AWS_BIN" codebuild list-builds-for-project --region "$AWS_REGION" \
+stop_superseded_kind() {
+  local lcmd=$1 gcmd=$2 scmd=$3 arr=$4 stf=$5 lj bj old_id
+  local -a ids=()
+  lj=$("$AWS_BIN" codebuild "$lcmd" --region "$AWS_REGION" \
     --project-name "$TARGET_PROJ" --sort-order DESCENDING --output json \
-    2>/dev/null) || lj=""
+    2>/dev/null) || return 0
   mapfile -t ids < <(printf '%s' "$lj" | jq -r '.ids[:20][]?' 2>/dev/null)
-  if [ "${#ids[@]}" -gt 0 ]; then
-    bj=$("$AWS_BIN" codebuild batch-get-builds --region "$AWS_REGION" \
-      --ids "${ids[@]}" --output json 2>/dev/null) || bj=""
-    while IFS= read -r old_id; do
-      [ -n "$old_id" ] || continue
-      "$AWS_BIN" codebuild stop-build --region "$AWS_REGION" \
-        --id "$old_id" >/dev/null 2>&1 || true
-    done < <(printf '%s' "$bj" | jq -r --arg br "$BRANCH" '.builds[]?
-      | select(.buildStatus=="IN_PROGRESS" and ((.sourceVersion//"main")==$br))
-      | .id' 2>/dev/null)
-  fi
-  [ "$DOCS_ONLY" -eq 0 ] || return 0
-  lj=$("$AWS_BIN" codebuild list-build-batches-for-project \
-    --region "$AWS_REGION" --project-name "$TARGET_PROJ" \
-    --sort-order DESCENDING --output json 2>/dev/null) || return 0
-  mapfile -t bids < <(printf '%s' "$lj" | jq -r '.ids[:10][]?' 2>/dev/null)
-  [ "${#bids[@]}" -gt 0 ] || return 0
-  bj=$("$AWS_BIN" codebuild batch-get-build-batches --region "$AWS_REGION" \
-    --ids "${bids[@]}" --output json 2>/dev/null) || return 0
+  [ "${#ids[@]}" -gt 0 ] || return 0
+  bj=$("$AWS_BIN" codebuild "$gcmd" --region "$AWS_REGION" --ids "${ids[@]}" \
+    --output json 2>/dev/null) || return 0
   while IFS= read -r old_id; do
     [ -n "$old_id" ] || continue
-    "$AWS_BIN" codebuild stop-build-batch --region "$AWS_REGION" \
-      --id "$old_id" >/dev/null 2>&1 || true
-  done < <(printf '%s' "$bj" | jq -r --arg br "$BRANCH" '.buildBatches[]?
-    | select(.buildBatchStatus=="IN_PROGRESS"
-      and ((.sourceVersion//"main")==$br)) | .id' 2>/dev/null)
+    "$AWS_BIN" codebuild "$scmd" --region "$AWS_REGION" --id "$old_id" \
+      >/dev/null 2>&1 || true
+  done < <(printf '%s' "$bj" | jq -r --arg br "$BRANCH" --arg hr "$HEAD_REF" \
+    --arg a "$arr" --arg s "$stf" '.[$a][]?|select(.[$s]=="IN_PROGRESS" and
+      (((.environment.environmentVariables//[])
+        |map(select(.name=="MEANDERS_HEAD_REF")|.value)[0]
+        //.sourceVersion//"main") as $r | ($r==$br or $r==$hr)))|.id' \
+    2>/dev/null)
+}
+cancel_superseded() {
+  stop_superseded_kind list-builds-for-project batch-get-builds stop-build \
+    builds buildStatus
+  [ "$DOCS_ONLY" -eq 0 ] || return 0
+  stop_superseded_kind list-build-batches-for-project batch-get-build-batches \
+    stop-build-batch buildBatches buildBatchStatus
+}
+resolve_git_shas() {
+  local gr=""
+  if [ -z "$COMMIT_SHA" ]; then
+    git rev-parse --is-inside-work-tree >/dev/null 2>&1 && gr="." \
+      || { git -C "${HERE}/../.." rev-parse --is-inside-work-tree \
+        >/dev/null 2>&1 && gr="${HERE}/../.."; }
+    [ -n "$gr" ] || die "MEANDERS_COMMIT_SHA/--sha required outside git" 2
+    COMMIT_SHA=$(git -C "$gr" rev-parse --verify "${BRANCH}^{commit}" \
+      2>/dev/null || git -C "$gr" rev-parse --verify HEAD 2>/dev/null || true)
+    [ -n "$PREV_SHA" ] || PREV_SHA=$(git -C "$gr" rev-parse --verify \
+      "${COMMIT_SHA}~1" 2>/dev/null || true)
+  fi
+  [[ "$COMMIT_SHA" =~ ^[0-9a-f]{64}$ ]] \
+    || die "COMMIT_SHA must be 64-char SHA-256 hex" 2
+  [ -r "$BUILDSPEC_FILE" ] || die "missing buildspec: $BUILDSPEC_FILE" 2
 }
 start_build() {
-  local sj bid
+  local sj bid sub="start-build" jqf='.build.id'
+  resolve_git_shas
+  local -a ov=("name=MEANDERS_COMMIT_SHA,value=${COMMIT_SHA},type=PLAINTEXT"
+    "name=MEANDERS_HEAD_REF,value=${HEAD_REF},type=PLAINTEXT")
+  [ -z "$PREV_SHA" ] \
+    || ov+=("name=MEANDERS_PREV_SHA,value=${PREV_SHA},type=PLAINTEXT")
   cancel_superseded
-  if [ "$USE_BATCH" -eq 1 ]; then
-    sj=$("$AWS_BIN" codebuild start-build-batch --region "$AWS_REGION" \
-      --project-name "$TARGET_PROJ" --source-version "$BRANCH" --output json) \
-      || die "start-build-batch failed" 1
-    bid=$(printf '%s' "$sj" | jq -er '.buildBatch.id') \
-      || die "missing buildBatch.id" 1
-  else
-    sj=$("$AWS_BIN" codebuild start-build --region "$AWS_REGION" \
-      --project-name "$TARGET_PROJ" --source-version "$BRANCH" --output json) \
-      || die "start-build failed" 1
-    bid=$(printf '%s' "$sj" | jq -er '.build.id') || die "missing build.id" 1
-  fi
+  [ "$USE_BATCH" -eq 1 ] && { sub="start-build-batch"; jqf='.buildBatch.id'; }
+  sj=$("$AWS_BIN" codebuild "$sub" --region "$AWS_REGION" \
+    --project-name "$TARGET_PROJ" \
+    --buildspec-override "file://${BUILDSPEC_FILE}" \
+    --environment-variables-override "${ov[@]}" --output json) \
+    || die "${sub} failed" 1
+  bid=$(printf '%s' "$sj" | jq -er "$jqf") || die "missing build id" 1
   [[ "$bid" =~ ^[A-Za-z0-9][A-Za-z0-9_.:-]*$ ]] && [[ "$bid" != *".."* ]] \
     || die "invalid build id: $bid" 1
   ACTIVE_BATCH=$USE_BATCH; ACTIVE_ID=$bid; BUILD_DONE=0
@@ -265,17 +284,13 @@ start_build() {
 poll_build() {
   local pj t0 t1 j_el="" empty_n=0 grp_n=1
   t0=$(date -u +%s)
+  local gc="batch-get-builds" jqst='.builds[0].buildStatus // ""'
+  [ "$ACTIVE_BATCH" -eq 1 ] && { gc="batch-get-build-batches"
+    jqst='.buildBatches[0].buildBatchStatus // ""'; }
   while :; do
-    if [ "$ACTIVE_BATCH" -eq 1 ]; then
-      pj=$("$AWS_BIN" codebuild batch-get-build-batches --region "$AWS_REGION" \
-        --ids "$ACTIVE_ID" --output json) || die "batch-get-build-batches err" 1
-      BUILD_STATUS=$(printf '%s' "$pj" | jq -r '.buildBatches[0]
-        .buildBatchStatus // ""')
-    else
-      pj=$("$AWS_BIN" codebuild batch-get-builds --region "$AWS_REGION" \
-        --ids "$ACTIVE_ID" --output json) || die "batch-get-builds failed" 1
-      BUILD_STATUS=$(printf '%s' "$pj" | jq -r '.builds[0].buildStatus // ""')
-    fi
+    pj=$("$AWS_BIN" codebuild "$gc" --region "$AWS_REGION" --ids "$ACTIVE_ID" \
+      --output json) || die "${gc} failed" 1
+    BUILD_STATUS=$(printf '%s' "$pj" | jq -r "$jqst")
     printf '%s\n' "$pj" > "${WORK_DIR}/poll.json"
     case "$BUILD_STATUS" in
       SUCCEEDED|FAILED|FAULT|TIMED_OUT|STOPPED) BUILD_DONE=1; break ;;
@@ -309,9 +324,8 @@ download_and_prune() {
   [[ "$safe_id" =~ ^[A-Za-z0-9][A-Za-z0-9_-]*$ ]] || die "unsafe build id" 1
   mkdir -p "$ART_DIR"; STAGING_DIR="${ART_DIR}/.staging-${safe_id}.$$"
   mkdir -p "$STAGING_DIR"
-  loc=$(jq -r '(.builds[0].artifacts.location //
-    .buildBatches[0].artifacts.location // "")' "${WORK_DIR}/poll.json" \
-    2>/dev/null || true)
+  loc=$(jq -r '(.builds[0]//.buildBatches[0]).artifacts.location//""' \
+    "${WORK_DIR}/poll.json" 2>/dev/null || true)
   case "$loc" in
     arn:aws*:s3:::*) s3_uri="s3://${loc#arn:aws*:s3:::}" ;;
     s3://*) s3_uri="$loc" ;;
@@ -361,9 +375,7 @@ evaluate_codebuild() {
   if [ -n "$ec" ]; then
     "$REPORT_BIN" fail --run-id "$RUN_ID" --stage "$STAGE" --source codebuild \
       --error-code "$ec" --failure-class "$fc" --shard "$SHARD" --repo "$REPO" \
-      --artifact-path "$ARTIFACT_OUT" --summary "$sum"
-    return "$rc"
-  fi
+      --artifact-path "$ARTIFACT_OUT" --summary "$sum"; return "$rc"; fi
   if [ "$ELAPSED" -gt "$WARN_SECS" ]; then
     echo "WARNING: CodeBuild ${ACTIVE_ID} took ${ELAPSED}s (> ${WARN_SECS}s" \
       "target); recommend --batch dynamic splitting" >&2; fi
