@@ -267,8 +267,8 @@ R14 (implemented in `tools/hooks/readiness/rules-r14.sh`, ADR-0086, `REQ-23-090`
 | `checkpoint.hysteresis_minutes` | 14 | 10 | 10 (fixed) | minutes | Owner (ADR) | Yes | stated (part 14 gives one fixed value) |
 | `aegis.lessons_cache.ttl_minutes` | 14 | 15 | 1 to 60 | minutes | Operator | No | approved |
 | `gates.mutation.min_score` | 15 | 90 | 80 to 100 | percent | Owner (ADR) | No | approved (ADR-0098; all other tests and coverage remain 100 percent) |
-| `openevolve.standard.iterations` | 24 | 10 | 3 to 50 | iterations | Owner | No | approved (ADR-0111) |
-| `openevolve.standard.min_candidates` | 24 | 2 | 2 to 5 | candidates | Owner | No | approved (ADR-0111) |
+| `openevolve.standard.iterations` | 24 | 10 | 3 to 50 (deprecated, ADR-0112) | iterations | Owner | No | approved (ADR-0111) |
+| `openevolve.standard.min_candidates` | 24 | 2 | 2 to 5 (deprecated, ADR-0112) | candidates | Owner | No | approved (ADR-0111) |
 | `openevolve.ultra.iterations` | 24 | 100 | 10 to 1000 | iterations | Owner | No | approved (ADR-0111) |
 | `openevolve.ultra.islands` | 24 | 2 | 1 to 8 | islands | Owner | No | approved (ADR-0111) |
 | `openevolve.seed` | 24 | 42 | 0 to 2147483647 | seed | Operator | No | approved (ADR-0111) |

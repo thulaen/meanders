@@ -118,7 +118,7 @@ is also sent as an `aegis.gate.result` event once Aegis exists. Until then the s
 | R10 Code column | For each cited ID, its traceability row is staged and its Code cell, trimmed and compared in lower case, is no longer `none yet`, empty or `-` | commit |
 | R11 Hooks and skills | A staged change to `.claude/skills/*`, `tools/hooks/*`, `.claude/hooks/*`, any file whose name contains `lefthook` (any case, extension `.yml`, `.yaml`, `.toml`, `.json` or none, any depth, never under `docs/` and never Markdown: `lefthook.yml`, `lefthook-local.toml`, `lefthook.json`, `.lefthook.toml`, `.config/lefthook.json`), `.githooks/*` (and the bare directory path `.githooks`, `.claude/skills`, `.claude/hooks` or `tools/hooks`, as a gitlink or symlink), `.claude/settings.json` or `.claude/settings.local.json` (they wire hooks) has an `Owner-Approval: ADR-<NNNN>` trailer that names an existing ADR (found by the glob `docs/adr/NNNN-*.md`, which must match exactly one file; the file is read from the parent commit, so it must already exist there and the commit must not change it) with the line `Status: Accepted` and a line that starts `Decided by: Owner`. The check cannot prove who typed the ADR, so Tier 3 also compares it with the commit history of the ADR (known limit, see below) | commit |
 | R12 Conflicting defaults | A setting name in backticks followed, in the same cell or sentence, by the word `default` and a value is a default. The value is the next token made of letters, digits and `.` `_` `:` `/` `%` `-`, with a trailing `.` or `,` removed (so `default 0.5` is the value `0.5`). The same name with two different values anywhere in the spec or traceability files fails until one is fixed. Forms such as "off by default" are ignored | whole tree |
-| R13 Foresight evidence | For every non-exempt commit (after `tools/hooks/readiness/BASELINE`, skipping commits whose `Gates-Passed:` precedes `0.6.0` on `--commit`) that stages code (`*.java`, `*.ts`, `*.tsx`, `*.php`, or `tools/hooks/**/*.sh` excluding `tools/hooks/tests/*`), verifies `OpenEvolve: <run-id>` (rejecting `skipped (plumbing)` per ADR-0111) against `${MEANDERS_EVIDENCE_DIR:-{DATA_ROOT}/openevolve}/<run-id>/evidence.json` (part 24, ADR-0111, ADR-0097, ADR-0098): valid `run_id` (`^[A-Za-z0-9._-]{1,64}$`, no `..`), `schema_version` = `1`, `tree_hash` matching staged `git write-tree` (or `<sha>^{tree}`), `tests_passed: true`, `mutation_score_pct >= 90` with `mutants_killed * 100 >= 90 * non_equiv` and `mutants_killed + surviving_mutants == non_equiv` (historical `0.6.0`/`0.7.0` records with `surviving_mutants: 0` remain accepted), every `equivalent_mutants` entry has non-empty `reason`, `"PASS"` in `reviews` for every token in `Reviews:` and `Domain-Reviews:`, non-empty `lessons_checked`, non-empty `preflight_mutants`, Mode A (`"standard"`) requires `candidates_evaluated` (`>= 2`) and `winning_candidate`, and Mode B (`"ultra"`) is mandatory when `// EVOLVE-BLOCK-START` or any algorithmic path from part 24 is touched and enforces non-empty `research`, `evolution`, and `holdout` (`regressed: false`, `kept` in `champion\|baseline`). Fails closed (exit 2) if the local evidence directory is missing or unreadable, except in clean-room Tier 3 CI (`MEANDERS_CI=1` / `--ci`, Gap 233) where R13 validates trailer format and `skipped*` ban while CI triggers Mode B checks on algorithmic paths and recomputes tests/coverage/mutation directly | commit |
+| R13 Foresight evidence | For every non-exempt commit (after `tools/hooks/readiness/BASELINE`, skipping commits whose `Gates-Passed:` precedes `0.6.0` on `--commit`) that stages code (`*.java`, `*.ts`, `*.tsx`, `*.php`, or `tools/hooks/**/*.sh` excluding `tools/hooks/tests/*`), verifies `OpenEvolve: <run-id>` (rejecting `skipped (plumbing)` per ADR-0111) against `${MEANDERS_EVIDENCE_DIR:-{DATA_ROOT}/openevolve}/<run-id>/evidence.json` (part 24, ADR-0111, ADR-0097, ADR-0098): valid `run_id` (`^[A-Za-z0-9._-]{1,64}$`, no `..`), `schema_version` = `1`, `tree_hash` matching staged `git write-tree` (or `<sha>^{tree}`), `tests_passed: true`, `mutation_score_pct >= 90` with `mutants_killed * 100 >= 90 * non_equiv` and `mutants_killed + surviving_mutants == non_equiv` (historical `0.6.0`/`0.7.0` records with `surviving_mutants: 0` remain accepted), every `equivalent_mutants` entry has non-empty `reason`, `"PASS"` in `reviews` for every token in `Reviews:` and `Domain-Reviews:`, non-empty `lessons_checked`, non-empty `preflight_mutants`, every record runs Ultra mode (`"ultra"`, ADR-0112; `"standard"` is retired and refused) with `candidates_evaluated` (`>= 2`) and `winning_candidate` plus non-empty `research`, `evolution`, and `holdout` (`regressed: false`, `kept` in `champion\|baseline`). Fails closed (exit 2) if the local evidence directory is missing or unreadable, except in clean-room Tier 3 CI (`MEANDERS_CI=1` / `--ci`, Gap 233) where R13 validates trailer format and `skipped*` ban while CI triggers Mode B checks on algorithmic paths and recomputes tests/coverage/mutation directly | commit |
 | R14 Part 27 SSOT compliance | Enforces both checks owned by part 27 (`Readiness rule R14 specification`, ADR-0074, ADR-0111, ADR-0097 / Gap 234) across `docs/spec/*.md`, `docs/traceability/*.md`, and `docs/methods/*.md` (respecting `uses <setting> (owned by ...)` references in `docs/methods/`): (1) **No restated value:** fails when a non-owning file writes a backticked Part 27 setting followed in the same sentence or cell by a numeric literal with a unit or an explicit `default <val>`; (2) **No unowned setting:** fails when any spec file introduces a backticked setting matching `^[a-z][a-z0-9_]*\.[a-z][a-z0-9_.]*$` next to `default <val>` (R12 grammar) that is not registered in Part 27. Honors all Part 27 exemptions (fenced code blocks, Part 27 registry table, historical ADRs, `OWNER-DECISIONS.md`, non-setting tokens such as `llama.cpp` and naming patterns such as `module.feature`) | whole tree |
 
 **Test cases** (`tools/hooks/tests/test-readiness.sh`, one fixture repository per
@@ -157,17 +157,18 @@ case, run by the `readiness-tests` hook and in Tier 2):
     families, a missing paired family file in `docs/methods/`, and a method
     heading with no non-withdrawn row each fail; a withdrawn method row keeps
     its ID and passes R2 while not satisfying method-heading coverage.
-19. R13 Foresight evidence (ADR-0111, ADR-0097, ADR-0098, part 24):
-    Mode A (`standard`) passes on a non-algorithmic commit with matching
+19. R13 Foresight evidence (ADR-0111, ADR-0112, ADR-0097, ADR-0098, part 24):
+    Ultra mode (`"ultra"`) passes on every code commit with matching
     `tree_hash`, green tests, `mutation_score_pct >= 90` (`mutants_killed * 100
     >= 90 * non_equiv`), all claimed reviews `PASS`, non-empty `lessons_checked`
-    and `preflight_mutants`, `>= 2` `candidates_evaluated`, and
-    `winning_candidate`; `OpenEvolve: skipped (plumbing)`, malformed `run_id`
+    and `preflight_mutants`, `>= 2` `candidates_evaluated` with
+    `winning_candidate`, and non-empty `research`, `evolution`, and `holdout`
+    (`regressed: false`); `OpenEvolve: skipped (plumbing)`, malformed `run_id`
     (`..`), missing local record, stale `tree_hash`, failing tests, mutation
     score below 90 percent (`89%`), missing review verdict, empty
-    lessons/preflight, fewer than 2 candidates in Mode A, missing local evidence
-    dir (exit 2), and Mode A on an algorithmic path or `// EVOLVE-BLOCK-START`
-    diff each fail; valid Mode B (`ultra`) passes, and clean-room Tier 3 CI
+    lessons/preflight, fewer than 2 candidates, missing research, evolution,
+    or holdout fields, a regressed holdout, `"standard"` mode anywhere, or a
+    missing local evidence dir (exit 2) each fail; clean-room Tier 3 CI
     (`MEANDERS_CI=1`) passes trailer checks without the local evidence dir.
 20. R14 Part 27 SSOT compliance (ADR-0074, ADR-0111, part 27): a clean tree
     passes; restating `(default ...)` or a numeric literal with a unit next to
@@ -266,9 +267,10 @@ case, run by the `readiness-tests` hook and in Tier 2):
   IDs and file names only (ADR-0019).
 * R13 edge cases: missing or unreadable `${MEANDERS_EVIDENCE_DIR}` exits 2
   fail-closed in local mode (clean-room Tier 3 CI uses `MEANDERS_CI=1` / `--ci`,
-  Gap 233); `run_id` containing `..` or `/` fails F1; mixing a
-  non-algorithmic file with an algorithmic path or `// EVOLVE-BLOCK-START`
-  requires Mode B (`"ultra"`); commits touching only `tools/hooks/tests/*` stay
+  Gap 233); `run_id` containing `..` or `/` fails F1; a `// EVOLVE-BLOCK-START`
+  marker or algorithmic path stays as an explicit intent flag and changes
+  nothing, because every code commit already runs Ultra; commits touching only
+  `tools/hooks/tests/*` stay
   under R7–R11 without requiring `OpenEvolve:`; historical commits predating
   `GATE_VERSION` `0.6.0` are grandfathered on `--commit`, and historical
   `0.6.0`/`0.7.0` records carrying `surviving_mutants: 0` remain valid
@@ -343,7 +345,7 @@ case, run by the `readiness-tests` hook and in Tier 2):
    (tenth mandatory core review covering the 14 clean-code principles plus
    readability, scalability/extendability, and easy rollback; `Owner-Approval:
    ADR-0095`); update `openevolve/SKILL.md` to `{DATA_ROOT}`, 300 lines/class,
-   Mode A / Mode B zero-skip rules, and `>= 90` percent mutation score
+   Ultra-only zero-skip rules, and `>= 90` percent mutation score
    (ADR-0098); update `code-review/SKILL.md` to 300 lines/class; add the
    explicit runtime errors and crash paths checklist to both
    `code-review/SKILL.md` and `qa-review/SKILL.md` (`Owner-Approval:
@@ -490,8 +492,7 @@ and approves the hook edit (ADR-0031, R11).
   example a `*.ts` file outside `src/`, `backend/` and `frontend/`) adds
   `spec-compliance` and `api-contract`.
 * `openevolve` stays outside the receipt skill set and follows zero-skip
-  ADR-0111 (Mode A Standard Evolution / Mode B Full Ultra Evolution, enforced
-  by R13).
+  Ultra-only rules (ADR-0111, ADR-0112, enforced by R13).
 * Short skill names map deterministically to `.claude/skills/<dir>/SKILL.md`
   (`docs` maps to `documentation-review`; every other short name `<x>` maps to
   `<x>-review`). Missing `SKILL.md` fails closed.

@@ -25,7 +25,7 @@ Exit gate: `B2-EXIT` (Slice 2 and Slice 3 BDD green, WireMock/Testcontainers 100
 * **REQ IDs:** `REQ-08-042`, `REQ-08-064`, `REQ-32-003`, `REQ-32-013`
 * **Deliverable:** PostgreSQL `modelhub` schema owning all model versions (`STAGED`, `SHADOW`, `ACTIVE`, `RETIRED`), embedding-space metadata, atomic base-model + LoRA adapter pinning (retaining 5 prior adapters), and startup SHA-256 verification on local GGUF, ONNX, and CoreNLP weight files (Gap 180).
 * **Verification Commands:** `./gradlew -p backend :test --tests 'org.meanders.modelhub.registry.*' -PtargetPackage='org.meanders.modelhub.registry' :jacocoTestCoverageVerification :pitest` (`100%` cov, `>= 90%` mut).
-* **Est. Context Budget:** `215k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `215k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B2-02 Implement `modelhub` HTTP clients for `llama.cpp` (`llm-embed`, `llm-rerank`, heavy LLM) and `onnx`
 
@@ -36,7 +36,7 @@ Exit gate: `B2-EXIT` (Slice 2 and Slice 3 BDD green, WireMock/Testcontainers 100
 * **REQ IDs:** `REQ-06-043`, `REQ-28-007`, `REQ-28-010`
 * **Deliverable:** Size-limited, timeout-bounded, circuit-broken HTTP clients returning typed `ModelError` failures, including streaming `JsonParser` client support for `llama.cpp` `--pooling none` (Gap 242), verified with WireMock fault stubs.
 * **Verification Commands:** `./gradlew -p backend :test --tests 'org.meanders.modelhub.client.*' -PtargetPackage='org.meanders.modelhub.client' :jacocoTestCoverageVerification :pitest` (`100%` cov, `>= 90%` mut).
-* **Est. Context Budget:** `205k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `205k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B2-03 Implement `xenforo` API client, guest-equivalent key canary, and SSRF-safe `crawl` guard
 
@@ -47,7 +47,7 @@ Exit gate: `B2-EXIT` (Slice 2 and Slice 3 BDD green, WireMock/Testcontainers 100
 * **REQ IDs:** `REQ-05-036`, `REQ-05-037`, `REQ-05-043`, `REQ-05-048`, `REQ-05-069`, `REQ-13-029`, `REQ-28-004`
 * **Deliverable:** Pull-only XenForo REST client enforcing zero-privilege guest-equivalent API key or startup negative private-node canary with `XF-Api-User: 0` (Gap 247), `message_state = visible` & `discussion_state = visible`, sanctioned WAF `BlockedByWaf` handling (Gap 186), staggered ISP-outage reconnect queue (Gap 179), and per-hop DNS-pinned SSRF/RFC-1918 redirect guard (Gap 191).
 * **Verification Commands:** `./gradlew -p backend :test --tests 'org.meanders.xenforo.client.*' -PtargetPackage='org.meanders.xenforo.client' :jacocoTestCoverageVerification :pitest` (`100%` cov, `>= 90%` mut).
-* **Est. Context Budget:** `230k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `230k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B2-04 Implement `xenforo` forgiving BBCode AST parser and UTF-8 byte-offset normalizer
 
@@ -58,7 +58,7 @@ Exit gate: `B2-EXIT` (Slice 2 and Slice 3 BDD green, WireMock/Testcontainers 100
 * **REQ IDs:** `REQ-05-012`, `REQ-06-017`, `REQ-10-018`, `REQ-10-058`, `REQ-13-041`, `REQ-29-004`
 * **Deliverable:** Forgiving Java BBCode parser mirroring XenForo unclosed/misnested tag rules (Gap 105), `\n`-normalized UTF-8 byte-offset calculator (Gap 98), unsafe-zone detector (`[QUOTE]`, `[CODE]`, `[HEADING]`, `[PLAIN]`, `[SPOILER]`, `[USER]`, `[ATTACH]`, `[TABLE]`, `[HIDE]`, signatures, dynamic `xf_bb_code` registry; Gaps 104, 247, 255), and Jazzer fuzz target.
 * **Verification Commands:** `./gradlew -p backend :test --tests 'org.meanders.xenforo.bbcode.*' -PtargetPackage='org.meanders.xenforo.bbcode' :jacocoTestCoverageVerification :pitest` (`100%` cov, `>= 90%` mut).
-* **Est. Context Budget:** `235k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `235k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B2-05 Implement `xenforo` multi-page schema, initial backfill workflow, and completeness gate
 
@@ -69,7 +69,7 @@ Exit gate: `B2-EXIT` (Slice 2 and Slice 3 BDD green, WireMock/Testcontainers 100
 * **REQ IDs:** `REQ-02-031`, `REQ-02-049`, `REQ-05-038`, `REQ-05-069`, `REQ-26-017`
 * **Deliverable:** PostgreSQL `xenforo` tables keyed on `(site_id, content_type, xenforo_id, page_number)` (Gap 246) storing `thread_type`, `solution_post_id`, XRM `companion_thread_id`, reaction counts, attachment/image-alt/unfurl metadata, Temporal `ContinueAsNew` newest-first backfill, and `100%` backfill-completeness gate (Gap 121).
 * **Verification Commands:** `./gradlew -p backend :test --tests 'org.meanders.xenforo.sync.*' -PtargetPackage='org.meanders.xenforo.sync' :jacocoTestCoverageVerification :pitest` (`100%` cov, `>= 90%` mut).
-* **Est. Context Budget:** `245k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `245k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B2-06 Implement `xenforo` signed delta polling, merge/split reconciliation, and privacy deletion purges
 
@@ -80,7 +80,7 @@ Exit gate: `B2-EXIT` (Slice 2 and Slice 3 BDD green, WireMock/Testcontainers 100
 * **REQ IDs:** `REQ-05-039`, `REQ-05-040`, `REQ-05-041`, `REQ-05-042`, `REQ-05-069`, `REQ-13-052`
 * **Deliverable:** Incremental signed add-on delta + `xf_bb_code` poller (Gap 247), daily catch-up recomputing `(post_id -> page_number)` on shifts (Gap 246), HTTP 301 moderator-merge history transfer (Gap 100), thread-split self-link flagging (Gap 101), placed-link context-rot detection (Gap 228), and immediate deletion/restricted-node text purge + privacy tombstone emission.
 * **Verification Commands:** `./gradlew -p backend :test --tests 'org.meanders.xenforo.reconcile.*' -PtargetPackage='org.meanders.xenforo.reconcile' :jacocoTestCoverageVerification :pitest` (`100%` cov, `>= 90%` mut).
-* **Est. Context Budget:** `240k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `240k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B2-07 Implement `google` OAuth loopback, encrypted token storage, and callback log scrubbing
 
@@ -91,7 +91,7 @@ Exit gate: `B2-EXIT` (Slice 2 and Slice 3 BDD green, WireMock/Testcontainers 100
 * **REQ IDs:** `REQ-05-014`, `REQ-05-016`, `REQ-05-018`, `REQ-05-020`, `REQ-13-069`, `REQ-13-071`, `REQ-28-005`
 * **Deliverable:** Loopback OAuth flow encrypting refresh tokens via `security` KEK/DEK envelope, scrubbing `code=`/`state=` from access logs & OTel URL spans (Gap 194), and isolating `invalid_grant` P1 halts per connector.
 * **Verification Commands:** `./gradlew -p backend :test --tests 'org.meanders.google.auth.*' -PtargetPackage='org.meanders.google.auth' :jacocoTestCoverageVerification :pitest` (`100%` cov, `>= 90%` mut).
-* **Est. Context Budget:** `185k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `185k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B2-08 Implement `google` Search Console adapter: split query sets, `dataState`, sub-partitioning, URL Inspection, and sitemap check
 
@@ -102,7 +102,7 @@ Exit gate: `B2-EXIT` (Slice 2 and Slice 3 BDD green, WireMock/Testcontainers 100
 * **REQ IDs:** `REQ-05-022`, `REQ-05-023`, `REQ-05-024`, `REQ-05-025`, `REQ-05-026`, `REQ-05-070`, `REQ-32-013`
 * **Deliverable:** Monthly partitioned non-mixable page-total vs `(page, query)` tables (Gap 130), 3 bounded query sets (`[date,page]`, `[date,page,query]`, `[date,country,device]`), build-verified page size/daily cap paging with `dimensionFilterGroups` URL-prefix sub-partitioning, explicit `dataState: "final"` vs `"all"` lag handling (Gap 256), URL Inspection API, and XML sitemap verifier (Gaps 122, 124).
 * **Verification Commands:** `./gradlew -p backend :test --tests 'org.meanders.google.gsc.*' -PtargetPackage='org.meanders.google.gsc' :jacocoTestCoverageVerification :pitest` (`100%` cov, `>= 90%` mut).
-* **Est. Context Budget:** `250k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `250k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B2-09 Implement `google` GA4 Data API adapter, `(other)` metadata detector, and `google / organic` capture ratio
 
@@ -113,7 +113,7 @@ Exit gate: `B2-EXIT` (Slice 2 and Slice 3 BDD green, WireMock/Testcontainers 100
 * **REQ IDs:** `REQ-05-029`, `REQ-05-030`, `REQ-05-031`, `REQ-05-032`, `REQ-05-068`
 * **Deliverable:** Token-quota GA4 Data API poller inspecting sampling, Signals thresholding, and `dataLossFromOtherRowGrouping` metadata, integrating first-party aggregate click fallback from `/feedback`, and computing rolling per-cluster capture ratio strictly on `google / organic` sessions divided by GSC clicks (Gaps 131, 256).
 * **Verification Commands:** `./gradlew -p backend :test --tests 'org.meanders.google.ga4.*' -PtargetPackage='org.meanders.google.ga4' :jacocoTestCoverageVerification :pitest` (`100%` cov, `>= 90%` mut).
-* **Est. Context Budget:** `215k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `215k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B2-10 Implement Bing Webmaster, PageSpeed/CrUX fallback, sanitized access-log importer, and Search Status feed parser
 
@@ -124,7 +124,7 @@ Exit gate: `B2-EXIT` (Slice 2 and Slice 3 BDD green, WireMock/Testcontainers 100
 * **REQ IDs:** `REQ-05-033`, `REQ-05-034`, `REQ-05-035`, `REQ-05-070`, `REQ-28-005`
 * **Deliverable:** Bing Webmaster poller (core-update control baseline, Gap 128), PageSpeed/CrUX poller with template-grouped `NoFieldData` fallback (Gap 135), optional IP-stripped crawler-verified access-log importer (Gap 133), and 4-state Google Search Status feed parser (`PRE_ANNOUNCED`, `ROLLING_OUT`, `COMPLETE`, `UNCONFIRMED` per Parts 21 and 26).
 * **Verification Commands:** `./gradlew -p backend :test --tests 'org.meanders.google.external.*' -PtargetPackage='org.meanders.google.external' :jacocoTestCoverageVerification :pitest` (`100%` cov, `>= 90%` mut).
-* **Est. Context Budget:** `225k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `225k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B2-11 Implement `nlp` exact Java Qwen BPE / WordPiece tokenizers, per-paragraph language ID, and safety/trust gate
 
@@ -245,7 +245,7 @@ Exit gate: `B2-EXIT` (Slice 2 and Slice 3 BDD green, WireMock/Testcontainers 100
 * **REQ IDs:** `REQ-11-026`, `REQ-11-027`, `REQ-11-032`, `REQ-11-070`, `REQ-11-071`, `REQ-28-007`, `REQ-28-010`
 * **Deliverable:** Fail-closed OPA HTTP client (`integration.opa.timeout_ms`), versioned Rego policy bundle (tier permissions, taint barriers, non-body field caps), Z3 Java bindings SMT solver (bounded within `256 MB` headroom, Gap 252), and deterministic plain-English unsat-core / statistics translator with concrete numeric examples (Gap 198, `AGENTS.md` rule 13).
 * **Verification Commands:** `./gradlew -p backend :test --tests 'org.meanders.policy.*' -PtargetPackage='org.meanders.policy' :jacocoTestCoverageVerification :pitest` (`100%` cov, `>= 90%` mut).
-* **Est. Context Budget:** `235k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `235k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B2-22 Implement `searchmodel` module: Core Update models, leakage-free forecasting, MCTS, and synthetic cold-start retirement
 
@@ -267,7 +267,7 @@ Exit gate: `B2-EXIT` (Slice 2 and Slice 3 BDD green, WireMock/Testcontainers 100
 * **REQ IDs:** `REQ-11-072`, `REQ-11-073`, `REQ-11-074`, `REQ-11-075`
 * **Deliverable:** Per-site owner preference model (`policy.owner_preference_model` flag + M1.10 kill switch, never weakening hard safety/SMT/privacy invariants) and heavy-window-trained step-level Process Reward Verifier (`policy.process_reward_verifier` flag + M1.10 kill switch, strictly subordinate to Z3 `UNSAT`/`UNKNOWN` verdicts with persisted step scores).
 * **Verification Commands:** `./gradlew -p backend :test --tests 'org.meanders.policy.learning.*' -PtargetPackage='org.meanders.policy.learning' :jacocoTestCoverageVerification :pitest` (`100%` cov, `>= 90%` mut).
-* **Est. Context Budget:** `235k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `235k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B2-24 Implement Slice 2 BDD scenarios (Journeys 2 & 3: XenForo sync and Google/GA4 ingest)
 
@@ -278,7 +278,7 @@ Exit gate: `B2-EXIT` (Slice 2 and Slice 3 BDD green, WireMock/Testcontainers 100
 * **REQ IDs:** `REQ-29-008`, `REQ-29-009`
 * **Deliverable:** Executable Given/When/Then BDD suite covering Journey 2 (HTTP 429 retry, edits, moves, merges, splits, deletion text purge, restricted-node exclusion) and Journey 3 (OAuth loopback, 16-month backfill, `dataState` lag replacement, GA4 metadata lineage, 429 backoff, isolated `invalid_grant` P1 halt) via Testcontainers + WireMock.
 * **Verification Commands:** `./gradlew -p backend :test --tests 'org.meanders.bdd.Slice2*'` (`100%` pass).
-* **Est. Context Budget:** `185k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `185k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B2-25 Implement Slice 3 (Journey 4) and Search Model (Journey 12, Part 29 Slice 4) BDD scenarios
 
@@ -289,7 +289,7 @@ Exit gate: `B2-EXIT` (Slice 2 and Slice 3 BDD green, WireMock/Testcontainers 100
 * **REQ IDs:** `REQ-29-010`, `REQ-29-018`
 * **Deliverable:** Executable Given/When/Then BDD suite covering Journey 4 (Slice 3: OpenSearch blue/green alias swap, zero-BM25 Learned Sparse + dense RRF, PostgreSQL fallback on OpenSearch outage, AGE bitemporal graph) and early verification of Journey 12 (Part 29 Slice 4: Search Status update feed, non-pausing flags, leakage-free forecasting, MCTS + Z3 SMT + PRV, synthetic cold-start retirement).
 * **Verification Commands:** `./gradlew -p backend :test --tests 'org.meanders.bdd.Slice3*'` (`100%` pass).
-* **Est. Context Budget:** `190k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `190k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B2-26 Repeat Stage B2 walking-skeleton measurement report (including OpenSearch, ONNX, and CoreNLP subprocesses)
 
@@ -300,7 +300,7 @@ Exit gate: `B2-EXIT` (Slice 2 and Slice 3 BDD green, WireMock/Testcontainers 100
 * **REQ IDs:** `REQ-33-003`, `REQ-33-005`, `REQ-34-020`
 * **Deliverable:** Re-run Part 33 measurements with live `xenforo`, `google`, `nlp` (CoreNLP Pass 1/Pass 2 JFR subprocess RSS proof), `embedding`, `knowledge`, `retrieval` (OpenSearch Faiss `256mb` breaker), and `searchmodel` under the synthetic bootstrap corpus confirming every limit stays within Part 34.
 * **Verification Commands:** `bash tools/measure/tests/test-b2-measurements.sh && bash tools/measure/run-b2-measurements.sh` (`100%` pass within Part 34 ceilings).
-* **Est. Context Budget:** `150k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `150k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B2-EXIT Stage B2 Exit Gate Verification
 

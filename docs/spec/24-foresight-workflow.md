@@ -1,6 +1,6 @@
 # Foresight workflow
 
-Status: Approved by the owner on 2026-12-07 (ADR-0111, ADR-0095, ADR-0097, ADR-0098, ADR-0104)
+Status: Approved by the owner on 2026-12-07 (ADR-0111, ADR-0112, ADR-0095, ADR-0097, ADR-0098, ADR-0104)
 Part: 24 of the Meanders specification
 Related: [part 15](15-quality-gates.md), [part 23](23-aegis-and-quality-loop.md),
 [part 34](34-operating-profile-and-resource-budget.md),
@@ -11,7 +11,8 @@ Related: [part 15](15-quality-gates.md), [part 23](23-aegis-and-quality-loop.md)
 [ADR-0098](../adr/0098-ninety-percent-mutation-bar-hundred-percent-all-other-gates.md),
 [ADR-0104](../adr/0104-spot-auto-issues-jit-tests-infer-guava-assertj-chaos-sync.md),
 [ADR-0107](../adr/0107-aws-codebuild-ireland-and-full-gcp-removal.md),
-[ADR-0111](../adr/0111-openevolve-mandatory-workflow.md)
+[ADR-0111](../adr/0111-openevolve-mandatory-workflow.md),
+[ADR-0112](../adr/0112-always-ultra-all-coding-tasks.md)
 
 ## Purpose
 
@@ -19,7 +20,7 @@ Every coding task runs the open-source OpenEvolve evolutionary coding framework
 with zero skip paths (ADR-0111) so an agent writes code that passes every test
 at 100 percent, meets the 90 percent mutation bar
 (`gates.mutation.min_score`, ADR-0098), checks Aegis lessons, and passes every
-review before the commit. This part defines the two mandatory execution modes,
+review before the commit. This part defines the single mandatory execution mode,
 the host-only runtime, the evidence record schema, and readiness rule R13.
 
 ## Host-only runtime (ADR-0111, part 34)
@@ -39,36 +40,28 @@ ADR-0107.
   stage holds the window.
 * The agent invokes it; the owner never runs it by hand.
 
-## Two mandatory modes (ADR-0111, ADR-0098)
+## One mandatory mode: Ultra (ADR-0112, ADR-0098)
 
 Skipping is permanently rejected by the commit hook and Tier 3. Every code
 commit (`*.java`, `*.ts`, `*.tsx`, `*.php`, and `tools/hooks/**/*.sh` excluding
-`tools/hooks/tests/*`) carries `OpenEvolve: <run-id>` and runs one of two modes:
+`tools/hooks/tests/*`) carries `OpenEvolve: <run-id>` and runs Ultra mode
+(`"mode": "ultra"`).
 
-* **Standard mode (`"mode": "standard"`):** Mandatory for non-algorithmic code
-  (DTOs, Spring configuration beans, SQL migrations, dashboard layout, simple
-  CRUD controllers, and hook/tooling shell scripts). It runs a small iteration
-  budget (`openevolve.standard.iterations`, owned by part 27), evaluates at
-  least `openevolve.standard.min_candidates` distinct candidate
-  implementations against clarity, complexity, allocation and latency, 100
-  percent test and coverage pass (F3), `>= 90` percent mutation score (F4,
-  ADR-0098), and all required reviews (F5). It reads Aegis lessons (F6),
-  declares pre-flight expected mutants per edge case (F8), and records the
-  evaluated candidates and winning candidate in `evidence.json`. It does not run
-  multi-island search or holdout verification (F10–F12).
-* **Ultra mode (`"mode": "ultra"`):** Mandatory for algorithmic, ranking,
-  retrieval, embedding, NLP, knowledge-graph, link-graph, search-model,
-  content or link method, meta-algorithm, or performance-sensitive code. It is
-  triggered automatically whenever a staged diff contains
-  `EVOLVE-BLOCK-START` or `// EVOLVE-BLOCK-START`, or touches any path under
-  `ranking`, `retrieval`, `embedding`, `nlp`, `knowledge`, `linkgraph`,
-  `searchmodel`, `contentmethods`, `linkmethods`, or `meta`. It runs multi-island
-  MAP-Elites evolution (`openevolve.ultra.iterations` and
+* **Standard mode (`"mode": "standard"`): retired (ADR-0112).** Standard was
+  the lighter mode for non-algorithmic code. It is refused on every code
+  commit now; it is named here only so the history stays readable.
+* **Ultra mode (`"mode": "ultra"`):** Mandatory for every code commit. It
+  runs multi-island MAP-Elites evolution (`openevolve.ultra.iterations` and
   `openevolve.ultra.islands`, owned by part 27) and enforces all rules F1
-  through F13 (clean-room research, multi-island evolution, and locked holdout
-  non-regression).
+  through F14 (clean-room research, multi-island evolution, and locked holdout
+  non-regression). The `EVOLVE-BLOCK-START` and `// EVOLVE-BLOCK-START`
+  markers and the algorithmic path list (`ranking`, `retrieval`, `embedding`,
+  `nlp`, `knowledge`, `linkgraph`, `searchmodel`, `contentmethods`,
+  `linkmethods`, `meta`) are kept as explicit intent flags: they no longer
+  switch modes, because every commit is already Ultra, but they still mark
+  performance-sensitive targets for the reader.
 
-Both modes are seeded by `openevolve.seed` (owned by part 27) so a run
+Every run is seeded by `openevolve.seed` (owned by part 27) so a run
 reproduces.
 
 ## Prompt safety and privacy (ADR-0019, part 13)
@@ -99,7 +92,7 @@ per ADR-0104, and the mutation fields satisfy the 90 percent bar of ADR-0098):
 {
   "schema_version": 2,
   "run_id": "<alphanumeric-id>",
-  "mode": "standard",
+  "mode": "ultra",
   "openevolve_version": "<pinned version>",
   "seed": 42,
   "iterations": 10,
@@ -141,7 +134,7 @@ per ADR-0104, and the mutation fields satisfy the 90 percent bar of ADR-0098):
 }
 ```
 
-When `"mode": "ultra"`, the JSON object must also include:
+Every Ultra run also includes research, evolution, and holdout records:
 
 ```json
 {
@@ -162,7 +155,7 @@ When `"mode": "ultra"`, the JSON object must also include:
 }
 ```
 
-* When no primary source exists for an `"ultra"` target, `"research"` holds
+* When no primary source exists for a target, `"research"` holds
   `[{"none_found": true, "reason": "<search scope checked>"}]`.
 * When an edge case admits no possible mutant, `"preflight_mutants"` holds
   `{"edge_case": "<case>", "reason_no_mutant": "<explanation>"}`.
@@ -192,14 +185,14 @@ When `"mode": "ultra"`, the JSON object must also include:
   commit's `Reviews:` and `Domain-Reviews:` trailers.
 * **F6 Lessons.** `lessons_checked` is a non-empty list naming the Aegis
   lessons (or pre-Aegis gate results and issues) read before the work.
-* **F7 Zero-skip (two modes).** Skipping is forbidden on every code commit
-  (ADR-0111). `mode` must be `"standard"` or `"ultra"`. In `"standard"` mode,
-  `candidates_evaluated` holds at least `openevolve.standard.min_candidates`
-  distinct candidate implementations and `winning_candidate` names the selected
-  winner. If the staged diff contains `EVOLVE-BLOCK-START` or touches any
-  algorithmic path (`ranking`, `retrieval`, `embedding`, `nlp`, `knowledge`,
-  `linkgraph`, `searchmodel`, `contentmethods`, `linkmethods`, `meta`), `mode`
-  must be `"ultra"`.
+* **F7 Zero-skip Ultra-only (ADR-0112).** Skipping is forbidden on every code
+  commit. `mode` must be `"ultra"`; `"standard"` is retired and refused
+  everywhere. Every record holds at least `openevolve.standard.min_candidates`
+  (deprecated, kept one release per ADR-0112) distinct candidate
+  implementations in `candidates_evaluated` and names the selected winner in
+  `winning_candidate`, plus the research, evolution, and holdout records
+  (F10–F12). The `EVOLVE-BLOCK-START` markers and algorithmic paths stay as
+  explicit intent flags and change nothing, because every commit is Ultra.
 * **F8 Pre-flight.** `preflight_mutants` is non-empty and lists expected
   mutants (and test references) per edge case before code is committed.
 * **F9 Backstop & clean-room Tier 3 CI mode (Gap 233 / ADR-0097).** In
@@ -210,17 +203,18 @@ When `"mode": "ultra"`, the JSON object must also include:
   Tier 3 CI detects algorithmic Ultra mode paths and directly recomputes 100
   percent tests and coverage and `>= 90` percent changed-module mutation on the
   checked-out commit.
-* **F10 Research (Ultra mode).** `research` is non-empty and lists primary
+* **F10 Research.** `research` is non-empty and lists primary
   sources read, each with a clean-room note, or explicitly states that none was
   found.
-* **F11 Improvement (Ultra mode).** `evolution` records `islands >= 1`,
+* **F11 Improvement.** `evolution` records `islands >= 1`,
   `generations >= 1`, `candidates >= 1`, and baseline versus champion metrics
   (latency, memory, and task metrics).
-* **F12 Holdout (Ultra mode).** `holdout.regressed` is `false` and
+* **F12 Holdout.** `holdout.regressed` is `false` and
   `holdout.kept` is `"champion"` or `"baseline"`. When no candidate beats the
   baseline, the baseline stays and `holdout.kept` is `"baseline"`.
-* **F13 Mode enforcement.** Any commit triggering Ultra mode (F7) with
-  `"mode": "standard"` or missing F10–F12 is rejected.
+* **F13 Mode enforcement.** Any code commit carrying `"mode": "standard"` or
+  missing F10–F12 is rejected. The `EVOLVE-BLOCK-START` markers and
+  algorithmic paths are retained as explicit intent flags (see F7).
 * **F14 Prompt privacy.** A run whose recorded `model_endpoint` is not the
   local endpoint must have an owner-recorded endpoint setting, and its evidence
   record must not contain forum text, site names, credentials, or tokens
@@ -241,21 +235,22 @@ When `"mode": "ultra"`, the JSON object must also include:
 7. Record with empty `lessons_checked`, expect refused (F6).
 8. Code commit carrying a skip marker (including on a DTO or hook script),
    expect refused (F7).
-9. Valid Standard mode record with at least the minimum number of evaluated
-   candidates and a `winning_candidate` for a non-algorithmic staged tree,
-   expect accepted (F1–F8); a Standard record with fewer than the minimum
-   candidates or missing `winning_candidate`, expect refused (F7).
+9. Valid Ultra mode record with at least the minimum number of evaluated
+   candidates, a `winning_candidate`, and research, evolution, and holdout
+   records for a staged tree, expect accepted (F1–F12); a `"standard"` mode
+   record, expect refused everywhere (F7).
 10. Push of a commit that fails clean-room CI trailer validation or recomputed
     tests, coverage, or mutation fails Tier 3, while a valid commit passes
     `MEANDERS_CI=1` without the local evidence directory (F9, Gap 233 /
     ADR-0097).
-11. Ultra mode target with a record missing `research`, expect refused (F10).
-12. Ultra mode record with `holdout.regressed: true`, expect refused (F12).
-13. Ultra mode record where no candidate beat the baseline
+11. Ultra target with a record missing `research`, expect refused (F10).
+12. Ultra record with `holdout.regressed: true`, expect refused (F12).
+13. Ultra record where no candidate beat the baseline
     (`kept: "baseline"`, `regressed: false`), expect accepted (F12).
 14. Algorithmic path or `EVOLVE-BLOCK-START` diff submitted with
     `"mode": "standard"` or missing `evolution` or `holdout`, expect refused
-    (F13).
+    (F7, F13); the same diff submitted with a complete `"mode": "ultra"`
+    record, expect accepted.
 15. Record with empty `preflight_mutants`, expect refused (F8).
 16. Record naming a non-local `model_endpoint` without an owner-recorded
     endpoint setting, or containing a token or real forum text, expect refused
@@ -275,7 +270,7 @@ When `"mode": "ultra"`, the JSON object must also include:
 * Equivalent mutant claimed for a mutant that a test can kill: the pipeline
   mutation run still fails whenever the score drops below
   `gates.mutation.min_score` (ADR-0049, ADR-0098).
-* No primary source found for an Ultra mode target: `research` records
+* No primary source found for a target: `research` records
   `none_found: true` with search scope, and evolution still searches islands.
 * Research idea covered by a patent claim: the clean-room rule applies; the
   record keeps only the published idea and the clean-room note, never claim
@@ -286,8 +281,8 @@ When `"mode": "ultra"`, the JSON object must also include:
   and `evidence.json` is written only when the run finishes.
 * Evidence forged by an agent: not fully detectable locally, so Tier 3 and the
   CI pipeline recompute tests and mutation scores.
-* Commit mixes a non-algorithmic path and an algorithmic path: Ultra mode is
-  mandatory for the whole commit.
+* Commit mixes a non-algorithmic path and an algorithmic path: Ultra mode
+  already covers the whole commit, like every other code commit.
 * Documentation-only commit (no code paths staged): no `OpenEvolve:` trailer is
   required.
 * The OpenEvolve tool is missing or its virtual environment is broken: the run
@@ -301,5 +296,5 @@ Tier 3.
 
 ## Open questions
 
-None. The owner accepted ADR-0111 on 2026-12-07. Build order follows part 33
-(ADR-0089).
+None. The owner accepted ADR-0111 and ADR-0112 on 2026-12-07. Build order
+follows part 33 (ADR-0089).

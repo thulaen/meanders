@@ -235,17 +235,15 @@ matching `git write-tree`, and carry `OpenEvolve: <run-id>`. ADR-0111 records
 the host-only Python 3.10+ exception; repository code, `tools/`, containers,
 and runtime services stay 100% Python-free.
 
-* **Mode A (`"mode": "standard"`, Standard Evolution):** Required for
-  non-algorithmic code (DTOs, config beans, SQL migrations, layout, CRUD,
-  hook/tooling scripts). Evaluates at least 2–3 distinct candidate
-  implementations and proves F1–F6 and F8 (100 percent tests/coverage green,
-  >= 90 percent mutation score per ADR-0098, reviews PASS, lessons checked,
-  pre-flight mutants listed, winning candidate recorded).
-* **Mode B (`"mode": "ultra"`):** Required automatically whenever the diff
-  contains `// EVOLVE-BLOCK-START` or touches algorithmic paths (`ranking`,
-  `retrieval`, `embedding`, `nlp`, `knowledge`, `linkgraph`, `searchmodel`,
-  `contentmethods`, `linkmethods`, `meta`). Adds clean-room research (F10),
-  multi-island evolution (F11), and locked holdout non-regression (F12).
+* **Ultra only (`"mode": "ultra"`, ADR-0112):** Every code commit runs Ultra
+  mode (Standard is retired and refused). Every run proves F1–F6 and F8 (100
+  percent tests/coverage green, >= 90 percent mutation score per ADR-0098,
+  reviews PASS, lessons checked, pre-flight mutants listed, candidates
+  evaluated and winning candidate recorded) plus clean-room research (F10),
+  multi-island evolution (F11), and locked holdout non-regression (F12). The
+  `EVOLVE-BLOCK-START` marker and algorithmic paths (`ranking`, `retrieval`,
+  `embedding`, `nlp`, `knowledge`, `linkgraph`, `searchmodel`,
+  `contentmethods`, `linkmethods`, `meta`) stay as explicit intent flags.
 
 ### 4. Commit message format
 
@@ -275,7 +273,7 @@ The commit-msg hook appends `Gates-Passed: commit@<version>`,
 Before writing code in any area, read its owning specification part:
 
 * **Part 24 (`docs/spec/24-foresight-workflow.md`):** Zero-skip `OpenEvolve`
-  Mode A/B and `evidence.json` schema (R13, ADR-0111).
+  Ultra-only mode and `evidence.json` schema (R13, ADR-0111, ADR-0112).
 * **Part 25 (`docs/spec/25-module-topology-and-drift-control.md`):** Canonical
   8-directory layout (`backend/`, `frontend/`, `xenforo/`, `pipeline/`,
   `compose/`, `contracts/`, `tools/`, `docs/`), base package `org.meanders`,

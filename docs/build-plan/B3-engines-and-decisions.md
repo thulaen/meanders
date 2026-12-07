@@ -27,7 +27,7 @@ Exit gate: `B3-EXIT` (all 103 tasks complete; all 700 methods verified; Slice 4,
 * **REQ IDs:** `REQ-07-047`, `REQ-07-048`, `REQ-07-049`
 * **Deliverable:** Deterministic Gradle Kotlin extractor (`extractMethodSettings -Pfamily=<FAM>`), typed codegen (`MethodSettingsCodegenTask`), and Tier 2 parity verifier (`verifyMethodCatalog`) with unit tests on a compact fixture (`<= 300` lines/class, `<= 400` non-test lines total; never loads all 70 `docs/methods/*.md` files into agent context). Asserts 1-to-1 parity (`weight sums = 1.00`, `0 < floor < start <= ceiling <= share_cap`, zero cross-family duplicates) and emits typed Java setting records, OpenAPI schemas, and collapsible family grouped UI metadata; each atomic family task `B3-03`..`B3-72` extracts and commits its own family's ~30-line YAML block.
 * **Verification Commands:** `./gradlew -p backend verifyMethodCatalog :test --tests 'org.meanders.settings.MethodSettingsParityTest' -PtargetPackage='org.meanders.settings' :pitest` (`100%` pass, `>= 90%` mut).
-* **Est. Context Budget:** `215k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `215k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B3-02 Implement `contentmethods`, `linkmethods`, and `meta` public `api/` SPIs, `internal/` `StructuredTaskScope` runners, and contract test harness
 
@@ -242,7 +242,7 @@ Every task in `B3-53`..`B3-72` implements all 10 methods (`<FAM>.1`..`<FAM>.10`)
 * **REQ IDs:** `REQ-09-001`, `REQ-09-009`, `REQ-09-014`, `REQ-26-009`
 * **Deliverable:** PostgreSQL `ledger` tables keyed with Gap 246 `(site_id, content_type, xenforo_id, page_number)` links, sealed `page_state` (`ACTIVE`, `HOLDING`, `GRADUATED`, `RETIRED`) and all 6 canonical Part 26 `article_state` states (`PLANNED`, `WRITTEN`, `PUBLISHED`, `NOT_FOUND`, `NOT_INDEXED`, `EXPIRED_PLAN` including `PUBLISHED -> NOT_INDEXED -> PUBLISHED`), and repository tests.
 * **Verification Commands:** `./gradlew -p backend :test --tests 'org.meanders.ledger.domain.*' -PtargetPackage='org.meanders.ledger.domain' :jacocoTestCoverageVerification :pitest` (`100%` cov, `>= 90%` mut).
-* **Est. Context Budget:** `215k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `215k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B3-82 Implement `ledger` legacy Google Sheet importer and 2-week parallel-run differ
 
@@ -253,7 +253,7 @@ Every task in `B3-53`..`B3-72` implements all 10 methods (`<FAM>.1`..`<FAM>.10`)
 * **REQ IDs:** `REQ-05-050`, `REQ-05-051`, `REQ-05-052`, `REQ-09-052`, `REQ-09-061`, `REQ-29-013`
 * **Deliverable:** Idempotent `sheet_row_id` importer for the three legacy sheets, 2-week parallel-run divergence differ (`migration.parallel_run_weeks`), and clean switch-over retirement check.
 * **Verification Commands:** `./gradlew -p backend :test --tests 'org.meanders.ledger.migration.*' -PtargetPackage='org.meanders.ledger.migration' :jacocoTestCoverageVerification :pitest` (`100%` cov, `>= 90%` mut).
-* **Est. Context Budget:** `185k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `185k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B3-83 Implement `ledger` atomic `start_run`, `approve_plan`, topic reservations, and Vacation Mode expiry freeze
 
@@ -264,7 +264,7 @@ Every task in `B3-53`..`B3-72` implements all 10 methods (`<FAM>.1`..`<FAM>.10`)
 * **REQ IDs:** `REQ-09-011`, `REQ-09-012`, `REQ-09-038`, `REQ-09-043`, `REQ-09-063`, `REQ-11-043`, `REQ-29-013`
 * **Deliverable:** Atomic `start_run` + `approve_plan` gated by OPA and `100%` backfill completeness, the canonical 5-state sealed `Ledger reservation` lifecycle (`ACTIVE`, `RENEWED`, `RELEASED`, `EXPIRED`, `CONSUMED`) checked by duplicate/candidate queries, and Vacation Mode freezing expiry clocks without stopping sync (Gap 195).
 * **Verification Commands:** `./gradlew -p backend :test --tests 'org.meanders.ledger.planning.*' -PtargetPackage='org.meanders.ledger.planning' :jacocoTestCoverageVerification :pitest` (`100%` cov, `>= 90%` mut).
-* **Est. Context Budget:** `230k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `230k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B3-84 Implement `ledger` daily mode and cluster-planning-mode workflows plus Writer Brief and Pre-Publish Draft Check APIs
 
@@ -275,7 +275,7 @@ Every task in `B3-53`..`B3-72` implements all 10 methods (`<FAM>.1`..`<FAM>.10`)
 * **REQ IDs:** `REQ-09-039`, `REQ-09-040`, `REQ-09-041`, `REQ-09-056`, `REQ-12-078`
 * **Deliverable:** Daily and cluster-planning candidate selection consuming `C6`/`C9`/`C13`/`C19`, one-click "Copy Writer Brief" Markdown generator (Gap 204), and read-only "Pre-Publish Draft Check" scorer (Gap 205, never auto-publishing per ADR-0006).
 * **Verification Commands:** `./gradlew -p backend :test --tests 'org.meanders.ledger.workflow.*' -PtargetPackage='org.meanders.ledger.workflow' :jacocoTestCoverageVerification :pitest` (`100%` cov, `>= 90%` mut).
-* **Est. Context Budget:** `235k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `235k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B3-85 Implement `ledger` REST/service contracts and Journey 7 BDD tests
 
@@ -286,7 +286,7 @@ Every task in `B3-53`..`B3-72` implements all 10 methods (`<FAM>.1`..`<FAM>.10`)
 * **REQ IDs:** `REQ-09-047`, `REQ-29-013`, `REQ-32-005`
 * **Deliverable:** `/api/v1/ledger/*` service and REST contracts plus executable Journey 7 Testcontainers BDD scenarios (Sheet migration, atomic `start_run`/`approve_plan`, OPA denial, reservation contention, `WRITTEN -> PUBLISHED` + `page_state`).
 * **Verification Commands:** `./gradlew -p backend :test --tests 'org.meanders.ledger.*' --tests 'org.meanders.bdd.Slice5*' -PtargetPackage='org.meanders.ledger' -PtargetTests='org.meanders.ledger,org.meanders.bdd' :jacocoTestCoverageVerification :pitest` (`100%` cov, `>= 90%` mut).
-* **Est. Context Budget:** `200k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `200k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ---
 
@@ -301,7 +301,7 @@ Every task in `B3-53`..`B3-72` implements all 10 methods (`<FAM>.1`..`<FAM>.10`)
 * **REQ IDs:** `REQ-10-009`, `REQ-10-010`, `REQ-10-013`, `REQ-10-058`, `REQ-28-004`, `REQ-29-004`
 * **Deliverable:** Full-request Ed25519 signing over the canonical 6-field newline-delimited tuple `METHOD\nPATH_AND_SORTED_QUERY\nPROTOCOL_VERSION\nTIMESTAMP\nNONCE\nSHA256(raw_body)` closing GET replay (Part 10, Gap 253), fresh-nonce retry semantics, key-ID rotation headers, and Jazzer fuzz target.
 * **Verification Commands:** `./gradlew -p backend :test --tests 'org.meanders.bridge.signing.*' -PtargetPackage='org.meanders.bridge.signing' :jacocoTestCoverageVerification :pitest` (`100%` cov, `>= 90%` mut).
-* **Est. Context Budget:** `205k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `205k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B3-87 Author shared Java/PHP golden contract vectors (`contracts/xenforo/vectors.json`, Gap 209)
 
@@ -312,7 +312,7 @@ Every task in `B3-53`..`B3-72` implements all 10 methods (`<FAM>.1`..`<FAM>.10`)
 * **REQ IDs:** `REQ-10-018`, `REQ-10-058`, `REQ-32-005`, `REQ-32-007`
 * **Deliverable:** Shared golden JSON vector suite proving exact cross-language Java/PHP parity on `\n`-normalized UTF-8 byte offsets with emojis/accents, BBCode AST safe/unsafe spans, post SHA-256 hashes, `(normalized_plain_anchor_tokens, occurrence_index)` matching, and Ed25519 full-request signatures.
 * **Verification Commands:** `./gradlew -p backend :test --tests 'org.meanders.bridge.XenforoVectorParityTest' -PtargetPackage='org.meanders.bridge' :pitest` (`100%` pass, `>= 90%` mut).
-* **Est. Context Budget:** `190k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `190k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B3-88 Implement `bridge` suggestion push, ordered `/feedback` transition replay into `ranking.api`, and first-party click ingest
 
@@ -323,7 +323,7 @@ Every task in `B3-53`..`B3-72` implements all 10 methods (`<FAM>.1`..`<FAM>.10`)
 * **REQ IDs:** `REQ-10-005`, `REQ-10-006`, `REQ-10-038`, `REQ-25-003`, `REQ-26-009`, `REQ-26-015`
 * **Deliverable:** Idempotent suggestion batch push respecting `meanders-ctl freeze-forum`, ordered transition-log `/feedback` poller (`PUSHED -> ACCEPTED -> APPLIED -> REVERTED | STALE | REJECTED`) replaying owner decisions into `ranking.api` (`bridge -> ranking`), and anonymous first-party aggregate click ingest (Gap 256).
 * **Verification Commands:** `./gradlew -p backend :test --tests 'org.meanders.bridge.sync.*' -PtargetPackage='org.meanders.bridge.sync' :jacocoTestCoverageVerification :pitest` (`100%` cov, `>= 90%` mut).
-* **Est. Context Budget:** `230k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `230k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B3-89 Implement `bridge` paginated `/reconcile` post-restore handshake and bulk-URL-migration dispatch
 
@@ -334,7 +334,7 @@ Every task in `B3-53`..`B3-72` implements all 10 methods (`<FAM>.1`..`<FAM>.10`)
 * **REQ IDs:** `REQ-10-058`, `REQ-31-003`, `REQ-31-008`
 * **Deliverable:** Paginated `/reconcile` client resolving split-brain placed-link discrepancies after Dell PITR restore (Gaps 173, 247) and chunked bulk URL-migration / unwrap job dispatch (Runbook 12).
 * **Verification Commands:** `./gradlew -p backend :test --tests 'org.meanders.bridge.reconcile.*' -PtargetPackage='org.meanders.bridge.reconcile' :jacocoTestCoverageVerification :pitest` (`100%` cov, `>= 90%` mut).
-* **Est. Context Budget:** `195k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `195k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B3-90 Implement `bridge` WireMock/Testcontainers contract suite and Java-side Journey 8 BDD
 
@@ -345,7 +345,7 @@ Every task in `B3-53`..`B3-72` implements all 10 methods (`<FAM>.1`..`<FAM>.10`)
 * **REQ IDs:** `REQ-29-014`
 * **Deliverable:** WireMock + Testcontainers BDD scenarios covering Ed25519 push, timeout fresh-nonce retry, HTTP 409 `ReplayRejected`, ordered transition replay, stale/unsafe-block refusal, and `/reconcile` split-brain healing.
 * **Verification Commands:** `./gradlew -p backend :test --tests 'org.meanders.bdd.Slice6*'` (`100%` pass).
-* **Est. Context Budget:** `175k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `175k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ---
 
@@ -360,7 +360,7 @@ Every task in `B3-53`..`B3-72` implements all 10 methods (`<FAM>.1`..`<FAM>.10`)
 * **REQ IDs:** `REQ-10-009`, `REQ-10-010`, `REQ-10-048`, `REQ-10-058`, `REQ-33-002`
 * **Deliverable:** XenForo 2.3 add-on skeleton with `config.platform.php` live-PHP parity (Gap 208), PHPStan max + Infection (`>= 90%`), `ext-sodium` install preflight (Gap 187), and canonical raw `php://input` full-request Ed25519 tuple verifier with nonce replay table (Gap 253).
 * **Verification Commands:** `composer --working-dir=xenforo test && composer --working-dir=xenforo phpstan && composer --working-dir=xenforo infection` (`100%` tests, `>= 90%` mut).
-* **Est. Context Budget:** `210k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `210k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B3-92 Implement `xenforo/` signed keyset-paginated delta and `xf_bb_code` registry endpoints (Gap 247)
 
@@ -371,7 +371,7 @@ Every task in `B3-53`..`B3-72` implements all 10 methods (`<FAM>.1`..`<FAM>.10`)
 * **REQ IDs:** `REQ-05-039`, `REQ-05-069`, `REQ-10-058`
 * **Deliverable:** Read-only Ed25519-signed keyset-paginated delta endpoint running strictly under `XF\Visitor::with(0)` guest permissions returning `(post_id, thread_id, last_edit_date, message_state, discussion_state, node_id, solution_post_id, deletion_log)` plus `xf_bb_code` custom-tag metadata.
 * **Verification Commands:** `composer --working-dir=xenforo test && composer --working-dir=xenforo phpstan && composer --working-dir=xenforo infection` (`100%` tests, `>= 90%` mut).
-* **Est. Context Budget:** `195k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `195k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B3-93 Implement `xenforo/` lossless BBCode AST, UTF-8 byte-offset inserter, and `Post\Editor` automated-edit hooks (Gap 255)
 
@@ -382,7 +382,7 @@ Every task in `B3-53`..`B3-72` implements all 10 methods (`<FAM>.1`..`<FAM>.10`)
 * **REQ IDs:** `REQ-10-018`, `REQ-10-025`, `REQ-10-026`, `REQ-10-027`, `REQ-10-028`, `REQ-L10-010`
 * **Deliverable:** `\n`-normalized UTF-8 byte-offset inserter storing clean `[URL="..."]anchor[/URL]` (rejecting `[`/`]` anchors, `[HEADING]`, custom `xf_bb_code`, hidden/unclosed tags, SHA-256 mismatch), using `XF\Service\Post\Editor` with `setIsAutomated()` + `silent = true` on locked/archived threads (Gap 109) and triggering cache/search-index invalidation (Gap 255).
 * **Verification Commands:** `composer --working-dir=xenforo test && composer --working-dir=xenforo phpstan && composer --working-dir=xenforo infection` (`100%` tests, `>= 90%` mut).
-* **Est. Context Budget:** `240k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `240k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B3-94 Implement `xenforo/` render-time `data-meanders-*` HTML matcher and XF 2.4 `XFCP_Html` bypass (Gap 255)
 
@@ -393,7 +393,7 @@ Every task in `B3-53`..`B3-72` implements all 10 methods (`<FAM>.1`..`<FAM>.10`)
 * **REQ IDs:** `REQ-10-033`, `REQ-10-034`, `REQ-10-058`
 * **Deliverable:** Render-time HTML extension attaching `data-meanders-id` and `data-meanders-model` to `<a>` elements by matching `(post_id, canonical_url, normalized_plain_anchor_tokens, occurrence_index)` against `APPLIED` records, cleanly bypassing on XF 2.4+ if `XFCP_Html` signature shifts instead of fatally crashing forum rendering.
 * **Verification Commands:** `composer --working-dir=xenforo test && composer --working-dir=xenforo phpstan && composer --working-dir=xenforo infection` (`100%` tests, `>= 90%` mut).
-* **Est. Context Budget:** `205k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `205k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B3-95 Implement `xenforo/` Cloudflare/CSP-safe click listener (`isTrusted` + `beacon`) and zero-PII aggregate click counter (Gap 256)
 
@@ -404,7 +404,7 @@ Every task in `B3-53`..`B3-72` implements all 10 methods (`<FAM>.1`..`<FAM>.10`)
 * **REQ IDs:** `REQ-05-030`, `REQ-10-033`, `REQ-10-035`, `REQ-10-058`
 * **Deliverable:** External CSP-compatible click listener (no inline scripts, Cloudflare Rocket Loader safe) filtering `event.isTrusted === true`, firing GA4 `gtag(..., { transport_type: 'beacon' })` / `dataLayer`, plus optional anonymous zero-PII first-party aggregate click counter exposed on `/feedback` for GA4 `(other)` fallback.
 * **Verification Commands:** `composer --working-dir=xenforo test && composer --working-dir=xenforo phpstan && composer --working-dir=xenforo infection` (`100%` tests, `>= 90%` mut).
-* **Est. Context Budget:** `195k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `195k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B3-96 Implement `xenforo/` surgical `[URL]` unwrap, exact Revert, and `XF\Job` chunked bulk operations (Gaps 102, 103, 247)
 
@@ -415,7 +415,7 @@ Every task in `B3-53`..`B3-72` implements all 10 methods (`<FAM>.1`..`<FAM>.10`)
 * **REQ IDs:** `REQ-10-029`, `REQ-10-030`, `REQ-10-058`, `REQ-L17-005`
 * **Deliverable:** Exact one-click Revert restoring original BBCode when untouched, surgical `[URL]` unwrap preserving later author edits (Gap 102), and chunked resumable `XF\Job` workers for bulk unwrap-all retirement (Gap 103) and bulk 301 URL migration without PHP timeouts or `1 MiB` payload overflows (Gap 247).
 * **Verification Commands:** `composer --working-dir=xenforo test && composer --working-dir=xenforo phpstan && composer --working-dir=xenforo infection` (`100%` tests, `>= 90%` mut).
-* **Est. Context Budget:** `215k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `215k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B3-97 Implement `xenforo/` signed `/suggestions`, `/feedback`, and paginated `/reconcile` API controllers
 
@@ -426,7 +426,7 @@ Every task in `B3-53`..`B3-72` implements all 10 methods (`<FAM>.1`..`<FAM>.10`)
 * **REQ IDs:** `REQ-10-005`, `REQ-10-037`, `REQ-10-057`, `REQ-10-058`, `REQ-26-009`
 * **Deliverable:** Idempotent `suggestion_id` intake, ordered transition-log `/feedback` feed with cursor acknowledgment and aggregate click totals, and paginated `/reconcile` endpoint for post-restore split-brain healing.
 * **Verification Commands:** `composer --working-dir=xenforo test && composer --working-dir=xenforo phpstan && composer --working-dir=xenforo infection` (`100%` tests, `>= 90%` mut).
-* **Est. Context Budget:** `205k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `205k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B3-98 Implement `xenforo/` ACP suggestion review queue UI with keyboard triage and admin local deep links
 
@@ -437,7 +437,7 @@ Every task in `B3-53`..`B3-72` implements all 10 methods (`<FAM>.1`..`<FAM>.10`)
 * **REQ IDs:** `REQ-10-020`, `REQ-10-021`, `REQ-10-023`, `REQ-10-024`, `REQ-10-051`, `REQ-10-058`
 * **Deliverable:** Individual human-only ACP review queue (zero bulk-accept per ADR-0006), side-by-side summary + anchor editor + reason-code reject, `J`/`K`/`A`/`1`–`8` shortcuts with WCAG 2.1.4 disable/modifier toggle (Gap 248), non-color status icons (Gap 206), and admin-only local dashboard lineage deep link (Gap 200).
 * **Verification Commands:** `composer --working-dir=xenforo test && composer --working-dir=xenforo phpstan && composer --working-dir=xenforo infection` (`100%` tests, `>= 90%` mut).
-* **Est. Context Budget:** `225k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `225k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B3-99 Implement `xenforo/` ACP Health Panel and `contracts/xenforo/vectors.json` PHP parity suite
 
@@ -448,7 +448,7 @@ Every task in `B3-53`..`B3-72` implements all 10 methods (`<FAM>.1`..`<FAM>.10`)
 * **REQ IDs:** `REQ-10-039`, `REQ-10-040`, `REQ-10-041`, `REQ-10-058`, `REQ-32-005`
 * **Deliverable:** ACP Health Panel showing queue lag, signature/key status, `ext-sodium` status, and recent failures, plus PHPUnit golden test verifying 100% parity against `contracts/xenforo/vectors.json` (Gap 209).
 * **Verification Commands:** `composer --working-dir=xenforo test && composer --working-dir=xenforo phpstan && composer --working-dir=xenforo infection` (`100%` tests, `>= 90%` mut).
-* **Est. Context Budget:** `185k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `185k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B3-100 Wire Dockerized PHP/XenForo end-to-end bridge parity test (`bridge <-> xenforo/`)
 
@@ -459,7 +459,7 @@ Every task in `B3-53`..`B3-72` implements all 10 methods (`<FAM>.1`..`<FAM>.10`)
 * **REQ IDs:** `REQ-29-014`
 * **Deliverable:** End-to-end Testcontainers PHP test proving live Java `bridge` <-> real PHP add-on round-trip (Ed25519 push, BBCode apply with emoji offsets, render-time `data-meanders-*` output, Revert, surgical unwrap, and `/reconcile`).
 * **Verification Commands:** `./gradlew -p backend :test --tests 'org.meanders.bdd.Slice6XenforoLiveContainerBddTest'` (`100%` pass).
-* **Est. Context Budget:** `190k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `190k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ---
 
@@ -485,7 +485,7 @@ Every task in `B3-53`..`B3-72` implements all 10 methods (`<FAM>.1`..`<FAM>.10`)
 * **REQ IDs:** `REQ-29-011`, `REQ-29-012`, `REQ-29-017`, `REQ-32-007`
 * **Deliverable:** Executable Given/When/Then BDD suite covering Journey 5 (`C1`–`C20` content audits + empty-forum safety), Journey 6 (`L1`–`L30` end-to-end internal linking `< 2s` p95 + `llm-rerank` crash recovery), and Journey 11 (golden ranking, shadow/interleaving promotion, M1.3 rollback, M1.10 kill switch), locking deterministic golden fixtures.
 * **Verification Commands:** `./gradlew -p backend :test --tests 'org.meanders.bdd.Slice4*'` (`100%` pass).
-* **Est. Context Budget:** `230k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `230k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B3-103 Run Stage B3 latency and `Heavy-JVM` measurement report across all 700 methods
 
@@ -496,7 +496,7 @@ Every task in `B3-53`..`B3-72` implements all 10 methods (`<FAM>.1`..`<FAM>.10`)
 * **REQ IDs:** `REQ-07-098`, `REQ-07-100`, `REQ-33-003`
 * **Deliverable:** Benchmark all 700 methods over the clean-room synthetic corpus proving `< 2s` p95 online linking over pre-computed lookup tables, `L24.4` `<= 500`-node + CG/Hutchinson stability, `M5.4` family CPU budgets, zero `NaN` on Day 1–60 cold start, and memory inside Part 34 ceilings.
 * **Verification Commands:** `bash tools/measure/tests/test-b3-measurements.sh && bash tools/measure/run-b3-measurements.sh` (`100%` pass within Part 34 ceilings).
-* **Est. Context Budget:** `165k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `165k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B3-EXIT Stage B3 Exit Gate Verification
 

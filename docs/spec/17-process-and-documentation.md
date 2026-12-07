@@ -221,8 +221,8 @@ applicable skill on their own, without waiting for the owner to ask.
   `*.java`, `*.ts`, `*.tsx`, `*.php`, or `tools/hooks/**/*.sh` (excluding
   `tools/hooks/tests/*`) carries `OpenEvolve: <run-id>` backed by
   `${MEANDERS_EVIDENCE_DIR:-{DATA_ROOT}/openevolve}/<run-id>/evidence.json`
-  (part 24, readiness rule R13): Mode A (`standard`) for non-algorithmic code
-  or Mode B (`ultra`) for algorithmic/performance-sensitive code.
+  (part 24, readiness rule R13): every code commit runs Ultra mode
+  (`"ultra"`, ADR-0111, ADR-0112).
   `OpenEvolve: skipped (plumbing)` is permanently retired and rejected.
   Documentation-only commits need no `OpenEvolve:` line.
 

@@ -25,7 +25,7 @@ Exit gate: `B4-EXIT` (Slice 7 BDD green, `axe-core` + 200%–400% zoom reflow ze
 * **REQ IDs:** `REQ-11-001`, `REQ-11-002`, `REQ-11-003`, `REQ-11-004`, `REQ-11-006`, `REQ-11-067`
 * **Deliverable:** Streamable HTTP MCP server issuing server-bound opaque `Mcp-Session-Id`s, per-client (`claude-code`, `claude-desktop`, `gemini`, `antigravity`) split Read vs clean-only Tune hashed keys (Owner/Admin actions stay dashboard-session only per Part 11, never exposed as MCP agent keys), `POST /api/v1/mcp/sessions/revoke` immediate revocation, rate/concurrency limits, and `mcp-remote` compatibility tests (Gaps 248, 258).
 * **Verification Commands:** `./gradlew -p backend :test --tests 'org.meanders.mcp.transport.*' -PtargetPackage='org.meanders.mcp.transport' :jacocoTestCoverageVerification :pitest` (`100%` cov, `>= 90%` mut).
-* **Est. Context Budget:** `230k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `230k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B4-02 Implement `mcp` persistent PostgreSQL clean-session taint barrier and non-body `Redactor` quarantine
 
@@ -36,7 +36,7 @@ Exit gate: `B4-EXIT` (Slice 7 BDD green, `axe-core` + 200%–400% zoom reflow ze
 * **REQ IDs:** `REQ-11-057`, `REQ-11-058`, `REQ-11-077`, `REQ-13-071`
 * **Deliverable:** Persistent `untrusted_text_read` taint table keyed strictly on server-issued `Mcp-Session-Id` (surviving `app` restarts, unbypassable via `session_label`), `TAINTED_SESSION_MUTATION_BLOCKED` guard on all Tune/remediation calls while allowing Read/dry-run previews, and `Redactor` quarantine on non-body forum metadata (Gaps 182, 248).
 * **Verification Commands:** `./gradlew -p backend :test --tests 'org.meanders.mcp.taint.*' -PtargetPackage='org.meanders.mcp.taint' :jacocoTestCoverageVerification :pitest` (`100%` cov, `>= 90%` mut).
-* **Est. Context Budget:** `215k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `215k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B4-03 Implement `mcp` Async Approval Inbox 8-state lifecycle, `approvals.get`, and `Dangerous` tool handlers
 
@@ -47,7 +47,7 @@ Exit gate: `B4-EXIT` (Slice 7 BDD green, `axe-core` + 200%–400% zoom reflow ze
 * **REQ IDs:** `REQ-11-013`, `REQ-11-020`, `REQ-11-022`, `REQ-11-024`, `REQ-11-025`, `REQ-11-068`, `REQ-26-009`
 * **Deliverable:** Durable Async Approval Inbox (`mcp.approval.inbox_expiry_hours`) with all 8 canonical sealed states (`PENDING`, `APPROVED`, `EXECUTED`, `REJECTED`, `EXPIRED`, `STALE`, `SUPERSEDED`, `FAILED`), single-use `(request_hash, client_key_id)` token binding, staleness checks, `approvals.get` polling tool, and `Dangerous`-tier handlers (`data.purge`, destructive `restore.start`, and owner-only security/key/site `settings.set` routed to the inbox and gated behind the pre-UI feature flag until the dashboard inbox ships; Gaps 196, 248).
 * **Verification Commands:** `./gradlew -p backend :test --tests 'org.meanders.mcp.approvals.*' -PtargetPackage='org.meanders.mcp.approvals' :jacocoTestCoverageVerification :pitest` (`100%` cov, `>= 90%` mut).
-* **Est. Context Budget:** `220k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `220k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B4-04 Implement `mcp` dual-agent advisory locks, `mcp.response.max_bytes` cursoring, `exports.read_chunk`, and `audit_log` columns
 
@@ -58,7 +58,7 @@ Exit gate: `B4-EXIT` (Slice 7 BDD green, `axe-core` + 200%–400% zoom reflow ze
 * **REQ IDs:** `REQ-11-046`, `REQ-11-047`, `REQ-11-055`, `REQ-11-056`, `REQ-30-009`
 * **Deliverable:** Dual-agent (`Claude + Gemini`) advisory setting locks, strict `mcp.response.max_bytes` payload enforcement with `family`/`top_k`/`changed_only` filters and remote `exports.read_chunk` cursoring (works over Windows `mcp-remote`), and indexed `client_program`/`server_session_id`/`session_label`/`taint_state`/`approval_request_id` on all audited calls while keeping plain reads metrics-only (Gap 258).
 * **Verification Commands:** `./gradlew -p backend :test --tests 'org.meanders.mcp.guard.*' -PtargetPackage='org.meanders.mcp.guard' :jacocoTestCoverageVerification :pitest` (`100%` cov, `>= 90%` mut).
-* **Est. Context Budget:** `215k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `215k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B4-05 Implement `mcp` Inspect, Ledger, and Reservation tools (`settings.get`, `search.hybrid`, `ledger.*`, `reservation.*`)
 
@@ -69,7 +69,7 @@ Exit gate: `B4-EXIT` (Slice 7 BDD green, `axe-core` + 200%–400% zoom reflow ze
 * **REQ IDs:** `REQ-11-011`, `REQ-11-012`, `REQ-11-018`, `REQ-11-043`, `REQ-11-060`
 * **Deliverable:** Canonical Part 11 Inspect (`settings.get`, `metrics.query`, `runs.list`, `health.status`, `graph.neighbors`, `search.hybrid`), Ledger (`ledger.start_run`, `ledger.get_candidates`, `ledger.check_duplicate`, `ledger.approve_plan`, `ledger.record_article`), and Reservation (`reservation.acquire`, `reservation.release`, `reservation.list`) MCP tools enforcing backfill-completeness gates, taint recording on raw text reads, and bounded summary responses.
 * **Verification Commands:** `./gradlew -p backend :test --tests 'org.meanders.mcp.tools.planning.*' -PtargetPackage='org.meanders.mcp.tools.planning' :jacocoTestCoverageVerification :pitest` (`100%` cov, `>= 90%` mut).
-* **Est. Context Budget:** `230k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `230k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B4-06 Implement `mcp` Tune and Model Management tools (`settings.*`, `profile.apply`, `models.*`, `reembed.start`)
 
@@ -80,7 +80,7 @@ Exit gate: `B4-EXIT` (Slice 7 BDD green, `axe-core` + 200%–400% zoom reflow ze
 * **REQ IDs:** `REQ-11-019`, `REQ-11-036`, `REQ-11-038`, `REQ-11-040`, `REQ-11-050`, `REQ-11-066`
 * **Deliverable:** Canonical Part 11 Tune (`settings.preview`, `settings.set`, `settings.rollback`, `profile.apply`) and Models (`models.list`, `models.set_active`, `models.download`, `models.delete`, `reembed.start`) tools enforcing M1 hard bounds, M5.2 cooldowns, optimistic `VersionConflict` diffs, plain-English Z3/M2 rejection reasons, and clean-session taint barriers.
 * **Verification Commands:** `./gradlew -p backend :test --tests 'org.meanders.mcp.tools.tuning.*' -PtargetPackage='org.meanders.mcp.tools.tuning' :jacocoTestCoverageVerification :pitest` (`100%` cov, `>= 90%` mut).
-* **Est. Context Budget:** `235k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `235k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B4-07 Implement Agent Diagnostic MCP Toolkit (`observability.*` LGTM query & bounded remediation tools)
 
@@ -91,7 +91,7 @@ Exit gate: `B4-EXIT` (Slice 7 BDD green, `axe-core` + 200%–400% zoom reflow ze
 * **REQ IDs:** `REQ-11-076`, `REQ-30-008`, `REQ-30-009`
 * **Deliverable:** All 7 canonical Part 11 Observability Read tools (`observability.logs.search`, `observability.traces.get`, `observability.metrics.query`, `observability.incidents.diagnose`, `observability.profile.jfr_summary`, `observability.slo.status`, `observability.methods.telemetry`, all `Redactor`-scrubbed and non-tainting) plus `observability.remediate.run` (bounded non-destructive playbooks gated by clean-session + SMT + M1; destructive actions routed to Approval Inbox).
 * **Verification Commands:** `./gradlew -p backend :test --tests 'org.meanders.mcp.tools.observability.*' -PtargetPackage='org.meanders.mcp.tools.observability' :jacocoTestCoverageVerification :pitest` (`100%` cov, `>= 90%` mut).
-* **Est. Context Budget:** `245k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `245k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B4-08 Implement `reference/plugin` consumer contract suite and Journey 9 BDD tests
 
@@ -102,7 +102,7 @@ Exit gate: `B4-EXIT` (Slice 7 BDD green, `axe-core` + 200%–400% zoom reflow ze
 * **REQ IDs:** `REQ-29-015`, `REQ-32-005`
 * **Deliverable:** Consumer contract tests proving `reference/plugin` workflows succeed end-to-end against `mcp` without Google Sheets or browser search (ADR-0029 row C), plus executable Journey 9 BDD (tiers, `VersionConflict`, taint barrier, Approval Inbox expiry/hash binding, OPA fail-closed).
 * **Verification Commands:** `./gradlew -p backend :test --tests 'org.meanders.mcp.*' --tests 'org.meanders.bdd.Slice7Mcp*' -PtargetPackage='org.meanders.mcp' -PtargetTests='org.meanders.mcp,org.meanders.bdd' :jacocoTestCoverageVerification :pitest` (`100%` cov, `>= 90%` mut).
-* **Est. Context Budget:** `200k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `200k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ---
 
@@ -117,7 +117,7 @@ Exit gate: `B4-EXIT` (Slice 7 BDD green, `axe-core` + 200%–400% zoom reflow ze
 * **REQ IDs:** `REQ-12-005`, `REQ-12-068`, `REQ-12-069`, `REQ-13-020`, `REQ-13-040`, `REQ-25-004`, `REQ-32-005`
 * **Deliverable:** Spring Modulith Layer 6 `org.meanders.web` module (`allowedDependencies` verified against Part 25), Spring Security owner session/TOTP/WebAuthn/enrollment/CSRF/same-site cookie/strict-CSP config, `/api/v1` REST controllers for auth, settings (`If-Match`/`ETag` + `VersionConflict` diff + What-If Preview + Pre-Rollback Preview), 700-method inspector & owner-only `M1.10` kill switches, and Async Approval Inbox, plus `contracts/api/openapi.yaml` contract tests.
 * **Verification Commands:** `./gradlew -p backend :test --tests 'org.meanders.web.internal.auth.*' --tests 'org.meanders.web.internal.core.*' --tests 'org.meanders.ArchitectureTest' -PtargetPackage='org.meanders.web.internal.auth,org.meanders.web.internal.core' :jacocoTestCoverageVerification :pitest` (`100%` cov, `>= 90%` mut).
-* **Est. Context Budget:** `250k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `250k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B4-10 Implement `web` backend domain REST controllers (all 14 pages) and `/api/v1/events` SSE `Last-Event-ID` server
 
@@ -128,7 +128,7 @@ Exit gate: `B4-EXIT` (Slice 7 BDD green, `axe-core` + 200%–400% zoom reflow ze
 * **REQ IDs:** `REQ-12-032`, `REQ-12-033`, `REQ-12-034`, `REQ-12-045`, `REQ-12-048`, `REQ-32-005`
 * **Deliverable:** `/api/v1` REST controllers backing Overview ("Since your last visit," Vacation Mode), Pages (including Pre-Publish Draft Check), Topic Groups, Opportunities/Ledger/Writer Brief, Link Suggestions (`/api/v1/suggestions/{id}` admin deep-link, veto log, Repro Bundle), Tuning & Experiments, Search Model, Model Hub, bounded Link Graph sampler, Runs & Logs (Temporal/jobs + Loki/Tempo links), Health (all 16 services, Gap 226 per-directory SSD growth forecaster, XenForo panel, Aegis P0/P1 banner, maintenance calendar), Error Center/Diagnostics/Redacted Copy Diagnostics/Typed Repairs, Setup Wizard, and `SseEmitter` `/api/v1/events` inside `org.meanders.web.internal.sse` (leaving `events` reserved for Part 25 `@NamedInterface("events")`) with monotonic event IDs, heartbeats, and replay-buffer expiry signals.
 * **Verification Commands:** `./gradlew -p backend :test --tests 'org.meanders.web.*' -PtargetPackage='org.meanders.web' :jacocoTestCoverageVerification :pitest` (`100%` cov, `>= 90%` mut).
-* **Est. Context Budget:** `260k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `260k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ---
 
@@ -143,7 +143,7 @@ Exit gate: `B4-EXIT` (Slice 7 BDD green, `axe-core` + 200%–400% zoom reflow ze
 * **REQ IDs:** `REQ-12-001`, `REQ-12-002`, `REQ-12-003`, `REQ-12-009`, `REQ-12-011`, `REQ-12-012`, `REQ-12-015`, `REQ-12-068`, `REQ-13-071`
 * **Deliverable:** Pinned `pnpm` + Angular `22.3.2` (zoneless standalone components, Signals, `@angular/build@^22.3.0`) + `@angular/material@22.3.2` + TypeScript `6.0.x` (`>=6.0 <6.1`) app with M3 Expressive `--mat-sys-*` pure-CSS tokens blended with BBC GEL 12-column grid/`Canon`–`Brevier` type scale, GOV.UK `>= 3px` focus rings and Error Summary component, Kraken.com light default + dark obsidian color palette (`>= 4.5:1` / `>= 3:1` verified), local Source Sans 3 subset, strict CSP (zero inline scripts), first-boot enrollment-token screen, and password + TOTP/WebAuthn + offline recovery-code login flows (`Vitest@^4.0.8` + CDK harnesses + `StrykerJS` configured at `>= 90%`).
 * **Verification Commands:** `pnpm --dir frontend test && pnpm --dir frontend exec stryker run` (`100%` tests/cov, `>= 90%` mut).
-* **Est. Context Budget:** `225k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `225k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B4-12 Implement `frontend/` OpenAPI `HttpClient` client, SSE `Last-Event-ID` Signal store, `If-Match`/`ETag` conflict handler, and `BroadcastChannel` multi-tab sync
 
@@ -154,7 +154,7 @@ Exit gate: `B4-EXIT` (Slice 7 BDD green, `axe-core` + 200%–400% zoom reflow ze
 * **REQ IDs:** `REQ-12-005`, `REQ-12-006`, `REQ-12-033`, `REQ-12-034`, `REQ-12-035`, `REQ-12-043`
 * **Deliverable:** OpenAPI-generated typed Angular `HttpClient` `/api/v1` services sending `If-Match`/`ETag` headers with structured 409 conflict diff resolution, `BroadcastChannel` cross-tab sync banner, and `EventSource` Signal store replaying `Last-Event-ID` (prompting fresh snapshot refresh on expired replay buffer; Gap 257).
 * **Verification Commands:** `pnpm --dir frontend test && pnpm --dir frontend exec stryker run` (`100%` tests/cov, `>= 90%` mut).
-* **Est. Context Budget:** `200k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `200k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B4-13 Build `Overview`, `Error center` (Diagnostics/Incidents), and `Approvals` (Async Approval Inbox) standalone pages
 
@@ -165,7 +165,7 @@ Exit gate: `B4-EXIT` (Slice 7 BDD green, `axe-core` + 200%–400% zoom reflow ze
 * **REQ IDs:** `REQ-12-032`, `REQ-12-044`, `REQ-12-045`, `REQ-12-046`, `REQ-12-078`
 * **Deliverable:** `Overview` with "Since your last visit" plain-English card (Gap 202) and Vacation Mode toggle (Gap 195); `Error center` (Diagnostics/Incidents) with alert snooze, dead-letter replay, typed repairs, and allowlist-redacted "Copy diagnostics" bundle; and `Approvals` (Async Approval Inbox) displaying all 8 states with single-click Approve/Reject and stale warnings.
 * **Verification Commands:** `pnpm --dir frontend test && pnpm --dir frontend exec stryker run` (`100%` tests/cov, `>= 90%` mut).
-* **Est. Context Budget:** `230k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `230k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B4-14 Build `Health` (16 services, SSD growth forecaster, XenForo panel) and `Runs and logs` (Loki/Tempo) standalone pages
 
@@ -176,7 +176,7 @@ Exit gate: `B4-EXIT` (Slice 7 BDD green, `axe-core` + 200%–400% zoom reflow ze
 * **REQ IDs:** `REQ-12-032`, `REQ-12-039`, `REQ-12-040`, `REQ-12-060`, `REQ-12-061`, `REQ-12-062`
 * **Deliverable:** `Health` page displaying all 16 day-state services, degradation ladder banner (`L0`–`L4`), per-directory SSD growth forecaster ("months until 80%," Gap 226), XenForo bridge health panel, Aegis P0/P1 banner, and maintenance calendar; plus `Runs and logs` page showing live job progress/drain estimates, pause/cancel controls, and deep links to 24/7 Grafana Loki logs and Tempo traces.
 * **Verification Commands:** `pnpm --dir frontend test && pnpm --dir frontend exec stryker run` (`100%` tests/cov, `>= 90%` mut).
-* **Est. Context Budget:** `225k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `225k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B4-15 Build `Pages` (with Pre-Publish Draft Check), `Topic groups`, and `Link suggestions` (`/suggestions/<uuid>` deep-link & veto lookup) standalone pages
 
@@ -187,7 +187,7 @@ Exit gate: `B4-EXIT` (Slice 7 BDD green, `axe-core` + 200%–400% zoom reflow ze
 * **REQ IDs:** `REQ-08-079`, `REQ-12-032`, `REQ-12-058`, `REQ-12-059`, `REQ-12-067`, `REQ-12-078`
 * **Deliverable:** Virtualized (`@angular/cdk/scrolling`) `Pages` explorer with multi-page canonical lineage and read-only "Pre-Publish Draft Check" paste box (Part 12, Gap 205), `Topic groups` cluster view, and `Link suggestions` page supporting `/suggestions/<uuid>` admin deep links from XenForo ACP (`B3-98`, Gap 200), "Why Wasn't Page X Suggested?" 30-day veto lookup (Gap 227), and one-click anonymized Minimal Numerical Repro Bundle download (Gap 231).
 * **Verification Commands:** `pnpm --dir frontend test && pnpm --dir frontend exec stryker run` (`100%` tests/cov, `>= 90%` mut).
-* **Est. Context Budget:** `235k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `235k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B4-16 Build `Settings` standalone page (grouped by family, GOV.UK Error Summary, What-If Preview, Pre-Rollback Impact Preview modal)
 
@@ -198,7 +198,7 @@ Exit gate: `B4-EXIT` (Slice 7 BDD green, `axe-core` + 200%–400% zoom reflow ze
 * **REQ IDs:** `REQ-07-049`, `REQ-12-024`, `REQ-12-029`, `REQ-12-030`, `REQ-12-031`, `REQ-12-078`
 * **Deliverable:** Collapsible `Settings` reactive-forms UI grouped by family generated from `contracts/methods/settings.yaml` (no 1,400-control flat page, Gap 245), GOV.UK Error Summary banner linking to invalid fields, accessible Material/CDK setting tooltips, interactive visual "What-If Preview" diff table (Gap 203), and Pre-Rollback Impact Preview modal showing exact settings/methods changed before rollback (Gap 257).
 * **Verification Commands:** `pnpm --dir frontend test && pnpm --dir frontend exec stryker run` (`100%` tests/cov, `>= 90%` mut).
-* **Est. Context Budget:** `235k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `235k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B4-17 Build `Tuning and experiments` (700-Method Inspector, M1.10 Kill Switches) and `Model hub` standalone pages
 
@@ -209,7 +209,7 @@ Exit gate: `B4-EXIT` (Slice 7 BDD green, `axe-core` + 200%–400% zoom reflow ze
 * **REQ IDs:** `REQ-08-044`, `REQ-12-032`, `REQ-12-063`, `REQ-12-065`
 * **Deliverable:** `Tuning and experiments` featuring the 70-family/700-method weight & status explorer with owner-only M1.10 safety switches, tuned-versions timeline ("why this changed" + one-click rollback), Pareto frontier history, and `Model hub` LoRA/base-model manager with size/memory/license metadata.
 * **Verification Commands:** `pnpm --dir frontend test && pnpm --dir frontend exec stryker run` (`100%` tests/cov, `>= 90%` mut).
-* **Est. Context Budget:** `230k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `230k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B4-18 Build `Opportunities` (Ledger, Writer Brief, Cannibalization) and `Search model` standalone pages
 
@@ -220,7 +220,7 @@ Exit gate: `B4-EXIT` (Slice 7 BDD green, `axe-core` + 200%–400% zoom reflow ze
 * **REQ IDs:** `REQ-09-045`, `REQ-12-032`, `REQ-12-058`, `REQ-12-059`, `REQ-12-078`
 * **Deliverable:** `Opportunities` ledger & topic-reservation view with mandatory "Where does this come from?" lineage controls (query, range, provisional flag, settings/model version), "Copy Writer Brief" button (Part 12, Gap 204), and `CO_RANKING_PACK` vs flip-flop cannibalization inspector; plus `Search model` update-window timeline and signal-weight history.
 * **Verification Commands:** `pnpm --dir frontend test && pnpm --dir frontend exec stryker run` (`100%` tests/cov, `>= 90%` mut).
-* **Est. Context Budget:** `230k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `230k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B4-19 Build `Link graph` (Sigma.js + WCAG table), ECharts Analytics, and Virtualized Triage Table (`LiveAnnouncer` focus recovery)
 
@@ -231,7 +231,7 @@ Exit gate: `B4-EXIT` (Slice 7 BDD green, `axe-core` + 200%–400% zoom reflow ze
 * **REQ IDs:** `REQ-12-016`, `REQ-12-032`, `REQ-12-067`, `REQ-12-077`
 * **Deliverable:** Bounded-sample Sigma.js `Link graph` page paired with synchronized keyboard-accessible `MatTable` (Gap 197), ECharts analytics with non-color icon/stroke patterns (Gap 206), and `@angular/cdk/scrolling` virtualized triage table preserving keyboard focus + `LiveAnnouncer` (`aria-live="polite"`) announcements when rows move or resolve (Gap 257).
 * **Verification Commands:** `pnpm --dir frontend test && pnpm --dir frontend exec stryker run` (`100%` tests/cov, `>= 90%` mut).
-* **Est. Context Budget:** `235k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `235k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B4-20 Build First-Run Setup Wizard and full WCAG 2.2 AA accessibility & 200%–400% zoom reflow verification across all 14 pages
 
@@ -242,7 +242,7 @@ Exit gate: `B4-EXIT` (Slice 7 BDD green, `axe-core` + 200%–400% zoom reflow ze
 * **REQ IDs:** `REQ-12-014`, `REQ-12-025`, `REQ-12-026`, `REQ-12-027`, `REQ-12-055`, `REQ-15-035`, `REQ-15-064`
 * **Deliverable:** Guided first-run setup wizard (site settings, OAuth, XenForo canary, backup check, Kraken light/dark palette contrast preview) with `Vitest` + CDK harness tests plus Playwright + `@axe-core/playwright` suite verifying zero WCAG 2.2 AA violations and clean 200%–400% zoom reflow across all 14 Part 12 dashboard pages.
 * **Verification Commands:** `pnpm --dir frontend test && pnpm --dir frontend exec stryker run && pnpm --dir frontend test:e2e -- a11y.spec.ts` (`100%` pass/cov, `>= 90%` mut, 0 a11y violations).
-* **Est. Context Budget:** `205k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `205k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B4-21 Implement Frontend `fast-check` property tests and Journey 10 Playwright BDD suite
 
@@ -253,7 +253,7 @@ Exit gate: `B4-EXIT` (Slice 7 BDD green, `axe-core` + 200%–400% zoom reflow ze
 * **REQ IDs:** `REQ-29-016`, `REQ-33-005`
 * **Deliverable:** `fast-check` property tests (URL normalization, conflict diff invariants, score formatting) plus full Playwright Journey 10 BDD (auth, MFA, single-use recovery codes, wizard, 30-second SSE disconnect + `Last-Event-ID` replay, snooze, redacted diagnostics, zero `axe-core` violations).
 * **Verification Commands:** `pnpm --dir frontend test && pnpm --dir frontend test:e2e && pnpm --dir frontend exec stryker run` (`100%` pass, `>= 90%` mut).
-* **Est. Context Budget:** `200k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `200k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ---
 
@@ -270,7 +270,7 @@ Per Part 23 and Part 25, `aegis` is a standalone Spring Boot service container i
 * **REQ IDs:** `REQ-23-007`, `REQ-23-009`, `REQ-23-013`, `REQ-23-019`, `REQ-23-028`, `REQ-23-030`, `REQ-23-031`, `REQ-29-019`
 * **Deliverable:** Standalone `backend/aegis/` Spring Boot service subproject (`AegisApplication`, never scanned as a product monolith module, with `-PtargetPackage=<pkg>` support for scoped JaCoCo 100% + PITest `>= 90%`) consuming buffered Kafka defect events once on restart after heavy/weekend sleep, merging duplicates by `IncidentKey`, exposing P0/P1 area blockers, and tracking owner-only expiring waivers (max 3 attempts rule).
 * **Verification Commands:** `./gradlew -p backend :aegis:test --tests 'org.meanders.aegis.defects.*' -PtargetPackage='org.meanders.aegis.defects' :aegis:jacocoTestCoverageVerification :aegis:pitest && ./gradlew -p backend :test --tests 'org.meanders.ArchitectureTest'` (`100%` cov, `>= 90%` mut).
-* **Est. Context Budget:** `230k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `230k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B4-23 Implement `backend/aegis/` cross-session episodic memory (PG + OpenSearch, staleness tagging, Parquet archive)
 
@@ -281,7 +281,7 @@ Per Part 23 and Part 25, `aegis` is a standalone Spring Boot service container i
 * **REQ IDs:** `REQ-23-074`, `REQ-23-075`
 * **Deliverable:** Redacted episodic-memory store rejecting any unredacted secret/ADR-0019 site detail, tagging lessons with owning spec part and library version for staleness flagging (Gap 230), heavy-window consolidation executed by a `worker` job so `aegis` stays stopped during heavy/weekend windows (Part 23), archiving aged rows to Parquet, and degrading cleanly to static lessons if `aegis` is down.
 * **Verification Commands:** `./gradlew -p backend :aegis:test --tests 'org.meanders.aegis.memory.*' -PtargetPackage='org.meanders.aegis.memory' :aegis:jacocoTestCoverageVerification :aegis:pitest` (`100%` cov, `>= 90%` mut).
-* **Est. Context Budget:** `225k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `225k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B4-24 Implement `backend/aegis/` -> `operations` self-healing repair playbook catalog with SMT pre-verification and rollback
 
@@ -292,7 +292,7 @@ Per Part 23 and Part 25, `aegis` is a standalone Spring Boot service container i
 * **REQ IDs:** `REQ-23-076`, `REQ-23-077`
 * **Deliverable:** Defect-to-playbook curation and `policy`/OPA/SMT + M1 pre-verification inside `backend/aegis/` before dispatching signed verified non-destructive recovery playbooks via Kafka/HTTP/Temporal to autonomous execution in `operations` (surviving `aegis` heavy-window sleep without `operations` importing `aegis` or `policy` per Part 25), mandatory post-repair health verification, automatic rollback on failed check, and 365-day audit retention.
 * **Verification Commands:** `./gradlew -p backend :aegis:test --tests 'org.meanders.aegis.healing.*' -PtargetPackage='org.meanders.aegis.healing' :aegis:jacocoTestCoverageVerification :aegis:pitest && ./gradlew -p backend :test --tests 'org.meanders.operations.healing.*' -PtargetPackage='org.meanders.operations.healing' :jacocoTestCoverageVerification :pitest` (`100%` cov, `>= 90%` mut).
-* **Est. Context Budget:** `240k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `240k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B4-25 Upgrade weekend stage runner (`S1`–`S6`) into a `backend/aegis/`-driven service with overdue reminders
 
@@ -303,7 +303,7 @@ Per Part 23 and Part 25, `aegis` is a standalone Spring Boot service container i
 * **REQ IDs:** `REQ-23-078`, `REQ-23-079`, `REQ-23-080`, `REQ-23-094`, `REQ-33-004`
 * **Deliverable:** Aegis-driven weekend orchestration reading `{DATA_ROOT}` weekend reports written while `aegis` slept, synchronizing heavy-run faults, unreviewed findings, and owner-recorded overrides into `${MEANDERS_HEAVY_STATE_FILE:-/srv/data/meanders/heavy-runs/status.json}` with `MEANDERS_HEAVY_REQUIRE_STATE=1` enforcement (ADR-0100), tracking overdue scans/restore drills/waivers, and exposing chat-ready maintenance reminders.
 * **Verification Commands:** `./gradlew -p backend :aegis:test --tests 'org.meanders.aegis.weekend.*' -PtargetPackage='org.meanders.aegis.weekend' :aegis:jacocoTestCoverageVerification :aegis:pitest` (`100%` cov, `>= 90%` mut).
-* **Est. Context Budget:** `195k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `195k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B4-26 Implement `backend/aegis/` GitHub Issues sync via host allowlist egress proxy and Journey 13 BDD tests
 
@@ -314,7 +314,7 @@ Per Part 23 and Part 25, `aegis` is a standalone Spring Boot service container i
 * **REQ IDs:** `REQ-04-077`, `REQ-29-019`
 * **Deliverable:** Redacted GitHub Issues sync routed strictly through the host allowlist egress proxy (Gap 253) plus full Journey 13 Testcontainers/WireMock BDD (dedupe, P0/P1 blocking, waivers, Kafka buffering while `aegis` sleeps, PITR + OpenSearch watermark reconciliation check).
 * **Verification Commands:** `./gradlew -p backend :aegis:check :aegis:pitest` (`100%` cov, `>= 90%` mut).
-* **Est. Context Budget:** `215k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `215k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ---
 
@@ -329,7 +329,7 @@ Per Part 23 and Part 25, `aegis` is a standalone Spring Boot service container i
 * **REQ IDs:** `REQ-29-006`, `REQ-33-003`, `REQ-33-005`
 * **Deliverable:** Uninterrupted 24-hour soak of all 16 day-state services (including 24/7 `loki`, `tempo`, and `aegis`) plus heavy-window transitions (`Heavy-JVM` + `Heavy-Native-AI`) under the clean-room synthetic corpus and full `S1`–`S6` weekend pass proving zero OOMs and strict `<= resources.cap_gb` compliance.
 * **Verification Commands:** `bash tools/measure/tests/test-b4-24h-soak.sh && bash tools/measure/run-b4-24h-soak.sh` (`100%` pass within Part 34 ceilings).
-* **Est. Context Budget:** `160k` tokens (`<= 400k` cap; Mode A `OpenEvolve`).
+* **Est. Context Budget:** `160k` tokens (`<= 400k` cap; Ultra `OpenEvolve`).
 
 ### B4-EXIT Stage B4 Exit Gate Verification
 
