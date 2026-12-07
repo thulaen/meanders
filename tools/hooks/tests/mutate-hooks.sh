@@ -294,7 +294,7 @@ mut M45 tools/hooks/review-receipt.sh \
   's/maintainability adversarial/jit-tests adversarial/' \
   test-gate-0100-hooks.sh
 mut M46 tools/hooks/receipt-helpers.sh \
-  's/-ge 3/-ge 2/' \
+  's/-ge 2/-ge 1/' \
   test-gate-0100-hooks.sh
 mut M47 tools/hooks/receipt-helpers.sh \
   's/0\.\[1-9\]\|0\.\[1-9\]\.0/*/' \

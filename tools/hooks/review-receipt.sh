@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Review receipt helper for ADR-0085 / ADR-0104 / ADR-0105 (receipts).
+# Review receipt helper for ADR-0085 / ADR-0104 / ADR-0109 (receipts).
 # REQ: REQ-23-084
 # REQ: REQ-23-085
 # REQ: REQ-23-086
@@ -259,13 +259,14 @@ cmd_verify_staged() {
     [ "${sverd[$s]}" = "PASS" ] || die "skill $s verdict is ${sverd[$s]}"
     [ "${shash[$s]}" = "$curh" ] \
       || die "SKILL.md hash mismatch for $s (re-run review)"
-    if [ "$s" = "adversarial" ] && [ "${ssess[$s]}" = "$auth" ]; then
-      die "adversarial session must differ from author_session"
-    fi
     pairs="${pairs}${pairs:+,}${s}:$(printf '%s' "$curh" | cut -c1-12)"
   done <<< "$need"
   [ -z "$miss" ] || die "receipt missing required skills: $miss"
   check_min_sessions "$(active_gate_ver)" "$auth" "$req"
+  s="adversarial"
+  if [ -z "${ssess[$s]:-}" ] || [ "${ssess[$s]}" = "$auth" ]; then
+    die "adversarial session must differ from author_session"
+  fi
   printf 'Review-Receipt: %s\nReview-Skills: %s\n' "$key" "$pairs"
 }
 

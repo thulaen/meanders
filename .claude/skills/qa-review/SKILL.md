@@ -13,6 +13,12 @@ Judge the change only against what it contains and the specification in
 ## Checklist
 
 * Loading, empty, error, retry, offline and unsaved-change states.
+* Runtime errors and crash paths: unhandled exceptions or uncaught runtime
+  crashes, null or missing-field dereferences, division by zero, arithmetic
+  overflow or bad type conversions, resource leaks (unclosed files,
+  connections, locks, or temp files without cleanup traps or
+  `try-with-resources`), missing timeouts or cancellation, and fail-closed
+  error handling (ADR-0109).
 * Edge cases: time zones, Unicode, locale, large inputs, partial failure.
 * Idempotency, rollback, backup and restore assumptions, migrations.
 * Accessibility and localization (WCAG 2.2 AA, no hardcoded text).

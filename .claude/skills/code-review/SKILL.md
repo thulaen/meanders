@@ -13,7 +13,13 @@ Judge the change only against what it contains and the specification in
 ## Checklist
 
 * Does the change do what its commit message says, and nothing else?
-* Bugs, bad paths, undefined behavior, swallowed errors, missing timeouts.
+* Bugs, bad paths, undefined behavior, and swallowed errors.
+* Runtime errors and crash paths: unhandled exceptions or uncaught runtime
+  crashes, null or missing-field dereferences, division by zero, arithmetic
+  overflow or bad type conversions, resource leaks (unclosed files,
+  connections, locks, or temp files without cleanup traps or
+  `try-with-resources`), missing timeouts or cancellation, and fail-closed
+  error handling (ADR-0109).
 * Class files over 300 lines (`*.java`, `*.ts`, `*.tsx`, `*.php`), non-class
   scripts over 400 lines, code lines over 80 characters, functions over 40
   lines, cyclomatic complexity over 10, or more than 5 parameters (ADR-0069).
