@@ -164,7 +164,7 @@ Reviewer 2 so active subagents never exceed 2.
     `tools/hooks/review-receipt.sh`,
     `tools/hooks/tests/test-gate-0100-hooks.sh`,
     `tools/hooks/tests/mutate-hooks.sh`, and `docs/traceability/`, proves
-    GanitEvolve Mode A evidence (`R13`), passes `run-all.sh` (100 percent) and
+    OpenEvolve Mode A evidence (`R13`), passes `run-all.sh` (100 percent) and
     `mutate-hooks.sh` (`>= gates.mutation.min_score`, targeting 100 percent),
     and commits with 2 distinct sessions (author + 1 independent reviewer) to
     prove the new `>= 2` floor end-to-end.

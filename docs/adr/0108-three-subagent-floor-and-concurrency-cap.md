@@ -140,7 +140,7 @@ once.
     Updates `tools/hooks/receipt-helpers.sh`,
     `tools/hooks/tests/test-gate-0100-hooks.sh`,
     `tools/hooks/tests/mutate-hooks.sh`, and `docs/traceability/`, proves
-    GanitEvolve Mode A evidence (`R13`), passes `run-all.sh` (100%) and
+    OpenEvolve Mode A evidence (`R13`), passes `run-all.sh` (100%) and
     `mutate-hooks.sh` (`>= gates.mutation.min_score`), and commits with 3
     distinct sessions (author + 2 concurrent reviewers in 1 batch) to prove the
     new floor end-to-end.

@@ -243,7 +243,7 @@ All canonical settings introduced below are registered in
   `flock /srv/data/meanders/locks/dell-heavy-test.lock`, `<= €50/mo` GCP cost
   guard, Meta Infer `Pulse` + `RacerD`, locked Guava/AssertJ/Chaos Monkey
   gates, 11 core reviews (including `jit-tests` from `GATE_VERSION` `0.10.0`),
-  zero-skip `GanitEvolve` Mode A/B, Aegis lessons/blocking, plain-English owner
+  zero-skip `OpenEvolve` Mode A/B, Aegis lessons/blocking, plain-English owner
   communication, and `ADR-0019` privacy placeholders.
 * Require `tools/hooks/review-receipt.sh` (from `GATE_VERSION` `0.10.0` onward,
   landing under `Owner-Approval: ADR-0105` per readiness rule R11) to verify

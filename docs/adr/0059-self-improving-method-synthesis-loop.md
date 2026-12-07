@@ -1,13 +1,13 @@
 # ADR-0059: Self-improving method synthesis loop
 
-Status: Accepted (amended in part by ADR-0087 — chunked to at most 3.0 GB)
+Status: Accepted (amended in part by ADR-0087—chunked to at most 3.0 GB)
 Date: 2026-12-02
 Decided by: Owner (thulaen), confirmed on 2026-12-02.
 
 ## Context
 
 Part 7 (`docs/spec/07-methods-framework.md`) defines the method interface and
-catalog, while ADR-0038 and ADR-0040 establish `GanitEvolve` for evolutionary
+catalog, while the mandatory OpenEvolve workflow (ADR-0111) handles evolutionary
 algorithm improvement. Currently, proposing new methods or meta-algorithms
 requires manual authoring. Automating candidate method synthesis from Aegis
 defect patterns (ADR-0030) and the clean-room patent appendix lets Meanders
@@ -16,14 +16,14 @@ owner-governance guardrails.
 
 ## Decision
 
-Add a **self-improving method synthesis loop** extending `GanitEvolve`
-(ADR-0038) in part 7 (`docs/spec/07-methods-framework.md`) and its traceability
+Add a **self-improving method synthesis loop** extending `OpenEvolve`
+(ADR-0111) in part 7 (`docs/spec/07-methods-framework.md`) and its traceability
 matrix (`docs/traceability/07-methods-framework.md`, `REQ-07-096` and
 `REQ-07-097`):
 
 1. **Owning module and lane:** Owned by `methods` (no new module), integrating
    with `aegis` via its public API. Runs exclusively in the **overnight** (or
-   optional GPU worker) lane inside the ephemeral worker container — never in
+   optional GPU worker) lane inside the ephemeral worker container—never in
    the core Spring Boot web JVM.
 2. **Memory estimate (ADR-0034):** Peak ephemeral worker budget <= 3.5 GB when
    invoking the local quantized LLM (within the 13 GB host cap; zero always-on
@@ -45,15 +45,15 @@ matrix (`docs/traceability/07-methods-framework.md`, `REQ-07-096` and
    and migration notes are stored in the `methods` schema in PostgreSQL,
    retained for 365 days (rejected candidates pruned after 90 days,
    configurable via `methods.synthesis.rejected_retention_days`).
-6. **Licence check (ADR-0021):** Uses an Apache-2.0 / MIT local LLM (e.g.,
+6. **Licence check (ADR-0021):** Uses an Apache-2.0 / MIT local LLM (for example,
    Qwen 2.5 Coder / Llama-compatible Apache-2.0 weights served via llama.cpp
    MIT) verified from primary sources before first use per ADR-0021; no
    proprietary or copyleft-incompatible runtime dependencies.
 
 ## Alternatives considered
 
-* **Building a second parallel synthesis loop outside `GanitEvolve`:**
-  Rejected; duplicates ADR-0038 and fragments audit trails.
+* **Building a second parallel synthesis loop outside `OpenEvolve`:**
+  Rejected; duplicates ADR-0111 and fragments audit trails.
 * **Auto-deploying synthesized methods without simulation or Tier 2 gates:**
   Rejected; violates ADR-0031 and ADR-0032.
 

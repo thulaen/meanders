@@ -8,14 +8,15 @@ Decided by: Owner (thulaen), who approved the expansion and hardening plan on
 ## Context
 
 ADR-0037, ADR-0039, and ADR-0085 mandated nine core reviews on every commit. On
-2026-12-03 the owner mandated adding a tenth core review — **`maintainability`**
-(`maintainability-review`) — running on every commit (both code and
+2026-12-03 the owner mandated adding a tenth core review—**`maintainability`**
+(`maintainability-review`)—running on every commit (both code and
 documentation) to enforce 14 clean-code principles plus readability,
 scalability/extendability, and safe rollback. In addition:
+
 1. Expanding the catalog to 700 methods (`ADR-0091`) adds families `L21`–`L30`
    and `M6`–`M20`, requiring `FAM_RE` in `tools/hooks/readiness/common.sh`
    (originally locked to `L1`–`L20` and `M1`–`M5` by ADR-0082) to expand.
-2. Gap 207 (#111) revealed a wiring and budget gap under ADR-0086 (`R13`):
+2. Gap 207 (#111) revealed a wiring and budget gap under ADR-0111 (`R13`):
    although ADR-0049 and Part 15 already approved `PITest` (Java), `StrykerJS`
    (`@stryker-mutator/core`, Apache-2.0, TypeScript/Dagger), and `Infection`
    (PHP), Parts 29 and 33 lacked `StrykerJS` / `Infection` wiring and memory
@@ -23,7 +24,7 @@ scalability/extendability, and safe rollback. In addition:
 
 ## Decision
 
-This ADR amends ADR-0037, ADR-0039, ADR-0049, ADR-0082, ADR-0085, and ADR-0086,
+This ADR amends ADR-0037, ADR-0039, ADR-0049, ADR-0082, ADR-0085, and ADR-0111,
 and grants explicit owner approval under ADR-0031 (`Owner-Approval: ADR-0095`)
 for the matching skill, hook, and test updates once their specification sections
 are updated:
@@ -58,7 +59,7 @@ are updated:
      `C([1-9]|1[0-9]|20)|L([1-9]|[12][0-9]|30)|M([1-9]|1[0-9]|20)` so
      `docs/traceability/methods/L21.md`–`L30.md` and `M6.md`–`M20.md` validate
      cleanly under `check-readiness.sh`.
-3. **Complete multi-language mutation-testing gates for `GanitEvolve` (Gap 207
+3. **Complete multi-language mutation-testing gates for `OpenEvolve` (Gap 207
    (#111)).**
    * Wire and memory-budget **StrykerJS** (`@stryker-mutator/core`, TypeScript /
      React under `frontend/` and `pipeline/`) and **Infection** (PHP under
@@ -69,7 +70,7 @@ are updated:
      regex anchors, and arithmetic operators across `tools/hooks/**/*.sh`),
      alongside `PITest` (Java).
    * All four languages now have an unambiguous, memory-bounded `0`-surviving-mutant
-     proof for `GanitEvolve` (`R13`).
+     proof for `OpenEvolve` (`R13`).
 
 ## Alternatives considered
 
@@ -77,7 +78,7 @@ are updated:
   and specs must also stay clear, non-duplicated, easy to navigate, and easy to
   evolve.
 * **Skip mutation testing on shell hooks or leave TS/PHP unbudgeted:** Rejected;
-  contradicts zero-skip `GanitEvolve` (`ADR-0086`) and Part 34's `13.00 GB` proof.
+  contradicts zero-skip `OpenEvolve` (`ADR-0111`) and Part 34's `13.00 GB` proof.
 
 ## Consequences
 

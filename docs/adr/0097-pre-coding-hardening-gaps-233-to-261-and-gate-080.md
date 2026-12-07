@@ -27,7 +27,7 @@ Close all 29 items in Release 1 as Gaps 233 to 261 in `docs/spec/19-gap-traceabi
 
 1. **Gap 233 (Tier 3 CI `R13` clean-room mode):** Add `MEANDERS_CI=1` / `--ci`
    to `tools/hooks/readiness/rules-r13.sh` (and `check-readiness.sh`) so Tier 3
-   CI validates the `GanitEvolve:` trailer, bans `skipped*`, and enforces Mode B
+   CI validates the `OpenEvolve:` trailer, bans `skipped*`, and enforces Mode B
    triggers without failing closed on an untracked local `/srv/data` evidence
    directory, while CI recomputes tests, coverage, and mutation directly.
 2. **Gap 234 (Hook coverage for `compose/`, `contracts/`, `*libs.versions.toml`,
@@ -242,6 +242,6 @@ Close all 29 items in Release 1 as Gaps 233 to 261 in `docs/spec/19-gap-traceabi
   Withdrawn, 0 Open).
 * `tools/hooks/GATE_VERSION` advances to `0.8.0` under `Owner-Approval:
   ADR-0097` (together with `ADR-0098`).
-* Amends in part ADR-0039, ADR-0049, ADR-0052, ADR-0070, ADR-0080, ADR-0086,
+* Amends in part ADR-0039, ADR-0049, ADR-0052, ADR-0080, ADR-0111,
   ADR-0087, ADR-0088, ADR-0091, ADR-0092, ADR-0093, ADR-0094, ADR-0095, and
   ADR-0096.

@@ -50,8 +50,8 @@ exists with requirement rows, test cases and edge cases (ADR-0031).
    `frontend/`) also requires `spec-compliance` and `api-contract`. This is a
    deliberate amendment of the ADR-0039 matrix, chosen by the owner on
    2026-12-03. The agent never decides that a required domain review is not applicable.
-   `ganitevolve` stays outside the required set and keeps its own rule
-   (ADR-0040).
+   `openevolve` stays outside the required set and keeps its own rule
+   (ADR-0111).
 3. **Commit gate.** `check-commit-msg.sh` rejects a commit unless a receipt
    exists for the patch id of the staged diff, every required skill is `PASS`,
    each recorded `SKILL.md` hash equals the current file, and the `adversarial`

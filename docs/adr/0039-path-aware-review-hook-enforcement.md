@@ -1,13 +1,13 @@
 # ADR-0039: Path-aware hard-blocking commit hook for all 28 review skills
 
-Status: Accepted (amended in part by ADR-0085, ADR-0086, ADR-0095, and ADR-0097)
+Status: Accepted (amended in part by ADR-0085, ADR-0111, ADR-0095, and ADR-0097)
 Date: 2026-12-02
 Decided by: Owner
 
 ## Context
 
 ADR-0037 expanded `.claude/skills/` to 28 non-overlapping review skills (9
-core + 19 domain), and ADR-0038 bound all agents to run them autonomously.
+core + 19 domain), and ADR-0111 bound all agents to run them autonomously.
 Previously, `tools/hooks/check-commit-msg.sh` mechanically enforced only
 the 9 core reviews in `Reviews:`. The owner chose **Option 1**: path-aware
 hard-blocking enforcement in `tools/hooks/check-commit-msg.sh` so no agent
@@ -28,34 +28,34 @@ non-pipeline commit:
    * **Always required on every commit (2):** `privacy-redaction`,
      `aegis-lessons`.
    * **Auto-required by staged path (remaining 17):**
-     - Code, hooks, or skills (`.claude/skills/*`, `tools/hooks/*`,
+     * Code, hooks, or skills (`.claude/skills/*`, `tools/hooks/*`,
        `lefthook.yml`, `src/*`, `backend/*`, `frontend/*`, `xenforo/*`):
        `spec-compliance`
-     - Method catalog (`docs/methods/*`): `clean-room-ip`,
+     * Method catalog (`docs/methods/*`): `clean-room-ip`,
        `policy-guardrail`
-     - Database/migrations (`*.sql`, `*migration*`, `*flyway*`, `*jooq*`):
+     * Database/migrations (`*.sql`, `*migration*`, `*flyway*`, `*jooq*`):
        `database-rls`
-     - Java source (`*.java`): `concurrency-idempotency`,
+     * Java source (`*.java`): `concurrency-idempotency`,
        `resilience-fault`, `caching-consistency`
-     - API/events/MCP (`*controller*`, `*openapi*`, `*kafka*`, `*mcp*`):
+     * API/events/MCP (`*controller*`, `*openapi*`, `*kafka*`, `*mcp*`):
        `api-contract`
-     - Dependencies/builds (`*build.gradle*`, `*settings.gradle*`,
+     * Dependencies/builds (`*build.gradle*`, `*settings.gradle*`,
        `*gradle/*`, `*package.json`, `*pnpm-lock.yaml`, `*composer.json`,
        `*composer.lock`): `supply-chain-license`
-     - Frontend (`frontend/*`, `*.tsx`, `*.css`): `frontend-state`,
+     * Frontend (`frontend/*`, `*.tsx`, `*.css`): `frontend-state`,
        `accessibility-i18n`, `operator-ux`
-     - XenForo add-on (`xenforo/*`, `*.php`): `xenforo-addon`
-     - ML/ranking (`*rank*`, `*feature*`, `*eval*`): `ml-ranking-eval`
-     - Policy/guardrails (`*.rego`, `*opa*`, `*policy*`): `policy-guardrail`
-     - Storage/backups (`*storage*`, `*backup*`, `*pgbackrest*`):
+     * XenForo add-on (`xenforo/*`, `*.php`): `xenforo-addon`
+     * ML/ranking (`*rank*`, `*feature*`, `*eval*`): `ml-ranking-eval`
+     * Policy/guardrails (`*.rego`, `*opa*`, `*policy*`): `policy-guardrail`
+     * Storage/backups (`*storage*`, `*backup*`, `*pgbackrest*`):
        `storage-backup`
-     - Containers/CI (`*docker-compose*`, `*Dockerfile*`, `*dagger/*`,
+     * Containers/CI (`*docker-compose*`, `*Dockerfile*`, `*dagger/*`,
        `.github/*`): `container-deploy`
-     - External parsers (`*parser*`, `*bbcode*`, `*tika*`, `*fuzz*`):
+     * External parsers (`*parser*`, `*bbcode*`, `*tika*`, `*fuzz*`):
        `fuzz-parser`
 
 Any commit missing a required token in `Domain-Reviews:` is hard-blocked
-with a clear error naming the missing review(s).
+with a clear error naming the missing reviews.
 
 ### Test cases and edge cases (ADR-0031)
 

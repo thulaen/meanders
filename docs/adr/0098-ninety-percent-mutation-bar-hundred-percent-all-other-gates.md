@@ -8,10 +8,10 @@ percent.
 
 ## Context
 
-ADR-0032, ADR-0049, ADR-0070, ADR-0086, and ADR-0095 required a 100 percent
+ADR-0032, ADR-0049, ADR-0095, and ADR-0111 required a 100 percent
 mutation score (zero surviving non-equivalent mutants) across all four
 languages (Java PITest, TypeScript/React StrykerJS, PHP Infection, and shell
-`mutate-hooks.sh`) and inside every `GanitEvolve` run. In real-world codebases,
+`mutate-hooks.sh`) and inside every `OpenEvolve` run. In real-world codebases,
 the final 5 to 10 percent of surviving mutants are frequently benign logging
 mutations, defensive null guards, or near-equivalent arithmetic boundaries that
 consume disproportionate agent context and waiver overhead without improving
@@ -43,9 +43,9 @@ integration, and E2E tests maintains enterprise-grade assertion rigor.
      max level)
    * Accessibility (axe-core, WCAG 2.2 AA, 200 to 400 percent zoom reflow)
    * Security/license scans, anti-cheating gates, and readiness rules R1 to R14
-3. **`GanitEvolve` (`evidence.json` F4) and `GATE_VERSION` `0.8.0` update:**
+3. **`OpenEvolve` (`evidence.json` F4) and `GATE_VERSION` `0.8.0` update:**
    Grant `Owner-Approval: ADR-0098` to update `tools/hooks/readiness/rules-r13.sh`,
-   `tools/hooks/tests/mutate-hooks.sh`, `.claude/skills/ganitevolve/SKILL.md`,
+   `tools/hooks/tests/mutate-hooks.sh`, `.claude/skills/openevolve/SKILL.md`,
    and `AGENTS.md`:
    * Starting in `GATE_VERSION` `0.8.0`, `evidence.json` records
      `mutants_total`, `mutants_killed`, `surviving_mutants`, and
@@ -67,6 +67,6 @@ integration, and E2E tests maintains enterprise-grade assertion rigor.
 
 ## Consequences
 
-* Amends in part ADR-0032, ADR-0038, ADR-0049, ADR-0070, ADR-0086, and ADR-0095.
-* Updates `AGENTS.md`, Parts 15, 23, 24, 27, 29, 33, `.claude/skills/ganitevolve/SKILL.md`,
+* Amends in part ADR-0032, ADR-0049, ADR-0095, and ADR-0111.
+* Updates `AGENTS.md`, Parts 15, 23, 24, 27, 29, 33, `.claude/skills/openevolve/SKILL.md`,
   `tools/hooks/readiness/rules-r13.sh`, and `tools/hooks/tests/mutate-hooks.sh`.

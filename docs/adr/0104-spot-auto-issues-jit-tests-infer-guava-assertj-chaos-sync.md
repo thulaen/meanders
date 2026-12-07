@@ -15,7 +15,7 @@ Amends: [ADR-0021](0021-library-licences-and-versions.md),
 [ADR-0069](0069-ultra-quality-engineering-gates.md),
 [ADR-0081](0081-owner-approval-of-parts-27-to-33-and-stack-versions.md),
 [ADR-0085](0085-review-receipts-and-ci-backstop.md),
-[ADR-0086](0086-mandatory-ganitevolve-all-coding-tasks.md),
+[ADR-0111](0111-openevolve-mandatory-workflow.md),
 [ADR-0095](0095-maintainability-core-review-and-multi-language-mutation-gates.md),
 [ADR-0099](0099-atomic-400k-context-build-task-decomposition.md),
 [ADR-0100](0100-global-heavy-run-failure-and-fault-blocking.md),
@@ -154,7 +154,7 @@ workflow-safety gaps emerged:
      **eleventh mandatory core review** on every commit, push, and release
      (`Reviews: code,performance,architecture,security,tdd,observability,qa,docs,maintainability,jit-tests,adversarial`),
      bringing total skills under `.claude/skills/` to **31** (`11` core + `19`
-     domain + `ganitevolve`).
+     domain + `openevolve`).
    * Preserves strict historical compatibility in `review-receipt.sh
      verify-commit` and `rules-r13.sh`: commits stamped `commit@0.6.0` or
      earlier keep 9-skill compatibility; commits stamped `commit@0.7.0` through

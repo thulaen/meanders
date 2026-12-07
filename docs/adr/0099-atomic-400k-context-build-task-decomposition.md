@@ -28,7 +28,7 @@ multi-day tasks that are hard to review and roll back.
    `docs/build-plan/` must satisfy all six rules:
    * **Context budget:** Fits comfortably inside a single `<= 400,000`-token
      session (targeting `80k to 280k` tokens including reading required specs
-     and contracts, authoring code and tests, running `GanitEvolve`, and running
+     and contracts, authoring code and tests, running `OpenEvolve`, and running
      all 10 core + required domain reviews, leaving at least 30 percent context
      headroom).
    * **Single-commit scope:** Produces exactly one focused commit on `main`
@@ -59,7 +59,7 @@ multi-day tasks that are hard to review and roll back.
   sessions that overflow context windows, exceed 400 changed lines, and lose
   coherence across multi-day work.
 * **Bundling 2 to 5 method families per task in Stage B3:** Rejected; 20 to 50
-  methods plus tests and `GanitEvolve` Mode B runs risk exceeding both 400
+  methods plus tests and `OpenEvolve` Mode B runs risk exceeding both 400
   non-test lines and the 400k-token budget.
 
 ## Consequences

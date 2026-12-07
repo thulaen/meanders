@@ -22,7 +22,7 @@ a skill or CI waits for its own specification section and the owner's approval
 | ID | Weakness | Control | Step |
 |---|---|---|---|
 | W1 | Agents can edit hooks, skills and `lefthook.yml` | Build the Tier 3 pipeline under a service identity no agent holds. Protect `tools/hooks/`, `.claude/` and `lefthook.yml` with server-side rules, so a change there needs the owner. | 1 |
-| W2 | Review and GanitEvolve trailers are self-reported | Evidence records and rule R13 (ADR-0070), recomputed in Tier 3. | 4 |
+| W2 | Review and OpenEvolve trailers are self-reported | Evidence records and rule R13 (ADR-0111), recomputed in Tier 3. | 4 |
 | W3 | The adversarial reviewer shares the author's blind spots | Prefer deterministic proof over opinion: mutation, property tests, contract tests, golden snapshots. The reviewer must run attack inputs, not only read the diff. | 3 |
 | W4 | Weak tests that pass | PITest in the first vertical slice, incremental in Tier 2, full in Tier 3, at the 100 percent floor (ADR-0049). | 3 |
 | W5 | The specification itself can be wrong | The owner reviews requirements in small batches. Each requirement needs one runnable example in its test cases before approval. | 3 |
@@ -32,7 +32,7 @@ a skill or CI waits for its own specification section and the owner's approval
 | W9 | Missing Tier 1 tools | Install gitleaks first (privacy and secrets), then Vale, markdownlint, lychee and the function-length rule. | 2 |
 
 Order: 1 Tier 3 and path protection, 2 spikes and tools (W7 to W9),
-3 first vertical slice with PITest, 4 ADR-0070 evidence check, 5 periodic
+3 first vertical slice with PITest, 4 ADR-0111 evidence check, 5 periodic
 contradiction pass. No feature work starts before step 1 is accepted.
 
 ## Alternatives considered
