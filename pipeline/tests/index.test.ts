@@ -6,6 +6,7 @@
 // REQ: REQ-15-114
 // REQ: REQ-15-125
 // REQ: REQ-15-120
+// REQ: REQ-15-121
 // REQ: REQ-23-088
 // REQ: REQ-23-089
 // REQ: REQ-23-090
@@ -31,15 +32,11 @@ const state = {
   mountedDirs: [] as Array<{ path: string; readOnly?: boolean }>,
   copiedDirs: [] as Array<{ path: string; owner?: string }>,
   mountedCaches: [] as Array<{
-    path: string; key: string; owner?: string; sharing?: string;
-  }>,
-  events: [] as string[],
-  reportFiles: new Map<string, string | Error>(),
+    path: string; key: string; owner?: string; sharing?: string }>,
+  events: [] as string[], reportFiles: new Map<string, string | Error>(),
   addedFiles: [] as Array<{ path: string; permissions?: number }>,
-  dirFileLookups: [] as string[],
-  fromImage: "",
+  dirFileLookups: [] as string[], fromImage: "",
 };
-
 const fakeReportFile = (p: string) => ({
   async contents() {
     const v = state.reportFiles.get(p);
@@ -48,13 +45,11 @@ const fakeReportFile = (p: string) => ({
     return v;
   },
 });
-
 const recCache = (
   p: string, cache: { key: string }, o?: { owner?: string; sharing?: string },
 ) => {
-  state.mountedCaches.push({
-    path: p, key: cache.key, owner: o?.owner, sharing: o?.sharing,
-  });
+  state.mountedCaches.push(
+    { path: p, key: cache.key, owner: o?.owner, sharing: o?.sharing });
   state.events.push(`cache:${p}`);
 };
 
@@ -117,16 +112,10 @@ const makeSecret = (txt: string): Secret =>
   ({ plaintext: async () => txt }) as unknown as Secret;
 
 beforeEach(() => {
-  state.execs = [];
-  state.nextResults.clear();
-  state.mountedDirs = [];
-  state.copiedDirs = [];
-  state.mountedCaches = [];
-  state.events = [];
-  state.reportFiles.clear();
-  state.addedFiles = [];
-  state.dirFileLookups = [];
-  state.fromImage = "";
+  state.execs = []; state.mountedDirs = []; state.copiedDirs = [];
+  state.mountedCaches = []; state.events = []; state.addedFiles = [];
+  state.dirFileLookups = []; state.fromImage = "";
+  state.nextResults.clear(); state.reportFiles.clear();
 });
 
 test("checkHeavyGate sets up grouped user and 0444 heavy file", async () => {
@@ -150,6 +139,9 @@ test("checkHeavyGate sets up grouped user and 0444 heavy file", async () => {
   expect(g0.opts).toEqual({ expect: "ANY" });
   expect(g0.env["HOME"]).toBe("/run/meanders/home");
   expect(g0.env["TMPDIR"]).toBe("/run/meanders/tmp");
+  expect(g0.env["PATH"]).toBe(
+    "/srv/data/meanders/tools/node_modules/.bin:" +
+      "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin");
   expect(g0.env["MEANDERS_HEAVY_REQUIRE_STATE"]).toBe("0");
   expect(await p.checkHeavyGate(fakeDir, "B4", fakeFile)).toBe(
     "PASS heavy-gate (exit=0)");
@@ -210,27 +202,27 @@ test("runHookTests installs Tier 1 tools without audit/fund", async () => {
       " npm --prefix /srv/data/meanders/tools install --no-save" +
       " --no-audit --no-fund lefthook@2.2.4" +
       " && chmod -R a+rX /srv/data/meanders/tools");
+  expect(state.execs[2]!.args).toEqual(["sh", "-eu", "-c", CORRETTO_CMD]);
+  expect(state.execs[3]!.args).toEqual(["sh", "-eu", "-c", INFER_CMD]);
+  expect(state.mountedCaches).toEqual([]);
+  const htRun = state.execs.find((e) => e.args[1]?.includes("run-all.sh"))!;
+  expect(htRun.env["PATH"]).toBe(INFER_PATH);
 });
 
 test("checkCommitDiff uses -m --first-parent and privacy secret", async () => {
   const p = new MeandersPipeline();
   const listArgs = [
     "git", "diff-tree", "--root", "-m", "--first-parent", "--no-commit-id",
-    "--name-only", "-r", "--diff-filter=ACM", "-z", "HEAD",
-  ];
+    "--name-only", "-r", "--diff-filter=ACM", "-z", "HEAD"];
   const patchArgs = [
     "git", "diff-tree", "--root", "-m", "--first-parent",
-    "-p", "-U0", "HEAD", "--", "docs/a.md",
-  ];
-  state.nextResults.set(listArgs.join(" "), {
-    code: 0, out: "docs/a.md\0", err: "",
-  });
-  state.nextResults.set("git show HEAD:docs/a.md", {
-    code: 0, out: "Stryker was here\nclean\n", err: "",
-  });
-  state.nextResults.set(patchArgs.join(" "), {
-    code: 0, out: "+clean\n", err: "",
-  });
+    "-p", "-U0", "HEAD", "--", "docs/a.md"];
+  state.nextResults.set(listArgs.join(" "),
+    { code: 0, out: "docs/a.md\0", err: "" });
+  state.nextResults.set("git show HEAD:docs/a.md",
+    { code: 0, out: "Stryker was here\nclean\n", err: "" });
+  state.nextResults.set(patchArgs.join(" "),
+    { code: 0, out: "+clean\n", err: "" });
   expect(await p.checkCommitDiff(fakeDir)).toBe("PASS commit-diff (1 files)");
   expect(state.execs[1]!.args).toEqual(listArgs);
   expect(state.execs[2]!.args).toEqual(["git", "show", "HEAD:docs/a.md"]);
@@ -238,9 +230,8 @@ test("checkCommitDiff uses -m --first-parent and privacy secret", async () => {
   const bl = makeSecret("clean\n");
   await expect(p.checkCommitDiff(fakeDir, "HEAD", bl)).rejects
     .toThrow("FAIL commit-diff: privacy violation: docs/a.md");
-  state.nextResults.set(listArgs.join(" "), {
-    code: 0, out: "a.py\0b.py\0", err: "",
-  });
+  state.nextResults.set(listArgs.join(" "),
+    { code: 0, out: "a.py\0b.py\0", err: "" });
   await expect(p.checkCommitDiff(fakeDir)).rejects.toThrow(
     "FAIL commit-diff: python forbidden: a.py\npython forbidden: b.py");
   await expect(p.checkCommitDiff(
@@ -254,6 +245,8 @@ test("tier3Readiness runs full suite with B4 and blocklist", async () => {
   const passDefault = await p.tier3Readiness(fakeDir);
   expect(passDefault).toContain("STATUS=PASS\nCOMMIT=HEAD\nSTAGE=B0.5\n");
   expect(state.addedFiles).toHaveLength(1);
+  const ht = state.execs.find((e) => e.args[1]?.includes("run-all.sh"))!;
+  expect(ht.env["PATH"]).toBe(INFER_PATH);
   const custom = new MeandersPipeline("ci_runner");
   const passB4 = await custom.tier3Readiness(
     fakeDir, "3b44759", "B4", fakeFile, makeSecret("secret\n"),
@@ -269,7 +262,47 @@ test("tier3Readiness runs full suite with B4 and blocklist", async () => {
 
 const ACMD_CMD = "git diff-tree --root -m --first-parent --no-commit-id " +
   "--name-only -r --diff-filter=ACMD -z HEAD";
-
+const JACOCO_OK = "<report><counter type='LINE' missed='0' covered='5'/>" +
+  "<counter type='BRANCH' missed='0' covered='2'/></report>";
+const CORRETTO_CMD = "mkdir -p /srv/data/meanders/tools/corretto-25" +
+  " /srv/data/meanders/cache/gradle /srv/data/meanders/tmp" +
+  " && curl -fsSL --retry 3 --connect-timeout 15 --max-time 300" +
+  " --proto '=https' --tlsv1.2 -o /srv/data/meanders/tmp/corretto25.tgz" +
+  " https://corretto.aws/downloads/resources/25.0.5.1.2/" +
+  "amazon-corretto-25.0.5.1.2-linux-x64.tar.gz" +
+  " && printf '%s  %s\\n' 8d2be3f035dbdb7f7475e2f7009b7dc20683bfc351ad" +
+  "41064218c8de596c9644 /srv/data/meanders/tmp/corretto25.tgz" +
+  " | sha256sum -c - && tar -xzf /srv/data/meanders/tmp/corretto25.tgz" +
+  " -C /srv/data/meanders/tools/corretto-25 --strip-components=1" +
+  " && rm -f /srv/data/meanders/tmp/corretto25.tgz" +
+  " && chmod -R a+rX /srv/data/meanders/tools/corretto-25" +
+  " && chown -R meanders-ci /srv/data/meanders/cache/gradle";
+const INFER_CMD = "apt-get update -qq && apt-get install -y -qq" +
+  " --no-install-recommends libffi8 libzstd1 xz-utils debianutils" +
+  " && rm -rf /var/lib/apt/lists/*" +
+  " && mkdir -p /srv/data/meanders/tools/infer-1.3.0 /srv/data/meanders/tmp" +
+  " && curl -fsSL --retry 3 --connect-timeout 15 --max-time 300" +
+  " --proto '=https' --tlsv1.2 -o /srv/data/meanders/tmp/infer.tar.xz" +
+  " https://github.com/facebook/infer/releases/download/v1.3.0/" +
+  "infer-linux-x86_64-v1.3.0.tar.xz && printf '%s  %s\\n'" +
+  " 02be62ba931cb43e2d42bbf7abf4bd9a410cf8464cce5453934e25c90a825850" +
+  " /srv/data/meanders/tmp/infer.tar.xz | sha256sum -c -" +
+  " && tar -xJf /srv/data/meanders/tmp/infer.tar.xz" +
+  " -C /srv/data/meanders/tools/infer-1.3.0 --strip-components=1" +
+  " && rm -f /srv/data/meanders/tmp/infer.tar.xz" +
+  " && chmod -R a+rX /srv/data/meanders/tools/infer-1.3.0";
+const INFER_PATH = "/srv/data/meanders/tools/infer-1.3.0/bin:" +
+  "/srv/data/meanders/tools/corretto-25/bin:" +
+  "/srv/data/meanders/tools/node_modules/.bin:" +
+  "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
+function seedJava(dir: string, file: string): void {
+  state.nextResults.set(ACMD_CMD, { code: 0, out: `${file}\0`, err: "" });
+  state.reportFiles.set(
+    `${dir}/build/reports/jacoco/test/jacocoTestReport.xml`, JACOCO_OK);
+  state.reportFiles.set(
+    `${dir}/build/reports/pitest/mutations.xml`,
+    "Generated 10 mutations Killed 10");
+}
 test("checkCoverage, checkMutation, tier3Quality run in writable ctr",
   async () => {
     const p = new MeandersPipeline();
@@ -288,26 +321,25 @@ test("checkCoverage, checkMutation, tier3Quality run in writable ctr",
     expect(state.copiedDirs[0]).toEqual(
       { path: "/workspace", owner: "meanders-ci" });
     expect(state.mountedCaches).toEqual([]);
-    expect(state.execs.some((e) => e.args[3]?.includes("pnpm@10.34.9")))
-      .toBe(true);
-    expect(state.execs.some((e) => e.args[3]?.includes("corretto")))
-      .toBe(false);
+    const hasArg = (s: string) =>
+      state.execs.some((e) => e.args[3]?.includes(s));
+    expect([hasArg("pnpm@10.34.9"), hasArg("corretto25"),
+      hasArg("infer-1.3.0")]).toEqual([true, true, true]);
     expect(state.execs.some((e) => e.args.join(" ") ===
       "pnpm --dir pipeline install --frozen-lockfile")).toBe(true);
     const covRun = state.execs.find((e) => e.args[3] === "test")!;
-    expect([covRun.env["MEANDERS_CI"], covRun.env["PNPM_STORE_DIR"]]).toEqual(
-      ["1", "/srv/data/meanders/cache/pnpm/store"]);
-    expect(covRun.env["JAVA_HOME"]).toBeUndefined();
-    expect(covRun.env["PATH"]).toBe(
-      "/srv/data/meanders/tools/node_modules/.bin:" +
-        "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin");
+    expect([covRun.env["MEANDERS_CI"], covRun.env["PNPM_STORE_DIR"],
+      covRun.env["JAVA_HOME"], covRun.env["PATH"]]).toEqual([
+      "1", "/srv/data/meanders/cache/pnpm/store",
+      "/srv/data/meanders/tools/corretto-25", INFER_PATH]);
     expect(await p.checkMutation(fakeDir)).toBe(
       "PASS mutation (2 targets, min=90%)");
     const c = new MeandersPipeline("ci_runner");
     expect(await c.tier3Quality(fakeDir, "HEAD", 95, 1800)).toContain(
       "STATUS=PASS\nCOMMIT=HEAD\nSERVICE_USER=ci_runner\n");
+    expect(state.execs.some((e) => e.args[1]?.includes("check-infer")))
+      .toBe(false);
   });
-
 test("quality gates reject invalid budget/minScore and missing reports",
   async () => {
     const p = new MeandersPipeline();
@@ -322,64 +354,44 @@ test("quality gates reject invalid budget/minScore and missing reports",
     await expect(p.checkCoverage(fakeDir)).rejects.toThrow("missing coverage");
   });
 
-test("Java backend targets install SHA-256 Corretto 25 before source copy",
+test("Java backend targets install SHA-256 Corretto 25 and Infer",
   async () => {
     const p = new MeandersPipeline();
-    const jacoco = "<report><counter type='LINE' missed='0' covered='5'/>" +
-      "<counter type='BRANCH' missed='0' covered='2'/></report>";
-    state.nextResults.set(ACMD_CMD, {
-      code: 0, out: "backend/src/main/java/org/meanders/A.java\0", err: "" });
-    state.reportFiles.set(
-      "backend/build/reports/jacoco/test/jacocoTestReport.xml", jacoco);
-    state.reportFiles.set(
-      "backend/build/reports/pitest/mutations.xml",
-      "Generated 10 mutations Killed 10");
+    seedJava("backend", "backend/src/main/java/org/meanders/A.java");
     expect(await p.tier3Quality(fakeDir)).toContain("PASS mut:java:backend");
     const jInst = state.execs.find((e) => e.args[3]?.includes("corretto25"))!;
-    expect(jInst.args.slice(0, 3)).toEqual(["sh", "-eu", "-c"]);
-    expect(jInst.args[3]).toBe(
-      "mkdir -p /srv/data/meanders/tools/corretto-25" +
-        " /srv/data/meanders/cache/gradle /srv/data/meanders/tmp" +
-        " && curl -fsSL --retry 3 --connect-timeout 15 --max-time 300" +
-        " --proto '=https' --tlsv1.2 -o /srv/data/meanders/tmp/corretto25.tgz" +
-        " https://corretto.aws/downloads/resources/25.0.5.1.2/" +
-        "amazon-corretto-25.0.5.1.2-linux-x64.tar.gz" +
-        " && printf '%s  %s\\n' 8d2be3f035dbdb7f7475e2f7009b7dc20683bfc351ad" +
-        "41064218c8de596c9644 /srv/data/meanders/tmp/corretto25.tgz" +
-        " | sha256sum -c -" +
-        " && tar -xzf /srv/data/meanders/tmp/corretto25.tgz" +
-        " -C /srv/data/meanders/tools/corretto-25 --strip-components=1" +
-        " && rm -f /srv/data/meanders/tmp/corretto25.tgz" +
-        " && chmod -R a+rX /srv/data/meanders/tools/corretto-25" +
-        " && chown -R meanders-ci /srv/data/meanders/cache/gradle");
+    expect(jInst.args).toEqual(["sh", "-eu", "-c", CORRETTO_CMD]);
+    const inf = state.execs.find((e) => e.args[3]?.includes("infer-1.3.0"))!;
+    expect(inf.args).toEqual(["sh", "-eu", "-c", INFER_CMD]);
     expect(state.events).toEqual([
       "cache:/srv/data/meanders/cache/gradle", "dir:/workspace"]);
   });
 
-test("Java env vars and Aegis Java target mount locked Gradle cache",
+test("Java targets gate RacerD pass/fail and mount locked Gradle cache",
   async () => {
     const p = new MeandersPipeline();
-    const jacoco = "<report><counter type='LINE' missed='0' covered='5'/>" +
-      "<counter type='BRANCH' missed='0' covered='2'/></report>";
-    state.nextResults.set(ACMD_CMD, {
-      code: 0, err: "",
-      out: "backend/aegis/src/main/java/org/meanders/aegis/A.java\0" });
-    state.reportFiles.set(
-      "backend/aegis/build/reports/jacoco/test/jacocoTestReport.xml", jacoco);
-    expect(await p.checkCoverage(fakeDir)).toBe("PASS coverage (1 targets)");
+    seedJava("backend/aegis",
+      "backend/aegis/src/main/java/org/meanders/aegis/A.java");
+    await p.tier3Quality(fakeDir);
+    const infRun = state.execs.find(
+      (e) => e.args[1] === "tools/hooks/check-infer-racerd.sh")!;
+    expect([infRun.args, infRun.env["MEANDERS_CI"]]).toEqual([
+      ["bash", "tools/hooks/check-infer-racerd.sh", "--all"], "1"]);
     expect(state.mountedCaches).toEqual([{
       path: "/srv/data/meanders/cache/gradle",
       key: "meanders-gradle-meanders-ci", owner: "meanders-ci",
-      sharing: "LOCKED",
-    }]);
+      sharing: "LOCKED" }]);
     const gRun = state.execs.find((e) => e.args[0] === "./gradlew")!;
-    expect(gRun.env["JAVA_HOME"]).toBe("/srv/data/meanders/tools/corretto-25");
-    expect(gRun.env["GRADLE_USER_HOME"]).toBe(
-      "/srv/data/meanders/cache/gradle");
-    expect(gRun.env["GRADLE_OPTS"]).toBe(
-      "-Djava.io.tmpdir=/run/meanders/tmp -Dorg.gradle.daemon=false");
-    expect(gRun.env["PATH"]).toBe(
-      "/srv/data/meanders/tools/corretto-25/bin:" +
-        "/srv/data/meanders/tools/node_modules/.bin:" +
-        "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin");
+    expect([gRun.env["JAVA_HOME"], gRun.env["GRADLE_USER_HOME"],
+      gRun.env["GRADLE_OPTS"]]).toEqual([
+      "/srv/data/meanders/tools/corretto-25",
+      "/srv/data/meanders/cache/gradle",
+      "-Djava.io.tmpdir=/run/meanders/tmp -Dorg.gradle.daemon=false"]);
+    expect(gRun.env["PATH"]).toBe(INFER_PATH);
+    state.execs = [];
+    state.nextResults.set("bash tools/hooks/check-infer-racerd.sh --all", {
+      code: 1, out: "", err: "racerd race" });
+    await expect(p.tier3Quality(fakeDir)).rejects.toThrow(
+      "FAIL infer-racerd (exit=1): racerd race");
+    expect(state.execs.some((e) => e.args[0] === "./gradlew")).toBe(false);
   });

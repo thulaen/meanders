@@ -1,6 +1,7 @@
 // Tier 3 Dagger CI readiness, ADR-0100 heavy gate, and orchestration.
 // REQ: REQ-15-069
 // REQ: REQ-15-110
+// REQ: REQ-15-121
 // REQ: REQ-23-088
 // REQ: REQ-23-089
 // REQ: REQ-23-090
@@ -29,6 +30,11 @@ export const CI_DEFAULTS = {
     "amazon-corretto-25.0.5.1.2-linux-x64.tar.gz",
   correttoSha256:
     "8d2be3f035dbdb7f7475e2f7009b7dc20683bfc351ad41064218c8de596c9644",
+  inferHome: "/srv/data/meanders/tools/infer-1.3.0",
+  inferUrl: "https://github.com/facebook/infer/releases/download/v1.3.0/" +
+    "infer-linux-x86_64-v1.3.0.tar.xz",
+  inferSha256:
+    "02be62ba931cb43e2d42bbf7abf4bd9a410cf8464cce5453934e25c90a825850",
   image: "node:24-trixie-slim@sha256:" +
     "83079001d4ca6bf276035aa1c7b819b9542fc87a858a4fdc52ccc014bbf92143",
 } as const;
@@ -115,6 +121,9 @@ export const buildReviewReceiptPlan = (sha?: string): GateCommandPlan =>
 export const buildHookTestsPlan = (): GateCommandPlan =>
   makePlan("hook-tests", ["REQ-15-069", "REQ-33-001"],
     ["bash", "tools/hooks/tests/run-all.sh"], UTF8_ENV);
+export const buildInferPlan = (): GateCommandPlan =>
+  makePlan("infer-racerd", ["REQ-15-121", "REQ-33-001"],
+    ["bash", "tools/hooks/check-infer-racerd.sh", "--all"]);
 
 export async function runGatePlan(
   plan: GateCommandPlan, executor: GateExecutor,

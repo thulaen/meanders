@@ -5,6 +5,7 @@
 # REQ: REQ-15-019
 # REQ: REQ-15-074
 # REQ: REQ-15-112
+# REQ: REQ-15-121
 # REQ: REQ-17-068
 # REQ: REQ-20-029
 # REQ: REQ-23-070
@@ -60,6 +61,9 @@ pre-commit:
     readiness-tests:
       glob: "{.claude/hooks/*,tools/hooks/**}"
       run: tools/hooks/tests/run-all.sh readiness
+    infer-racerd:
+      glob: "{backend/*.{java,gradle,kts,toml,properties},backend/**/*.{java,gradle,kts,toml,properties}}"
+      run: tools/hooks/check-infer-racerd.sh --staged
 commit-msg:
   commands:
     heavy-gate:

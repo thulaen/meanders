@@ -4,6 +4,7 @@
 # Every outgoing commit also passes the readiness check (--commit), and the
 # whole tree passes it once per push (--all), see ADR-0042.
 # Fails closed when the range cannot be computed.
+# REQ: REQ-15-121
 # REQ: REQ-23-070
 # REQ: REQ-23-088
 # REQ: REQ-23-094
@@ -56,5 +57,15 @@ if [ "$pushed" -eq 1 ] && ! "${here}/check-readiness.sh" --all < /dev/null
 then
   echo "pre-push: the tree fails the readiness check." >&2
   bad=1
+fi
+top=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+if [ "$pushed" -eq 1 ] && [ -d "$top/backend/src/main/java" ] \
+  && [ -n "$(find "$top/backend/src/main/java" -type f -name '*.java' \
+    -print -quit)" ]
+then
+  if ! "${here}/check-infer-racerd.sh" --all < /dev/null; then
+    echo "pre-push: Meta Infer Pulse/RacerD check failed." >&2
+    bad=1
+  fi
 fi
 exit "$bad"

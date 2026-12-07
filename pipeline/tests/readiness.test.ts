@@ -1,6 +1,7 @@
 // Unit and live-repo integration tests for Tier 3 readiness and ADR-0100.
 // REQ: REQ-15-069
 // REQ: REQ-15-110
+// REQ: REQ-15-121
 // REQ: REQ-23-088
 // REQ: REQ-23-089
 // REQ: REQ-23-090
@@ -15,10 +16,11 @@ import { promisify } from "node:util";
 import { expect, test } from "vitest";
 import {
   BUILD_STAGES, CI_DEFAULTS, assertTier3Passed, buildHeavyGatePlan,
-  buildHookTestsPlan, buildReadinessAllPlan, buildReadinessCommitPlan,
-  buildReviewReceiptPlan, formatTier3Report, requiresHeavyState, runGatePlan,
-  runTier3Readiness, validateBuildStage, validateCommitSha, validateSafePath,
-  validateServiceIdentity, type GateCommandPlan, type GateExecutor,
+  buildHookTestsPlan, buildInferPlan, buildReadinessAllPlan,
+  buildReadinessCommitPlan, buildReviewReceiptPlan, formatTier3Report,
+  requiresHeavyState, runGatePlan, runTier3Readiness, validateBuildStage,
+  validateCommitSha, validateSafePath, validateServiceIdentity,
+  type GateCommandPlan, type GateExecutor,
 } from "../src/readiness.js";
 
 const execFileAsync = promisify(execFile);
@@ -136,6 +138,20 @@ test("other gate plan builders enforce MEANDERS_CI and exact args", () => {
   expect(ht.args).toEqual(["bash", "tools/hooks/tests/run-all.sh"]);
   expect(ht.env).toEqual({ LC_ALL: "C.UTF-8" });
   expect(ht.reqIds).toEqual(["REQ-15-069", "REQ-33-001"]);
+  expect(CI_DEFAULTS.inferHome).toBe("/srv/data/meanders/tools/infer-1.3.0");
+  expect(CI_DEFAULTS.inferUrl).toBe(
+    "https://github.com/facebook/infer/releases/download/v1.3.0/" +
+      "infer-linux-x86_64-v1.3.0.tar.xz");
+  expect(CI_DEFAULTS.inferSha256).toBe(
+    "02be62ba931cb43e2d42bbf7abf4bd9a410cf8464cce5453934e25c90a825850");
+  expect(buildInferPlan()).toEqual({
+    name: "infer-racerd",
+    reqIds: ["REQ-15-121", "REQ-33-001"],
+    args: ["bash", "tools/hooks/check-infer-racerd.sh", "--all"],
+    env: { LC_ALL: "C.UTF-8", MEANDERS_CI: "1" },
+    mountHeavyState: false,
+    p0OnFail: true,
+  });
 });
 
 test("runGatePlan handles pass, failure, Error, and non-Error", async () => {

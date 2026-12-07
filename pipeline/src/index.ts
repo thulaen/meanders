@@ -6,6 +6,7 @@
 // REQ: REQ-15-114
 // REQ: REQ-15-125
 // REQ: REQ-15-120
+// REQ: REQ-15-121
 // REQ: REQ-23-088
 // REQ: REQ-23-089
 // REQ: REQ-23-090
@@ -19,11 +20,11 @@ import {
 } from "@dagger.io/dagger";
 import {
   CI_DEFAULTS, assertTier3Passed, buildHeavyGatePlan, buildHookTestsPlan,
-  buildReadinessAllPlan, buildReadinessCommitPlan, buildReviewReceiptPlan,
-  evaluateCommitDiff, extractAddedLines, parsePrivacyBlocklist, runGatePlan,
-  runTier3Readiness, validateBuildStage, validateCommitSha,
-  validateServiceIdentity, type CommitDiffFile, type GateCommandPlan,
-  type StepExecution,
+  buildInferPlan, buildReadinessAllPlan, buildReadinessCommitPlan,
+  buildReviewReceiptPlan, evaluateCommitDiff, extractAddedLines,
+  parsePrivacyBlocklist, runGatePlan, runTier3Readiness, validateBuildStage,
+  validateCommitSha, validateServiceIdentity, type CommitDiffFile,
+  type GateCommandPlan, type StepExecution,
 } from "./readiness.js";
 import {
   DEFAULT_MUTATION_MIN_SCORE, TIER3_BUDGET_SECONDS, classifyChangedModules,
@@ -57,7 +58,9 @@ function withTier1Tools(
   return ctr.withFile(inst, source.file("tools/host/setup-tier1-tools.sh"))
     .withExec(["sh", "-eu", "-c", tCmd]);
 }
-function withCorretto25(ctr: Container, user: string): Container {
+function withCorretto25(
+  ctr: Container, user: string, withCache: boolean,
+): Container {
   const { javaHome: jh, gradleCache: gc, correttoUrl: url,
     correttoSha256: sha, tmpDir: tmp } = CI_DEFAULTS;
   const tgz = "/srv/data/meanders/tmp/corretto25.tgz";
@@ -69,19 +72,37 @@ function withCorretto25(ctr: Container, user: string): Container {
     `tar -xzf ${tgz} -C ${jh} --strip-components=1`,
     `rm -f ${tgz} && chmod -R a+rX ${jh} && chown -R ${user} ${gc}`,
   ].join(" && ");
-  return ctr.withExec(["sh", "-eu", "-c", cmd])
-    .withMountedCache(gc, dag.cacheVolume(`meanders-gradle-${user}`),
-      { owner: user, sharing: CacheSharingMode.Locked })
-    .withEnvVariable("JAVA_HOME", jh)
+  let out = ctr.withExec(["sh", "-eu", "-c", cmd]);
+  if (withCache) out = out.withMountedCache(
+    gc, dag.cacheVolume(`meanders-gradle-${user}`),
+    { owner: user, sharing: CacheSharingMode.Locked });
+  return out.withEnvVariable("JAVA_HOME", jh)
     .withEnvVariable("GRADLE_USER_HOME", gc)
     .withEnvVariable("GRADLE_OPTS",
       `-Djava.io.tmpdir=${tmp} -Dorg.gradle.daemon=false`);
+}
+function withInfer(ctr: Container): Container {
+  const { inferHome: ih, inferUrl: url, inferSha256: sha } = CI_DEFAULTS;
+  const txz = "/srv/data/meanders/tmp/infer.tar.xz";
+  const cmd = [
+    "apt-get update -qq && apt-get install -y -qq --no-install-recommends " +
+      "libffi8 libzstd1 xz-utils debianutils && rm -rf /var/lib/apt/lists/*",
+    `mkdir -p ${ih} /srv/data/meanders/tmp`,
+    `curl -fsSL --retry 3 --connect-timeout 15 --max-time 300 ` +
+      `--proto '=https' --tlsv1.2 -o ${txz} ${url}`,
+    `printf '%s  %s\\n' ${sha} ${txz} | sha256sum -c -`,
+    `tar -xJf ${txz} -C ${ih} --strip-components=1`,
+    `rm -f ${txz} && chmod -R a+rX ${ih}`,
+  ].join(" && ");
+  return ctr.withExec(["sh", "-eu", "-c", cmd]);
 }
 function baseContainer(
   source: Directory, user: string, withTier1 = false, writable = false,
   withJava = false,
 ): Container {
-  const { homeDir: home, tmpDir: tmp, repoDir, image, javaHome } = CI_DEFAULTS;
+  const {
+    homeDir: home, tmpDir: tmp, repoDir, image, javaHome, inferHome,
+  } = CI_DEFAULTS;
   const apt = "apt-get update -qq && apt-get install -y -qq " +
     "--no-install-recommends bash git jq gawk curl ca-certificates unzip " +
     "procps openssh-client socat";
@@ -93,19 +114,20 @@ function baseContainer(
     mkUser, `chown -R ${user} ${home} ${tmp}`,
   ].join(" && ");
   let ctr = dag.container().from(image).withExec(["sh", "-eu", "-c", setup]);
+  const needInfer = withJava || withTier1;
   if (withTier1) ctr = withTier1Tools(ctr, source, home, user, writable);
-  if (withJava) ctr = withCorretto25(ctr, user);
-  const path = (withJava ? `${javaHome}/bin:` : "") +
+  if (needInfer) ctr = withInfer(withCorretto25(ctr, user, withJava));
+  const path = (needInfer ? `${inferHome}/bin:${javaHome}/bin:` : "") +
     "/srv/data/meanders/tools/node_modules/.bin:" +
     "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
   const withSrc = writable
     ? ctr.withDirectory(repoDir, source, { owner: user })
-      .withEnvVariable("PATH", path)
       .withEnvVariable("PNPM_STORE_DIR", "/srv/data/meanders/cache/pnpm/store")
       .withEnvVariable("npm_config_cache", "/srv/data/meanders/cache/npm")
     : ctr.withMountedDirectory(repoDir, source, { readOnly: true });
-  return withSrc.withWorkdir(repoDir).withEnvVariable("HOME", home)
-    .withEnvVariable("TMPDIR", tmp).withUser(user);
+  return withSrc.withWorkdir(repoDir).withEnvVariable("PATH", path)
+    .withEnvVariable("HOME", home).withEnvVariable("TMPDIR", tmp)
+    .withUser(user);
 }
 async function execQuality(
   base: Container, plan: GateCommandPlan, reportPath?: string,
@@ -194,7 +216,7 @@ async function qualityCtx(
     if (on) base = base.withExec(
       ["pnpm", "--dir", d, "install", "--frozen-lockfile"]);
   }
-  return { sha, base, paths };
+  return { sha, base, paths, hasJava };
 }
 
 @object()
@@ -275,7 +297,14 @@ export class MeandersPipeline {
     minScore: number = DEFAULT_MUTATION_MIN_SCORE,
     budgetSeconds: number = TIER3_BUDGET_SECONDS,
   ): Promise<string> {
-    const { sha, base, paths } = await qualityCtx(source, this.user, commitSha);
+    const { sha, base, paths, hasJava } = await qualityCtx(
+      source, this.user, commitSha);
+    if (hasJava) {
+      const inf = await runGatePlan(
+        buildInferPlan(), (p) => execPlan(base, p));
+      if (!inf.passed) throw new Error(
+        `FAIL ${inf.name} (exit=${inf.exitCode}): ${inf.output}`);
+    }
     const report = await runTier3Quality(
       paths, { commitSha: sha, serviceUser: this.user, minScore,
         budgetSeconds }, (p, rp) => execQuality(base, p, rp));
