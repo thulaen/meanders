@@ -43,6 +43,30 @@ phases:
           "${CDIR}/pitest" "${CDIR}/stryker" "${CDIR}/docker" "${RDIR}/junit" \
           "${RDIR}/jacoco" "${RDIR}/pitest" "${RDIR}/stryker" \
           "${RDIR}/infer" "${RDIR}/logs" "${RDIR}/phases"
+        if [ ! -d "${SRC}/.git" ]; then
+          URL="${MEANDERS_REPO_URL:-}"
+          SHA="${MEANDERS_COMMIT_SHA:-}"
+          PSHA="${MEANDERS_PREV_SHA:-}"
+          GH_RE='^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(\.git)?$'
+          LOC_OK=0
+          [ -z "${CODEBUILD_BUILD_ID:-}" ] \
+            && [ "${MEANDERS_ALLOW_LOCAL_REPO:-0}" = "1" ] \
+            && [[ "$URL" =~ ^file:///[A-Za-z0-9_./-]+$ ]] && LOC_OK=1
+          if [[ "$URL" == *".."* ]] || { [[ ! "$URL" =~ $GH_RE ]] \
+            && [ "$LOC_OK" -eq 0 ]; }; then
+            echo "ERROR: invalid or missing MEANDERS_REPO_URL" >&2; exit 1
+          fi
+          [[ "$SHA" =~ ^[0-9a-f]{64}$ ]] \
+            || { echo "ERROR: invalid MEANDERS_COMMIT_SHA" >&2; exit 1; }
+          [ -z "$PSHA" ] || [[ "$PSHA" =~ ^(0{40}|[0-9a-f]{64})$ ]] \
+            || { echo "ERROR: invalid MEANDERS_PREV_SHA" >&2; exit 1; }
+          git -C "$SRC" init --object-format=sha256 -q
+          git -C "$SRC" remote add origin -- "$URL"
+          git -C "$SRC" fetch --tags origin
+          git -C "$SRC" cat-file -e "${SHA}^{commit}" 2>/dev/null \
+            || git -C "$SRC" fetch origin "$SHA"
+          git -C "$SRC" checkout --force --detach "$SHA"
+        fi
         if [ -n "${ECR_REGISTRY:-}" ]; then
           export DOCKER_CONFIG="${CDIR}/docker"
           jq -n --arg r "$ECR_REGISTRY" \
@@ -85,7 +109,8 @@ phases:
           done
         fi
         SWEEP="${MEANDERS_FULL_SWEEP:-0}"
-        case "${CODEBUILD_WEBHOOK_HEAD_REF:-}" in refs/tags/v*) SWEEP=1 ;; esac
+        REF="${MEANDERS_HEAD_REF:-${CODEBUILD_WEBHOOK_HEAD_REF:-}}"
+        case "$REF" in refs/tags/v*) SWEEP=1 ;; esac
         printf '%s\n' "$SWEEP" > "${RDIR}/full-sweep"
         if [ -n "${MEANDERS_CB_BUCKET:-}" ] \
           && command -v s5cmd >/dev/null 2>&1; then
@@ -158,9 +183,9 @@ phases:
           done
         ) >/dev/null 2>&1 &
         WD_PID=$!
-        PREV="${CODEBUILD_WEBHOOK_PREV_COMMIT:-}"
+        PREV="${MEANDERS_PREV_SHA:-${CODEBUILD_WEBHOOK_PREV_COMMIT:-}}"
         BASE=""
-        if [ -n "$PREV" ] && [[ ! "$PREV" =~ ^0+$ ]] \
+        if [[ "$PREV" =~ ^[0-9a-f]{64}$ ]] && [[ ! "$PREV" =~ ^0+$ ]] \
           && git -C "$SRC" cat-file -e "${PREV}^{commit}" 2>/dev/null; then
           BASE="$PREV"
         elif git -C "$SRC" rev-parse --verify HEAD~1 >/dev/null 2>&1; then

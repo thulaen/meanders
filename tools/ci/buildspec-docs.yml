@@ -16,7 +16,33 @@ phases:
         set -euo pipefail
         SRC="${CODEBUILD_SRC_DIR:-$(pwd)}"
         export TMPDIR="${SRC}/.meanders-tmp"
-        mkdir -p "${TMPDIR}" "${SRC}/.meanders-reports"
+        export HOME="${SRC}/.meanders-home"
+        export GIT_CONFIG_NOSYSTEM=1
+        mkdir -p "${TMPDIR}" "${HOME}" "${SRC}/.meanders-reports"
+        if [ ! -d "${SRC}/.git" ]; then
+          URL="${MEANDERS_REPO_URL:-}"
+          SHA="${MEANDERS_COMMIT_SHA:-}"
+          PSHA="${MEANDERS_PREV_SHA:-}"
+          GH_RE='^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(\.git)?$'
+          LOC_OK=0
+          [ -z "${CODEBUILD_BUILD_ID:-}" ] \
+            && [ "${MEANDERS_ALLOW_LOCAL_REPO:-0}" = "1" ] \
+            && [[ "$URL" =~ ^file:///[A-Za-z0-9_./-]+$ ]] && LOC_OK=1
+          if [[ "$URL" == *".."* ]] || { [[ ! "$URL" =~ $GH_RE ]] \
+            && [ "$LOC_OK" -eq 0 ]; }; then
+            echo "ERROR: invalid or missing MEANDERS_REPO_URL" >&2; exit 1
+          fi
+          [[ "$SHA" =~ ^[0-9a-f]{64}$ ]] \
+            || { echo "ERROR: invalid MEANDERS_COMMIT_SHA" >&2; exit 1; }
+          [ -z "$PSHA" ] || [[ "$PSHA" =~ ^(0{40}|[0-9a-f]{64})$ ]] \
+            || { echo "ERROR: invalid MEANDERS_PREV_SHA" >&2; exit 1; }
+          git -C "$SRC" init --object-format=sha256 -q
+          git -C "$SRC" remote add origin -- "$URL"
+          git -C "$SRC" fetch --tags origin
+          git -C "$SRC" cat-file -e "${SHA}^{commit}" 2>/dev/null \
+            || git -C "$SRC" fetch origin "$SHA"
+          git -C "$SRC" checkout --force --detach "$SHA"
+        fi
         date +%s > "${SRC}/.meanders-reports/start-epoch"
 
   build:
@@ -26,9 +52,11 @@ phases:
         SRC="${CODEBUILD_SRC_DIR:-$(pwd)}"
         RDIR="${SRC}/.meanders-reports"
         export TMPDIR="${SRC}/.meanders-tmp"
-        PREV="${CODEBUILD_WEBHOOK_PREV_COMMIT:-}"
+        export HOME="${SRC}/.meanders-home"
+        export GIT_CONFIG_NOSYSTEM=1
+        PREV="${MEANDERS_PREV_SHA:-${CODEBUILD_WEBHOOK_PREV_COMMIT:-}}"
         BASE=""
-        if [ -n "$PREV" ] && [[ ! "$PREV" =~ ^0+$ ]] \
+        if [[ "$PREV" =~ ^[0-9a-f]{64}$ ]] && [[ ! "$PREV" =~ ^0+$ ]] \
           && git -C "$SRC" cat-file -e "${PREV}^{commit}" 2>/dev/null; then
           BASE="$PREV"
         elif git -C "$SRC" rev-parse --verify HEAD~1 >/dev/null 2>&1; then

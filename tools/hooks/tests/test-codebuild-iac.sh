@@ -80,14 +80,20 @@ validate_cfn() {
   assert_re "cfn s3 public blk" "$f" "RestrictPublicBuckets: true"
   assert_re "cfn s3 getacl" "$f" "s3:GetBucketAcl"
   assert_re "cfn s3 ns buildid" "$f" "NamespaceType: BUILD_ID"
-  assert_re "cfn batch trig" "$f" "BuildType: BUILD_BATCH"
-  assert_re "cfn conn token" "$f" "codeconnections:GetConnectionToken"
+  assert_re "cfn no_source" "$f" "Type: NO_SOURCE"
+  assert_no_re "cfn no triggers" "$f" "^      Triggers:|Webhook: true"
+  assert_no_re "cfn no github src" "$f" "Type: GITHUB|CODECONNECTIONS"
+  assert_re "cfn oidc provider" "$f" "Type: AWS::IAM::OIDCProvider"
+  assert_re "cfn oidc action" "$f" "Action: 'sts:AssumeRoleWithWebIdentity'"
+  assert_re "cfn oidc aud" "$f" "githubusercontent\.com:aud': sts\.amazonaws"
+  assert_re "cfn oidc sub main" "$f" "GitHubRepoSlug\}:ref:refs/heads/main"
+  assert_re "cfn oidc sub tags" "$f" "GitHubRepoSlug\}:ref:refs/tags/v\*"
+  assert_re "cfn repo url env" "$f" "Name: MEANDERS_REPO_URL"
   assert_re "cfn ecr ptc" "$f" "AWS::ECR::PullThroughCacheRule"
   assert_re "cfn report group" "$f" "ci-junit-reports"
   assert_re "cfn budget usd" "$f" "Unit: USD"
   assert_re "cfn budget 95" "$f" "Value: 95"
   assert_re "cfn deny start" "$f" "codebuild:StartBuildBatch"
-  assert_re "cfn docs excl" "$f" "ExcludeMatchedPattern: true"
   assert_re "cfn cb bucket env" "$f" "Name: MEANDERS_CB_BUCKET"
   assert_no_re "cfn no CODEBUILD_ env" "$f" "Name: CODEBUILD_"
   assert_no_re "cfn no real acct" "$f" "[0-9]{12}"
@@ -103,22 +109,21 @@ const fs = require('node:fs'), [, , mode, file, jsy] = process.argv;
 const y = require(jsy), tags = 'Ref Sub GetAtt Join Equals If Not'.split(' ');
 const ex = tags.flatMap((t) => [
   y.defineScalarTag('!' + t, { resolve: (v) => ({ ['Fn::' + t]: v }) }),
-  y.defineSequenceTag('!' + t, {
-    create: () => [], addItem: (c, v) => { c.push(v); },
-    finalize: (c) => ({ ['Fn::' + t]: c }),
-  }),
+  y.defineSequenceTag('!' + t, { create: () => [],
+    addItem: (c, v) => { c.push(v); }, finalize: (c) => ({ ['Fn::'+t]: c }) }),
 ]);
 const doc = y.load(fs.readFileSync(file, 'utf8'),
   { schema: new y.Schema([...y.CORE_SCHEMA.tags, ...ex]) });
 if (mode === 'cfn') {
   const r = doc.Resources || {}, m = r.MainProject?.Properties;
+  const d = r.DocsProject?.Properties || {};
   for (const k of ['ToolchainRepo', 'ArtifactBucket', 'MainProject',
     'DocsProject', 'JunitReportGroup', 'JacocoReportGroup',
     'MonthlyCostBudget', 'BudgetDenyAction']) if (!r[k]) process.exit(1);
-  if ('TimeoutInMinutes' in r.DocsProject.Properties) process.exit(1);
-  if (!('TimeoutInMins' in m.BuildBatchConfig) ||
+  if ('TimeoutInMinutes' in d || !('TimeoutInMins' in m.BuildBatchConfig) ||
       'TimeoutInMinutes' in m.BuildBatchConfig) process.exit(1);
-  if (m.Triggers.BuildType !== 'BUILD_BATCH') process.exit(1);
+  if (m.Source?.Type !== 'NO_SOURCE' || d.Source?.Type !== 'NO_SOURCE' ||
+      'Triggers' in m || 'Triggers' in d) process.exit(1);
   if (m.Cache?.Type !== 'S3' || m.Cache?.Modes) process.exit(1);
   for (const p of Object.values(r).map((x) => x.Properties)) {
     const ev = (p?.Environment?.EnvironmentVariables || []).flatMap(
@@ -128,9 +133,9 @@ if (mode === 'cfn') {
   const t = r.ToolchainRepo.Properties.LifecyclePolicy.LifecyclePolicyText;
   if (JSON.parse(t).rules.length < 2) process.exit(1);
 } else if (mode === 'bs') {
-  if (doc.batch['fast-fail'] !== false) process.exit(1);
-  if ('identifier' in doc.batch['build-fanout']) process.exit(1);
-  if (!doc.reports['junit-reports'] || !doc.reports['jacoco-reports'])
+  const bf = doc.batch['build-fanout'];
+  if (doc.batch['fast-fail'] !== false || 'identifier' in bf ||
+      !doc.reports['junit-reports'] || !doc.reports['jacoco-reports'])
     process.exit(1);
 } else if (!doc.phases?.build || !doc.phases?.post_build) process.exit(1);
 EOF
@@ -173,7 +178,9 @@ validate_buildspec() {
   assert_no_re "bs no fanout id" "$f" "identifier: shard"
   assert_no_re "bs no mut jobs" "$f" 'mutate-hooks\.sh.*--jobs'
   assert_re "bs codebuild-tests-run" "$f" "codebuild-tests-run --files-search"
-  assert_re "bs prev commit" "$f" "CODEBUILD_WEBHOOK_PREV_COMMIT"
+  assert_re "bs prev commit" "$f" "MEANDERS_PREV_SHA"
+  assert_re "bs sha256 regex" "$f" "MEANDERS_COMMIT_SHA"
+  assert_re "bs head ref" "$f" "MEANDERS_HEAD_REF"
   assert_re "bs gradlew continue" "$f" "--continue"
   assert_re "bs gradlew stop" "$f" "--stop"
   assert_re "bs stryker inc" "$f" "--incrementalFile"
@@ -189,7 +196,8 @@ validate_buildspec() {
   assert_re "bs cp parents" "$f" "cp --parents"
   assert_re "bs phpdbg inf" "$f" 'phpdbg -qrr "\$\(command -v infection\)"'
   assert_no_re "bsd no vacuous staged" "$fd" "check-staged\.sh"
-  assert_re "bsd prev commit" "$fd" "CODEBUILD_WEBHOOK_PREV_COMMIT"
+  assert_re "bsd prev commit" "$fd" "MEANDERS_PREV_SHA"
+  assert_re "bsd sha256 regex" "$fd" "MEANDERS_COMMIT_SHA"
   assert_re "bsd readiness" "$fd" "check-readiness\.sh"
   assert_re "bsd markdownlint" "$fd" "markdownlint-cli2"
   assert_re "bsd vale" "$fd" "vale --config"
@@ -212,7 +220,7 @@ extract_phase_sh() {
 test_post_build_behavior() {
   local sim="$work/sim" sum="$work/sim/.meanders-reports/build-summary.json"
   mkdir -p "$sim/.meanders-reports/phases" "$sim/.meanders-reports/logs"
-  mkdir -p "$sim/.meanders-cache"
+  mkdir -p "$sim/.meanders-cache" "$sim/.git"
   if CODEBUILD_SRC_DIR="$sim" bash "$work/bs-pre_build.sh" >/dev/null 2>&1 \
     && grep -Eq '^G_HEAP=(2g|12g)$' "$sim/.meanders-reports/sizing.env"; then
     ok; else bad "bs pre_build sizing"; fi
@@ -253,7 +261,7 @@ test_build_and_docs_behavior() {
   done
   test_post_build_behavior
   local dsim="$work/dsim"
-  mkdir -p "$dsim/.meanders-reports"
+  mkdir -p "$dsim/.meanders-reports" "$dsim/.git"
   CODEBUILD_SRC_DIR="$dsim" bash "$work/bsd-pre_build.sh" >/dev/null 2>&1
   : > "$dsim/.meanders-reports/docs-failures.txt"
   if CODEBUILD_SRC_DIR="$dsim" bash "$work/bsd-post_build.sh" >/dev/null 2>&1 \
@@ -270,7 +278,7 @@ test_build_and_docs_behavior() {
 test_build_phase_runtime() {
   local gr="$work/gitrepo" sb="$work/stubbin" c1
   mkdir -p "$gr/tools/hooks/tests" "$sb"
-  git -C "$gr" init -q
+  git -C "$gr" init --object-format=sha256 -q
   git -C "$gr" config user.email t@example.invalid
   git -C "$gr" config user.name test
   printf '#!/usr/bin/env bash\nexit 0\n' > "$gr/tools/hooks/check-readiness.sh"
@@ -288,7 +296,7 @@ test_build_phase_runtime() {
     > "$sb/codebuild-tests-run"
   chmod +x "$sb/codebuild-tests-run"
   CODEBUILD_SRC_DIR="$gr" bash "$work/bs-pre_build.sh" >/dev/null 2>&1
-  PATH="$sb:$PATH" CODEBUILD_SRC_DIR="$gr" CODEBUILD_WEBHOOK_PREV_COMMIT="$c1" \
+  PATH="$sb:$PATH" CODEBUILD_SRC_DIR="$gr" MEANDERS_PREV_SHA="$c1" \
     CODEBUILD_BATCH_BUILD_IDENTIFIER="BuildFanoutShard0" \
     MEANDERS_WD_POLL_SEC=1 bash "$work/bs-build.sh" >/dev/null 2>&1
   if grep -q 'ctr --files-search' "$gr/.meanders-reports/logs/shell.log" \
@@ -296,7 +304,7 @@ test_build_phase_runtime() {
     && [ "$(jq -r .exit_code "$gr/.meanders-reports/phases/shell.json")" -eq 0 ]
   then ok; else bad "bs build BuildFanoutShard0 primary + ctr"; fi
   rm -rf "$gr/.meanders-reports/phases/"* "$gr/.meanders-reports/build-done"
-  PATH="$sb:$PATH" CODEBUILD_SRC_DIR="$gr" CODEBUILD_WEBHOOK_PREV_COMMIT="$c1" \
+  PATH="$sb:$PATH" CODEBUILD_SRC_DIR="$gr" MEANDERS_PREV_SHA="$c1" \
     CODEBUILD_BATCH_BUILD_IDENTIFIER="BuildFanoutShard1" \
     MEANDERS_WD_POLL_SEC=1 bash "$work/bs-build.sh" >/dev/null 2>&1
   if [ ! -f "$gr/.meanders-reports/phases/gates.json" ] \

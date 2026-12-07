@@ -16,9 +16,13 @@ Rules:
 Parameters:
   ProjectPrefix: { Type: String, Default: meanders,
     AllowedPattern: '^[a-z0-9-]+$' }
-  GitHubRepoUrl: { Type: String,
-    AllowedPattern: '^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' }
-  GitHubConnectionArn: { Type: String, Default: '' }
+  GitHubRepoSlug: { Type: String,
+    AllowedPattern: '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' }
+  GitHubOidcProviderArn:
+    Type: String
+    Default: ''
+    AllowedPattern: "^(|arn:aws[a-z-]*:iam::[0-9]{12}:oidc-provider/\
+      token\\.actions\\.githubusercontent\\.com)$"
   MonthlyBudgetUsd: { Type: Number, Default: 55, MinValue: 22, MaxValue: 110,
     Description: 'USD cap (~EUR 50 codebuild.cost.monthly_cap_eur; AWS=USD).' }
   AlertEmail: { Type: String,
@@ -37,10 +41,19 @@ Parameters:
   DockerHubCredsArn: { Type: String, Default: '' }
   GhcrCredsArn: { Type: String, Default: '' }
 Conditions:
-  HasGitHubConn: !Not [!Equals [!Ref GitHubConnectionArn, '']]
+  CreateGitHubOidcProvider: !Equals [!Ref GitHubOidcProviderArn, '']
   HasDockerHubCreds: !Not [!Equals [!Ref DockerHubCredsArn, '']]
   HasGhcrCreds: !Not [!Equals [!Ref GhcrCredsArn, '']]
 Resources:
+  GitHubOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: CreateGitHubOidcProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+      ThumbprintList:
+        - 6938fd4d98bab03faadb97b34396831e3780aea1
+        - 1c58a3a8518e8759bf075b76b750d4f2df264fcd
   ToolchainRepo:
     Type: AWS::ECR::Repository
     Properties:
@@ -165,14 +178,6 @@ Resources:
                   - !Join ['', [
                     !Sub 'arn:${AWS::Partition}:codebuild:${AWS::Region}:',
                     !Sub '${AWS::AccountId}:project/${ProjectPrefix}-docs']]
-              - !If [HasGitHubConn, { Effect: Allow,
-                  Action: ['codeconnections:UseConnection',
-                    'codeconnections:GetConnectionToken',
-                    'codeconnections:GetConnection',
-                    'codestar-connections:UseConnection',
-                    'codestar-connections:GetConnectionToken',
-                    'codestar-connections:GetConnection'],
-                  Resource: !Ref GitHubConnectionArn }, !Ref 'AWS::NoValue']
               - !If [HasDockerHubCreds, { Effect: Allow,
                   Action: ['secretsmanager:GetSecretValue'],
                   Resource: !Ref DockerHubCredsArn }, !Ref 'AWS::NoValue']
@@ -189,6 +194,18 @@ Resources:
             Principal:
               AWS: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:root'
             Action: 'sts:AssumeRole'
+          - Effect: Allow
+            Principal:
+              Federated: !If [CreateGitHubOidcProvider,
+                !Ref GitHubOidcProvider, !Ref GitHubOidcProviderArn]
+            Action: 'sts:AssumeRoleWithWebIdentity'
+            Condition:
+              StringEquals:
+                'token.actions.githubusercontent.com:aud': sts.amazonaws.com
+              StringLike:
+                'token.actions.githubusercontent.com:sub':
+                  - !Sub 'repo:${GitHubRepoSlug}:ref:refs/heads/main'
+                  - !Sub 'repo:${GitHubRepoSlug}:ref:refs/tags/v*'
       Policies:
         - PolicyName: TriggerStackProjectsOnly
           PolicyDocument:
@@ -257,14 +274,13 @@ Resources:
       ServiceRole: !GetAtt CodeBuildServiceRole.Arn
       TimeoutInMinutes: !Ref KillTimeoutMinutes
       Source:
-        Type: GITHUB
-        Location: !Ref GitHubRepoUrl
-        BuildSpec: tools/ci/buildspec.yml
-        ReportBuildStatus: true
-        GitCloneDepth: 0
-        Auth: !If [HasGitHubConn,
-          { Type: CODECONNECTIONS, Resource: !Ref GitHubConnectionArn },
-          !Ref 'AWS::NoValue']
+        Type: NO_SOURCE
+        BuildSpec: |
+          version: 0.2
+          phases:
+            build:
+              commands:
+                - 'echo "Use --buildspec-override (NO_SOURCE)" >&2; exit 1'
       Environment:
         Type: LINUX_CONTAINER
         ComputeType: BUILD_GENERAL1_2XLARGE
@@ -274,6 +290,8 @@ Resources:
         ImagePullCredentialsType: SERVICE_ROLE
         PrivilegedMode: true
         EnvironmentVariables:
+          - Name: MEANDERS_REPO_URL
+            Value: !Sub 'https://github.com/${GitHubRepoSlug}.git'
           - { Name: MEANDERS_CB_BUCKET, Value: !Ref ArtifactBucket }
           - Name: ECR_REGISTRY
             Value: !Sub '${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com'
@@ -291,34 +309,21 @@ Resources:
       LogsConfig:
         CloudWatchLogs: { Status: ENABLED, GroupName: !Ref MainLogGroup }
       BuildBatchConfig: { ServiceRole: !GetAtt CodeBuildServiceRole.Arn,
-        BatchReportMode: REPORT_AGGREGATED_BATCH, CombineArtifacts: true,
-        TimeoutInMins: !Ref KillTimeoutMinutes,
+        CombineArtifacts: true, TimeoutInMins: !Ref KillTimeoutMinutes,
         Restrictions: { MaximumBuildsAllowed: 6 } }
-      Triggers:
-        Webhook: true
-        BuildType: BUILD_BATCH
-        FilterGroups:
-          - - { Type: EVENT, Pattern: PUSH }
-            - Type: FILE_PATH
-              Pattern: !Join ['', [
-                '^(backend|frontend|xenforo|pipeline|compose|contracts|',
-                'tools|\.claude|\.github)/|^lefthook\.yml$|^GATE_VERSION$']]
-          - - { Type: EVENT, Pattern: PUSH }
-            - { Type: HEAD_REF, Pattern: '^refs/tags/v' }
   DocsProject:
     Type: AWS::CodeBuild::Project
     Properties:
       Name: !Sub '${ProjectPrefix}-docs'
       ServiceRole: !GetAtt CodeBuildServiceRole.Arn
       Source:
-        Type: GITHUB
-        Location: !Ref GitHubRepoUrl
-        BuildSpec: tools/ci/buildspec-docs.yml
-        ReportBuildStatus: true
-        GitCloneDepth: 0
-        Auth: !If [HasGitHubConn,
-          { Type: CODECONNECTIONS, Resource: !Ref GitHubConnectionArn },
-          !Ref 'AWS::NoValue']
+        Type: NO_SOURCE
+        BuildSpec: |
+          version: 0.2
+          phases:
+            build:
+              commands:
+                - 'echo "Use --buildspec-override (NO_SOURCE)" >&2; exit 1'
       Environment:
         Type: LINUX_LAMBDA_CONTAINER
         ComputeType: BUILD_LAMBDA_10GB
@@ -326,20 +331,12 @@ Resources:
           !Sub '${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/',
           !Sub '${ToolchainRepo}@${ToolchainImageDigest}']]
         ImagePullCredentialsType: SERVICE_ROLE
+        EnvironmentVariables:
+          - Name: MEANDERS_REPO_URL
+            Value: !Sub 'https://github.com/${GitHubRepoSlug}.git'
       Artifacts: { Type: NO_ARTIFACTS }
       LogsConfig:
         CloudWatchLogs: { Status: ENABLED, GroupName: !Ref DocsLogGroup }
-      Triggers:
-        Webhook: true
-        FilterGroups:
-          - - { Type: EVENT, Pattern: PUSH }
-            - { Type: FILE_PATH,
-                Pattern: '^(docs/.*|(AGENTS|CLAUDE|CODEX|README)\.md)$' }
-            - Type: FILE_PATH
-              Pattern: !Join ['', [
-                '^(backend|frontend|xenforo|pipeline|compose|contracts|',
-                'tools|\.claude|\.github)/|^lefthook\.yml$|^GATE_VERSION$']]
-              ExcludeMatchedPattern: true
   MonthlyCostBudget:
     Type: AWS::Budgets::Budget
     Properties:
