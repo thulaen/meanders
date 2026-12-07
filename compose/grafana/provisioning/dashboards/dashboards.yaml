@@ -1,0 +1,12 @@
+# REQ: REQ-04-074
+# Dashboard provider: B1-16 ships one services overview board;
+# full B4 boards land with the dashboard slice.
+providers:
+  - name: Meanders
+    folder: Meanders
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    allowUiUpdates: true
+    options:
+      path: /etc/grafana/dashboards

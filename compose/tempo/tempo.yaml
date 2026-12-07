@@ -1,0 +1,37 @@
+# REQ: REQ-04-074
+# REQ: REQ-34-019
+# Single-binary Tempo: local blocks on the data drive, 14-day
+# block retention (traces.retention_days); the 2 GB cap is
+# operations volume shedding (ADR-0093). No usage reporting.
+server:
+  http_listen_port: 3200
+  grpc_listen_port: 9095
+
+query_frontend:
+  search:
+    duration_slo: 5s
+    throughput_bytes_slo: 1.073741824e+09
+
+distributor:
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: 0.0.0.0:4317
+        http:
+          endpoint: 0.0.0.0:4318
+
+storage:
+  trace:
+    backend: local
+    wal:
+      path: /var/tempo/wal
+    local:
+      path: /var/tempo/blocks
+
+compactor:
+  compaction:
+    block-retention: 336h
+
+usage_stats:
+  reporting_enabled: false

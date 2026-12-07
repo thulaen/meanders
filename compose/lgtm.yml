@@ -1,0 +1,149 @@
+# REQ: REQ-04-070
+# REQ: REQ-04-074
+# REQ: REQ-34-019
+# LGTM slice: otel-collector (0.1g), loki (0.2g), tempo (0.2g),
+# prometheus (0.25g), grafana (0.25g). Limit values are owned
+# by Part 34; this file only applies them. All services stay on
+# the internal-only network with zero published ports (Part 4).
+# Secrets arrive via ${MEANDERS_SECRETS_DIR} files written by
+# meanders-ctl from SOPS (B1-17 wiring); data paths default
+# under ${MEANDERS_DATA_ROOT} on the data drive (Runbook 11).
+# The data-root subdirectories must exist and be writable by
+# the service user before first boot (B1-17 provisioning).
+
+x-hardened: &hardened
+  cap_drop: [ALL]
+  read_only: true
+  tmpfs: ["/tmp,size=64m,mode=1777"]
+  security_opt: [no-new-privileges:true]
+  networks: [meanders-internal]
+
+services:
+  otel-collector:
+    <<: *hardened
+    build:
+      context: ./otel
+      dockerfile: Dockerfile
+    image: meanders-otelcol:0.123.0-min
+    mem_limit: 0.1g
+    environment:
+      GOMEMLIMIT: 70MiB
+    volumes:
+      - type: bind
+        source: ./otel/otel-collector.yaml
+        target: /etc/otelcol/otel-collector.yaml
+        read_only: true
+    # Distroless image: no shell, so no in-container healthcheck
+    # probe is possible; liveness is covered by Tier 3 (B1-19).
+
+  loki:
+    <<: *hardened
+    image: "grafana/loki:3.4.0@sha256:74b8ccbd6e4b4932874742cf3997\
+      389592389ea721b3f210aad266486b985a4c"
+    mem_limit: 0.2g
+    environment:
+      GOMEMLIMIT: 160MiB
+    command: -config.file=/etc/loki/loki.yaml
+    volumes:
+      - type: bind
+        source: ${MEANDERS_DATA_ROOT:-/srv/data/meanders}/loki
+        target: /loki
+      - type: bind
+        source: ./loki/loki.yaml
+        target: /etc/loki/loki.yaml
+        read_only: true
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - wget -q -O /dev/null http://localhost:3100/ready
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  tempo:
+    <<: *hardened
+    image: "grafana/tempo:2.6.0@sha256:f55a8a1937fff0af3a760d376\
+      b476c8327fb30e432d5e7630d7938b67691e822"
+    mem_limit: 0.2g
+    environment:
+      GOMEMLIMIT: 160MiB
+    command: -config.file=/etc/tempo/tempo.yaml
+    volumes:
+      - type: bind
+        source: ${MEANDERS_DATA_ROOT:-/srv/data/meanders}/tempo
+        target: /var/tempo
+      - type: bind
+        source: ./tempo/tempo.yaml
+        target: /etc/tempo/tempo.yaml
+        read_only: true
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - wget -q -O /dev/null http://localhost:3200/ready
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  prometheus:
+    <<: *hardened
+    image: "prom/prometheus:v3.1.0@sha256:6559acbd5d770b15bb3c954\
+      629ce190ac3cbbdb2b7f1c30f0385c4e05104e218"
+    mem_limit: 0.25g
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --storage.tsdb.retention.size=2GB
+    volumes:
+      - type: bind
+        source: ${MEANDERS_DATA_ROOT:-/srv/data/meanders}/prometheus
+        target: /prometheus
+      - type: bind
+        source: ./prometheus/prometheus.yml
+        target: /etc/prometheus/prometheus.yml
+        read_only: true
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - wget -q -O /dev/null http://localhost:9090/-/ready
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  grafana:
+    <<: *hardened
+    image: "grafana/grafana:11.4.0@sha256:d8ea37798ccc41061a62ab0\
+      80f2676dda6bf7815558499f901bdb0f533a456fb"
+    mem_limit: 0.25g
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_password
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    secrets: [grafana_password]
+    volumes:
+      - type: bind
+        source: ${MEANDERS_DATA_ROOT:-/srv/data/meanders}/grafana
+        target: /var/lib/grafana
+      - type: bind
+        source: ./grafana/provisioning
+        target: /etc/grafana/provisioning
+        read_only: true
+      - type: bind
+        source: ./grafana/dashboards
+        target: /etc/grafana/dashboards
+        read_only: true
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - wget -q -O /dev/null http://localhost:3000/api/health
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+secrets:
+  grafana_password:
+    file: >-
+      ${MEANDERS_SECRETS_DIR:-/srv/data/meanders/secrets}/grafana_password

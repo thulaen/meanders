@@ -1,0 +1,46 @@
+# REQ: REQ-04-074
+# REQ: REQ-34-019
+# OCB build manifest: OTLP in, memory-bounded batching, OTLP
+# out to tempo/loki plus a prometheus metrics tap. Receivers
+# and exporters stay minimal on purpose (Gap 249).
+dist:
+  name: otelcol-meanders
+  description: Minimal Meanders OTel collector
+  output_path: /build
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  batch: {}
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 70
+    spike_limit_mib: 15
+
+exporters:
+  otlp:
+    endpoint: tempo:4317
+    tls:
+      insecure: true
+  otlphttp/loki:
+    endpoint: http://loki:3100/otlp
+    tls:
+      insecure: true
+  prometheus:
+    endpoint: 0.0.0.0:8888
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+
+service:
+  extensions: [health_check]
+  telemetry:
+    logs:
+      level: warn

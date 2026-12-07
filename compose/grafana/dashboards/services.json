@@ -1,0 +1,26 @@
+{
+  "title": "Meanders services",
+  "uid": "meanders-services",
+  "schemaVersion": 39,
+  "version": 1,
+  "panels": [
+    {
+      "title": "Prometheus up",
+      "type": "stat",
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [{ "expr": "up{job=\"prometheus\"}" }]
+    },
+    {
+      "title": "Loki up",
+      "type": "stat",
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [{ "expr": "up{job=\"loki\"}" }]
+    },
+    {
+      "title": "Tempo up",
+      "type": "stat",
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [{ "expr": "up{job=\"tempo\"}" }]
+    }
+  ]
+}
