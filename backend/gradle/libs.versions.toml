@@ -67,6 +67,8 @@ tribuo = "4.3.2"
 xgboost4j = "3.4.0"
 smile = "7.3.0"
 tablesaw = "0.44.4"
+parquet = "1.18.2"
+hadoop = "3.3.0"
 
 [plugins]
 spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
@@ -131,3 +133,5 @@ tribuo-core = { module = "org.tribuo:tribuo-core", version.ref = "tribuo" }
 xgboost4j = { module = "ml.dmlc:xgboost4j_2.12", version.ref = "xgboost4j" }
 smile-core = { module = "com.github.haifengl:smile-core", version.ref = "smile" }
 tablesaw-core = { module = "tech.tablesaw:tablesaw-core", version.ref = "tablesaw" }
+parquet-avro = { module = "org.apache.parquet:parquet-avro", version.ref = "parquet" }
+hadoop-client = { module = "org.apache.hadoop:hadoop-client", version.ref = "hadoop" }
