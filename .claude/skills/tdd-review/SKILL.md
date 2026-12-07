@@ -15,6 +15,14 @@ Judge the change only against what it contains and the specification in
 * Does a behavior change have a test or a specification change first?
 * Do tests prove behavior with meaningful assertions, or only run code?
 * Branch, MC/DC and mutation coverage on core logic. Flaky or unrealistic tests.
+* Test fixtures: hermetic (self-contained, independent of host repository
+  state, live `.git`, or outside files; temp fixtures under `/srv/data` or
+  allowed CI temp roots with cleanup on exit), realistic and schema-aligned
+  (matching real schemas and contracts rather than stale or drifting fake
+  payloads, never mocking PostgreSQL, Flyway, or OpenSearch), deterministic
+  (injected fixed clocks and explicit seeds, never wall-clock `now()` or
+  unseeded randomness), and redacted (zero owner site names, identifying
+  details, or real secrets per ADR-0019) (ADR-0110).
 * Contract, integration and end-to-end tests where the change needs them.
 * For documentation: are the acceptance criteria testable?
 

@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
-# Tests for GATE_VERSION 0.10.0 (ADR-0104, ADR-0105, ADR-0107, ADR-0109):
-# jit-tests 11th core review, >= 2 distinct subagent sessions, runtime-error
-# skill checklists, 0.6.0-0.10.0 compat, and mutate-hooks.sh --jobs 1..72.
+# Tests for GATE_VERSION 0.10.0 (ADR-0104, ADR-0105, ADR-0107, ADR-0109,
+# ADR-0110): jit-tests 11th core review, >= 2 distinct subagent sessions,
+# runtime-error and test-fixtures skill checklists, 0.6.0-0.10.0 compat, and
+# mutate-hooks.sh --jobs 1..72.
+# REQ: REQ-17-015
+# REQ: REQ-20-012
 # REQ: REQ-20-029
 # REQ: REQ-23-085
 # REQ: REQ-23-087
@@ -308,6 +311,17 @@ for sk in code-review qa-review; do
     'Runtime errors and crash paths:'
   check "G0100 $sk covers fail-closed error handling" 0 'fail-closed'
 done
+
+# 9. Test fixtures checklist in tdd-review (ADR-0110).
+OUT=$(tr '\n' ' ' < "$root/.claude/skills/tdd-review/SKILL.md" 2>&1); RC=$?
+check "G0100 tdd-review includes test fixtures checklist" 0 'Test fixtures:'
+check "G0100 tdd-review covers hermetic /srv/data cleanup" 0 \
+  'hermetic.*/srv/data.*cleanup'
+check "G0100 tdd-review covers realistic schema-aligned fixtures" 0 \
+  'realistic and schema-aligned.*never mocking PostgreSQL'
+check "G0100 tdd-review covers deterministic clocks and seeds" 0 \
+  'deterministic.*fixed clocks.*seeds'
+check "G0100 tdd-review covers ADR-0019 redaction" 0 'redacted.*ADR-0019'
 
 printf 'test-gate-0100-hooks: %s passed, %s failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]
