@@ -475,6 +475,51 @@ events. WireMock stands in for outside services in tests only.
   referenced spec clauses, and follow canonical exemplar files established in
   `AGENTS.md` during the first vertical slice.
 
+### Defect reduction and airtight reviews (Gaps 273-275)
+
+Numeric limits live in part 27 and are not restated here.
+
+* Changed-line mutation and flaky quarantine (Gap 273): Tier 2 runs a
+  changed-line mutation gate over the push diff, and Tier 3 quarantines
+  repeat-failing tests with an automatic P0 plus a repro bundle for
+  bisection; uses `gates.mutation.changed_line_min` (owned by part 15;
+  see part 27) and uses `gates.flaky.max_retries` (owned by part 15;
+  see part 27).
+* Deterministic simulation and per-family floors (Gap 274): Tier 3 runs a
+  seeded single-thread simulation of Temporal workflows, Kafka outbox
+  relay, and lease heartbeats, and enforces a per-family mutation floor so
+  a weak family cannot hide behind a strong global average; uses
+  `gates.simulation.seed` (owned by part 15; see part 27) and uses
+  `gates.per_family.mutation_min` (owned by part 15; see part 27).
+* Airtight review enforcement (Gap 275): the isolated registrar daemon
+  signs every review receipt, the GitHub ruleset blocks merges with no
+  receipt, and a daily scan auto-reverts orphan commits that slipped
+  through; uses `reviews.registrar.required` (owned by part 17; see
+  part 27) and uses `reviews.github_block_missing_receipt` (owned by
+  part 17; see part 27).
+
+#### Test cases
+
+1. Given a push whose diff touches a covered line, when Tier 2 runs the
+   changed-line mutation gate, then a surviving mutant on that line fails
+   the push.
+2. Given a seeded simulation run of the outbox relay, when the same seed
+   runs again, then the event order and lease outcomes are identical.
+3. Given a commit with no signed review receipt, when the push reaches the
+   GitHub ruleset, then the merge is blocked and the daily orphan scan
+   flags the commit for auto-revert.
+
+#### Edge cases
+
+* A changed-line gate sees an empty diff: the gate passes and records that
+  no line needed mutation.
+* A quarantined test passes on retry inside its retry budget: it stays
+  quarantined until a full green Tier 3 run clears it.
+* A simulation seed is rotated: recorded golden outcomes are regenerated
+  under the new seed before the gate compares them.
+* The registrar daemon is unreachable: pushes fail closed until the daemon
+  is healthy again.
+
 ## Alternatives considered
 
 * **SonarQube self-hosted.** Rejected: memory (brief). SpotBugs with FindSecBugs,

@@ -10,7 +10,7 @@ Exit gate: `B5-EXIT` (all 7 Release Gates of Part 16 pass at 100 percent; 4-lang
 * `B5-01`..`B5-04` (4-language mutation audit, Jazzer fuzz soak, Gatling load, chaos/fault injection) can run sequentially inside weekend/heavy windows.
 * `B5-05`..`B5-07` (Runbooks 1–12 verification, restore drill, N-1 Flyway rollback check) run next.
 * `B5-08` (flag graduation & gain-rule eval) runs after `B5-01`, `B5-03`, and `B5-07`; `B5-09` (security/SBOM/license scans on the final flag-graduated tree) follows `B5-08`; `B5-10` (Cosign signing & offline cache mirroring) runs strictly after all pre-sign gate tasks `B5-01`..`B5-09` pass (`REQ-16-018`); `B5-11` and `B5-EXIT` finalize Release 1.
-* `B5-12`..`B5-22` (enterprise linking SLO spikes, Gaps 262–265, plus enterprise judgement upgrades, Gaps 266–272) run sequentially after `B4-EXIT` (`B5-12` -> `B5-13` -> `B5-14` -> `B5-15` -> `B5-16` -> `B5-17` -> `B5-18` -> `B5-19` -> `B5-20` -> `B5-21` -> `B5-22`) ahead of `B5-EXIT`.
+* `B5-12`..`B5-25` (enterprise linking SLO spikes, Gaps 262–265, plus enterprise judgement upgrades, Gaps 266–272, plus defect-reduction and airtight-review spikes, Gaps 273–275) run sequentially after `B4-EXIT` (`B5-12` -> `B5-13` -> `B5-14` -> `B5-15` -> `B5-16` -> `B5-17` -> `B5-18` -> `B5-19` -> `B5-20` -> `B5-21` -> `B5-22` -> `B5-23` -> `B5-24` -> `B5-25`) ahead of `B5-EXIT`.
 
 ---
 
@@ -256,13 +256,46 @@ Exit gate: `B5-EXIT` (all 7 Release Gates of Part 16 pass at 100 percent; 4-lang
 * **Verification Commands:** `bash tools/hooks/check-readiness.sh --all && test -f docs/spikes/B5-distillation-report.md`.
 * **Est. Context Budget:** `120k` tokens (`<= 400k` cap; Mode A `GanitEvolve`).
 
+### B5-23 Prove changed-line mutation gate and flaky quarantine (Gap 273)
+
+* **Stage:** `B5`
+* **Depends On:** `B5-22`
+* **Owning Module / Paths:** `docs/spikes/B5-changed-line-mutation-report.md`
+* **Required Reading:** `docs/spec/15-quality-gates.md`, `tools/hooks/review-receipt.sh`
+* **REQ IDs:** `REQ-15-301`
+* **Deliverable:** Spike report proving the pre-push changed-line mutation gate and the Tier-3 flaky quarantine with auto-P0 and repro bundle.
+* **Verification Commands:** `bash tools/hooks/check-readiness.sh --all && test -f docs/spikes/B5-changed-line-mutation-report.md`.
+* **Est. Context Budget:** `120k` tokens (`<= 400k` cap; Mode A `GanitEvolve`).
+
+### B5-24 Prove deterministic simulation and per-family mutation floors (Gap 274)
+
+* **Stage:** `B5`
+* **Depends On:** `B5-23`
+* **Owning Module / Paths:** `docs/spikes/B5-deterministic-sim-report.md`
+* **Required Reading:** `docs/spec/15-quality-gates.md`, `tools/hooks/review-receipt.sh`
+* **REQ IDs:** `REQ-15-302`
+* **Deliverable:** Spike report proving the seeded single-thread simulation and the per-family mutation floors that stop weak families hiding.
+* **Verification Commands:** `bash tools/hooks/check-readiness.sh --all && test -f docs/spikes/B5-deterministic-sim-report.md`.
+* **Est. Context Budget:** `120k` tokens (`<= 400k` cap; Mode A `GanitEvolve`).
+
+### B5-25 Prove airtight review enforcement (Gap 275)
+
+* **Stage:** `B5`
+* **Depends On:** `B5-24`
+* **Owning Module / Paths:** `docs/spikes/B5-airtight-reviews-report.md`
+* **Required Reading:** `docs/spec/17-process-and-documentation.md`, `tools/hooks/review-receipt.sh`
+* **REQ IDs:** `REQ-17-301`
+* **Deliverable:** Spike report proving registrar signing, merge blocking on missing receipts, and daily orphan scans with auto-revert.
+* **Verification Commands:** `bash tools/hooks/check-readiness.sh --all && test -f docs/spikes/B5-airtight-reviews-report.md`.
+* **Est. Context Budget:** `120k` tokens (`<= 400k` cap; Mode A `GanitEvolve`).
+
 ### B5-EXIT Stage B5 Exit Gate and Release 1 Launch Sign-Off
 
 * **Stage:** `B5`
-* **Depends On:** `B5-01` through `B5-22`
+* **Depends On:** `B5-01` through `B5-25`
 * **Owning Module / Paths:** `docs/spikes/B5-exit-gate-report.md`
 * **Required Reading:** `docs/spec/16-release.md`, `docs/spec/33-build-order-and-maintenance.md`
 * **REQ IDs:** `REQ-16-018`, `REQ-16-042`, `REQ-16-050`, `REQ-33-001`
-* **Deliverable:** Final Release 1 launch report certifying all 7 release gates green at 100 percent (4-language mutation `>= 90%` per ADR-0098), all 700 methods active, all 272 gaps verified, zero open P0/P1 issues, and production handoff ready for the owner.
+* **Deliverable:** Final Release 1 launch report certifying all 7 release gates green at 100 percent (4-language mutation `>= 90%` per ADR-0098), all 700 methods active, all 275 gaps verified, zero open P0/P1 issues, and production handoff ready for the owner.
 * **Verification Commands:** `bash tools/release/check-release-gates.sh`, `bash tools/hooks/check-readiness.sh --all`, `bash tools/hooks/tests/run-all.sh`.
 * **Est. Context Budget:** `100k` tokens (`<= 400k` cap).

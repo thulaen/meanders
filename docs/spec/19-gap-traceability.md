@@ -32,11 +32,11 @@ reader or automated check can verify none is missing. Two initial gaps (20 and
 Status values: **Covered** means a part specifies the gap. **Withdrawn** means
 an accepted ADR removed it. **Open** means a decision waits for the owner.
 
-The table has 272 rows: 270 Covered, 2 Withdrawn (gaps 20 and 54) and 0 Open
+The table has 275 rows: 273 Covered, 2 Withdrawn (gaps 20 and 54) and 0 Open
 (96 initial gaps, 136 Release 1 hardening gaps `97–232` from ADR-0096, and 29
 pre-coding blockers and real-world gaps `233–261` from ADR-0097, plus 4
 enterprise linking SLO gaps `262–265`, plus 7 enterprise judgement gaps
-`266–272`).
+`266–272`, plus 3 defect-reduction and airtight-review gaps `273–275`).
 No row carries a note, so a check can match each status exactly.
 
 Four pairs of gaps look alike because the brief lists a need and then the tool
@@ -49,7 +49,7 @@ in the same commit.
 
 | Gap | Topic | Part | How it is covered | Status |
 |---|---|---|---|---|
-| 1 | First release scope | 1 | Release 1 consolidates Phases 1–3 across B0–B5 (700 methods, 272 gaps; ADR-0091, ADR-0096, ADR-0097) | Covered |
+| 1 | First release scope | 1 | Release 1 consolidates Phases 1–3 across B0–B5 (700 methods, 275 gaps; ADR-0091, ADR-0096, ADR-0097) | Covered |
 | 2 | Real success measure | 1 | Lift of treated against control pages | Covered |
 | 3 | Labeled test set | 8 | Labels, schema, audit, interim gate (ADR-0003) | Covered |
 | 4 | Shadow mode | 8 | Shadow runs, M4.6 | Covered |
@@ -321,6 +321,9 @@ in the same commit.
 | 270 | Hierarchical reconciled forecasting | 21 | Topic forecasts that sum to site forecast with intervals | Covered |
 | 271 | Slice finder + embedding/label health monitor | 14 | Auto weak-slice discovery + MMD drift + noise audit to IncidentKey | Covered |
 | 272 | GPU-teacher to ONNX-student distillation (gain-gated) | 6 | Two-tower/cross-encoder teacher distills to CPU ONNX student | Covered |
+| 273 | Changed-line mutation left + flaky quarantine | 15 | Pre-push changed-line PITest/Stryker gate + Tier-3 repeat-fail auto-P0/bisect with repro bundle | Covered |
+| 274 | Deterministic simulation for jobs/outbox + per-family mutation floors | 15 | Seeded single-thread Temporal/Kafka/lease sim + per-family mutation floor so weak families cannot hide | Covered |
+| 275 | Airtight review enforcement (no commit/push/release without reviews) | 17 | Isolated registrar signing + GitHub block on missing receipt + daily orphan scan with auto-revert | Covered |
 
 ### Scope added after the 96 gaps
 
@@ -355,7 +358,7 @@ observability stack), part 15 (pass bar and gates), part 17 (process) and part
 ## Cross-cutting concerns
 
 * **Testing.** A Tier 1 documentation check can parse this table and fail if a
-  gap number from 1 to 272 is missing or if a part number it names does not
+  gap number from 1 to 275 is missing or if a part number it names does not
   exist.
 * **Rollout.** The table is updated in the same commit as any part that changes
   coverage.

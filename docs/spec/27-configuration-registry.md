@@ -173,6 +173,12 @@ R14 (implemented in `tools/hooks/readiness/rules-r14.sh`, ADR-0086, `REQ-23-090`
 | `operations.slice.drift_mmd_threshold` | 14 | 0.10 | 0.01 to 0.50 | distance | Owner | No | proposed |
 | `retrieval.distill.temperature` | 6 | 2.0 | 1.0 to 8.0 | temperature | Owner | No | proposed |
 | `retrieval.distill.student_dim` | 6 | 384 | 128 to 1024 | dimensions | Owner | No | proposed |
+| `gates.mutation.changed_line_min` | 15 | 90 | 80 to 100 | percent | Owner | No | proposed |
+| `gates.flaky.max_retries` | 15 | 2 | 0 to 5 | retries | Owner | No | proposed |
+| `gates.simulation.seed` | 15 | 42 | 0 to 999999 | seed | Owner | No | proposed |
+| `gates.per_family.mutation_min` | 15 | 90 | 80 to 100 | percent | Owner | No | proposed |
+| `reviews.registrar.required` | 17 | true | true or false | boolean | Owner | No | proposed |
+| `reviews.github_block_missing_receipt` | 17 | true | true or false | boolean | Owner | No | proposed |
 | `ranking.conformal_prediction` | 8 | off | on or off | flag | Owner | No | stated (feature flag, ADR-0028) |
 | `ranking.active_learning` | 8 | off | on or off | flag | Owner | No | stated (feature flag, ADR-0028) |
 | `ranking.position_bias_ips` | 8 | off | on or off | flag | Owner | No | stated (feature flag, ADR-0028) |
