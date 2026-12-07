@@ -455,10 +455,21 @@ Priority, budget, and resume rules (ADR-0080, ADR-0100, ADR-0104, ADR-0105, ADR-
     Groups, (d) `tools/ci/codebuild-prune.sh` (invoked by
     `run-codebuild-gate.sh` and daily `meanders-ci-prune.timer`) enforcing both
     `codebuild.artifact_retention_days` and `codebuild.dell_artifact_cap_gb`
-    (part 4), and (e) a zero-GCP repository audit, **then** every accelerator
-    executes cleanly, expired and oldest-first excess artifacts prune
-    accurately, and zero active GCP Compute/Spot/`gcloud` references or real
-    AWS identifiers remain (REQ-29-025).
+    (part 4), (e) Git SHA-256 `NO_SOURCE` compatibility (`Source.Type:
+    NO_SOURCE` with fail-closed inline `Source.BuildSpec` and zero `Triggers` /
+    webhook blocks, in-place container `git 2.47+` bootstrap preserving warm
+    `.meanders-cache/` and validating GitHub `MEANDERS_REPO_URL` plus `64`-char
+    hex `MEANDERS_COMMIT_SHA` / `MEANDERS_PREV_SHA` fail-closed,
+    `--buildspec-override` + `MEANDERS_COMMIT_SHA`/`MEANDERS_PREV_SHA`/
+    `MEANDERS_HEAD_REF` overrides in both `.github/workflows/codebuild-ci.yml`
+    and `run-codebuild-gate.sh`, `MEANDERS_HEAD_REF`-driven `refs/tags/v*`
+    full sweeps and `cancel_superseded`, workflow polling + cancel-stop,
+    optional `GitHubOidcProviderArn`, and GitHub OIDC `CodeBuildTriggerRole`
+    trust scoped strictly to `main` and `refs/tags/v*` with zero static AWS
+    keys), and (f) a zero-GCP repository audit, **then** every accelerator and
+    SHA-256 `NO_SOURCE` / OIDC check executes cleanly, expired and oldest-first
+    excess artifacts prune accurately, and zero active GCP Compute/Spot/
+    `gcloud` references or real AWS identifiers remain (REQ-29-025).
 15. **Given** a deadlocked test inside CodeBuild producing no output/progress
     for `codebuild.stall_kill_minutes` (part 4), a fast warm run finishing in
     `2` minutes, and a multi-defect commit (Java unit failure + two surviving
@@ -493,6 +504,12 @@ Priority, budget, and resume rules (ADR-0080, ADR-0100, ADR-0104, ADR-0105, ADR-
   without burning `codebuild.kill_timeout_minutes` (part 4), dumps
   thread/stack diagnostics, emits all four sinks, and terminates the container
   immediately.
+* A `NO_SOURCE` CodeBuild invocation supplies a non-GitHub/missing
+  `MEANDERS_REPO_URL` or an invalid/non-64-hex `MEANDERS_COMMIT_SHA` or
+  `MEANDERS_PREV_SHA`, or an untrusted branch/PR tries to assume
+  `CodeBuildTriggerRole` via GitHub OIDC: the buildspec in-place bootstrap and
+  IAM OIDC `sub`/`aud` trust policy fail closed immediately, while a warm
+  non-empty `$CODEBUILD_SRC_DIR` preserves `.meanders-cache/`.
 * A slow non-hung CodeBuild container hits `codebuild.kill_timeout_minutes`
   (part 4): AWS kills the container hard, `run-codebuild-gate.sh` marks
   `TIMED_OUT`, writes all four sinks, and incurs zero idle billing.
