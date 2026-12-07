@@ -1,6 +1,6 @@
 # Bootstrap: review skills and hooks
 
-Status: Approved by the owner on 2026-12-06 (ADR-0015, ADR-0039, ADR-0042, ADR-0085, ADR-0086, ADR-0095, ADR-0097, ADR-0098, ADR-0100, ADR-0104, ADR-0105, ADR-0107)
+Status: Approved by the owner on 2026-12-06 (ADR-0015, ADR-0039, ADR-0042, ADR-0085, ADR-0086, ADR-0095, ADR-0097, ADR-0098, ADR-0100, ADR-0104, ADR-0105, ADR-0107, ADR-0108)
 Part: 20 of the Meanders specification
 Related: [part 15](15-quality-gates.md), [part 17](17-process-and-documentation.md),
 [ADR-0015](../adr/0015-bootstrap-skills-and-hooks-before-spec-approval.md),
@@ -16,6 +16,7 @@ Related: [part 15](15-quality-gates.md), [part 17](17-process-and-documentation.
 [ADR-0104](../adr/0104-spot-auto-issues-jit-tests-infer-guava-assertj-chaos-sync.md),
 [ADR-0105](../adr/0105-three-min-target-fifty-eur-cap-five-subagents-and-link-adaptation.md),
 [ADR-0107](../adr/0107-aws-codebuild-ireland-and-full-gcp-removal.md),
+[ADR-0108](../adr/0108-three-subagent-floor-and-concurrency-cap.md),
 [handoff brief](../handoff-brief.md)
 
 ## Context
@@ -56,7 +57,7 @@ runner per `ADR-0107`). No project code is covered.
 
 | Path | Purpose |
 |---|---|
-| `AGENTS.md`, `CLAUDE.md`, `CODEX.md` | Identical operational rules for Gemini (Antigravity), Claude Code, and OpenAI Codex, including the review record format, privacy rules, Dell single-heavy-test lock, and `> 3m` AWS CodeBuild promotion (`ADR-0105`, `ADR-0107`) |
+| `AGENTS.md`, `CLAUDE.md`, `CODEX.md` | Identical operational rules for Gemini (Antigravity), Claude Code, and OpenAI Codex, including the review record format, privacy rules, Dell single-heavy-test lock, `> 3m` AWS CodeBuild promotion, and `>= 3` subagent floor with max-3 concurrency cap (`ADR-0105`, `ADR-0107`, `ADR-0108`) |
 | `.claude/skills/<name>/SKILL.md` | The mandatory core review skills (`10` in `0.7.0`–`0.9.0` per ADR-0095; `11` adding `jit-tests-review` in `GATE_VERSION` `0.10.0` per ADR-0104), the 19 domain review skills (ADR-0037), and `ganitevolve` (ADR-0038): `30` skill directories in `0.7.0`–`0.9.0`, `31` in `0.10.0` |
 | `.claude/agents/adversarial-reviewer.md` | The subagent definition for the adversarial review. It is instructed not to edit and has no Edit or Write tool. It keeps Bash, which `git diff --cached` needs, so the control is the blocking hook and tier 3, not the tool list |
 | `.claude/settings.json` | Registers the blocking hook for Bash calls |
@@ -70,7 +71,7 @@ runner per `ADR-0107`). No project code is covered.
 | `tools/hooks/check-commit-msg.sh` | Invokes `check-heavy-gate.sh` first (before any pipeline `Revert`/`Merge` exemption, ADR-0100), then enforces conventional commit subject, `Reviews:` line, path-aware `Domain-Reviews:` line (ADR-0039, ADR-0085), diff-bound review receipt check and `Review-Receipt:` / `Review-Skills:` trailers (ADR-0085), zero-skip `GanitEvolve: <run-id>` for code and hook commits (ADR-0086), and `Gates-Passed` trailer |
 | `tools/hooks/check-push.sh` | Invokes `check-heavy-gate.sh` first (ADR-0100), then checks every outgoing commit has a valid `Gates-Passed` trailer with an accepted version, passes `review-receipt.sh verify-commit`, passes `check-readiness.sh --commit`, and passes `check-readiness.sh --all` |
 | `tools/hooks/check-readiness.sh` and `tools/hooks/readiness/*` | Readiness gate rules R1–R14 (ADR-0042, ADR-0070, ADR-0074, ADR-0082, ADR-0086; part 23) |
-| `tools/hooks/review-receipt.sh` | Diff-bound review receipt helper (`key`, `required`, `init`, `record`, `verify-commit`; ADR-0085; enforcing `>= 5` distinct session IDs on `0.10.0+` under `Owner-Approval: ADR-0105`) |
+| `tools/hooks/review-receipt.sh` | Diff-bound review receipt helper (`key`, `required`, `init`, `record`, `verify-commit`; ADR-0085; enforcing `>= 3` distinct session IDs on `0.10.0+` under `Owner-Approval: ADR-0108`, superseding `ADR-0105`'s 5-session floor) |
 | `tools/hooks/GATE_VERSION` | The accepted gate versions, one per line. The last line is the version that new trailers carry |
 | `tools/hooks/PIPELINE_AUTHORS` | Author emails of the pipeline account that may write genuine `Revert "` and `Merge ` subjects. Empty until the pipeline exists |
 | `tools/hooks/tests/` | Full shell test suite (`run-all.sh`) covering the blocking hook, readiness rules R1–R14, review receipts, push SHA-256 handling, `check-staged.sh`, and `check-commit-msg.sh`, plus deterministic shell mutation harness `mutate-hooks.sh` (installed in `0.7.0`, ADR-0095) |

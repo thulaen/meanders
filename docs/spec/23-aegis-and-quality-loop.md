@@ -1,6 +1,6 @@
 # Aegis and the quality loop
 
-Status: Approved by the owner on 2026-12-06 (ADR-0042, ADR-0072, ADR-0085, ADR-0086, ADR-0091, ADR-0094, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0100, ADR-0104, ADR-0105, ADR-0106, ADR-0107)
+Status: Approved by the owner on 2026-12-06 (ADR-0042, ADR-0072, ADR-0085, ADR-0086, ADR-0091, ADR-0094, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0100, ADR-0104, ADR-0105, ADR-0106, ADR-0107, ADR-0108)
 Part: 23 of the Meanders specification
 Related: [part 4](04-infrastructure.md), [part 11](11-mcp-toolkit-and-policy.md),
 [part 14](14-reliability-and-operations.md), [part 15](15-quality-gates.md),
@@ -27,7 +27,8 @@ Related: [part 4](04-infrastructure.md), [part 11](11-mcp-toolkit-and-policy.md)
 [ADR-0100](../adr/0100-global-heavy-run-failure-and-fault-blocking.md),
 [ADR-0104](../adr/0104-spot-auto-issues-jit-tests-infer-guava-assertj-chaos-sync.md),
 [ADR-0105](../adr/0105-three-min-target-fifty-eur-cap-five-subagents-and-link-adaptation.md),
-[ADR-0107](../adr/0107-aws-codebuild-ireland-and-full-gcp-removal.md)
+[ADR-0107](../adr/0107-aws-codebuild-ireland-and-full-gcp-removal.md),
+[ADR-0108](../adr/0108-three-subagent-floor-and-concurrency-cap.md)
 
 ## Context
 
@@ -522,12 +523,16 @@ and approves the hook edit (ADR-0031, R11).
   patch key, (3) every required core and domain skill is present with `PASS`,
   (4) every recorded `SKILL.md` SHA-256 equals the current file, (5) the
   `adversarial` session ID is non-empty and differs from `author_session`, (6)
-  from `GATE_VERSION` `0.10.0` onward (hook enforcement landing under
-  `Owner-Approval: ADR-0105`), `review-receipt.sh verify-staged` and
-  `check-commit-msg.sh` require at least `5` distinct session IDs across
-  `author_session` and recorded `skill=` lines (`process.min_subagents_per_task`,
-  part 17) so Gemini, Claude Code, and Codex cannot commit with `< 5`
-  subagents (while `verify-commit` keeps historical `0.6.0`–`0.9.0`
+  from `GATE_VERSION` `0.10.0` onward (hook enforcement updated under
+  `Owner-Approval: ADR-0108`, superseding `ADR-0105`'s 5-session floor),
+  `review-receipt.sh verify-staged` and `check-commit-msg.sh` require at least
+  `3` distinct session IDs across `author_session` and path-required recorded
+  `skill=` lines (`process.min_subagents_per_task`, part 17) so Gemini, Claude
+  Code, and Codex cannot commit with fewer than three distinct sessions (while
+  padding with unrequired skills in the receipt or `Domain-Reviews:` does not
+  count, `adversarial` remains distinct from `author_session`, concurrent
+  running subagents stay within `process.max_concurrent_subagents` in part 17
+  via batched reviews, and `verify-commit` keeps historical `0.1.0`–`0.9.0`
   compatibility), and (7) the commit message's `Reviews:` and `Domain-Reviews:`
   lines match the required skills in the receipt.
 * Strips any existing `Review-Receipt:` and `Review-Skills:` lines from the
@@ -594,10 +599,13 @@ before installing the updated hook, or generate receipts for them before push.
     invariant to `core.abbrev` and passes with a receipt.
 20. Non-pipeline merge commit with a receipt over its first-parent diff passes;
     without a receipt it fails.
-21. `GATE_VERSION` `0.10.0+` receipt with `< 5` distinct session IDs across
-    `author_session` and recorded `skill=` lines fails `check-commit-msg.sh`,
-    while `>= 5` distinct session IDs passes and historical `0.6.0`–`0.9.0`
-    commits remain valid under `verify-commit` (REQ-23-096, ADR-0105).
+21. `GATE_VERSION` `0.10.0+` receipt with `< 3` distinct session IDs across
+    `author_session` and path-required recorded `skill=` lines (for example `2`
+    distinct sessions, even when padded with an unrequired skill in the receipt
+    or `Domain-Reviews:`) fails `check-commit-msg.sh`, while `>= 3` distinct
+    session IDs (including `3` and `5`) passes with `adversarial` !=
+    `author_session` and historical `0.6.0`–`0.9.0` commits remain valid under
+    `verify-commit` (REQ-23-096, ADR-0105, ADR-0108).
 
 **Edge cases (ADR-0085).**
 
@@ -620,6 +628,13 @@ before installing the updated hook, or generate receipts for them before push.
     deterministic non-empty key invariant to `core.abbrev`.
 11. Pre-hook unpushed commits lack trailers and fail push until pushed before
     activation or reviewed.
+12. `GATE_VERSION` `0.10.0+` receipt with only `2` distinct session IDs across
+    required skills (whether non-adversarial skills reuse `author_session` or
+    `adversarial`'s session, and even when padded with unrequired skills in the
+    receipt or `Domain-Reviews:`) fails closed, as does an empty `GATE_VERSION`;
+    batching reviews within `process.max_concurrent_subagents` (part 17) keeps
+    all mandatory core and domain reviews passing without skipping any skill
+    (REQ-23-096, ADR-0108).
 
 ### Hook test git-environment isolation (ADR-0106)
 
@@ -973,15 +988,18 @@ Only symptom-based alerts create issues. Alert fatigue is tracked (part 14).
 * **Which issues block.** Open P0 and P1 issues block commit, push and release
   for changes in the same area. The area comes from the module of each changed
   path (part 3). A release is also blocked by any open P0 or P1 anywhere.
-* **AWS CodeBuild (`eu-west-1`) execution and mandatory 5-subagent floor (`ADR-0104`, `ADR-0105`, `ADR-0107`):**
+* **AWS CodeBuild (`eu-west-1`) execution, mandatory 3-subagent floor, and
+  max-3 concurrency cap (`ADR-0104`, `ADR-0105`, `ADR-0107`, `ADR-0108`):**
   Every agent across Gemini, Claude Code, and Codex orchestrates distinct
   non-overlapping subagents per task (`process.min_subagents_per_task`, part 17,
-  verified via `>= 5` distinct session IDs in `0.10.0+` receipts) using
-  liveness-only subagent and review watchdogs (`process.reviews_watchdog_seconds`
-  and `process.subagent_watchdog_seconds`, part 17; re-arming if healthy with
-  zero timeout on agent thinking, coding, docs, or reviewing; core and domain
-  reviews are never skipped even on a quota stop) without concurrent edits to
-  the same file (part 17); heavy cloud CI runs execute on AWS CodeBuild
+  verified via `>= 3` distinct session IDs in `0.10.0+` receipts) while staying
+  within the concurrent running subagent cap (`process.max_concurrent_subagents`,
+  part 17, running mandatory review panels in sequential batches so zero reviews
+  are ever skipped), using liveness-only subagent and review watchdogs
+  (`process.reviews_watchdog_seconds` and `process.subagent_watchdog_seconds`,
+  part 17; re-arming if healthy with zero timeout on agent thinking, coding,
+  docs, or reviewing; core and domain reviews are never skipped even on a quota
+  stop) without concurrent edits to the same file (part 17); heavy cloud CI runs execute on AWS CodeBuild
   `BUILD_GENERAL1_2XLARGE` in `eu-west-1` (plus `BUILD_LAMBDA_10GB` for
   docs-only pushes) with dynamic test splitting across parallel containers
   (`codebuild.shard.max_modules_per_build`, part 4) and zero sequential waves,

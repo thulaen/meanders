@@ -44,12 +44,16 @@ Appendix A) plus accepted ADRs in `docs/adr/`, which supersede
    `@NullMarked` + NullAway, validated value records, sealed interfaces with
    exhaustive `switch`, schema-first jOOQ/DTO codegen, locked dependencies
    (owner approval for bumps), and canonical exemplar files (established in the
-   first vertical slice). Every agent MUST orchestrate at least **5 distinct
-   subagents per task** with non-overlapping roles (for example: `1. Spec &
-   Architecture Scout`, `2. Implementation / Candidate Worker`, `3. Test /
-   Mutation / JIT-Tests Specialist`, `4. Core & Domain Review Panel`,
-   `5. Independent Adversarial Reviewer` with distinct session ID, plus extra
-   parallel workers on multi-module sprints), run the mandatory **Reviews &
+   first vertical slice). Every agent MUST orchestrate at least **3 distinct
+   subagents per task** (`process.min_subagents_per_task`, `ADR-0108`) with
+   non-overlapping roles (for example: `1. Author / Implementation Worker`,
+   `2. Core & Domain Review Panel`, `3. Independent Adversarial Reviewer` with
+   distinct session ID, plus optional specialist or parallel workers), enforce
+   the hard **max 3 running subagents at a time** cap
+   (`process.max_concurrent_subagents`, counting the active orchestrator/worker
+   plus all active nested, worker, or review subagents, running mandatory review
+   panels in sequential batches of `<= 2` concurrent reviewers so zero reviews
+   are ever skipped), run the mandatory **Reviews &
    Subagent Watchdog** (`<= 5 min` / `300s`, `process.reviews_watchdog_seconds`
    and `process.subagent_watchdog_seconds`, never `15m`/`900s`) **strictly as a
    non-destructive liveness poll across all active core review subagents,
@@ -58,9 +62,10 @@ Appendix A) plus accepted ADRs in `docs/adr/`, which supersede
    subagent ever hangs; zero timeout on mandatory core reviews, domain reviews,
    coding, thinking, or docs; core reviews and domain reviews are NEVER skipped
    (not even on a quota stop; wait or switch models instead))**, verify
-   `>= 5` distinct session IDs across `author_session` and review verdicts in
-   `review-receipt.sh` (`GATE_VERSION` `0.10.0+`, `ADR-0105`), never let
-   two subagents edit the same file concurrently (`ADR-0104`, `ADR-0105`), and
+   `>= 3` distinct session IDs across `author_session` and path-required review
+   verdicts in `review-receipt.sh` (`GATE_VERSION` `0.10.0+`, `ADR-0108`),
+   never let two subagents edit the same file concurrently (`ADR-0104`,
+   `ADR-0105`, `ADR-0108`), and
    keep code/doc edits and reviews parallel while serializing any local Dell
    heavy test or build suite under
    `flock /srv/data/meanders/locks/dell-heavy-test.lock` (Rule 9).
@@ -179,10 +184,12 @@ bash tools/hooks/review-receipt.sh required --domain-only
 
 The adversarial review **must** run in an independent subagent that did not
 write the change (distinct session ID), and from `GATE_VERSION` `0.10.0`
-onward `tools/hooks/review-receipt.sh` enforces **`>= 5` distinct session IDs**
-(`process.min_subagents_per_task`, `ADR-0105`) across `author_session` and all
-recorded review verdicts. Record every PASS verdict into the diff-bound receipt
-on `/srv/data/meanders/review-receipts/` before committing:
+onward `tools/hooks/review-receipt.sh` enforces **`>= 3` distinct session IDs**
+(`process.min_subagents_per_task`, `ADR-0108`) across `author_session` and all
+path-required recorded review verdicts (running review panels in sequential
+batches of `<= 2` concurrent reviewers so at most `3` subagents run at once per
+`process.max_concurrent_subagents`). Record every PASS verdict into the
+diff-bound receipt on `/srv/data/meanders/review-receipts/` before committing:
 
 ```bash
 bash tools/hooks/review-receipt.sh init --author-session "<author-session-id>"
