@@ -11,7 +11,7 @@ Related: [handoff brief](../handoff-brief.md), [specification index](README.md),
 The brief lists 96 initial gaps, ADR-0096 added 136 real-world hardening gaps
 (`Gaps 97–232`, audit items `#1`–`#136`), and ADR-0097 added 29 pre-coding
 blockers and real-world operational gaps (`Gaps 233–261`) approved by the owner
-for Release 1. This part maps every gap to the part(s) that cover it, so a
+for Release 1. This part maps every gap to the parts that cover it, so a
 reader or automated check can verify none is missing. Two initial gaps (20 and
 54) are withdrawn.
 
@@ -32,9 +32,10 @@ reader or automated check can verify none is missing. Two initial gaps (20 and
 Status values: **Covered** means a part specifies the gap. **Withdrawn** means
 an accepted ADR removed it. **Open** means a decision waits for the owner.
 
-The table has 261 rows: 259 Covered, 2 Withdrawn (gaps 20 and 54) and 0 Open
+The table has 265 rows: 263 Covered, 2 Withdrawn (gaps 20 and 54) and 0 Open
 (96 initial gaps, 136 Release 1 hardening gaps `97–232` from ADR-0096, and 29
-pre-coding blockers and real-world gaps `233–261` from ADR-0097).
+pre-coding blockers and real-world gaps `233–261` from ADR-0097, plus 4
+enterprise linking SLO gaps `262–265`).
 No row carries a note, so a check can match each status exactly.
 
 Four pairs of gaps look alike because the brief lists a need and then the tool
@@ -47,7 +48,7 @@ in the same commit.
 
 | Gap | Topic | Part | How it is covered | Status |
 |---|---|---|---|---|
-| 1 | First release scope | 1 | Release 1 consolidates Phases 1–3 across B0–B5 (700 methods, 261 gaps; ADR-0091, ADR-0096, ADR-0097) | Covered |
+| 1 | First release scope | 1 | Release 1 consolidates Phases 1–3 across B0–B5 (700 methods, 265 gaps; ADR-0091, ADR-0096, ADR-0097) | Covered |
 | 2 | Real success measure | 1 | Lift of treated against control pages | Covered |
 | 3 | Labeled test set | 8 | Labels, schema, audit, interim gate (ADR-0003) | Covered |
 | 4 | Shadow mode | 8 | Shadow runs, M4.6 | Covered |
@@ -196,7 +197,7 @@ in the same commit.
 | 147 | Bounded local `pg_wal` spool + archive circuit breaker (#51) | 4, 27, 31 | `postgres.wal.max_local_gb` + P1 alert prevents SSD exhaustion | Covered |
 | 148 | Monthly `PARTITION BY RANGE` on infinite-retention metric & audit tables (#52) | 32 | Keeps B-tree indexes compact inside `shared_buffers` | Covered |
 | 149 | Protect PostgreSQL connection cap from Virtual Threads & Flyway (#53; amended by Gap 250) | 34 | ArchUnit bans `@Transactional` across RPC + HikariCP bulkheads (30-connection budget in Gap 250) | Covered |
-| 150 | Fast autovacuum + `fillfactor = 80` on hot lease/outbox tables (#54) | 26 | Prevents dead-tuple bloat on 20s heartbeats | Covered |
+| 150 | Fast autovacuum + `fillfactor = 80` on hot lease/outbox tables (#54) | 26 | Prevents dead-tuple bloat on 20-second heartbeats | Covered |
 | 151 | Explicit PostgreSQL `statement_timeout`, `lock_timeout`, `idle_in_transaction`, XID alert (#55) | 14, 27, 30 | Registered timeouts in Part 14/27 and XID alert in Part 30 | Covered |
 | 152 | PostgreSQL `data_checksums = on` at `initdb` + pgBackRest verify (#56) | 4 | Detects SSD bit-rot during weekly backups | Covered |
 | 153 | Apache AGE connection-pool `ROLE`/`search_path` reset & Cypher hop cap (#57) | 26, 34 | Clean pool reset on return + Cypher depth `<= 3` | Covered |
@@ -206,7 +207,7 @@ in the same commit.
 | 157 | Mandatory Temporal `ContinueAsNew` batch boundaries (#61) | 26, 27 | `temporal.continue_as_new_batch` keeps history below 50k events | Covered |
 | 158 | Encrypted and redacted Temporal `PayloadCodec` (#62) | 26 | Protects post snippets/deletions in Temporal Postgres tables | Covered |
 | 159 | Temporal SQL schema upgrade procedure in Runbook 3 (#63) | 31 | Backup-first `temporal-sql-tool` migration step | Covered |
-| 160 | Automatic post-restore PostgreSQL -> OpenSearch 24h delta catch-up (#64) | 14, 31 | Re-indexes delta and prunes orphaned vectors before readiness | Covered |
+| 160 | Automatic post-restore PostgreSQL -> OpenSearch 24-hour delta catch-up (#64) | 14, 31 | Re-indexes delta and prunes orphaned vectors before readiness | Covered |
 | 161 | Block unmounted `{DATA_ROOT}` from filling OS boot SSD (#65) | 4, 33 | `RequiresMountsFor={DATA_ROOT}` + `chattr +i` empty mountpoint | Covered |
 | 162 | Automated UPS low-battery shutdown (`nut`/`apcupsd`) (#66) | 14, 33 | Wired to Runbook 2 clean shutdown before battery loss | Covered |
 | 163 | Disable Ubuntu host swap (`/swap.img` `swapoff`, verified in B0.5; #67) | 4, 33, 34 | Prevents boot-SSD swapping under host pressure | Covered |
@@ -221,7 +222,7 @@ in the same commit.
 | 172 | Non-ECC desktop RAM diagnostic step in crash Runbook 7 (#76) | 31 | Hardware memory check after repeated unexplained native `SIGSEGV`s | Covered |
 | 173 | Post-restore split-brain reconciliation between Dell and live `{FORUM_ROOT}` (#77) | 10, 14, 31 | Automatic `bridge <-> add-on` `/reconcile` placed-link handshake | Covered |
 | 174 | Append-only Dell SSH key restriction on `{BACKUP_HOST}` (#78) | 4 | Restricts Dell to `pgbackrest` push; `{BACKUP_HOST}` prunes locally | Covered |
-| 175 | Periodic `age`-encrypted off-site / offline 3rd backup copy (3-2-1; #79) | 4 | Protects 16+ month history from single-site disasters | Covered |
+| 175 | Periodic `age`-encrypted off-site / offline third backup copy (3-2-1; #79) | 4 | Protects 16+ month history from single-site disasters | Covered |
 | 176 | Offline break-glass decryption kit verified in quarterly drills (#80) | 13, 31 | Escrowed `age` key, cipher key, and printed Runbook 4 | Covered |
 | 177 | Offline cache of pinned base images & Sigstore roots on `{BACKUP_HOST}` (#81) | 14, 31 | Guarantees zero-internet restore and PC move | Covered |
 | 178 | Mandatory privacy-tombstone replay across PG/OpenSearch/Parquet after restore (#82) | 14, 31 | Prevents restoring deleted user posts on Runbook 4 | Covered |
@@ -238,7 +239,7 @@ in the same commit.
 | 189 | Zero-internet `internal: true` Docker network for backend/AI/DB (#93) | 4 | Enforces Gap 42 no-egress rule at Linux firewall level | Covered |
 | 190 | Strict Dashboard CSP + optional Passkey/WebAuthn login (#94) | 12, 13 | Blocks stored XSS from forum text and adds Passkey MFA | Covered |
 | 191 | SSRF & private-LAN IP blocking across every `crawl` redirect hop (#95) | 5, 13 | Pins DNS per hop and blocks RFC-1918/loopback/link-local | Covered |
-| 192 | 7-day package cool-off (`supply_chain.min_package_age_days`) + pnpm `onlyBuiltDependencies` allowlist (#96; amended by Gap 237) | 13, 27 | Blocks zero-day supply-chain package compromises while allowing pinned native builds | Covered |
+| 192 | 7-day package cool-off (`supply_chain.min_package_age_days`) + pnpm `onlyBuiltDependencies` allowlist (#96; amended by Gap 237) | 13, 27 | Blocks zero-day supply chain package compromises while allowing pinned native builds | Covered |
 | 193 | Encoding-aware repo privacy scanner (Base64, `%XX`, Punycode, SVG; #97) | 13, 20 | Decodes obfuscated ADR-0019 identifiers in Tier 1 hook | Covered |
 | 194 | Scrub OAuth loopback `code=`/`state=` from access logs & OTel URL spans (#98) | 13, 30 | Strips sensitive OAuth callback params before emission | Covered |
 | 195 | One-click Vacation / Pause Mode (#99) | 8, 9, 12 | Keeps sync alive while freezing expiry clocks & auto-promotions | Covered |
@@ -285,7 +286,7 @@ in the same commit.
 | 236 | Linux cgroup v2 top-level CI slice budget coordination (`meanders.slice` + `user-<ci-uid>.slice`) | 4, 34 | Dynamically shrinks `meanders.slice` when CI runs so both slices stay `<= resources.cap_gb` | Covered |
 | 237 | Build-time `aot-training` role caches, pnpm `onlyBuiltDependencies`, pinned Part 33 AI/ML stack, `ADR-0036` alignment, & `L13` CPU deferral | 8, 13, 15, 22, 33 | Eliminates AOT/pnpm build breaks, pins missing libs/weights, retires `StatsKit` | Covered |
 | 238 | Part 25 acyclic dependency fixes (`operations`, `meta->modelhub`, `observability` push SPI, pure `kernel` snapshots) | 7, 25 | Keeps 25-module DAG strictly acyclic while unblocking self-healing and method compilation | Covered |
-| 239 | Role-isolated `outbox.event_publication_app` & `outbox.event_publication_worker` + `SKIP LOCKED` | 25, 26 | Prevents cross-JVM listener failures, heap spills, and 60s double-execution | Covered |
+| 239 | Role-isolated `outbox.event_publication_app` & `outbox.event_publication_worker` + `SKIP LOCKED` | 25, 26 | Prevents cross-JVM listener failures, heap spills, and 60-second double-execution | Covered |
 | 240 | `postgres` local `{DATA_ROOT}/wal-spool` -> `backup` SSH shipper, forced full backup, `0750` perms, & `expire-auto=n` | 4, 31 | Keeps `postgres` on `internal: true`, fixes `EACCES`/`chattr +a`, budgets 3x OS snapshots | Covered |
 | 241 | Isolated Stanford CoreNLP subprocess in `Heavy-JVM` (`2,716 MB <= 3,788 MB`), statistical coref, & `C3.3` alignment | 6, 34 | Prevents Lucene/Protobuf classpath clash, leaks 0 RAM on exit, SHA-256 verifies models | Covered |
 | 242 | `C20.6` streaming `--pooling none` late chunking & `C20.7` oversized `[CODE]`/`[QUOTE]` sub-chunking | 6, 34 | Avoids `205 MB` heap OOM and resolves `1,024`-token cap vs intact code-block clash | Covered |
@@ -306,8 +307,12 @@ in the same commit.
 | 257 | Frontend pre-rollback Impact Preview modal, `If-Match`/`ETag` + `BroadcastChannel` conflict UX, & `aria-live` focus recovery | 12 | Prevents blind rollbacks, silent multi-tab/agent overwrites, and focus loss during triage | Covered |
 | 258 | Dual-agent (`Claude + Gemini`) advisory locks, per-client keys, `mcp.response.max_bytes` + `exports.read_chunk`, & `audit_log` session columns | 11, 27, 30 | Prevents live dual-agent races, context blowups, unreachable remote exports, and missing attribution | Covered |
 | 259 | CoreNLP pre-stripping, `max_sentence_tokens`/`max_mentions_per_post`, per-post timeout dead-letter, & `C16.1` English gating | 6, 27 | Prevents CoreNLP hangs/OOM on pasted stack traces and non-English graph corruption | Covered |
-| 260 | `Heavy-JVM` `L24.4` matrix cap (`<= 500` nodes), Day 1–60 `NaN`/0-div cold-start guards, & committed clean-room synthetic bootstrap corpus | 7, 14, 29, 33 | Prevents `O(V^3)` compute bombs, early-data `NaN` crashes, and unblocks Stages B1–B4 + Tier 3 CI | Covered |
+| 260 | `Heavy-JVM` `L24.4` matrix cap (`<= 500` nodes), Day 1–60 `NaN`/0-div cold-start guards, & committed clean-room synthetic bootstrap corpus | 7, 14, 29, 33 | Prevents `O(V^3)` compute bombs, early data `NaN` crashes, and unblocks Stages B1–B4 + Tier 3 CI | Covered |
 | 261 | `M19.6` correlation-cluster share caps enforced in `M1.1` across 300 linking methods | 7, 8 | Prevents 5–8 collinear families from summing together to drown out orthogonal signals | Covered |
+| 262 | Link equity budget per strong source per week | 7, 9 | L11 veto via ledger rolling-week counter, reason VETOED_L11_EQUITY_BUDGET | Covered |
+| 263 | Orphan rescue SLA (new page >=3 inlinks in 7 days) | 7, 9 | L5 need boost + daily rescue queue + SLA clock in ledger | Covered |
+| 264 | Freshness SLA recrawl+rescore for 60k threads | 5, 7 | Change-class priority queues + crawl lag + rescore lag histograms | Covered |
+| 265 | Broken-link detect+fix SLA | 7, 10 | L17 probes + fix workflow with reversible edits | Covered |
 
 ### Scope added after the 96 gaps
 
@@ -342,7 +347,7 @@ observability stack), part 15 (pass bar and gates), part 17 (process) and part
 ## Cross-cutting concerns
 
 * **Testing.** A Tier 1 documentation check can parse this table and fail if a
-  gap number from 1 to 261 is missing or if a part number it names does not
+  gap number from 1 to 265 is missing or if a part number it names does not
   exist.
 * **Rollout.** The table is updated in the same commit as any part that changes
   coverage.

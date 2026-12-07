@@ -10,10 +10,12 @@ Exit gate: `B5-EXIT` (all 7 Release Gates of Part 16 pass at 100 percent; 4-lang
 * `B5-01`..`B5-04` (4-language mutation audit, Jazzer fuzz soak, Gatling load, chaos/fault injection) can run sequentially inside weekend/heavy windows.
 * `B5-05`..`B5-07` (Runbooks 1–12 verification, restore drill, N-1 Flyway rollback check) run next.
 * `B5-08` (flag graduation & gain-rule eval) runs after `B5-01`, `B5-03`, and `B5-07`; `B5-09` (security/SBOM/license scans on the final flag-graduated tree) follows `B5-08`; `B5-10` (Cosign signing & offline cache mirroring) runs strictly after all pre-sign gate tasks `B5-01`..`B5-09` pass (`REQ-16-018`); `B5-11` and `B5-EXIT` finalize Release 1.
+* `B5-12`..`B5-15` (enterprise linking SLO spikes, Gaps 262–265) run sequentially after `B4-EXIT` (`B5-12` -> `B5-13` -> `B5-14` -> `B5-15`) ahead of `B5-EXIT`.
 
 ---
 
 ### B5-01 Run full 4-language Tier 3 CI and Stage S4 mutation audit (`>= 90%` across Java, TS, PHP, shell)
+
 * **Stage:** `B5`
 * **Depends On:** `B4-EXIT`
 * **Owning Module / Paths:** `docs/spikes/B5-mutation-audit-report.md`
@@ -24,6 +26,7 @@ Exit gate: `B5-EXIT` (all 7 Release Gates of Part 16 pass at 100 percent; 4-lang
 * **Est. Context Budget:** `150k` tokens (`<= 400k` cap).
 
 ### B5-02 Execute Stage S5 Jazzer fuzzing soak across all 6 untrusted input boundaries
+
 * **Stage:** `B5`
 * **Depends On:** `B4-EXIT`
 * **Owning Module / Paths:** `backend/src/fuzz/`, `docs/spikes/B5-fuzz-soak-report.md`
@@ -34,6 +37,7 @@ Exit gate: `B5-EXIT` (all 7 Release Gates of Part 16 pass at 100 percent; 4-lang
 * **Est. Context Budget:** `145k` tokens (`<= 400k` cap; Mode A `GanitEvolve`).
 
 ### B5-03 Execute Stage S6 Gatling load test and `< 2s` p95 linking benchmark under `resources.cap_gb`
+
 * **Stage:** `B5`
 * **Depends On:** `B4-EXIT`
 * **Owning Module / Paths:** `backend/src/gatling/`, `backend/src/test/java/org/meanders/load/GatlingSloAssertionTest.java`, `docs/spikes/B5-gatling-load-report.md`
@@ -44,6 +48,7 @@ Exit gate: `B5-EXIT` (all 7 Release Gates of Part 16 pass at 100 percent; 4-lang
 * **Est. Context Budget:** `175k` tokens (`<= 400k` cap; Mode A `GanitEvolve`).
 
 ### B5-04 Execute Stage S6 chaos and fault-injection suite (Journey 14 full + ISP/WAF/OOM/PSI drills)
+
 * **Stage:** `B5`
 * **Depends On:** `B5-03`
 * **Owning Module / Paths:** `backend/src/test/java/org/meanders/chaos/`, `docs/spikes/B5-chaos-report.md`
@@ -54,6 +59,7 @@ Exit gate: `B5-EXIT` (all 7 Release Gates of Part 16 pass at 100 percent; 4-lang
 * **Est. Context Budget:** `195k` tokens (`<= 400k` cap; Mode A `GanitEvolve`).
 
 ### B5-05 Verify executable Runbooks 1 to 6 and execute Tier 4 Runbook 5 PITR restore drill
+
 * **Stage:** `B5`
 * **Depends On:** `B4-EXIT`
 * **Owning Module / Paths:** `tools/runbooks/verify-runbooks-1-to-6.sh`, `tools/runbooks/tests/test-runbooks-1-to-6.sh`, `docs/spikes/B5-restore-drill-report.md`
@@ -64,6 +70,7 @@ Exit gate: `B5-EXIT` (all 7 Release Gates of Part 16 pass at 100 percent; 4-lang
 * **Est. Context Budget:** `205k` tokens (`<= 400k` cap; Mode A `GanitEvolve`).
 
 ### B5-06 Verify executable Runbooks 7 to 12 (OOM, stuck window, DLQ, Ed25519/KEK rotation, PC move, cold-OS bootstrap)
+
 * **Stage:** `B5`
 * **Depends On:** `B5-05`
 * **Owning Module / Paths:** `tools/runbooks/verify-runbooks-7-to-12.sh`, `tools/runbooks/tests/test-runbooks-7-to-12.sh`, `docs/spikes/B5-runbooks-7-to-12-report.md`
@@ -74,6 +81,7 @@ Exit gate: `B5-EXIT` (all 7 Release Gates of Part 16 pass at 100 percent; 4-lang
 * **Est. Context Budget:** `215k` tokens (`<= 400k` cap; Mode A `GanitEvolve`).
 
 ### B5-07 Verify N-1 Flyway expand/contract rollback CI gate, event upcasters, and golden regression suite
+
 * **Stage:** `B5`
 * **Depends On:** `B4-EXIT`
 * **Owning Module / Paths:** `pipeline/src/rollback-compat.ts`, `pipeline/tests/rollback-compat.test.ts`, `backend/src/test/java/org/meanders/evolution/EvolutionContractTest.java`
@@ -84,6 +92,7 @@ Exit gate: `B5-EXIT` (all 7 Release Gates of Part 16 pass at 100 percent; 4-lang
 * **Est. Context Budget:** `190k` tokens (`<= 400k` cap; Mode A `GanitEvolve`).
 
 ### B5-08 Graduate all 700 `methods.*` flags, evaluate the 3 gain-rule OpenFeature flags, and verify zero ungraduated rollout flags
+
 * **Stage:** `B5`
 * **Depends On:** `B5-01`, `B5-03`, `B5-07`
 * **Owning Module / Paths:** `contracts/methods/settings.yaml`, `backend/src/main/java/org/meanders/settings/`, `backend/src/test/java/org/meanders/methods/Release1AllMethodsActiveTest.java`
@@ -94,6 +103,7 @@ Exit gate: `B5-EXIT` (all 7 Release Gates of Part 16 pass at 100 percent; 4-lang
 * **Est. Context Budget:** `180k` tokens (`<= 400k` cap; Mode A `GanitEvolve`).
 
 ### B5-09 Execute security vulnerability scans, CycloneDX SBOM generation, and ADR-0021 license compliance gate
+
 * **Stage:** `B5`
 * **Depends On:** `B5-08`
 * **Owning Module / Paths:** `tools/release/verify-security-and-licenses.sh`, `tools/release/tests/test-security-and-licenses.sh`, `docs/spikes/B5-security-sbom-report.md`
@@ -104,6 +114,7 @@ Exit gate: `B5-EXIT` (all 7 Release Gates of Part 16 pass at 100 percent; 4-lang
 * **Est. Context Budget:** `170k` tokens (`<= 400k` cap; Mode A `GanitEvolve`).
 
 ### B5-10 Sign release images/artifacts with encrypted key and populate offline `{BACKUP_HOST}` image/Sigstore cache
+
 * **Stage:** `B5`
 * **Depends On:** `B5-01` through `B5-09`
 * **Owning Module / Paths:** `tools/release/sign-and-mirror.sh`, `tools/release/tests/test-sign-and-mirror.sh`
@@ -114,6 +125,7 @@ Exit gate: `B5-EXIT` (all 7 Release Gates of Part 16 pass at 100 percent; 4-lang
 * **Est. Context Budget:** `165k` tokens (`<= 400k` cap; Mode A `GanitEvolve`).
 
 ### B5-11 Verify all 7 Part 16 Release Gates, offline break-glass kit, and maintenance calendar activation
+
 * **Stage:** `B5`
 * **Depends On:** `B5-10`
 * **Owning Module / Paths:** `tools/release/check-release-gates.sh`, `tools/release/tests/test-release-gates.sh`, `docs/spikes/B5-release1-readiness-checklist.md`
@@ -123,12 +135,57 @@ Exit gate: `B5-EXIT` (all 7 Release Gates of Part 16 pass at 100 percent; 4-lang
 * **Verification Commands:** `bash tools/release/tests/test-release-gates.sh && bash tools/release/check-release-gates.sh` (`100%` pass).
 * **Est. Context Budget:** `155k` tokens (`<= 400k` cap; Mode A `GanitEvolve`).
 
-### B5-EXIT Stage B5 Exit Gate and Release 1 Launch Sign-Off
+### B5-12 Prove link equity budget per strong source per week (Gap 262, `L11`)
+
 * **Stage:** `B5`
-* **Depends On:** `B5-01` through `B5-11`
+* **Depends On:** `B4-EXIT`
+* **Owning Module / Paths:** `docs/spikes/B5-equity-budget-report.md`
+* **Required Reading:** `docs/spec/07-methods-framework.md`, `docs/spec/09-ledger-and-planning.md`, `docs/spec/10-xenforo-add-on.md`, `docs/methods/L11-pacing-and-limits.md`
+* **REQ IDs:** `REQ-07-301`
+* **Deliverable:** Spike report proving the `L11` rolling-week equity-budget veto with reason `VETOED_L11_EQUITY_BUDGET` against the part 27 budget settings.
+* **Verification Commands:** `bash tools/hooks/check-readiness.sh --all && test -f docs/spikes/B5-equity-budget-report.md`.
+* **Est. Context Budget:** `120k` tokens (`<= 400k` cap; Mode A `GanitEvolve`).
+
+### B5-13 Prove orphan rescue SLA for new pages (Gap 263, `L5`)
+
+* **Stage:** `B5`
+* **Depends On:** `B5-12`
+* **Owning Module / Paths:** `docs/spikes/B5-orphan-rescue-report.md`
+* **Required Reading:** `docs/spec/07-methods-framework.md`, `docs/spec/09-ledger-and-planning.md`, `docs/spec/10-xenforo-add-on.md`, `docs/methods/L5-destination-need.md`, `docs/methods/L11-pacing-and-limits.md`
+* **REQ IDs:** `REQ-07-302`
+* **Deliverable:** Spike report proving the `L5` need boost plus daily rescue queue meets the orphan inlink SLA clock in the ledger.
+* **Verification Commands:** `bash tools/hooks/check-readiness.sh --all && test -f docs/spikes/B5-orphan-rescue-report.md`.
+* **Est. Context Budget:** `120k` tokens (`<= 400k` cap; Mode A `GanitEvolve`).
+
+### B5-14 Prove freshness recrawl and rescore SLA at 60k-thread scale (Gap 264)
+
+* **Stage:** `B5`
+* **Depends On:** `B5-13`
+* **Owning Module / Paths:** `docs/spikes/B5-freshness-sla-report.md`
+* **Required Reading:** `docs/spec/07-methods-framework.md`, `docs/spec/09-ledger-and-planning.md`, `docs/spec/10-xenforo-add-on.md`, `docs/methods/L5-destination-need.md`, `docs/methods/L17-link-health.md`
+* **REQ IDs:** `REQ-07-303`
+* **Deliverable:** Spike report proving change-class priority queues hold crawl lag and rescore lag inside the part 27 freshness bars at 60,000-thread scale.
+* **Verification Commands:** `bash tools/hooks/check-readiness.sh --all && test -f docs/spikes/B5-freshness-sla-report.md`.
+* **Est. Context Budget:** `120k` tokens (`<= 400k` cap; Mode A `GanitEvolve`).
+
+### B5-15 Prove broken-link detect and fix SLA (Gap 265, `L17`)
+
+* **Stage:** `B5`
+* **Depends On:** `B5-14`
+* **Owning Module / Paths:** `docs/spikes/B5-broken-link-sla-report.md`
+* **Required Reading:** `docs/spec/07-methods-framework.md`, `docs/spec/09-ledger-and-planning.md`, `docs/spec/10-xenforo-add-on.md`, `docs/methods/L17-link-health.md`
+* **REQ IDs:** `REQ-07-304`
+* **Deliverable:** Spike report proving `L17` probes raise findings and the reversible-edit fix workflow closes them inside the part 27 detect and fix bars.
+* **Verification Commands:** `bash tools/hooks/check-readiness.sh --all && test -f docs/spikes/B5-broken-link-sla-report.md`.
+* **Est. Context Budget:** `120k` tokens (`<= 400k` cap; Mode A `GanitEvolve`).
+
+### B5-EXIT Stage B5 Exit Gate and Release 1 Launch Sign-Off
+
+* **Stage:** `B5`
+* **Depends On:** `B5-01` through `B5-15`
 * **Owning Module / Paths:** `docs/spikes/B5-exit-gate-report.md`
 * **Required Reading:** `docs/spec/16-release.md`, `docs/spec/33-build-order-and-maintenance.md`
 * **REQ IDs:** `REQ-16-018`, `REQ-16-042`, `REQ-16-050`, `REQ-33-001`
-* **Deliverable:** Final Release 1 launch report certifying all 7 release gates green at 100 percent (4-language mutation `>= 90%` per ADR-0098), all 700 methods active, all 261 gaps verified, zero open P0/P1 issues, and production handoff ready for the owner.
+* **Deliverable:** Final Release 1 launch report certifying all 7 release gates green at 100 percent (4-language mutation `>= 90%` per ADR-0098), all 700 methods active, all 265 gaps verified, zero open P0/P1 issues, and production handoff ready for the owner.
 * **Verification Commands:** `bash tools/release/check-release-gates.sh`, `bash tools/hooks/check-readiness.sh --all`, `bash tools/hooks/tests/run-all.sh`.
 * **Est. Context Budget:** `100k` tokens (`<= 400k` cap).

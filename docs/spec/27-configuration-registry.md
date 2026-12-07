@@ -206,6 +206,16 @@ R14 (implemented in `tools/hooks/readiness/rules-r14.sh`, ADR-0086, `REQ-23-090`
 | `ledger.publish.max_searches` | 9 | 8 | 1 to 50 | searches | Owner | No | proposed |
 | `ledger.read.days` | 9 | 120 | 30 to 365 | days | Owner | No | proposed |
 | `ledger.dup.max_tries` | 9 | 3 | 1 to 3 | tries | Owner | No | approved (ADR-0090) |
+| `ledger.link.equity_budget_per_source_per_week` | 9 | 10 | 1 to 50 | links per source per week | Owner | No | proposed |
+| `ledger.link.strong_source_threshold` | 9 | 100 | 10 to 1000 | inbound links | Owner | No | proposed |
+| `ledger.link.equity_warn_ratio` | 9 | 0.80 | 0.50 to 0.95 | ratio | Owner | No | proposed |
+| `orphan.rescue_min_inlinks` | 9 | 3 | 2 to 10 | inbound links | Owner | No | proposed |
+| `orphan.rescue_window_days` | 9 | 7 | 1 to 30 | days | Owner | No | proposed |
+| `freshness.recrawl_sla_hours` | 5 | 168 | 24 to 720 | hours | Owner | No | proposed |
+| `freshness.rescore_sla_hours` | 7 | 24 | 1 to 168 | hours | Owner | No | proposed |
+| `linkhealth.detect_sla_hours` | 7 | 24 | 1 to 168 | hours | Owner | No | proposed |
+| `linkhealth.fix_sla_hours` | 7 | 168 | 24 to 720 | hours | Owner | No | proposed |
+| `linkhealth.check_cadence_hours` | 7 | 24 | 1 to 168 | hours | Owner | No | proposed |
 | `addon.poll.interval_minutes` | 10 | 5 | 1 to 60 | minutes | Owner | No | proposed |
 | `addon.request.max_body_kib` | 10 | 1024 | 64 to 8192 | KiB | Owner | No | proposed |
 | `addon.request.max_per_minute` | 10 | 60 | 10 to 600 | requests per minute per endpoint | Owner | No | proposed |

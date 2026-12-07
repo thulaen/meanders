@@ -285,6 +285,60 @@ families `L21`–`L30` and `M6`–`M20` are installed and approved):
   candidates prune after `methods.synthesis.rejected_retention_days` (default
   `90`).
 
+### Enterprise linking SLOs (Gaps 262-265)
+
+Four weekly linking SLOs bound production link operations; numeric ranges
+live in part 27 and are not restated here.
+
+* Link equity budget (Gap 262, `L11`): the business rules stage vetoes further
+  outbound placements from a strong source once its rolling-week spend is
+  exhausted, emitting `VETOED_L11_EQUITY_BUDGET`; uses
+  `ledger.link.equity_budget_per_source_per_week` (owned by part 9; see part
+  27), uses `ledger.link.strong_source_threshold` (owned by part 9; see part
+  27), and uses `ledger.link.equity_warn_ratio` (owned by part 9; see part 27).
+* Orphan rescue (Gap 263, `L5`): new pages below the inlink bar get an `L5`
+  need boost and enter a daily rescue queue with an SLA clock in the ledger;
+  uses `orphan.rescue_min_inlinks` (owned by part 9; see part 27) and uses
+  `orphan.rescue_window_days` (owned by part 9; see part 27).
+* Freshness recrawl and rescore (Gap 264, `C6`): changed threads flow through
+  change-class priority queues guarded by crawl-lag and rescore-lag histograms
+  so co-ranked packs are rescored without false consolidation; uses
+  `freshness.recrawl_sla_hours` (owned by part 5; see part 27) and uses
+  `freshness.rescore_sla_hours` (owned by part 7; see part 27).
+* Broken-link detect and fix (Gap 265, `L17`): probes raise a finding and the
+  fix workflow lands a reversible edit; uses `linkhealth.detect_sla_hours`
+  (owned by part 7; see part 27), uses `linkhealth.fix_sla_hours` (owned by
+  part 7; see part 27), and uses `linkhealth.check_cadence_hours` (owned by
+  part 7; see part 27).
+
+#### Test cases
+
+1. Given a strong source at its weekly budget, when the linking engine scores
+   one more candidate from that source, then `L11` vetoes it with
+   `VETOED_L11_EQUITY_BUDGET` and the ledger rolling-week counter is unchanged.
+2. Given a new page with fewer inlinks than the bar, when the rescue window
+   elapses, then the page appears in the daily rescue queue with an `L5` need
+   boost and an SLA clock entry in the ledger.
+3. Given a changed thread past its recrawl lag bar, when the scheduler runs,
+   then the thread is queued in its change-class priority queue and the crawl
+   lag and rescore lag histograms record the wait.
+4. Given a placed link whose target starts failing probes, when the detect bar
+   elapses, then a finding is raised and the fix workflow lands a reversible
+   edit before the fix bar elapses.
+
+#### Edge cases
+
+* A source exactly at its warn ratio emits a warning but is not vetoed; the
+  veto fires only once spend exceeds the budget.
+* A page gaining its final needed inlink on the last day of the rescue window
+  leaves the rescue queue with its SLA clock marked met.
+* A thread edited twice in one day is queued once per change class with a
+  single rescore, never double-counted.
+* A probe flake that recovers before the detect bar raises no finding and
+  records only a retried check.
+* A fix that cannot land reversibly stays flagged for the owner instead of
+  applying an irreversible edit.
+
 ## Alternatives considered
 
 * **Dynamic code loading.** Rejected (part 3).

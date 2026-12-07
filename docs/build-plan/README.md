@@ -13,7 +13,7 @@ percent headroom remains for reading, coding, `GanitEvolve`, and all mandatory
 reviews). No task spans multiple days, and no task depends on prior chat
 history.
 
-## Stage Summary (207 Atomic Tasks)
+## Stage Summary (211 Atomic Tasks)
 
 | Stage | Plan file | Atomic tasks | Exit gate | Scope summary |
 |---|---|---|---|---|
@@ -22,8 +22,8 @@ history.
 | B2 | [B2-data-and-retrieval.md](B2-data-and-retrieval.md) | 27 (`B2-01` to `B2-26` + `B2-EXIT`) | `B2-EXIT` | `modelhub`, `xenforo`, `google`, `nlp` (CoreNLP subprocess + Qwen BPE + streaming late chunking), `embedding`, `knowledge`, `linkgraph`, `retrieval` (zero BM25), `policy` (OPA/Z3/ADR-0056/ADR-0063), `searchmodel`, Slice 2/3 BDD |
 | B3 | [B3-engines-and-decisions.md](B3-engines-and-decisions.md) | 104 (`B3-01` to `B3-103` + `B3-EXIT`) | `B3-EXIT` | `settings.yaml` extractor/codegen, engine APIs/SPIs, 70 single-family modules (`C1`–`C20`, `L1`–`L30`, `M1`–`M20`), `ranking`, `meta` (`autotuner` + ADR-0059 synthesis), `ledger`, `bridge`, `xenforo/` PHP add-on, Slice 4/5/6 BDD |
 | B4 | [B4-surfaces-and-aegis.md](B4-surfaces-and-aegis.md) | 28 (`B4-01` to `B4-27` + `B4-EXIT`) | `B4-EXIT` | `mcp` (taint barrier, Approval Inbox, Diagnostic MCP), `web` backend REST/SSE/OpenAPI + all 14 `frontend/` dashboard pages (WCAG 2.2 AA), isolated `backend/aegis/` service & weekend runner, 24-hour 16-service soak, Slice 7 BDD |
-| B5 | [B5-hardening-and-release.md](B5-hardening-and-release.md) | 12 (`B5-01` to `B5-11` + `B5-EXIT`) | `B5-EXIT` | 4-language mutation audit, Jazzer fuzzing, Gatling load, chaos/fault injection, Runbooks 1–12 drills, N-1 Flyway check, SBOM/signing, flag graduation & gain-rule eval, all 7 release gates |
-| **Total** | **6 stage files** | **207 atomic tasks** | **6 exit gates** | **Complete Release 1 (`700` methods, `261` gaps closed)** |
+| B5 | [B5-hardening-and-release.md](B5-hardening-and-release.md) | 16 (`B5-01` to `B5-15` + `B5-EXIT`) | `B5-EXIT` | 4-language mutation audit, Jazzer fuzzing, Gatling load, chaos/fault injection, Runbooks 1–12 drills, N-1 Flyway check, SBOM/signing, flag graduation & gain-rule eval, enterprise linking SLO spikes (Gaps 262–265), all 7 release gates |
+| **Total** | **6 stage files** | **211 atomic tasks** | **6 exit gates** | **Complete Release 1 (`700` methods, `265` gaps closed)** |
 
 ## Six Invariants for Every Task (ADR-0099)
 
@@ -132,5 +132,5 @@ flowchart LR
   B1 --> B2["B2: Data & Retrieval (27 tasks)"]
   B2 --> B3["B3: Engines & 700 Methods (104 tasks)"]
   B3 --> B4["B4: Surfaces & Aegis (28 tasks)"]
-  B4 --> B5["B5: Hardening & Release (12 tasks)"]
+  B4 --> B5["B5: Hardening & Release (16 tasks)"]
 ```
