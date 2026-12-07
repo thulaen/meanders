@@ -115,6 +115,12 @@ RUN mkdir -p /opt/meanders/bin /opt/meanders/corretto-25 /opt/meanders/infer \
     U="${GH}/evilmartians/lefthook/releases/download/v${LFH_VER}" && \
     dl "$D/lfh" "${U}/lefthook_${LFH_VER}_Linux_x86_64" "${LFH_SHA}" && \
     install -m 0755 "$D/lfh" "$B/lefthook" && \
+    mkdir -p /srv/data/meanders/tools/node_modules/.bin \
+      /opt/meanders/node_modules/.bin && \
+    ln -sfn "$B/lefthook" \
+      /srv/data/meanders/tools/node_modules/.bin/lefthook && \
+    ln -sfn "$B/lefthook" /opt/meanders/node_modules/.bin/lefthook && \
+    (id -u meanders >/dev/null 2>&1 || useradd -m -s /bin/bash meanders) && \
     npm --prefix /opt/meanders/npm install --no-audit --no-fund \
       --ignore-scripts --cache /run/meanders/npm \
       "markdownlint-cli2@${MDL_VER}" "playwright-core@${PW_VER}" && \

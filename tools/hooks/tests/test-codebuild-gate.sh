@@ -43,20 +43,15 @@ NOW="2026-12-06T12:00:00Z"; pass=0; fail=0
 check() {
   local name=$1 want=$2 pat=${3:-}
   if [ "$RC" -ne "$want" ]; then
-    fail=$((fail + 1))
-    printf 'FAIL: %s (rc %s, want %s)\n' "$name" "$RC" "$want"
-    printf '%s\n' "$OUT" | head -8 | sed 's/^/    /'
-    return
+    fail=$((fail + 1)); printf 'FAIL: %s (rc %s, want %s)\n' "$name" "$RC" \
+      "$want"; printf '%s\n' "$OUT" | head -8 | sed 's/^/    /'; return
   fi
   if [ -n "$pat" ] && ! printf '%s\n' "$OUT" | grep -Eq -e "$pat"; then
-    fail=$((fail + 1))
-    printf 'FAIL: %s (missing /%s/)\n' "$name" "$pat"
-    printf '%s\n' "$OUT" | head -8 | sed 's/^/    /'
-    return
+    fail=$((fail + 1)); printf 'FAIL: %s (missing /%s/)\n' "$name" "$pat"
+    printf '%s\n' "$OUT" | head -8 | sed 's/^/    /'; return
   fi
   pass=$((pass + 1))
 }
-
 assert_grep() {
   if grep -Eq -e "$3" "$2" 2>/dev/null; then pass=$((pass + 1))
   else fail=$((fail + 1)); printf 'FAIL: %s (%s missing /%s/)\n' "$1" "$2" "$3"
@@ -68,13 +63,12 @@ assert_absent() {
   else pass=$((pass + 1)); fi
 }
 assert_eq() {
-  if [ "$2" = "$3" ]; then pass=$((pass + 1))
-  else fail=$((fail + 1)); printf 'FAIL: %s (got %s, want %s)\n' "$1" "$2" "$3"
-  fi
+  [ "$2" = "$3" ] && pass=$((pass + 1)) || { fail=$((fail + 1))
+    printf 'FAIL: %s (got %s, want %s)\n' "$1" "$2" "$3"; }
 }
 assert_no_file() {
-  if [ ! -e "$2" ]; then pass=$((pass + 1))
-  else fail=$((fail + 1)); printf 'FAIL: %s (%s exists)\n' "$1" "$2"; fi
+  [ ! -e "$2" ] && pass=$((pass + 1)) || { fail=$((fail + 1))
+    printf 'FAIL: %s (%s exists)\n' "$1" "$2"; }
 }
 
 write_aws_mock_head() {
@@ -91,6 +85,10 @@ if [ "$svc" = "s3" ] && [ "$sub" = "cp" ]; then
     if [ "${MOCK_STALL_FILE:-0}" = "1" ]; then
       printf 'STALL_TIMEOUT after 305s\n' > "${dst%/}/${pfx}stall-killed"
       printf 'STALL_TIMEOUT ps dump\n' > "${dst%/}/${pfx}logs/stall-dump.txt"
+    fi
+    if [ -n "${MOCK_SUMMARY_EC:-}" ]; then
+      printf '{"status":"FAIL","error_code":"%s"}\n' "$MOCK_SUMMARY_EC" \
+        > "${dst%/}/${pfx}build-summary.json"
     fi
   fi; exit 0
 fi
@@ -125,7 +123,7 @@ write_aws_mock_tail() {
     jq -n --arg id "${MOCK_BUILD_ID:-cb-build:1}" --arg st "$st" \
       --arg m "${MOCK_PHASE_MSG:-ok}" --argjson el "${MOCK_BUILD_ELAPSED:-95}" \
       '{builds:[{id:$id,buildStatus:$st,startTime:1000,endTime:(1000+$el),
-        phases:[{contexts:[{message:$m}]}]}]}' ;;
+        phases:[{contexts:[{message:""}]},{contexts:[{message:$m}]}]}]}' ;;
   start-build)
     jq -n --arg id "${MOCK_BUILD_ID:-cb-build:1}" '{build:{id:$id}}' ;;
   start-build-batch)
@@ -206,24 +204,19 @@ run_gate() {
 }
 
 # 1. Fail closed without project or invalid SHA; dry-run creates zero files.
-setup_env t1
-run_gate --shard S1
+setup_env t1; run_gate --shard S1
 check "C01 missing project fails closed" 2 'MEANDERS_CODEBUILD_PROJECT'
 run_gate --project cb-main --sha 0123456789abcdef0123456789abcdef01234567
 check "C01b 40-char SHA-1 rejected fail closed" 2 'invalid --sha'
-
-setup_env t1_dry
-rm -rf "$work/t1_dry/logs" "$work/t1_dry/art"
+setup_env t1_dry; rm -rf "$work/t1_dry/logs" "$work/t1_dry/art"
 run_gate --project cb-main --dry-run
 check "C02a dry-run prints defaults (900s/1800s)" 0 \
   'DRY-RUN mode=codebuild compute=2xlarge project=cb-main region=eu-west-1'
 check "C02c dry-run prints 900s/1800s SLA" 0 'warn=900s hard=1800s'
 [ ! -e "$AWSLOG" ] && [ ! -e "$SPEND" ] && [ ! -e "$STATE" ] \
   && pass=$((pass + 1)) || { fail=$((fail + 1)); echo "FAIL C02b dry wrote"; }
-
 # 2. Accelerator #8 (Lambda docs routing) + Accelerator #7 (batch auto-split).
-setup_env t2
-run_gate --project meanders-ci --docs-only --dry-run
+setup_env t2; run_gate --project meanders-ci --docs-only --dry-run
 check "C03z docs project derived from -ci suffix" 0 'project=meanders-docs'
 MOCK_BUILD_ELAPSED=30 run_gate --project cb-main --docs-project cb-docs \
   --docs-only --run-id r-docs
@@ -253,11 +246,9 @@ assert_eq "C04d batch 2 groups * 120s = 4 billed mins" \
 setup_env t2c
 MOCK_BUILD_ID="cb..escape" run_gate --project cb-main --run-id r-badid
 check "C04e malicious build id rejected" 1 'invalid build id'
-
 # 3. Accelerator #5 (auto-cancel) + poller + compact download + dual prune.
 setup_env t3
-mkdir -p "$ART/expired-9d"
-touch -d '9 days ago' "$ART/expired-9d"
+mkdir -p "$ART/expired-9d"; touch -d '9 days ago' "$ART/expired-9d"
 MOCK_HAS_SUPERSEDED=1 MOCK_INPROG_POLLS=1 MOCK_BUILD_ELAPSED=95 \
   run_gate --project cb-main --branch main --bucket test-bkt --run-id r-ok
 check "C05a build with superseded cancel + poll succeeds" 0
@@ -277,7 +268,6 @@ assert_eq "C05g 95s -> 2 billed 2XL mins" \
 OUT=$(MEANDERS_HEAVY_STATE_FILE="$STATE" MEANDERS_HEAVY_REQUIRE_STATE=1 \
   MEANDERS_NOW_UTC="$NOW" "$hgate" 2>&1); RC=$?
 check "C05h green build passes check-heavy-gate" 0
-
 # 4. SIGTERM trap stops active build cleanly.
 setup_env t4
 (env MEANDERS_SPEND_FILE="$SPEND" MEANDERS_HEAVY_STATE_FILE="$STATE" \
@@ -300,7 +290,6 @@ assert_grep "C06b SIGTERM called stop-build" "$AWSLOG" \
 setup_env t5
 MOCK_BUILD_ELAPSED=960 run_gate --project cb-main --run-id r-warn
 check "C07a >900s warns and passes" 0 'recommend --batch'
-
 MOCK_BUILD_ELAPSED=1830 run_gate --project cb-main --run-id r-sla
 check "C07b >=1800s fails SLA with exit 5" 5
 assert_grep "C07c BLOCK_BUDGET_EXCEEDED in spool" "$SPOOL/defects.jsonl" \
@@ -309,7 +298,6 @@ assert_grep "C07d Sink 4 status is FAIL" "$STATE" '"status": "FAIL"'
 OUT=$(MEANDERS_HEAVY_STATE_FILE="$STATE" MEANDERS_NOW_UTC="$NOW" \
   "$hgate" 2>&1); RC=$?
 check "C07e SLA failure blocks check-heavy-gate" 1 'blocked by run r-sla'
-
 setup_env t5_stall
 MOCK_FINAL_STATUS=FAILED MOCK_STALL_FILE=1 MOCK_ART_NEST="meanders-ci" \
   MOCK_BUILD_ELAPSED=305 run_gate --project meanders-ci --bucket test-bkt \
@@ -317,14 +305,12 @@ MOCK_FINAL_STATUS=FAILED MOCK_STALL_FILE=1 MOCK_ART_NEST="meanders-ci" \
 check "C08a nested STALL_TIMEOUT fails exit 6" 6
 assert_grep "C08b STALL_TIMEOUT + nested stall-dump" "$SPOOL/defects.jsonl" \
   '"error_code":"STALL_TIMEOUT".*meanders-ci/logs/stall-dump\.txt'
-
 setup_env t5_to
 MOCK_FINAL_STATUS=TIMED_OUT MOCK_BUILD_ELAPSED=2700 \
   run_gate --project cb-main --run-id r-to
 check "C09a TIMED_OUT fails exit 5" 5
 assert_grep "C09b TIMED_OUT in spool" "$SPOOL/defects.jsonl" \
   '"error_code":"TIMED_OUT"'
-
 setup_env t5_fail
 MOCK_FINAL_STATUS=FAILED \
   MOCK_PHASE_MSG="canary-forum.invalid arn:aws:s3:::priv-b/k" \
@@ -334,10 +320,29 @@ assert_grep "C10b CODEBUILD_GATE_FAILED" "$SPOOL/defects.jsonl" \
   '"error_code":"CODEBUILD_GATE_FAILED"'
 assert_absent "C10c secrets redacted in spool" "$SPOOL/defects.jsonl" \
   'canary-forum\.invalid|priv-b'
+setup_env t5_echo
+MOCK_FINAL_STATUS=FAILED MOCK_SUMMARY_EC=CODEBUILD_GATE_FAILED \
+  MOCK_PHASE_MSG='Error while executing command: EC="STALL_TIMEOUT"' \
+  run_gate --project cb-main --bucket test-bkt --run-id r-echo
+check "C10d POST_BUILD echo + summary GATE_FAILED exits 1" 1
+assert_grep "C10d2 GATE_FAILED not STALL_TIMEOUT" "$SPOOL/defects.jsonl" \
+  '"error_code":"CODEBUILD_GATE_FAILED"'
+setup_env t5_sumstall
+MOCK_FINAL_STATUS=FAILED MOCK_SUMMARY_EC=STALL_TIMEOUT MOCK_PHASE_MSG="ok" \
+  run_gate --project cb-main --bucket test-bkt --run-id r-sumstall
+check "C10e build-summary STALL_TIMEOUT exits 6" 6
+assert_grep "C10e2 summary STALL_TIMEOUT" "$SPOOL/defects.jsonl" \
+  '"error_code":"STALL_TIMEOUT"'
+setup_env t5_echonosum
+MOCK_FINAL_STATUS=FAILED \
+  MOCK_PHASE_MSG='Error while executing command: EC="STALL_TIMEOUT"' \
+  run_gate --project cb-main --run-id r-echonosum
+check "C10f echo-only without summary exits 1" 1
+assert_grep "C10f2 echo-only GATE_FAILED" "$SPOOL/defects.jsonl" \
+  '"error_code":"CODEBUILD_GATE_FAILED"'
 
 # 6. Spend cutoff >= 45 EUR + Dell fallback + Dell flock -n overflow.
-setup_env t6
-jq -n '{schema_version:1,total_eur:45.00,runs:10}' > "$SPEND"
+setup_env t6; jq -n '{schema_version:1,total_eur:45.00,runs:10}' > "$SPEND"
 run_gate --project cb-main --run-id r-cap
 check "C11a >=45 EUR blocks without fallback" 3 'cutoff'
 assert_no_file "C11b aws called above cutoff" "$AWSLOG"
@@ -349,32 +354,26 @@ run_gate --project cb-main --allow-dell-fallback --cmd "exit 1" --run-id r-fbf
 check "C11f Dell fallback fail exits 1" 1
 assert_grep "C11g DELL_GATE_FAILED in spool" "$SPOOL/defects.jsonl" \
   '"error_code":"DELL_GATE_FAILED"'
-
 # Dell flock -n overflow tests
 setup_env t7
 run_gate --project cb-main --dell-or-codebuild --cmd "echo local" --run-id r-d1
 check "C12a free Dell lock runs on Dell" 0
 assert_no_file "C12b aws called when lock free" "$AWSLOG"
-
 # Hold Dell lock externally -> busy below €45 overflows straight to CodeBuild!
 (exec 9>"$DLOCK"; flock -x 9; sleep 3) &
 hpid=$!; sleep 0.2
 run_gate --project cb-main --dell-or-codebuild --cmd "echo x" --run-id r-ovf
 check "C12c busy Dell lock overflows to CodeBuild" 0 'overflowing to CodeBuild'
 assert_grep "C12d overflow triggered AWS start-build" "$AWSLOG" 'start-build'
-
 # Nested MEANDERS_DELL_HEAVY_LOCK_HELD=1 stays on Dell even while lock held!
-: > "$AWSLOG"
-TEST_LOCK_HELD=1 \
+: > "$AWSLOG"; TEST_LOCK_HELD=1 \
   run_gate --project cb-main --dell-or-codebuild --cmd "echo in" --run-id r-in
 check "C12e re-entrancy guard stays on Dell" 0
 [ ! -s "$AWSLOG" ] && pass=$((pass + 1)) \
   || { fail=$((fail + 1)); echo "FAIL C12f spurious overflow on HELD=1"; }
 wait "$hpid" 2>/dev/null || true
-
 # Busy lock at >= €45 cutoff waits on blocking Dell lock (never calls AWS)
-setup_env t7b
-jq -n '{schema_version:1,total_eur:46.00,runs:10}' > "$SPEND"
+setup_env t7b; jq -n '{schema_version:1,total_eur:46.00,runs:10}' > "$SPEND"
 (exec 9>"$DLOCK"; flock -x 9; sleep 1) &
 hpid=$!; sleep 0.2
 run_gate --project cb-main --dell-or-codebuild --cmd "echo waited" --run-id r-w

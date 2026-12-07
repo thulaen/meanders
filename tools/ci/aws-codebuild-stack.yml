@@ -23,6 +23,11 @@ Parameters:
     Default: ''
     AllowedPattern: "^(|arn:aws[a-z-]*:iam::[0-9]{12}:oidc-provider/\
       token\\.actions\\.githubusercontent\\.com)$"
+  GitHubOidcSubPrefix:
+    Type: String
+    Default: ''
+    AllowedPattern: >-
+      ^(|repo:[A-Za-z0-9_.-]+(@[0-9]+)?/[A-Za-z0-9_.-]+(@[0-9]+)?)$
   MonthlyBudgetUsd: { Type: Number, Default: 55, MinValue: 22, MaxValue: 110,
     Description: 'USD cap (~EUR 50 codebuild.cost.monthly_cap_eur; AWS=USD).' }
   AlertEmail: { Type: String,
@@ -42,6 +47,7 @@ Parameters:
   GhcrCredsArn: { Type: String, Default: '' }
 Conditions:
   CreateGitHubOidcProvider: !Equals [!Ref GitHubOidcProviderArn, '']
+  HasCustomOidcSubPrefix: !Not [!Equals [!Ref GitHubOidcSubPrefix, '']]
   HasDockerHubCreds: !Not [!Equals [!Ref DockerHubCredsArn, '']]
   HasGhcrCreds: !Not [!Equals [!Ref GhcrCredsArn, '']]
 Resources:
@@ -204,8 +210,14 @@ Resources:
                 'token.actions.githubusercontent.com:aud': sts.amazonaws.com
               StringLike:
                 'token.actions.githubusercontent.com:sub':
-                  - !Sub 'repo:${GitHubRepoSlug}:ref:refs/heads/main'
-                  - !Sub 'repo:${GitHubRepoSlug}:ref:refs/tags/v*'
+                  - !If
+                    - HasCustomOidcSubPrefix
+                    - !Sub '${GitHubOidcSubPrefix}:ref:refs/heads/main'
+                    - !Sub 'repo:${GitHubRepoSlug}:ref:refs/heads/main'
+                  - !If
+                    - HasCustomOidcSubPrefix
+                    - !Sub '${GitHubOidcSubPrefix}:ref:refs/tags/v*'
+                    - !Sub 'repo:${GitHubRepoSlug}:ref:refs/tags/v*'
       Policies:
         - PolicyName: TriggerStackProjectsOnly
           PolicyDocument:

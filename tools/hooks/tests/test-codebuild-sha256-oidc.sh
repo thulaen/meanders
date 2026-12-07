@@ -66,11 +66,42 @@ process.stdout.write(JSON.stringify(y.load(fs.readFileSync(file, 'utf8'),
 EOF
 }
 
+check_cfn_oidc_sub() {
+  node - "$1" <<'EOF'
+const fs = require('node:fs');
+const doc = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+const p = doc.Parameters || {}, r = doc.Resources || {};
+const sp = p.GitHubOidcSubPrefix;
+if (!sp || sp.Default !== '' || !doc.Conditions?.HasCustomOidcSubPrefix)
+  process.exit(1);
+const re = new RegExp(sp.AllowedPattern);
+if (!re.test('') || !re.test('repo:org/app') || !re.test('repo:org@123/app@456')
+    || re.test('*') || re.test('repo:org/*') || re.test('repo:org@bad/app@1')
+    || re.test('repo:org/app:ref:refs/heads/main')) process.exit(1);
+const st = r.CodeBuildTriggerRole?.Properties?.AssumeRolePolicyDocument
+  ?.Statement || [];
+const oidc = st.find((s) => s.Action === 'sts:AssumeRoleWithWebIdentity');
+const raw = oidc?.Condition?.StringLike?.[
+  'token.actions.githubusercontent.com:sub'] || [];
+if (raw.length !== 2) process.exit(1);
+const cust = [], defl = [];
+for (const x of raw) {
+  const f = x['Fn::If'];
+  if (!f || f[0] !== 'HasCustomOidcSubPrefix') process.exit(1);
+  cust.push(f[1]?.['Fn::Sub']); defl.push(f[2]?.['Fn::Sub']);
+}
+if (!cust.includes('${GitHubOidcSubPrefix}:ref:refs/heads/main') ||
+    !cust.includes('${GitHubOidcSubPrefix}:ref:refs/tags/v*') ||
+    !defl.includes('repo:${GitHubRepoSlug}:ref:refs/heads/main') ||
+    !defl.includes('repo:${GitHubRepoSlug}:ref:refs/tags/v*')) process.exit(1);
+EOF
+}
+
 check_cfn_oidc_ast() {
   local jf="$work/cfn.json"
   parse_cfn_json "$1" > "$jf" || return 1
   [ -s "$jf" ] || return 1
-  node - "$jf" <<'EOF'
+  node - "$jf" <<'EOF' || return 1
 const fs = require('node:fs');
 const doc = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const r = doc.Resources || {}, p = doc.Parameters || {};
@@ -89,24 +120,18 @@ const st = r.CodeBuildTriggerRole?.Properties?.AssumeRolePolicyDocument
 const rootSt = st.find((s) => s.Action === 'sts:AssumeRole');
 const oidc = st.find((s) => s.Action === 'sts:AssumeRoleWithWebIdentity');
 if (!rootSt || !oidc ||
-    oidc.Principal?.Federated?.['Fn::If']?.[0] !== 'CreateGitHubOidcProvider')
-  process.exit(1);
-const eq = oidc.Condition?.StringEquals || {};
-const sk = 'token.actions.githubusercontent.com:sub';
-const subs = (oidc.Condition?.StringLike?.[sk] || [])
-  .map((x) => x['Fn::Sub'] || x);
-if (eq['token.actions.githubusercontent.com:aud'] !== 'sts.amazonaws.com' ||
-    subs.length !== 2 ||
-    !subs.includes('repo:${GitHubRepoSlug}:ref:refs/heads/main') ||
-    !subs.includes('repo:${GitHubRepoSlug}:ref:refs/tags/v*')) process.exit(1);
+    oidc.Principal?.Federated?.['Fn::If']?.[0] !== 'CreateGitHubOidcProvider'
+    || oidc.Condition?.StringEquals?.['token.actions.githubusercontent.com:aud']
+      !== 'sts.amazonaws.com') process.exit(1);
 EOF
+  check_cfn_oidc_sub "$jf"
 }
 
 check_cfn_nosource_ast() {
   local jf="$work/cfn.json"
   parse_cfn_json "$1" > "$jf" || return 1
   [ -s "$jf" ] || return 1
-  node - "$jf" <<'EOF'
+  node - "$jf" <<'EOF' || return 1
 const fs = require('node:fs');
 const doc = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const r = doc.Resources || {};
@@ -182,7 +207,8 @@ test_bootstrap_success() {
   local ws1="$work/ws-main" ws2="$work/ws-docs" ws3="$work/ws-z40"
   mkdir -p "$ws1/.meanders-cache" "$ws2" "$ws3"
   printf 'warm-cache\n' > "$ws1/.meanders-cache/kept.txt"
-  if CODEBUILD_SRC_DIR="$ws1" MEANDERS_ALLOW_LOCAL_REPO=1 \
+  if env -u CODEBUILD_BUILD_ID CODEBUILD_SRC_DIR="$ws1" \
+    MEANDERS_ALLOW_LOCAL_REPO=1 \
     MEANDERS_REPO_URL="$ORI_URL" MEANDERS_COMMIT_SHA="$C2" \
     MEANDERS_PREV_SHA="$C1" MEANDERS_HEAD_REF="refs/tags/v1.0.0" \
     bash "$bs_pre" >/dev/null 2>&1 \
@@ -190,13 +216,15 @@ test_bootstrap_success() {
     && [ "$(cat "$ws1/.meanders-cache/kept.txt")" = "warm-cache" ] \
     && [ "$(cat "$ws1/.meanders-reports/full-sweep")" = "1" ]; then ok
   else bad "bs pre_build SHA-256 bootstrap + warm cache + tag sweep"; fi
-  if CODEBUILD_SRC_DIR="$ws2" MEANDERS_ALLOW_LOCAL_REPO=1 \
+  if env -u CODEBUILD_BUILD_ID CODEBUILD_SRC_DIR="$ws2" \
+    MEANDERS_ALLOW_LOCAL_REPO=1 \
     MEANDERS_REPO_URL="$ORI_URL" MEANDERS_COMMIT_SHA="$C2" \
     MEANDERS_PREV_SHA="$z64" bash "$bsd_pre" >/dev/null 2>&1 \
     && [ "$(git -C "$ws2" rev-parse HEAD)" = "$C2" ] \
     && [ -f "$ws2/docs/note.md" ]; then ok
   else bad "bsd pre_build SHA-256 bootstrap + 64-zero prev"; fi
-  if CODEBUILD_SRC_DIR="$ws3" MEANDERS_ALLOW_LOCAL_REPO=1 \
+  if env -u CODEBUILD_BUILD_ID CODEBUILD_SRC_DIR="$ws3" \
+    MEANDERS_ALLOW_LOCAL_REPO=1 \
     MEANDERS_REPO_URL="$ORI_URL" MEANDERS_COMMIT_SHA="$C2" \
     MEANDERS_PREV_SHA="$z40" bash "$bs_pre" >/dev/null 2>&1 \
     && [ "$(git -C "$ws3" rev-parse HEAD)" = "$C2" ]; then ok
@@ -218,6 +246,13 @@ test_cfn_mutants() {
   sed 's|refs/heads/main|refs/heads/*|' "$CFN" > "$mut"
   if ! check_cfn_oidc_ast "$mut" >/dev/null 2>&1; then ok
   else bad "mutant survived: OIDC sub main wildcard"; fi
+  sed 's/HasCustomOidcSubPrefix/OtherCond/g' "$CFN" > "$mut"
+  if ! check_cfn_oidc_ast "$mut" >/dev/null 2>&1; then ok
+  else bad "mutant survived: HasCustomOidcSubPrefix condition"; fi
+  sed 's/GitHubOidcSubPrefix\}:ref:refs\/tags\/v\*/GitHubOidcSubPrefix}:*/' \
+    "$CFN" > "$mut"
+  if ! check_cfn_oidc_ast "$mut" >/dev/null 2>&1; then ok
+  else bad "mutant survived: custom OIDC sub tags wildcard"; fi
   sed '/ThumbprintList:/,+2d' "$CFN" > "$mut"
   if ! check_cfn_oidc_ast "$mut" >/dev/null 2>&1; then ok
   else bad "mutant survived: missing OIDC ThumbprintList"; fi
@@ -230,7 +265,7 @@ check_wf_ast() {
   local jf="$work/wf.json"
   parse_cfn_json "$1" > "$jf" || return 1
   [ -s "$jf" ] || return 1
-  node - "$jf" <<'EOF'
+  node - "$jf" <<'EOF' || return 1
 const fs = require('node:fs');
 const d = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 if (d.permissions?.['id-token'] !== 'write' ||

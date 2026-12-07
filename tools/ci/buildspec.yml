@@ -32,12 +32,9 @@ phases:
         set -euo pipefail
         SRC="${CODEBUILD_SRC_DIR:-$(pwd)}"
         CDIR="${SRC}/.meanders-cache"; RDIR="${SRC}/.meanders-reports"
-        export TMPDIR="${SRC}/.meanders-tmp"
-        export GRADLE_USER_HOME="${CDIR}/gradle"
-        export COMPOSER_HOME="${CDIR}/composer"
-        export npm_config_cache="${CDIR}/npm"
-        export PNPM_STORE_DIR="${CDIR}/pnpm"
-        export INFER_CACHE_DIR="${CDIR}/infer"
+        export TMPDIR="${SRC}/.meanders-tmp" GRADLE_USER_HOME="${CDIR}/gradle"
+        export COMPOSER_HOME="${CDIR}/composer" npm_config_cache="${CDIR}/npm"
+        export PNPM_STORE_DIR="${CDIR}/pnpm" INFER_CACHE_DIR="${CDIR}/infer"
         mkdir -p "${TMPDIR}" "${GRADLE_USER_HOME}" "${COMPOSER_HOME}" \
           "${npm_config_cache}" "${PNPM_STORE_DIR}" "${INFER_CACHE_DIR}" \
           "${CDIR}/pitest" "${CDIR}/stryker" "${CDIR}/docker" "${RDIR}/junit" \
@@ -93,14 +90,13 @@ phases:
           PIT_T="${TEST_FORKS}"; STRYK=2; VIT_W="${TEST_FORKS}"
           INF_T="${TEST_FORKS}"; SH_J="${TEST_FORKS}"; PW_W=2; G_HEAP="2g"
         fi
-        {
-          printf 'CPUS=%s\nMEM_GIB=%s\nMEM_USE=%s\n' \
-            "$CPUS" "$MEM_GIB" "$MEM_USE"
-          printf 'JUNIT_T=%s\nTEST_FORKS=%s\nPIT_T=%s\n' \
-            "$JUNIT_T" "$TEST_FORKS" "$PIT_T"
-          printf 'STRYK=%s\nVIT_W=%s\nINF_T=%s\nSH_J=%s\nPW_W=%s\nG_HEAP=%s\n' \
-            "$STRYK" "$VIT_W" "$INF_T" "$SH_J" "$PW_W" "$G_HEAP"
-        } > "${RDIR}/sizing.env"
+        printf 'CPUS=%s\nMEM_GIB=%s\nMEM_USE=%s\nJUNIT_T=%s\nTEST_FORKS=%s\n' \
+          "$CPUS" "$MEM_GIB" "$MEM_USE" "$JUNIT_T" "$TEST_FORKS" \
+          > "${RDIR}/sizing.env"
+        printf 'PIT_T=%s\nSTRYK=%s\nVIT_W=%s\nINF_T=%s\nSH_J=%s\nPW_W=%s\n' \
+          "$PIT_T" "$STRYK" "$VIT_W" "$INF_T" "$SH_J" "$PW_W" \
+          >> "${RDIR}/sizing.env"
+        printf 'G_HEAP=%s\n' "$G_HEAP" >> "${RDIR}/sizing.env"
         if command -v dockerd >/dev/null 2>&1 \
           && ! docker info >/dev/null 2>&1; then
           dockerd > "${RDIR}/logs/dockerd.log" 2>&1 &
@@ -115,16 +111,32 @@ phases:
         if [ -n "${MEANDERS_CB_BUCKET:-}" ] \
           && command -v s5cmd >/dev/null 2>&1; then
           BKT="s3://${MEANDERS_CB_BUCKET}/caches"
-          for sub in gradle pnpm composer infer; do
+          SUBS="gradle pnpm composer infer"
+          [ "$SWEEP" = "0" ] && SUBS="${SUBS} pitest stryker"
+          for sub in $SUBS; do
             s5cmd --numworkers "$CPUS" sync --size-only "${BKT}/${sub}/" \
               "${CDIR}/${sub}/" >/dev/null 2>&1 || true
           done
-          if [ "$SWEEP" = "0" ]; then
-            for sub in pitest stryker; do
-              s5cmd --numworkers "$CPUS" sync --size-only "${BKT}/${sub}/" \
-                "${CDIR}/${sub}/" >/dev/null 2>&1 || true
+        fi
+        if [ "$(id -u)" -eq 0 ]; then
+          if [ -x /opt/meanders/bin/lefthook ]; then
+            for lh in /srv/data/meanders/tools/node_modules/.bin/lefthook \
+              /opt/meanders/node_modules/.bin/lefthook; do
+              [ -e "$lh" ] || (umask 0022; mkdir -p "${lh%/*}" \
+                && ln -sf /opt/meanders/bin/lefthook "$lh")
             done
           fi
+          id -u meanders >/dev/null 2>&1 \
+            || useradd -m -d "${SRC}/.meanders-home" -s /bin/bash meanders
+          mkdir -p "${SRC}/.meanders-home"
+          git config --file "${SRC}/.meanders-home/.gitconfig" \
+            --replace-all safe.directory '*'
+          chown -R meanders:meanders "${TMPDIR}" "${SRC}/.meanders-home" \
+            "${RDIR}" "${RDIR}/logs"
+          chmod a+rX "${SRC}"
+          chmod -R a+rX "${SRC}/tools" "${SRC}/docs" "${SRC}/.claude" \
+            "${SRC}/.git" "${SRC}/.github" "${SRC}/lefthook.yml" \
+            2>/dev/null || true
         fi
 
   build:
@@ -133,12 +145,9 @@ phases:
         set +e
         SRC="${CODEBUILD_SRC_DIR:-$(pwd)}"
         CDIR="${SRC}/.meanders-cache"; RDIR="${SRC}/.meanders-reports"
-        export TMPDIR="${SRC}/.meanders-tmp"
-        export GRADLE_USER_HOME="${CDIR}/gradle"
-        export COMPOSER_HOME="${CDIR}/composer"
-        export npm_config_cache="${CDIR}/npm"
-        export PNPM_STORE_DIR="${CDIR}/pnpm"
-        export INFER_CACHE_DIR="${CDIR}/infer"
+        export TMPDIR="${SRC}/.meanders-tmp" GRADLE_USER_HOME="${CDIR}/gradle"
+        export COMPOSER_HOME="${CDIR}/composer" npm_config_cache="${CDIR}/npm"
+        export PNPM_STORE_DIR="${CDIR}/pnpm" INFER_CACHE_DIR="${CDIR}/infer"
         set -a; . "${RDIR}/sizing.env"; set +a
         [ -f "${CDIR}/docker/config.json" ] \
           && export DOCKER_CONFIG="${CDIR}/docker"
@@ -152,9 +161,15 @@ phases:
         kill_tree() {
           local sig=$1 pid=$2 c
           for c in $(pgrep -P "$pid" 2>/dev/null || true); do
-            kill_tree "$sig" "$c"
-          done
+            kill_tree "$sig" "$c"; done
           kill "-$sig" "$pid" 2>/dev/null || true
+        }
+        run_nr() {
+          if [ "$(id -u)" -eq 0 ]; then
+            HOME="${SRC}/.meanders-home" USER=meanders LOGNAME=meanders \
+              setpriv --reuid="$(id -u meanders)" \
+              --regid="$(id -g meanders)" --init-groups -- "$@"
+          else "$@"; fi
         }
         (
           while [ ! -f "${RDIR}/build-done" ]; do
@@ -169,12 +184,10 @@ phases:
                 > "${RDIR}/stall-killed"
               ps -ef > "${RDIR}/logs/stall-dump.txt" 2>&1 || true
               pkill -QUIT -x java 2>/dev/null || true; sleep 2
-              while read -r sp; do
-                [ -n "$sp" ] && kill_tree TERM "$sp"
+              while read -r sp; do [ -n "$sp" ] && kill_tree TERM "$sp"
               done < "${RDIR}/suite-pids"
               sleep 3
-              while read -r sp; do
-                [ -n "$sp" ] && kill_tree KILL "$sp"
+              while read -r sp; do [ -n "$sp" ] && kill_tree KILL "$sp"
               done < "${RDIR}/suite-pids"
               [ -x "${SRC}/backend/gradlew" ] && \
                 "${SRC}/backend/gradlew" -p "${SRC}/backend" --stop || true
@@ -248,14 +261,12 @@ phases:
             "-PpitestThreads=${PIT_T}" "${P_HIST[@]}" \
             check chaosTest jacocoTestReport pitest \
             > "${RDIR}/logs/java.log" 2>&1 || RC=$?
-          (cd "${SRC}/backend" \
-            && find . -path '*/build/test-results/*/*.xml' \
+          (cd "${SRC}/backend" && find . -path '*/build/test-results/*/*.xml' \
               -exec cp --parents {} "${RDIR}/junit/" \; \
             && find . -path '*/build/reports/jacoco/*/*.xml' \
               -exec cp --parents {} "${RDIR}/jacoco/" \; \
             && find . -path '*/build/reports/pitest' -type d \
-              -exec cp -r --parents {} "${RDIR}/pitest/" \;) \
-            2>/dev/null || true
+              -exec cp -r --parents {} "${RDIR}/pitest/" \;) 2>/dev/null || true
           rec_phase java "$RC" "$(( $(date +%s) - T0 ))" "pitest"
         ) & PIDS+=($!); printf '%s\n' "$!" >> "${RDIR}/suite-pids"; fi
         if [ "$PRIMARY" -eq 1 ] && [ "$RUN_PL" -eq 1 ] \
@@ -267,9 +278,8 @@ phases:
             && pnpm run typecheck \
             && pnpm exec vitest run --coverage "--maxWorkers=${VIT_W}") \
             > "${RDIR}/logs/pipeline.log" 2>&1 || RC=1
-          (cd "${SRC}/pipeline" && pnpm exec stryker run \
-            --concurrency "${STRYK}" "${INC[@]}") \
-            >> "${RDIR}/logs/pipeline.log" 2>&1 || RC=1
+          (cd "${SRC}/pipeline" && pnpm exec stryker run --concurrency \
+            "${STRYK}" "${INC[@]}") >> "${RDIR}/logs/pipeline.log" 2>&1 || RC=1
           rec_phase pipeline "$RC" "$(( $(date +%s) - T0 ))" "stryker"
         ) & PIDS+=($!); printf '%s\n' "$!" >> "${RDIR}/suite-pids"; fi
         if [ "$PRIMARY" -eq 1 ] && [ "$RUN_FE" -eq 1 ] \
@@ -280,53 +290,50 @@ phases:
           (cd "${SRC}/frontend" && pnpm install --frozen-lockfile \
             && pnpm exec vitest run --coverage "--maxWorkers=${VIT_W}") \
             > "${RDIR}/logs/frontend.log" 2>&1 || RC=1
-          (cd "${SRC}/frontend" && pnpm exec stryker run \
-            --concurrency "${STRYK}" "${INC[@]}") \
-            >> "${RDIR}/logs/frontend.log" 2>&1 || RC=1
-          (cd "${SRC}/frontend" && pnpm exec playwright test \
-            "--workers=${PW_W}") >> "${RDIR}/logs/frontend.log" 2>&1 || RC=1
+          (cd "${SRC}/frontend" && pnpm exec stryker run --concurrency \
+            "${STRYK}" "${INC[@]}") >> "${RDIR}/logs/frontend.log" 2>&1 || RC=1
+          (cd "${SRC}/frontend" && pnpm exec playwright test "--workers=${PW_W}"
+          ) >> "${RDIR}/logs/frontend.log" 2>&1 || RC=1
           rec_phase frontend "$RC" "$(( $(date +%s) - T0 ))" "stryker"
         ) & PIDS+=($!); printf '%s\n' "$!" >> "${RDIR}/suite-pids"; fi
         SH_RUN="${SRC}/tools/hooks/tests/run-all.sh"
         if [ "$RUN_S" -eq 1 ] && [ -x "$SH_RUN" ]; then (
-          T0=$(date +%s); RC=0
+          T0=$(date +%s); RC=0; SLOG="${RDIR}/logs/shell.log"
           if [ -n "$BID" ] \
             && command -v codebuild-tests-run >/dev/null 2>&1; then
             FS="codebuild-glob-search 'tools/hooks/tests/test-*.sh'"
             TC="bash -c 'r=0;for t;do bash \"\$t\"||r=1;done;exit \$r' _"
-            codebuild-tests-run --files-search "$FS" \
+            run_nr codebuild-tests-run --files-search "$FS" \
               --sharding-strategy equal-distribution --test-command "$TC" \
-              > "${RDIR}/logs/shell.log" 2>&1 || RC=1
+              > "$SLOG" 2>&1 || RC=1
           elif [ "$PRIMARY" -eq 1 ]; then
-            bash "${SH_RUN}" --jobs "${SH_J}" \
-              > "${RDIR}/logs/shell.log" 2>&1 || RC=1
+            run_nr bash "${SH_RUN}" --jobs "${SH_J}" > "$SLOG" 2>&1 || RC=1
           fi
           SH_MUT="${SRC}/tools/hooks/tests/mutate-hooks.sh"
-          if [ "$PRIMARY" -eq 1 ] && [ -x "$SH_MUT" ]; then
-            bash "$SH_MUT" >> "${RDIR}/logs/shell.log" 2>&1 || RC=1
-          fi
+          [ "$PRIMARY" -eq 1 ] && [ -x "$SH_MUT" ] \
+            && { run_nr bash "$SH_MUT" >> "$SLOG" 2>&1 || RC=1; }
+          CB_MUT="${SRC}/tools/hooks/tests/mutate-codebuild-gate.sh"
+          [ "$PRIMARY" -eq 1 ] && [ -x "$CB_MUT" ] \
+            && { MEANDERS_MUTATE_JOBS="${SH_J}" run_nr bash "$CB_MUT" \
+              >> "$SLOG" 2>&1 || RC=1; }
           rec_phase shell "$RC" "$(( $(date +%s) - T0 ))" "mutate-hooks"
         ) & PIDS+=($!); printf '%s\n' "$!" >> "${RDIR}/suite-pids"; fi
         INF_SH="${SRC}/tools/hooks/check-infer-racerd.sh"
-        if [ "$PRIMARY" -eq 1 ] && [ "$RUN_I" -eq 1 ] \
-          && [ -x "$INF_SH" ]; then (
-          T0=$(date +%s); RC=0
-          bash "$INF_SH" > "${RDIR}/logs/infer.log" 2>&1 || RC=$?
-          rec_phase infer "$RC" "$(( $(date +%s) - T0 ))" ""
-        ) & PIDS+=($!); printf '%s\n' "$!" >> "${RDIR}/suite-pids"; fi
+        if [ "$PRIMARY" -eq 1 ] && [ "$RUN_I" -eq 1 ] && [ -x "$INF_SH" ]; then
+          (T0=$(date +%s); RC=0
+            bash "$INF_SH" > "${RDIR}/logs/infer.log" 2>&1 || RC=$?
+            rec_phase infer "$RC" "$(( $(date +%s) - T0 ))" ""
+          ) & PIDS+=($!); printf '%s\n' "$!" >> "${RDIR}/suite-pids"; fi
         if [ "$PRIMARY" -eq 1 ] && [ "$RUN_P" -eq 1 ] \
           && [ -f "${SRC}/xenforo/composer.json" ]; then (
           T0=$(date +%s); RC=0
-          (cd "${SRC}/xenforo" \
-            && composer install --no-interaction --prefer-dist \
+          (cd "${SRC}/xenforo" && composer install -n --prefer-dist \
             && composer test \
-            && phpdbg -qrr "$(command -v infection)" \
-              "--threads=${INF_T}" --show-mutations) \
-            > "${RDIR}/logs/php.log" 2>&1 || RC=$?
+            && phpdbg -qrr "$(command -v infection)" "--threads=${INF_T}" \
+            --show-mutations) > "${RDIR}/logs/php.log" 2>&1 || RC=$?
           rec_phase php "$RC" "$(( $(date +%s) - T0 ))" "infection"
         ) & PIDS+=($!); printf '%s\n' "$!" >> "${RDIR}/suite-pids"; fi
-        for p in "${PIDS[@]}"; do wait "$p"; done
-        touch "${RDIR}/build-done"
+        for p in "${PIDS[@]}"; do wait "$p"; done; touch "${RDIR}/build-done"
         SP=$(cat "${RDIR}/wd-sleep-pid" 2>/dev/null || true)
         [ -n "$SP" ] && kill "$SP" 2>/dev/null || true
         kill "$WD_PID" 2>/dev/null || true
@@ -361,21 +368,17 @@ phases:
         MUTS=$( (grep -hE 'SURVIVED|ESCAPED' "${RDIR}/logs/"*.log \
           2>/dev/null || true) | head -200 | jq -R . | jq -s '.' )
         EC="OK"; ST="PASS"
-        if [ -f "${RDIR}/stall-killed" ]; then
-          EC="STALL_TIMEOUT"; ST="FAIL"
+        if [ -f "${RDIR}/stall-killed" ]; then EC="STALL_TIMEOUT"; ST="FAIL"
         elif [ "$ELAPSED" -gt "${BLOCK_HARD_CAP_SECONDS:-1800}" ]; then
           EC="BLOCK_BUDGET_EXCEEDED"; ST="FAIL"
         elif [ "$(printf '%s' "$FAILS" | jq length)" -gt 0 ]; then
-          EC="CODEBUILD_GATE_FAILED"; ST="FAIL"
-        fi
+          EC="CODEBUILD_GATE_FAILED"; ST="FAIL"; fi
         jq -n --arg st "$ST" --arg ec "$EC" --argjson el "$ELAPSED" \
-          --argjson sp "$SPLIT" --argjson ph "$PHASES" \
-          --argjson fl "$FAILS" --argjson mt "$MUTS" \
-          '{status:$st,error_code:$ec,elapsed_seconds:$el,
+          --argjson sp "$SPLIT" --argjson ph "$PHASES" --argjson fl "$FAILS" \
+          --argjson mt "$MUTS" '{status:$st,error_code:$ec,elapsed_seconds:$el,
             auto_split_recommended:$sp,phases:$ph,failures:$fl,mutants:$mt}' \
           > "${RDIR}/build-summary.json"
-        cat "${RDIR}/build-summary.json"
-        [ "$ST" = "PASS" ]
+        cat "${RDIR}/build-summary.json"; [ "$ST" = "PASS" ]
 
 reports:
   junit-reports:

@@ -126,6 +126,10 @@ register_runner_muts() {
   add_mut M36 "$r" 's/\[0-9a-f\]\{64\}/[0-9a-f]{40}/g'
   add_mut M37 "$r" 's/MEANDERS_HEAD_REF,value=/MEANDERS_DROP_REF,value=/'
   add_mut M38 "$r" 's/MEANDERS_PREV_SHA,value=/MEANDERS_DROP_PREV,value=/'
+  add_mut M39 "$r" \
+    's/\.error_code == "STALL_TIMEOUT"/.error_code != "STALL_TIMEOUT"/'
+  add_mut M40 "$r" 's/Error while executing command:/NEVER_MATCH_CMD_ECHO:/'
+  add_mut M41 "$r" 's/elif \[ -n "\$bs" \]; then/elif false; then/'
 }
 
 run_all_muts() {

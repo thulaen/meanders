@@ -40,8 +40,8 @@ STALL_HIT=0; FAIL_DETAIL=""; ARTIFACT_OUT=""; DELL_LOCK_HELD_FD=0; SLEEP_PID=""
 die() { echo "run-codebuild-gate: $1" >&2; exit "${2:-2}"; }
 nv() { [ "$1" -ge 2 ] || die "missing value for $2"; }
 usage() {
+  printf '%s\n' "Usage: run-codebuild-gate.sh [--project p] [--docs-project d]"
   printf '%s\n' \
-    "Usage: run-codebuild-gate.sh [--project p] [--docs-project d]" \
     "  [--docs-only] [--batch] [--branch ref] [--sha s] [--prev-sha p]" \
     "  [--modules a,b] [--stage B1..B5] [--shard id] [--bucket b] [--cmd c]" \
     "  [--run-id id] [--dell-or-codebuild] [--dell-only] [--dry-run]" \
@@ -59,14 +59,14 @@ parse_args() {
     --project) nv $# "$1"; PROJECT=$2 ;;
     --docs-project) nv $# "$1"; DOCS_PROJECT=$2 ;;
     --branch) nv $# "$1"; BRANCH=$2 ;; --sha) nv $# "$1"; COMMIT_SHA=$2 ;;
-    --prev-sha) nv $# "$1"; PREV_SHA=$2 ;;
-    --modules) nv $# "$1"; MODULES=$2 ;; --stage) nv $# "$1"; STAGE=$2 ;;
-    --shard) nv $# "$1"; SHARD=$2 ;; --bucket) nv $# "$1"; BUCKET=$2 ;;
-    --run-id) nv $# "$1"; RUN_ID=$2 ;; --cmd) nv $# "$1"; CMD=$2 ;;
-    --warn-secs) nv $# "$1"; WARN_SECS=$2 ;;
+    --prev-sha) nv $# "$1"; PREV_SHA=$2 ;; --modules) nv $# "$1"; MODULES=$2 ;;
+    --stage) nv $# "$1"; STAGE=$2 ;; --shard) nv $# "$1"; SHARD=$2 ;;
+    --bucket) nv $# "$1"; BUCKET=$2 ;; --run-id) nv $# "$1"; RUN_ID=$2 ;;
+    --cmd) nv $# "$1"; CMD=$2 ;; --warn-secs) nv $# "$1"; WARN_SECS=$2 ;;
     --hard-secs) nv $# "$1"; HARD_SECS=$2 ;;
-    --poll-secs) nv $# "$1"; POLL_SECS=$2 ;; --repo) nv $# "$1"; REPO=$2 ;;
-    --mock-dir) nv $# "$1"; MOCK_DIR=$2 ;; *) die "unknown option: $1" ;;
+    --poll-secs) nv $# "$1"; POLL_SECS=$2 ;;
+    --repo) nv $# "$1"; REPO=$2 ;; --mock-dir) nv $# "$1"; MOCK_DIR=$2 ;;
+    *) die "unknown option: $1" ;;
   esac; shift 2; done
 }
 init_env() {
@@ -87,14 +87,12 @@ init_env() {
   [ -z "$PREV_SHA" ] || [[ "$PREV_SHA" =~ ^(0{40}|[0-9a-f]{64})$ ]] \
     || die "invalid --prev-sha"
   if [ -n "$MOCK_DIR" ]; then
-    [ -d "$MOCK_DIR" ] || die "missing --mock-dir: $MOCK_DIR"
-    export PATH="${MOCK_DIR}:${PATH}"
-    [ -n "${MEANDERS_AWS_BIN+x}" ] || [ ! -x "${MOCK_DIR}/aws" ] \
-      || AWS_BIN="${MOCK_DIR}/aws"
-    [ -n "${MEANDERS_GH_BIN+x}" ] || [ ! -x "${MOCK_DIR}/gh" ] \
-      || GH_BIN="${MOCK_DIR}/gh"
-    [ -n "${MEANDERS_CURL_BIN+x}" ] || [ ! -x "${MOCK_DIR}/curl" ] \
-      || export MEANDERS_CURL_BIN="${MOCK_DIR}/curl"
+    local md=$MOCK_DIR
+    [ -d "$md" ] || die "missing --mock-dir: $md"; export PATH="${md}:${PATH}"
+    [ -n "${MEANDERS_AWS_BIN+x}" ] || [ ! -x "$md/aws" ] || AWS_BIN="$md/aws"
+    [ -n "${MEANDERS_GH_BIN+x}" ] || [ ! -x "$md/gh" ] || GH_BIN="$md/gh"
+    [ -n "${MEANDERS_CURL_BIN+x}" ] || [ ! -x "$md/curl" ] \
+      || export MEANDERS_CURL_BIN="$md/curl"
   fi
   export MEANDERS_GH_BIN="$GH_BIN" MEANDERS_GITHUB_REPO="$REPO" \
     MEANDERS_CODEBUILD_BUCKET="$BUCKET"
@@ -104,8 +102,7 @@ init_env() {
     tmp_base=${TMPDIR:-${DATA_ROOT}/tmp}
     mkdir -p "$tmp_base" || die "cannot create tmp dir: $tmp_base"
     WORK_DIR=$(mktemp -d "${tmp_base}/cb-gate.XXXXXX")
-    trap 'cleanup_all' EXIT
-    trap 'on_signal 130' INT; trap 'on_signal 143' TERM
+    trap 'cleanup_all' EXIT; trap 'on_signal 130' INT; trap 'on_signal 143' TERM
   fi
 }
 init_routing() {
@@ -124,23 +121,19 @@ init_routing() {
       | sed -E 's/^[ \t]+|[ \t]+$//g' | grep -c -v '^$' || true)
     if [ "$cnt" -gt "$MAX_MODS" ]; then USE_BATCH=1
       echo "WARNING: ${cnt} modules > ${MAX_MODS} max; enabling --batch" >&2
-    fi
-  fi
+    fi; fi
 }
 cleanup_all() {
-  [ "$CLEANED_UP" -eq 0 ] || return 0
-  CLEANED_UP=1; trap '' INT TERM
+  [ "$CLEANED_UP" -eq 0 ] || return 0; CLEANED_UP=1; trap '' INT TERM
   [ -z "$SLEEP_PID" ] || kill "$SLEEP_PID" 2>/dev/null || true
   if [ "$DRY_RUN" -eq 0 ] && [ "$BUILD_DONE" -eq 0 ] \
       && [ -n "$ACTIVE_ID" ]; then
-    local sc="stop-build"
-    [ "$ACTIVE_BATCH" -eq 1 ] && sc="stop-build-batch"
+    local sc="stop-build"; [ "$ACTIVE_BATCH" -eq 1 ] && sc="stop-build-batch"
     "$AWS_BIN" codebuild "$sc" --region "$AWS_REGION" --id "$ACTIVE_ID" \
-      >/dev/null 2>&1 || true
-    BUILD_DONE=1
+      >/dev/null 2>&1 || true; BUILD_DONE=1
   fi
-  if [ "$DELL_LOCK_HELD_FD" -eq 1 ]; then
-    flock -u 8 2>/dev/null || true; DELL_LOCK_HELD_FD=0; fi
+  [ "$DELL_LOCK_HELD_FD" -eq 1 ] && { flock -u 8 2>/dev/null || true
+    DELL_LOCK_HELD_FD=0; }
   [ -n "$STAGING_DIR" ] && [ -d "$STAGING_DIR" ] && rm -rf -- "$STAGING_DIR" \
     || true
   [ -n "$WORK_DIR" ] && [ -d "$WORK_DIR" ] && rm -rf -- "$WORK_DIR" || true
@@ -176,8 +169,7 @@ run_dell_cmd() {
     return 1
   fi
   if [ "$el" -gt "$WARN_SECS" ]; then
-    echo "WARNING: Dell ${SHARD} took ${el}s (> ${WARN_SECS}s target)" >&2
-  fi
+    echo "WARNING: Dell ${SHARD} took ${el}s (> ${WARN_SECS}s target)" >&2; fi
   "$REPORT_BIN" pass --run-id "$RUN_ID"
 }
 run_dell_locked() {
@@ -185,35 +177,30 @@ run_dell_locked() {
   [ -n "$CMD" ] || die "--cmd is required in dell-ci mode" 2
   if [ "$DELL_LOCK_HELD_FD" -eq 1 ] \
       || [ "${MEANDERS_DELL_HEAVY_LOCK_HELD:-0}" = "1" ]; then
-    run_dell_cmd || rc=$?; return "$rc"
-  fi
-  mkdir -p "$(dirname "$DELL_LOCK")"
-  exec 8>"$DELL_LOCK"; flock -x 8; DELL_LOCK_HELD_FD=1
+    run_dell_cmd || rc=$?; return "$rc"; fi
+  mkdir -p "$(dirname "$DELL_LOCK")"; exec 8>"$DELL_LOCK"
+  flock -x 8; DELL_LOCK_HELD_FD=1
   MEANDERS_DELL_HEAVY_LOCK_HELD=1 run_dell_cmd || rc=$?
   flock -u 8; DELL_LOCK_HELD_FD=0; return "$rc"
 }
 resolve_execution_mode() {
   local -a sp_args=(check)
-  if [ "$ALLOW_FB" -eq 1 ]; then sp_args+=(--allow-dell-fallback); fi
-  if [ "$DRY_RUN" -eq 1 ]; then sp_args+=(--dry-run); fi
-  if [ "$DELL_ONLY" -eq 1 ]; then MODE="dell-ci"; return 0; fi
+  [ "$ALLOW_FB" -eq 1 ] && sp_args+=(--allow-dell-fallback)
+  [ "$DRY_RUN" -eq 1 ] && sp_args+=(--dry-run)
+  [ "$DELL_ONLY" -eq 1 ] && { MODE="dell-ci"; return 0; }
   if [ "$DELL_OR_CB" -eq 1 ]; then
     if [ "${MEANDERS_DELL_HEAVY_LOCK_HELD:-0}" = "1" ]; then
-      MODE="dell-ci"; return 0
-    fi
+      MODE="dell-ci"; return 0; fi
     if [ "$DRY_RUN" -eq 1 ]; then
-      MODE=$("$SPEND_BIN" check --allow-dell-fallback --dry-run); return 0
-    fi
+      MODE=$("$SPEND_BIN" check --allow-dell-fallback --dry-run); return 0; fi
     mkdir -p "$(dirname "$DELL_LOCK")"; exec 8>"$DELL_LOCK"
     if flock -n 8; then
       DELL_LOCK_HELD_FD=1; export MEANDERS_DELL_HEAVY_LOCK_HELD=1
-      MODE="dell-ci"; return 0
-    fi
+      MODE="dell-ci"; return 0; fi
     exec 8>&-; MODE=$("$SPEND_BIN" check --allow-dell-fallback)
     if [ "$MODE" = "codebuild" ]; then
       echo "run-codebuild-gate: Dell lock busy; overflowing to CodeBuild" >&2
-    else
-      echo "run-codebuild-gate: spend cutoff hit; waiting on Dell lock" >&2
+    else echo "run-codebuild-gate: spend cutoff hit; waiting on Dell lock" >&2
     fi; return 0
   fi
   MODE=$("$SPEND_BIN" "${sp_args[@]}")
@@ -317,8 +304,33 @@ poll_build() {
   [ -n "$MOCK_DIR" ] && [ -n "${MEANDERS_MOCK_ELAPSED_SECS:-}" ] \
     && ELAPSED=$MEANDERS_MOCK_ELAPSED_SECS || true
 }
+detect_stall() {
+  local dst=$1 sf="" bs="" f="" sd=""
+  FAIL_DETAIL=$(jq -r '(.builds[0]//.buildBatches[0])|[(.phases[]?.contexts[]?
+    .message//empty|select(length>0)),(.exportedEnvironmentVariables[]?
+    |"\(.name)=\(.value)")]|join(" ")' "${WORK_DIR}/poll.json" 2>/dev/null \
+    || true)
+  sf=$(find "$dst" -maxdepth 4 -type f \( -name 'stall-killed' \
+    -o -name 'stall-dump.txt' -o -name 'stall.log' \) 2>/dev/null \
+    | head -1 || true)
+  bs=$(find "$dst" -maxdepth 4 -type f -name 'build-summary.json' \
+    2>/dev/null || true)
+  if [ -n "$sf" ]; then STALL_HIT=1
+  elif [ -n "$bs" ]; then
+    while IFS= read -r f; do
+      [ -n "$f" ] && jq -e '.error_code == "STALL_TIMEOUT"' "$f" \
+        >/dev/null 2>&1 && STALL_HIT=1
+    done <<< "$bs"
+  elif [[ "$FAIL_DETAIL" != *"Error while executing command:"* ]] \
+      && printf '%s' "$FAIL_DETAIL" | grep -q 'STALL_TIMEOUT'; then
+    STALL_HIT=1; fi
+  if [ "$STALL_HIT" -eq 1 ]; then
+    sd=$(find "$dst" -maxdepth 4 -type f \
+      \( -name 'stall-dump.txt' -o -name 'stall.log' \) 2>/dev/null \
+      | head -1 || true); [ -z "$sd" ] || ARTIFACT_OUT=$sd; fi
+}
 download_and_prune() {
-  local safe_id dst s3_uri="" loc="" sd=""
+  local safe_id dst s3_uri="" loc=""
   safe_id=$(printf '%s' "$ACTIVE_ID" \
     | sed -E 's/[^A-Za-z0-9_-]/_/g; s/^\.+/_/; s/\.tmp$/_tmp/')
   [[ "$safe_id" =~ ^[A-Za-z0-9][A-Za-z0-9_-]*$ ]] || die "unsafe build id" 1
@@ -343,17 +355,7 @@ download_and_prune() {
   chmod 0644 "${STAGING_DIR}/build-meta.json"
   dst="${ART_DIR}/${safe_id}"; rm -rf -- "$dst"
   mv -f "$STAGING_DIR" "$dst"; STAGING_DIR=""; ARTIFACT_OUT=$dst
-  FAIL_DETAIL=$(jq -r '(.builds[0]//.buildBatches[0])|[(.phases[]?.contexts[]?
-    .message//empty),(.exportedEnvironmentVariables[]?|"\(.name)=\(.value)")]
-    |join(" ")' "${WORK_DIR}/poll.json" 2>/dev/null || true)
-  if printf '%s' "$FAIL_DETAIL" | grep -q 'STALL_TIMEOUT' \
-      || find "$dst" -maxdepth 4 -type f \( -name 'stall-killed' \
-      -o -name 'build-summary.json' -o -name 'stall-dump.txt' \
-      -o -name 'stall.log' \) -exec grep -l 'STALL_TIMEOUT' {} + 2>/dev/null \
-      | grep -q .; then
-    STALL_HIT=1; sd=$(find "$dst" -maxdepth 4 -type f \
-      \( -name 'stall-dump.txt' -o -name 'stall.log' \) | head -1 || true)
-    [ -z "$sd" ] || ARTIFACT_OUT=$sd; fi
+  detect_stall "$dst"
   "$PRUNE_BIN" --dir "$ART_DIR" >/dev/null || true
 }
 evaluate_codebuild() {

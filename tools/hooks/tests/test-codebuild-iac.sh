@@ -64,6 +64,20 @@ find_js_yaml() {
   return 1
 }
 
+validate_cfn_oidc() {
+  local f=$1
+  assert_re "cfn oidc provider" "$f" "Type: AWS::IAM::OIDCProvider"
+  assert_re "cfn oidc action" "$f" "Action: 'sts:AssumeRoleWithWebIdentity'"
+  assert_re "cfn oidc aud" "$f" "githubusercontent\.com:aud': sts\.amazonaws"
+  assert_re "cfn oidc sub param" "$f" "^  GitHubOidcSubPrefix:$"
+  assert_re "cfn oidc sub cond" "$f" "^  HasCustomOidcSubPrefix:"
+  assert_re "cfn oidc sub cust main" "$f" \
+    "GitHubOidcSubPrefix\}:ref:refs/heads/main"
+  assert_re "cfn oidc sub cust tags" "$f" \
+    "GitHubOidcSubPrefix\}:ref:refs/tags/v\*"
+  assert_re "cfn oidc sub main" "$f" "GitHubRepoSlug\}:ref:refs/heads/main"
+  assert_re "cfn oidc sub tags" "$f" "GitHubRepoSlug\}:ref:refs/tags/v\*"
+}
 validate_cfn() {
   local f=$1
   assert_lim "cfn limits" "$f" 400
@@ -83,11 +97,7 @@ validate_cfn() {
   assert_re "cfn no_source" "$f" "Type: NO_SOURCE"
   assert_no_re "cfn no triggers" "$f" "^      Triggers:|Webhook: true"
   assert_no_re "cfn no github src" "$f" "Type: GITHUB|CODECONNECTIONS"
-  assert_re "cfn oidc provider" "$f" "Type: AWS::IAM::OIDCProvider"
-  assert_re "cfn oidc action" "$f" "Action: 'sts:AssumeRoleWithWebIdentity'"
-  assert_re "cfn oidc aud" "$f" "githubusercontent\.com:aud': sts\.amazonaws"
-  assert_re "cfn oidc sub main" "$f" "GitHubRepoSlug\}:ref:refs/heads/main"
-  assert_re "cfn oidc sub tags" "$f" "GitHubRepoSlug\}:ref:refs/tags/v\*"
+  validate_cfn_oidc "$f"
   assert_re "cfn repo url env" "$f" "Name: MEANDERS_REPO_URL"
   assert_re "cfn ecr ptc" "$f" "AWS::ECR::PullThroughCacheRule"
   assert_re "cfn report group" "$f" "ci-junit-reports"
@@ -100,47 +110,60 @@ validate_cfn() {
   assert_no_re "cfn no aws key" "$f" "AKIA[0-9A-Z]{16}"
   assert_no_re "cfn no python" "$f" "python3?"
 }
-
-validate_yaml_ast() {
-  local mode=$1 f=$2 jsy=""
-  jsy=$(find_js_yaml) || { [ "${MEANDERS_CI:-0}" = 1 ] && return 0; return 1; }
-  node - "$mode" "$f" "$jsy" <<'EOF'
-const fs = require('node:fs'), [, , mode, file, jsy] = process.argv;
+load_yaml_json() {
+  local f=$1 jsy=$2
+  node - "$f" "$jsy" <<'EOF'
+const fs = require('node:fs'), [, , file, jsy] = process.argv;
 const y = require(jsy), tags = 'Ref Sub GetAtt Join Equals If Not'.split(' ');
 const ex = tags.flatMap((t) => [
   y.defineScalarTag('!' + t, { resolve: (v) => ({ ['Fn::' + t]: v }) }),
   y.defineSequenceTag('!' + t, { create: () => [],
     addItem: (c, v) => { c.push(v); }, finalize: (c) => ({ ['Fn::'+t]: c }) }),
 ]);
-const doc = y.load(fs.readFileSync(file, 'utf8'),
-  { schema: new y.Schema([...y.CORE_SCHEMA.tags, ...ex]) });
+process.stdout.write(JSON.stringify(y.load(fs.readFileSync(file, 'utf8'),
+  { schema: new y.Schema([...y.CORE_SCHEMA.tags, ...ex]) })));
+EOF
+}
+validate_yaml_ast() {
+  local mode=$1 f=$2 jsy="" jf="$work/ast.json"
+  jsy=$(find_js_yaml) || { [ "${MEANDERS_CI:-0}" = 1 ] && return 0; return 1; }
+  load_yaml_json "$f" "$jsy" > "$jf" || return 1
+  node - "$mode" "$jf" <<'EOF'
+const fs = require('node:fs'), [, , mode, jf] = process.argv;
+const doc = JSON.parse(fs.readFileSync(jf, 'utf8'));
 if (mode === 'cfn') {
   const r = doc.Resources || {}, m = r.MainProject?.Properties;
   const d = r.DocsProject?.Properties || {};
-  for (const k of ['ToolchainRepo', 'ArtifactBucket', 'MainProject',
-    'DocsProject', 'JunitReportGroup', 'JacocoReportGroup',
-    'MonthlyCostBudget', 'BudgetDenyAction']) if (!r[k]) process.exit(1);
+  for (const k of ('ToolchainRepo ArtifactBucket MainProject DocsProject ' +
+      'JunitReportGroup JacocoReportGroup MonthlyCostBudget ' +
+      'BudgetDenyAction').split(' ')) if (!r[k]) process.exit(1);
   if ('TimeoutInMinutes' in d || !('TimeoutInMins' in m.BuildBatchConfig) ||
-      'TimeoutInMinutes' in m.BuildBatchConfig) process.exit(1);
-  if (m.Source?.Type !== 'NO_SOURCE' || d.Source?.Type !== 'NO_SOURCE' ||
-      'Triggers' in m || 'Triggers' in d) process.exit(1);
-  if (m.Cache?.Type !== 'S3' || m.Cache?.Modes) process.exit(1);
-  for (const p of Object.values(r).map((x) => x.Properties)) {
-    const ev = (p?.Environment?.EnvironmentVariables || []).flatMap(
-      (x) => x['Fn::If'] ? x['Fn::If'].slice(1) : [x]);
-    if (ev.some((e) => /^CODEBUILD_/.test(e?.Name || ''))) process.exit(1);
-  }
+      'TimeoutInMinutes' in m.BuildBatchConfig || m.Source?.Type !== 'NO_SOURCE'
+      || d.Source?.Type !== 'NO_SOURCE' || 'Triggers' in m || 'Triggers' in d ||
+      m.Cache?.Type !== 'S3' || m.Cache?.Modes) process.exit(1);
+  for (const p of Object.values(r).map((x) => x.Properties))
+    if ((p?.Environment?.EnvironmentVariables || []).flatMap(
+        (x) => x['Fn::If'] ? x['Fn::If'].slice(1) : [x])
+        .some((e) => /^CODEBUILD_/.test(e?.Name || ''))) process.exit(1);
   const t = r.ToolchainRepo.Properties.LifecyclePolicy.LifecyclePolicyText;
-  if (JSON.parse(t).rules.length < 2) process.exit(1);
-} else if (mode === 'bs') {
-  const bf = doc.batch['build-fanout'];
-  if (doc.batch['fast-fail'] !== false || 'identifier' in bf ||
-      !doc.reports['junit-reports'] || !doc.reports['jacoco-reports'])
+  const sp = doc.Parameters?.GitHubOidcSubPrefix, re = sp
+    ? new RegExp(sp.AllowedPattern) : null;
+  const sl = (r.CodeBuildTriggerRole?.Properties?.AssumeRolePolicyDocument
+    ?.Statement || []).find((s) => s.Action === 'sts:AssumeRoleWithWebIdentity')
+    ?.Condition?.StringLike?.['token.actions.githubusercontent.com:sub'] || [];
+  if (JSON.parse(t).rules.length < 2 || !sp || sp.Default !== '' ||
+      !doc.Conditions?.HasCustomOidcSubPrefix || !re.test('') ||
+      !re.test('repo:a@1/b@2') || re.test('repo:a/*') || sl.length !== 2 ||
+      !sl.every((x) => x['Fn::If']?.[0] === 'HasCustomOidcSubPrefix' &&
+        x['Fn::If']?.[1]?.['Fn::Sub'] && x['Fn::If']?.[2]?.['Fn::Sub']))
     process.exit(1);
+} else if (mode === 'bs') {
+  if (doc.batch['fast-fail'] !== false || 'identifier' in doc.batch[
+      'build-fanout'] || !doc.reports['junit-reports'] ||
+      !doc.reports['jacoco-reports']) process.exit(1);
 } else if (!doc.phases?.build || !doc.phases?.post_build) process.exit(1);
 EOF
 }
-
 validate_dockerfile() {
   local f=$1
   assert_lim "dockerfile limits" "$f" 400 1
@@ -161,19 +184,33 @@ validate_dockerfile() {
   assert_re "df pw chromium" "$f" "PLAYWRIGHT_BROWSERS_PATH=/opt/meanders"
   assert_re "df lychee path" "$f" "lychee-x86_64-unknown-linux-gnu/lychee"
   assert_re "df mdl md060" "$f" '"MD060":false'
+  assert_re "df lefthook link" "$f" \
+    "/srv/data/meanders/tools/node_modules/\.bin/lefthook"
+  assert_re "df opt lefthook" "$f" "/opt/meanders/node_modules/\.bin/lefthook"
+  assert_re "df nonroot meanders" "$f" "useradd -m -s /bin/bash meanders"
   assert_re "df sha256sum -c" "$f" "sha256sum -c -"
 }
-
+validate_buildspec_docs() {
+  local fd=$1 os_re=$2
+  assert_lim "buildspec-docs limits" "$fd" 400
+  assert_no_re "bsd no os-drive paths" "$fd" "$os_re"
+  assert_no_re "bsd no python" "$fd" "python3?"
+  assert_no_re "bsd no vacuous staged" "$fd" "check-staged\.sh"
+  assert_re "bsd prev commit" "$fd" "MEANDERS_PREV_SHA"
+  assert_re "bsd sha256 regex" "$fd" "MEANDERS_COMMIT_SHA"
+  assert_re "bsd readiness" "$fd" "check-readiness\.sh"
+  assert_re "bsd markdownlint" "$fd" "markdownlint-cli2"
+  assert_re "bsd vale" "$fd" "vale --config"
+  assert_re "bsd lychee offline" "$fd" "lychee --offline"
+  assert_re "bsd gitleaks" "$fd" "gitleaks"
+}
 validate_buildspec() {
   local f=$1 fd=$2 os_re
   os_re='(CACHE|TMPDIR|GRADLE_USER_HOME|COMPOSER_HOME|npm_config_cache)'
   os_re="${os_re}[A-Z_]*=[\"']?(/tmp|/var|/home|/root|~)"
   assert_lim "buildspec limits" "$f" 400
-  assert_lim "buildspec-docs limits" "$fd" 400
   assert_no_re "bs no os-drive paths" "$f" "$os_re"
-  assert_no_re "bsd no os-drive paths" "$fd" "$os_re"
   assert_no_re "bs no python" "$f" "python3?"
-  assert_no_re "bsd no python" "$fd" "python3?"
   assert_re "bs fast-fail false" "$f" "fast-fail: false"
   assert_no_re "bs no fanout id" "$f" "identifier: shard"
   assert_no_re "bs no mut jobs" "$f" 'mutate-hooks\.sh.*--jobs'
@@ -194,17 +231,14 @@ validate_buildspec() {
   assert_re "bs report junit" "$f" "^  junit-reports:"
   assert_re "bs report jacoco" "$f" "^  jacoco-reports:"
   assert_re "bs cp parents" "$f" "cp --parents"
+  assert_re "bs lefthook link" "$f" \
+    "/srv/data/meanders/tools/node_modules/\.bin/lefthook"
+  assert_re "bs opt lefthook" "$f" "/opt/meanders/node_modules/\.bin/lefthook"
+  assert_re "bs nonroot meanders" "$f" "setpriv --reuid="
+  assert_re "bs cb mutate" "$f" "mutate-codebuild-gate\.sh"
   assert_re "bs phpdbg inf" "$f" 'phpdbg -qrr "\$\(command -v infection\)"'
-  assert_no_re "bsd no vacuous staged" "$fd" "check-staged\.sh"
-  assert_re "bsd prev commit" "$fd" "MEANDERS_PREV_SHA"
-  assert_re "bsd sha256 regex" "$fd" "MEANDERS_COMMIT_SHA"
-  assert_re "bsd readiness" "$fd" "check-readiness\.sh"
-  assert_re "bsd markdownlint" "$fd" "markdownlint-cli2"
-  assert_re "bsd vale" "$fd" "vale --config"
-  assert_re "bsd lychee offline" "$fd" "lychee --offline"
-  assert_re "bsd gitleaks" "$fd" "gitleaks"
+  validate_buildspec_docs "$fd" "$os_re"
 }
-
 extract_phase_sh() {
   local file=$1 phase=$2 out=$3
   awk -v p="$phase" '
@@ -216,7 +250,6 @@ extract_phase_sh() {
     in_b { in_b=0 }
   ' "$file" > "$out"
 }
-
 test_post_build_behavior() {
   local sim="$work/sim" sum="$work/sim/.meanders-reports/build-summary.json"
   mkdir -p "$sim/.meanders-reports/phases" "$sim/.meanders-reports/logs"
@@ -250,7 +283,6 @@ test_post_build_behavior() {
     && [ "$(jq -r .error_code "$sum")" = STALL_TIMEOUT ]; then ok
   else bad "bs post_build STALL_TIMEOUT"; fi
 }
-
 test_build_and_docs_behavior() {
   local p shf
   for p in pre_build build post_build; do
@@ -274,7 +306,6 @@ test_build_and_docs_behavior() {
   then ok; else bad "bsd post_build FAIL"; fi
   test_build_phase_runtime
 }
-
 test_build_phase_runtime() {
   local gr="$work/gitrepo" sb="$work/stubbin" c1
   mkdir -p "$gr/tools/hooks/tests" "$sb"
@@ -311,14 +342,12 @@ test_build_phase_runtime() {
     && [ -f "$gr/.meanders-reports/phases/shell.json" ]; then ok
   else bad "bs build BuildFanoutShard1 non-primary skip"; fi
 }
-
 assert_validator_catches() {
   local name=$1 fn=$2 f1=$3 f2=${4:-} pp=$pass pf=$fail got=0
   fail=0; "$fn" "$f1" ${f2:+"$f2"} >/dev/null 2>&1; got=$fail
   pass=$pp; fail=$pf
   if [ "$got" -gt 0 ]; then ok; else bad "mutant survived: $name"; fi
 }
-
 test_negative_mutants() {
   local mut="$work/mut.yml"
   sed 's/eu-west-1/us-east-1/g' "$CFN" > "$mut"
