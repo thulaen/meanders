@@ -94,11 +94,15 @@ case "$1" in
   daemon-reload) exit 0 ;;
   enable)
     u="${!#}"
+    case "$u" in meanders-*) ;; *) printf '%s\n' "$u" \
+      >> "${MOCK_STATE}/enabled"; exit 0 ;; esac
+    [ -z "${MOCK_ROOT:-}" ] || [ ! -d "${MOCK_ROOT}/etc/systemd/system" ] \
+      || [ -e "${MOCK_ROOT}/etc/systemd/system/${u}" ] \
+      || [ -d "${MOCK_ROOT}/etc/systemd/system/${u}.d" ] \
+      || { printf 'unit %s not installed\n' "$u" >&2; exit 1; }
     printf '%s\n' "$u" >> "${MOCK_STATE}/enabled"
-    if [ "$u" = "meanders-zram.service" ]; then
-      printf '/dev/zram0 %s\n' "${MOCK_ZRAM_BYTES:-2147483648}" \
-        > "${MOCK_STATE}/zram_swap"
-    fi ;;
+    [ "$u" != "meanders-zram.service" ] || printf '/dev/zram0 %s\n' \
+      "${MOCK_ZRAM_BYTES:-2147483648}" > "${MOCK_STATE}/zram_swap" ;;
   is-enabled) grep -qxF "$2" "${MOCK_STATE}/enabled" ;;
 esac
 EOF
@@ -151,7 +155,7 @@ init_env() {
 run_in() {
   local d=$1 dr=$2; shift 2
   PATH="${d}/bin:${PATH}" MOCK_STATE="${d}/state" MOCK_DATA_ROOT="$dr" \
-    MEANDERS_DATA_ROOT="$dr" "$@"
+    MOCK_ROOT="${d}/root" MEANDERS_DATA_ROOT="$dr" "$@"
 }
 test_dry_run() {
   local d="${WORK}/t-dry"
@@ -160,6 +164,12 @@ test_dry_run() {
     run_in "$d" /srv/data bash "$HARDEN" --dry-run --root "${d}/root"
   assert_fail "dry-run creates no docker drop-in" \
     test -e "${d}/root/etc/systemd/system/docker.service.d/99-meanders.conf"
+  assert_fail "dry-run creates no gc units" \
+    test -e "${d}/root/etc/systemd/system/meanders-gc.service"
+  assert_fail "dry-run creates no gc timer" \
+    test -e "${d}/root/etc/systemd/system/meanders-gc.timer"
+  assert_fail "dry-run creates no gradle caps" \
+    test -e "${d}/root${HOME}/.gradle/gradle.properties"
   assert_ok "dry-run leaves fstab untouched" \
     grep -q 'relatime' "${d}/root/etc/fstab"
   assert_fail "dry-run calls no mutating commands" \
@@ -170,6 +180,9 @@ test_happy_and_idempotent() {
   init_env "$d"
   assert_ok "harden applies cleanly" \
     run_in "$d" /srv/data bash "$HARDEN" --root "$r"
+  assert_ok "gradle fork caps written under the staging root" \
+    grep -q '^# BEGIN meanders-managed' \
+    "${r}${HOME}/.gradle/gradle.properties"
   assert_ok "verify-host passes after harden" \
     run_in "$d" /srv/data bash "$VERIFY" --root "$r"
   assert_ok "fstab has noatime without relatime" \

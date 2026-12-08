@@ -59,15 +59,11 @@ chk_cfg() {
   if [ "$DRY_RUN" -eq 0 ] && [ -z "$ROOT" ] && [ "$EUID" -ne 0 ]; then
     die "run as root (or use --dry-run / --root)"; fi
 }
+. "$(cd "$(dirname "$0")" && pwd -P)/lib-write.sh"
 write_file() {
-  local dst=$1 mode=$2 body tmp dir
+  local dst=$1 mode=$2 body
   body=$(cat)
-  if [ -f "$dst" ] && printf '%s\n' "$body" | cmp -s - "$dst"; then
-    ok "unchanged ${dst}"; return 0; fi
-  [ "$DRY_RUN" -eq 1 ] && { dry "write ${dst}"; return 0; }
-  dir=$(dirname "$dst"); mkdir -p "$dir"; tmp=$(mktemp "${dir}/.mnd.XXXXXX")
-  printf '%s\n' "$body" > "$tmp"; chmod "$mode" "$tmp"; mv -f "$tmp" "$dst"
-  ok "wrote ${dst}"
+  write_host_file "$dst" "$mode" "$DRY_RUN" "$body"
 }
 harden_core_units() {
   local sd="${ROOT}/etc/systemd/system"
@@ -84,6 +80,33 @@ harden_core_units() {
     'TasksAccounting=yes' 'MemorySwapMax=0' "TasksMax=${TASKS_MAX}" \
     | write_file "${sd}/meanders.slice.d/10-hardening.conf" 0644
 }
+harden_gc_units() {
+  local gc_args=(--root "${ROOT}" --data-root "${DATA_ROOT}")
+  [ "$DRY_RUN" -eq 1 ] && gc_args+=(--dry-run)
+  bash "$(cd "$(dirname "$0")" && pwd -P)/setup-gc-units.sh" \
+    "${gc_args[@]}" || die "gc unit install failed"
+}
+
+harden_gradle_caps() {
+  local guh extra=()
+  if [ -n "$ROOT" ]; then
+    guh="${ROOT}${HOME:-/root}/.gradle"
+  elif [ -n "${MEANDERS_GRADLE_USER_HOME:-}" ]; then
+    guh=$MEANDERS_GRADLE_USER_HOME
+  elif [ -n "${GRADLE_USER_HOME:-}" ]; then
+    guh=$GRADLE_USER_HOME
+  elif [ -n "${SUDO_USER:-}" ]; then
+    guh="$(getent passwd "$SUDO_USER" | cut -d: -f6)/.gradle"
+  else
+    guh="${HOME:-/root}/.gradle"
+  fi
+  [ "$DRY_RUN" -eq 1 ] && extra+=(--dry-run)
+  bash "$(cd "$(dirname "$0")" && pwd -P)/setup-gradle-caps.sh" \
+    --gradle-user-home "$guh" \
+    --stack-mb "${MEANDERS_STACK_RESERVE_MB:-0}" "${extra[@]}" \
+    || { printf 'harden-os: WARN gradle caps failed\n' >&2; return 0; }
+}
+
 harden_time_zram_units() {
   local sd="${ROOT}/etc/systemd/system" za zb zc cw
   cw="/usr/bin/chronyc -h 127.0.0.1,::1 waitsync ${CHRONY_SEC} 0.1 0.0 1"
@@ -191,7 +214,10 @@ harden_runtime() {
     for dev in "${devs[@]}"; do swapoff "$dev"; ok "swapoff ${dev}"; done
   fi
   systemctl enable --now fstrim.timer; systemctl enable chrony-wait.service
+  systemctl enable --now meanders-gc.timer
   ok "runtime sysctl, zram, swapoff, timers applied"
 }
-parse_args "$@"; chk_cfg; harden_core_units; harden_time_zram_units
+parse_args "$@"; chk_cfg; harden_core_units; harden_gc_units
+harden_time_zram_units
 harden_sys_conf; harden_fstab; harden_mountpoint; harden_runtime
+harden_gradle_caps
