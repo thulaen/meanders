@@ -44,12 +44,25 @@ class MeandersApplicationTest {
         }
     }
 
+    /** Auto-configurations that need a live database to boot. */
+    private static final String NEEDS_DB =
+            "org.springframework.boot.jdbc.autoconfigure"
+                    + ".DataSourceAutoConfiguration,"
+                    + "org.springframework.boot.jdbc.autoconfigure"
+                    + ".health.DataSourceHealthContributorAutoConfiguration";
+
     @Test
     void mainBootsNonWebSpringContextCleanly() {
+        // No datasource here by design: this test proves the
+        // context boots without a database when DataSource
+        // auto-configuration is explicitly excluded. Boot with
+        // a URL and without the exclusion is covered by the
+        // Slice 1 BDD scenario (production boots with a URL).
         MeandersApplication.main(new String[]{
             "--spring.main.web-application-type=none",
             "--spring.main.banner-mode=off",
             "--spring.main.register-shutdown-hook=false",
+            "--spring.autoconfigure.exclude=" + NEEDS_DB,
         });
         assertThat(Runtime.version().feature()).isEqualTo(25);
     }

@@ -142,6 +142,8 @@ dependencies {
     implementation(platform(SpringBootPlugin.BOM_COORDINATES))
     implementation(platform(libs.spring.modulith.bom))
     implementation(libs.spring.boot.starter)
+    implementation(libs.spring.boot.starter.webmvc)
+    implementation(libs.spring.boot.starter.actuator)
     implementation(libs.spring.modulith.starter.core)
     implementation(libs.jspecify)
     implementation(libs.micrometer.core)
@@ -188,7 +190,6 @@ dependencies {
     testImplementation(libs.testcontainers.junit.jupiter)
     testImplementation(libs.assertj.core)
     testImplementation(libs.chaos.monkey.spring.boot)
-    testImplementation(libs.spring.boot.starter.webmvc)
     testImplementation(libs.spring.boot.starter.restclient)
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }

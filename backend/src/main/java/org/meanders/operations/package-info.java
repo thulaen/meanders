@@ -7,10 +7,10 @@
 @ApplicationModule(
         displayName = "operations",
         allowedDependencies = {
-                "kernel", "kernel::error", "settings",
-                "security", "observability", "storage",
-                "jobs", "modelhub", "xenforo",
-                "embedding", "knowledge", "retrieval",
+                "kernel", "kernel::error", "settings", "settings::api",
+                "security", "security::api", "observability",
+                "storage", "storage::api", "jobs", "modelhub",
+                "xenforo", "embedding", "knowledge", "retrieval",
                 "ranking", "bridge"
         })
 package org.meanders.operations;
